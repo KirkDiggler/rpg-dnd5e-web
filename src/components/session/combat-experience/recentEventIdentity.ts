@@ -172,6 +172,9 @@ export function recentEventIdentity(
       );
     case 'arrest':
       return result('Arrest', ShieldX, 'Guards');
+    // Something shown on one member's own screen (rpg-project#989).
+    case 'show':
+      return result('Shown', Eye, 'You');
     // A thing done to a prop (rpg-project#959): the doer is named, the thing
     // never (a witness not shown it has no name for it).
     case 'interact':

@@ -28,16 +28,28 @@ import { cubeToWorld } from '../../hex-grid/hexMath';
 import { driftAt, driftToward } from '../../hex-grid/presentationDrift';
 import { refreshKeysForAct } from '../actRefreshKeys';
 import { buildActStory } from './actStory';
+import { describeAct } from './describeAct';
 import {
   CUT_HOLD_MS,
   CUT_IN_MS,
   CUT_MAX_MS,
   CUT_OUT_MS,
+  cutMaxMs,
   ownRelocation,
   useRelocateCut,
   walkOffFor,
+  type RelocateCut,
 } from './relocateCut';
 import { RelocateCutOverlay } from './RelocateCutOverlay';
+import {
+  MARCH,
+  fadeInPiece,
+  fadeOutPiece,
+  relocatePiece,
+  runsOf,
+  theMarch,
+  wordsPiece,
+} from './relocateRuns.fixture';
 import { toastFor } from './toastPolicy';
 
 const viewer = 'bard';
@@ -400,5 +412,290 @@ describe('the walk-off (for show, never a move)', () => {
     expect(result.current.cut).toBeNull();
     expect(walkOffFor(result.current.cut)).toBeUndefined();
     expect(driftAt(undefined, 1e6)).toEqual({ x: 0, z: 0 });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The cut from the pieces of one ACT (rpg-project#1325, the fix to 6g of
+// #989): a status's pieces are separate record entries, so they arrive as
+// separate runs (one act, its own id and `run_end`) sharing only the act tag.
+// Every test delivers them that way, through `accept`, the one door the stream
+// hands a run to.
+// ---------------------------------------------------------------------------
+
+describe('the cut played from the pieces of one act', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+  /** What the stream does: one `accept` per run, in order. */
+  function deliver(
+    hook: { result: { current: ReturnType<typeof useRelocateCut> } },
+    acts: Act[],
+    source: 'live' | 'catchup' = 'live'
+  ) {
+    for (const run of runsOf(acts)) {
+      act(() => hook.result.current.accept(run, viewer, source));
+    }
+  }
+  function play(acts: Act[], source: 'live' | 'catchup' = 'live') {
+    const hook = renderHook(() => useRelocateCut());
+    deliver(hook, acts, source);
+    return hook;
+  }
+  const shownWords = (cut: RelocateCut | null) => {
+    const view = render(<RelocateCutOverlay cut={cut} />);
+    const text = view.container.textContent;
+    view.unmount();
+    return text;
+  };
+
+  it('1. the operator’s run: thirteen runs, one act each; out, the march in the dark, the camera at `to`, in, gone', () => {
+    const march = theMarch();
+    expect(runsOf(march)).toHaveLength(13);
+    const hook = renderHook(() => useRelocateCut());
+    const { result } = hook;
+    // Everything before the fade out starts nothing.
+    deliver(hook, march.slice(0, 3));
+    expect(result.current.cut).toBeNull();
+    deliver(hook, march.slice(3, 4));
+    expect(result.current.cut?.phase).toBe('out');
+    deliver(hook, march.slice(4)); // the words, the clocks, the move, the fade in
+    advance(CUT_OUT_MS - 1);
+    expect(result.current.cut?.phase).toBe('out');
+    advance(1);
+    expect(result.current.cut).toMatchObject({
+      phase: 'hold',
+      words: MARCH,
+      to: { x: 9, y: 9 },
+    });
+    expect(shownWords(result.current.cut)).toBe(MARCH);
+    advance(CUT_HOLD_MS - 1);
+    expect(result.current.cut?.phase).toBe('hold');
+    advance(1);
+    expect(result.current.cut?.phase).toBe('in');
+    advance(CUT_IN_MS);
+    expect(result.current.cut).toBeNull();
+  });
+
+  it('2. two sets of words, each its own run: each in its order, each for its hold, never both; no camera', () => {
+    const { result } = play([
+      fadeOutPiece(),
+      wordsPiece('You sleep on the bench.'),
+      wordsPiece('Dawn. The warden kicks your boot.'),
+      fadeInPiece(),
+    ]);
+    expect(result.current.cut?.to).toBeUndefined();
+    advance(CUT_OUT_MS);
+    expect(result.current.cut).toMatchObject({
+      phase: 'hold',
+      words: 'You sleep on the bench.',
+    });
+    expect(shownWords(result.current.cut)).toBe('You sleep on the bench.');
+    advance(CUT_HOLD_MS - 1);
+    expect(result.current.cut?.words).toBe('You sleep on the bench.');
+    advance(1);
+    expect(result.current.cut).toMatchObject({
+      phase: 'hold',
+      words: 'Dawn. The warden kicks your boot.',
+    });
+    expect(shownWords(result.current.cut)).toBe(
+      'Dawn. The warden kicks your boot.'
+    );
+    expect(walkOffFor(result.current.cut)).toBeUndefined();
+    advance(CUT_HOLD_MS);
+    expect(result.current.cut?.phase).toBe('in');
+    advance(CUT_IN_MS);
+    expect(result.current.cut).toBeNull();
+  });
+
+  it('3. words that arrive late: the dark holds, then the words are shown, then the fade in', () => {
+    const hook = play([fadeOutPiece()]);
+    const { result } = hook;
+    advance(CUT_OUT_MS); // nothing else delivered: the dark holds once
+    expect(result.current.cut).toMatchObject({ phase: 'hold', words: '' });
+    advance(CUT_HOLD_MS / 2);
+    deliver(hook, [wordsPiece(MARCH), fadeInPiece()]);
+    // The blank hold runs its course; the words are held in their turn.
+    expect(result.current.cut).toMatchObject({ phase: 'hold', words: '' });
+    advance(CUT_HOLD_MS / 2);
+    expect(result.current.cut).toMatchObject({ phase: 'hold', words: MARCH });
+    advance(CUT_HOLD_MS);
+    expect(result.current.cut?.phase).toBe('in');
+    advance(CUT_IN_MS);
+    expect(result.current.cut).toBeNull();
+  });
+
+  it('3b. words that arrive while an earlier words are held are held after it', () => {
+    const hook = play([fadeOutPiece(), wordsPiece('First.')]);
+    const { result } = hook;
+    advance(CUT_OUT_MS + 10);
+    deliver(hook, [wordsPiece('Second.')]);
+    expect(result.current.cut?.words).toBe('First.');
+    advance(CUT_HOLD_MS - 10);
+    expect(result.current.cut?.words).toBe('Second.');
+    advance(CUT_HOLD_MS);
+    expect(result.current.cut?.phase).toBe('in');
+  });
+
+  it('4. it always ends: the fade out alone is out, one dark hold, in, gone; the bound ends it when the timers cannot', () => {
+    const { result } = play([fadeOutPiece()]);
+    expect(result.current.cut?.phase).toBe('out');
+    advance(CUT_OUT_MS);
+    expect(result.current.cut).toMatchObject({ phase: 'hold', words: '' });
+    advance(CUT_HOLD_MS);
+    expect(result.current.cut?.phase).toBe('in');
+    advance(CUT_IN_MS);
+    expect(result.current.cut).toBeNull();
+
+    // The bound alone: it is computed from the holds taken on so far.
+    expect(cutMaxMs(2)).toBe(
+      CUT_OUT_MS + 2 * CUT_HOLD_MS + CUT_IN_MS + (CUT_MAX_MS - 3000)
+    );
+    expect(cutMaxMs(1)).toBe(CUT_MAX_MS);
+    const long = play([
+      fadeOutPiece(),
+      wordsPiece('A.'),
+      wordsPiece('B.'),
+      wordsPiece('C.'),
+    ]);
+    advance(cutMaxMs(3));
+    expect(long.result.current.cut).toBeNull();
+  });
+
+  it('4b. the bound is capped: words beyond eight are not shown', () => {
+    const many = Array.from({ length: 10 }, (_, i) => wordsPiece(`W${i}.`));
+    const { result } = play([fadeOutPiece(), ...many, fadeInPiece()]);
+    advance(CUT_OUT_MS + 7 * CUT_HOLD_MS);
+    expect(result.current.cut).toMatchObject({ phase: 'hold', words: 'W7.' });
+    advance(CUT_HOLD_MS);
+    expect(result.current.cut?.phase).toBe('in');
+    advance(CUT_IN_MS);
+    expect(result.current.cut).toBeNull();
+  });
+
+  it('5. pieces with no cut to join play nothing', () => {
+    expect(play([wordsPiece(MARCH)]).result.current.cut).toBeNull();
+    expect(play([fadeInPiece()]).result.current.cut).toBeNull();
+    // Words for ANOTHER act while a cut plays are not added to it.
+    const hook = play([fadeOutPiece()]);
+    deliver(hook, [wordsPiece('Not yours.', { tag: 'speak:OTHER' })]);
+    advance(CUT_OUT_MS);
+    expect(hook.result.current.cut).toMatchObject({ phase: 'hold', words: '' });
+    advance(CUT_HOLD_MS);
+    expect(hook.result.current.cut?.phase).toBe('in');
+    // Nor does a relocation of another act give the camera its target.
+    const other = play([fadeOutPiece()]);
+    deliver(other, [relocatePiece({ tag: 'speak:OTHER' })]);
+    expect(other.result.current.cut?.to).toBeUndefined();
+    // An act with no tag joins nothing.
+    const bare = play([fadeOutPiece({ tag: '' })]);
+    deliver(bare, [wordsPiece('Bare.', { tag: '' })]);
+    advance(CUT_OUT_MS);
+    expect(bare.result.current.cut?.words).toBe('');
+  });
+
+  it('5b. words after the fade in has begun are not shown by the cut', () => {
+    const hook = play([fadeOutPiece(), wordsPiece(MARCH)]);
+    advance(CUT_OUT_MS + CUT_HOLD_MS);
+    expect(hook.result.current.cut?.phase).toBe('in');
+    deliver(hook, [wordsPiece('Too late.')]);
+    advance(CUT_IN_MS);
+    expect(hook.result.current.cut).toBeNull();
+  });
+
+  it('5c. a new fade out for a different act replaces the cut that plays', () => {
+    const hook = play([fadeOutPiece(), wordsPiece('Old.')]);
+    deliver(hook, [
+      fadeOutPiece({ tag: 'speak:NEXT' }),
+      wordsPiece('New.', { tag: 'speak:NEXT' }),
+    ]);
+    advance(CUT_OUT_MS);
+    expect(hook.result.current.cut?.words).toBe('New.');
+  });
+
+  it('6. an old relocation is as it was: its own words alone play the old cut; none, no cut', () => {
+    const old = play([relocatePiece({ words: WORDS })]);
+    expect(old.result.current.cut).toMatchObject({
+      phase: 'out',
+      words: WORDS,
+      to: { x: 9, y: 9 },
+    });
+    advance(CUT_OUT_MS);
+    expect(old.result.current.cut).toMatchObject({
+      phase: 'hold',
+      words: WORDS,
+    });
+    advance(CUT_HOLD_MS);
+    expect(old.result.current.cut?.phase).toBe('in');
+    advance(CUT_IN_MS);
+    expect(old.result.current.cut).toBeNull();
+    expect(play([relocatePiece()]).result.current.cut).toBeNull();
+  });
+
+  it('7. somebody else’s pieces start nothing', () => {
+    expect(play(theMarch({ who: 'barbarian' })).result.current.cut).toBeNull();
+  });
+
+  it('8. reduced motion: no fade, the words held, then the view is back', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ matches: true }))
+    );
+    const { result } = play([
+      fadeOutPiece(),
+      wordsPiece('First.'),
+      wordsPiece(MARCH),
+      relocatePiece(),
+      fadeInPiece(),
+    ]);
+    advance(0); // the burst is in: the first words are held
+    expect(result.current.cut).toMatchObject({
+      phase: 'hold',
+      reduced: true,
+      words: 'First.',
+      to: { x: 9, y: 9 },
+    });
+    const view = render(<RelocateCutOverlay cut={result.current.cut} />);
+    expect(screen.getByTestId('relocate-cut').style.animation).toBe('');
+    expect(view.container).toHaveTextContent('First.');
+    advance(CUT_HOLD_MS);
+    expect(result.current.cut).toMatchObject({ phase: 'hold', words: MARCH });
+    advance(CUT_HOLD_MS);
+    expect(result.current.cut).toBeNull();
+  });
+
+  it('9. catch-up plays nothing, the same runs live play', () => {
+    const march = theMarch();
+    expect(play(march, 'catchup').result.current.cut).toBeNull();
+    expect(play(march, 'live').result.current.cut).not.toBeNull();
+  });
+});
+
+describe('the log, with the pieces of one act (rpg-project#1325)', () => {
+  it('10. shown words read as the words; a fade has no line; the act’s relocation adds no second sentence', () => {
+    expect(describeAct(wordsPiece(MARCH), context)?.headline).toBe(MARCH);
+    expect(describeAct(fadeOutPiece(), context)).toBeNull();
+    expect(describeAct(fadeInPiece(), context)).toBeNull();
+    const march = theMarch();
+    const moved = march.find((a) => a.body.case === 'relocate')!;
+    // Beside no shown words it reads as today.
+    expect(describeAct(moved, context)?.headline).toBe('You are led away.');
+    expect(describeAct(moved, context, [moved])?.headline).toBe(
+      'You are led away.'
+    );
+    // Beside the viewer's shown words, in its act, it adds nothing.
+    expect(describeAct(moved, context, march)).toBeNull();
+    // A relocation with its own words reads exactly as today.
+    const own = relocatePiece({ words: WORDS });
+    expect(describeAct(own, context, [...march, own])?.headline).toBe(WORDS);
+    // Another member's shown words are not the viewer's line.
+    expect(
+      describeAct(moved, context, [wordsPiece(MARCH, { who: 'bea' })])?.headline
+    ).toBe('You are led away.');
   });
 });

@@ -157,6 +157,17 @@ export function buildActStory(
   // sends one merged version of an utterance; should the viewer's own and a
   // friend's both arrive, the first wins, never a second row and toast.
   const utterances = new Set<string>();
+  // THE ACT AN ACT BELONGS TO (rpg-project#1325): the pieces of one giving
+  // are separate record entries, so separate runs, and share only the act
+  // tag. The describer reads the act, so that a relocation beside words the
+  // viewer was shown adds no second sentence. An act with no tag is never
+  // grouped with another.
+  const acts = new Map<string, Act[]>();
+  for (const fact of facts) {
+    if (!fact.act.act) continue;
+    const key = `${fact.act.session}:${fact.act.act}`;
+    acts.set(key, [...(acts.get(key) ?? []), fact.act]);
+  }
   for (const fact of facts) {
     const id = actStoryId(fact.act, fact.index);
     if (seen.has(id)) continue;
@@ -211,7 +222,11 @@ export function buildActStory(
     if (isIdleHoldPick(act)) continue;
     // A dash pick is told by the run it causes (rpg-dnd5e-web#1341).
     if (isDashPick(act)) continue;
-    const line = describeAct(act, context);
+    const line = describeAct(
+      act,
+      context,
+      act.act ? acts.get(`${act.session}:${act.act}`) : undefined
+    );
     if (!line) continue;
     const group = act.act;
     const breakdown = formatRollBreakdown(line.roll);

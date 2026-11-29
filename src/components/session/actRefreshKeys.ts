@@ -72,6 +72,10 @@ export function refreshKeysForAct(
     // RETIRED (rpg-project#934): no `speak` body is sent any more.
     case 'speak':
       return [];
+    // Something shown on the viewer's own screen (rpg-project#989): it
+    // changes nothing in the world, so there is nothing to re-read.
+    case 'show':
+      return [];
     // A spoken thing (rpg-project#934): the speaker re-reads their own sheet
     // and offers; anyone else re-reads what a creature's answer may have
     // changed.

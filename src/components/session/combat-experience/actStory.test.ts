@@ -9,6 +9,13 @@ import {
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import { describe, expect, it } from 'vitest';
 import { buildActStory } from './actStory';
+import {
+  MARCH,
+  VIEWER,
+  relocatePiece,
+  theMarch,
+  wordsPiece,
+} from './relocateRuns.fixture';
 
 const context = {
   viewerMember: 'alice',
@@ -344,5 +351,57 @@ describe('the story drops the turn-taken line for other members (rpg-project#685
       swingAtAlice('id-2')
     );
     expect(rows.find((r) => r.act?.id === 'id-2')?.inFight).toBe(true);
+  });
+});
+
+describe('buildActStory reads the act of an act, not its run (rpg-project#1325)', () => {
+  const lines = (acts: ReturnType<typeof theMarch>) =>
+    buildActStory(
+      acts.map((act, index) => ({
+        act,
+        index,
+        seq: BigInt(index + 1),
+        source: 'live' as const,
+        visible: true,
+      })),
+      {
+        viewerMember: VIEWER,
+        memberNames: { bard: 'Bard', guard: 'Gate Guard' },
+      }
+    ).map((entry) => entry.headline);
+
+  it('the march, thirteen runs of one act: the words are a line once, and the viewer is not also "led away"', () => {
+    const out = lines(theMarch());
+    expect(out.filter((line) => line === MARCH)).toHaveLength(1);
+    expect(out).not.toContain('You are led away.');
+  });
+
+  it('an onlooker’s relocation reads as today, beside the viewer’s words', () => {
+    const out = lines([wordsPiece(MARCH), relocatePiece({ who: 'guard' })]);
+    expect(out[0]).toBe(MARCH);
+    expect(out[1]).toMatch(/led away/);
+    expect(out).toHaveLength(2);
+  });
+
+  it('an old relocation with its own words, and a wordless one with nothing shown, read as today', () => {
+    expect(
+      lines([relocatePiece({ words: 'You are taken to the cells.' })])
+    ).toEqual(['You are taken to the cells.']);
+    expect(lines([relocatePiece()])).toEqual(['You are led away.']);
+  });
+
+  it('an act with no tag is never grouped with another', () => {
+    expect(
+      lines([wordsPiece(MARCH, { tag: '' }), relocatePiece({ tag: '' })])
+    ).toEqual([MARCH, 'You are led away.']);
+  });
+
+  it('words of another act do not silence this act’s relocation', () => {
+    expect(
+      lines([
+        wordsPiece(MARCH, { tag: 'speak:A' }),
+        relocatePiece({ tag: 'speak:B' }),
+      ])
+    ).toEqual([MARCH, 'You are led away.']);
   });
 });
