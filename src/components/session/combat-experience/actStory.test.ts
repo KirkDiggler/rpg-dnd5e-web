@@ -6,6 +6,8 @@ import {
   ClockMark,
   Family,
   PartyKind,
+  RelocateEnd,
+  ShowKind,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import { describe, expect, it } from 'vitest';
 import { buildActStory } from './actStory';
@@ -344,5 +346,62 @@ describe('the story drops the turn-taken line for other members (rpg-project#685
       swingAtAlice('id-2')
     );
     expect(rows.find((r) => r.act?.id === 'id-2')?.inFight).toBe(true);
+  });
+});
+
+describe('buildActStory reads the run of an act (rpg-project#1317)', () => {
+  const MARCH = 'The guards march you to the cells.';
+  const ARREST = 'dnd5e:consequences:arrest';
+  const shown = (kind: ShowKind, words = '') =>
+    at('run-1', Family.ACT, {
+      case: 'show',
+      value: { member: alice, show: kind, words, cause: ARREST },
+    });
+  const moved = (mover: typeof alice, words = '') =>
+    at('run-1', Family.ACT, {
+      case: 'relocate',
+      value: {
+        mover,
+        to: { x: 9, y: 9 },
+        words,
+        cause: ARREST,
+        end: RelocateEnd.BOTH,
+      },
+    });
+  const lines = (acts: ReturnType<typeof at>[]) =>
+    buildActStory(
+      acts.map((act, index) => ({
+        act,
+        index,
+        seq: BigInt(index + 1),
+        source: 'live' as const,
+        visible: true,
+      })),
+      context
+    ).map((entry) => entry.headline);
+
+  it('the march: the words are the line, and the viewer is not also "led away"', () => {
+    expect(
+      lines([
+        shown(ShowKind.FADE_OUT),
+        shown(ShowKind.WORDS, MARCH),
+        moved(alice),
+        shown(ShowKind.FADE_IN),
+      ])
+    ).toEqual([MARCH]);
+  });
+
+  it('an onlooker’s relocation reads as today, beside the viewer’s words', () => {
+    expect(lines([shown(ShowKind.WORDS, MARCH), moved(gate)])).toEqual([
+      MARCH,
+      'Gate Guard is led away under arrest.',
+    ]);
+  });
+
+  it('an old relocation with its own words, and a wordless one with nothing shown, read as today', () => {
+    expect(lines([moved(alice, 'You are taken to the cells.')])).toEqual([
+      'You are taken to the cells.',
+    ]);
+    expect(lines([moved(alice)])).toEqual(['You are led away.']);
   });
 });
