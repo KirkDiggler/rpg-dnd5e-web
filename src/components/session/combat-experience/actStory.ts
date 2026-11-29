@@ -157,13 +157,16 @@ export function buildActStory(
   // sends one merged version of an utterance; should the viewer's own and a
   // friend's both arrive, the first wins, never a second row and toast.
   const utterances = new Set<string>();
-  // THE RUN AN ACT BELONGS TO (rpg-project#1317): the acts of one commit
-  // share a session and an id. The describer reads it, so that a relocation
-  // beside words the viewer was shown adds no second sentence.
-  const runs = new Map<string, Act[]>();
+  // THE ACT AN ACT BELONGS TO (rpg-project#1325): the pieces of one giving
+  // are separate record entries, so separate runs, and share only the act
+  // tag. The describer reads the act, so that a relocation beside words the
+  // viewer was shown adds no second sentence. An act with no tag is never
+  // grouped with another.
+  const acts = new Map<string, Act[]>();
   for (const fact of facts) {
-    const key = `${fact.act.session}:${fact.act.id}`;
-    runs.set(key, [...(runs.get(key) ?? []), fact.act]);
+    if (!fact.act.act) continue;
+    const key = `${fact.act.session}:${fact.act.act}`;
+    acts.set(key, [...(acts.get(key) ?? []), fact.act]);
   }
   for (const fact of facts) {
     const id = actStoryId(fact.act, fact.index);
@@ -222,7 +225,7 @@ export function buildActStory(
     const line = describeAct(
       act,
       context,
-      runs.get(`${act.session}:${act.id}`)
+      act.act ? acts.get(`${act.session}:${act.act}`) : undefined
     );
     if (!line) continue;
     const group = act.act;

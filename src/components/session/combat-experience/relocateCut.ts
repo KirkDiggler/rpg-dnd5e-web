@@ -86,67 +86,209 @@ function prefersReducedMotion(): boolean {
   );
 }
 
-/** The cut's state and its starter. */
+/** The most holds one cut takes on, however many words arrive. */
+export const CUT_MAX_HOLDS = 8;
+
+/** What `useRelocateCut` plays: one cut, its words still open to be added. */
+interface Script {
+  readonly key: string;
+  /** `<session>:<act tag>` the pieces must carry to join; '' joins nothing. */
+  readonly joins: string;
+  readonly reduced: boolean;
+  readonly startedAt: number;
+  /** Words waiting to be held, in arrival order. */
+  readonly queue: string[];
+  /** The holds taken on so far (words, or the one blank hold). */
+  holds: number;
+  /** Holds shown so far. */
+  shown: number;
+  /** The fade in has begun: the cut takes nothing more. */
+  closed: boolean;
+}
+
+/** The act a piece belongs to: its session and its act tag. */
+function actOf(act: Act): string {
+  return act.act ? `${act.session}:${act.act}` : '';
+}
+
+/** The cut's state, its starter, and the door a run is handed to. */
 export function useRelocateCut(): {
   cut: RelocateCut | null;
   start: (from: CutStart) => void;
+  /**
+   * THE DOOR (rpg-project#1325): every live run the stream delivers. A run
+   * is the acts of ONE record entry, so the pieces of one giving each arrive
+   * in their own run, sharing only the act tag; the cut is assembled across
+   * them. A catch-up page plays nothing.
+   */
+  accept: (
+    run: readonly Act[],
+    viewer: string,
+    source: 'live' | 'catchup'
+  ) => void;
 } {
   const [cut, setCut] = useState<RelocateCut | null>(null);
+  const script = useRef<Script | null>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const bound = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clear = () => {
     for (const timer of timers.current) clearTimeout(timer);
     timers.current = [];
+    if (bound.current) clearTimeout(bound.current);
+    bound.current = null;
+    script.current = null;
   };
   useEffect(() => clear, []);
 
-  const start = useCallback((from: CutStart) => {
-    clear();
-    const reduced = prefersReducedMotion();
-    const said = typeof from.words === 'string' ? [from.words] : from.words;
-    // A script with no words still holds the dark once: the place loads.
-    const holds = said.length > 0 ? said : [''];
-    const base = { key: from.key, ...(from.to ? { to: from.to } : {}) };
-    const at = (ms: number, next: () => void) =>
-      timers.current.push(setTimeout(next, ms));
-    const mine = (change: (c: RelocateCut) => RelocateCut | null) => () =>
-      setCut((c) => (c?.key === from.key ? change(c) : c));
-    const shownWords = (i: number) => ({
-      words: holds[i] ?? '',
-      phase: 'hold' as const,
-    });
-    // Each hold, in order: the dark shows one words at a time.
-    const holdsFrom = reduced ? 0 : CUT_OUT_MS;
-    holds.forEach((_, i) => {
-      if (i > 0 || !reduced) {
-        at(
-          holdsFrom + i * CUT_HOLD_MS,
-          mine((c) => ({ ...c, ...shownWords(i) }))
-        );
-      }
-    });
-    const darkEnd = holdsFrom + holds.length * CUT_HOLD_MS;
-    if (reduced) {
-      setCut({ ...base, ...shownWords(0), reduced });
-      at(darkEnd, () => setCut((c) => (c?.key === from.key ? null : c)));
-    } else {
-      setCut({ ...base, words: holds[0] ?? '', phase: 'out', reduced });
-      at(
-        darkEnd,
-        mine((c) => ({ ...c, phase: 'in' }))
-      );
-      at(
-        darkEnd + CUT_IN_MS,
-        mine(() => null)
-      );
-    }
-    // The bound: whatever happens to the timers above, the cut ends.
-    at(
-      cutMaxMs(holds.length),
-      mine(() => null)
+  /** The bound: whatever the timers do, the cut ends. Re-armed on a join. */
+  const armBound = useCallback((s: Script) => {
+    if (bound.current) clearTimeout(bound.current);
+    const left =
+      cutMaxMs(Math.min(s.holds, CUT_MAX_HOLDS)) - (Date.now() - s.startedAt);
+    bound.current = setTimeout(
+      () => {
+        if (script.current !== s) return;
+        clear();
+        setCut((c) => (c?.key === s.key ? null : c));
+      },
+      Math.max(0, left)
     );
   }, []);
 
-  return { cut, start };
+  /** Plays a script from its start; whatever played is replaced. */
+  const play = useCallback(
+    (from: {
+      key: string;
+      joins: string;
+      words: readonly string[];
+      to?: { x: number; y: number };
+    }) => {
+      clear();
+      const reduced = prefersReducedMotion();
+      const s: Script = {
+        key: from.key,
+        joins: from.joins,
+        reduced,
+        startedAt: Date.now(),
+        queue: [...from.words],
+        holds: from.words.length,
+        shown: 0,
+        closed: false,
+      };
+      script.current = s;
+      const mine = (change: (c: RelocateCut) => RelocateCut | null) => () => {
+        if (script.current !== s) return;
+        setCut((c) => (c?.key === s.key ? change(c) : c));
+      };
+      const at = (ms: number, next: () => void) =>
+        timers.current.push(setTimeout(next, ms));
+      const end = () => {
+        if (script.current !== s) return;
+        script.current = null;
+        if (bound.current) clearTimeout(bound.current);
+        bound.current = null;
+        setCut((c) => (c?.key === s.key ? null : c));
+      };
+      // The next hold: the words waiting, else the one blank hold when none
+      // has been shown (the place loads), else the fade in.
+      const step = () => {
+        if (script.current !== s) return;
+        let words = s.queue.shift();
+        if (words === undefined && s.shown === 0) {
+          s.holds = Math.max(s.holds, 1);
+          words = '';
+        }
+        if (words !== undefined) {
+          s.shown += 1;
+          const shown = words;
+          mine((c) => ({ ...c, words: shown, phase: 'hold' }))();
+          at(CUT_HOLD_MS, step);
+          return;
+        }
+        s.closed = true;
+        if (reduced) {
+          end();
+          return;
+        }
+        mine((c) => ({ ...c, phase: 'in' }))();
+        at(CUT_IN_MS, end);
+      };
+      const base = { key: s.key, ...(from.to ? { to: from.to } : {}) };
+      if (reduced) {
+        // No fade: the dark is up at once; the words that come in this same
+        // tick (the stream hands over a burst of runs together) are held.
+        setCut({ ...base, words: '', phase: 'hold', reduced });
+        if (s.queue.length > 0) step();
+        else at(0, step);
+      } else {
+        setCut({ ...base, words: s.queue[0] ?? '', phase: 'out', reduced });
+        at(CUT_OUT_MS, step);
+      }
+      armBound(s);
+    },
+    [armBound]
+  );
+
+  const start = useCallback(
+    (from: CutStart) =>
+      play({
+        key: from.key,
+        joins: '',
+        words: typeof from.words === 'string' ? [from.words] : from.words,
+        ...(from.to ? { to: from.to } : {}),
+      }),
+    [play]
+  );
+
+  const accept = useCallback(
+    (run: readonly Act[], viewer: string, source: 'live' | 'catchup') => {
+      if (source !== 'live' || !viewer) return;
+      for (const piece of run) {
+        const tag = actOf(piece);
+        const s = script.current;
+        const joined =
+          s !== null && !s.closed && tag !== '' && s.joins === tag ? s : null;
+        if (piece.body.case === 'show') {
+          const show = piece.body.value;
+          if (show.member?.id !== viewer) continue;
+          if (show.show === ShowKind.FADE_OUT) {
+            play({
+              key: `${piece.session}:${piece.id}`,
+              joins: tag,
+              words: [],
+            });
+          } else if (show.show === ShowKind.WORDS && show.words && joined) {
+            // Beyond the cap the words stay in the log alone.
+            if (joined.holds >= CUT_MAX_HOLDS) continue;
+            joined.queue.push(show.words);
+            joined.holds += 1;
+            armBound(joined);
+          }
+        } else if (piece.body.case === 'relocate') {
+          const own = ownRelocation([piece], viewer);
+          if (!own) continue;
+          if (joined) {
+            // Joins the cut that plays: the camera's target.
+            const to = own.to;
+            if (to) {
+              setCut((c) => (c?.key === joined.key ? { ...c, to } : c));
+            }
+          } else if (own.words) {
+            // No cut to join: an old relocation brings its own words.
+            play({
+              key: own.key,
+              joins: '',
+              words: [own.words],
+              ...(own.to ? { to: own.to } : {}),
+            });
+          }
+        }
+      }
+    },
+    [play, armBound]
+  );
+
+  return { cut, start, accept };
 }
 
 /**
@@ -162,49 +304,4 @@ export function walkOffFor(
   | undefined {
   if (!cut || cut.reduced || cut.phase !== 'out' || !cut.to) return undefined;
   return { key: cut.key, to: cut.to, durationMs: CUT_OUT_MS };
-}
-
-/**
- * THE CUT FROM THE PIECES OF A RUN (rpg-project#989, slice 6g). A LIVE run
- * for the viewer answers the script to play, or nothing. The pieces that
- * count are the viewer's own: `show` acts for their screen and a relocation
- * of their own character.
- *
- * - A fade out plays: out, each shown words in order (one dark hold when
- *   there are none), in. The camera is pointed at an own relocation's `to`.
- *   The cut closes itself with its fade in whether or not one was sent.
- * - A fade in with no fade out plays nothing.
- * - An own relocation with its own words and nothing shown is the old cut.
- * - An own relocation with no words and nothing shown plays nothing: the
- *   author wrote no fade, so the character is simply in the new place.
- * - A catch-up page replays history already lived: nothing plays.
- */
-export function cutFromRun(
-  run: readonly Act[],
-  viewer: string,
-  source: 'live' | 'catchup'
-): CutStart | undefined {
-  if (source !== 'live' || !viewer) return undefined;
-  const mine = run.filter(
-    (act) => act.body.case === 'show' && act.body.value.member?.id === viewer
-  );
-  const own = ownRelocation(run, viewer);
-  const to = own?.to ? { to: own.to } : {};
-  const fadeOut = mine.find(
-    (act) =>
-      act.body.case === 'show' && act.body.value.show === ShowKind.FADE_OUT
-  );
-  if (!fadeOut) {
-    // No fade, no shown cut: only an own relocation that brings its words.
-    return own?.words ? { key: own.key, words: [own.words], ...to } : undefined;
-  }
-  const said = mine.flatMap((act) =>
-    act.body.case === 'show' &&
-    act.body.value.show === ShowKind.WORDS &&
-    act.body.value.words
-      ? [act.body.value.words]
-      : []
-  );
-  const held = said.length === 0 && own?.words ? [own.words] : said;
-  return { key: `${fadeOut.session}:${fadeOut.id}`, words: held, ...to };
 }
