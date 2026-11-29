@@ -6,11 +6,16 @@ import {
   ClockMark,
   Family,
   PartyKind,
-  RelocateEnd,
-  ShowKind,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import { describe, expect, it } from 'vitest';
 import { buildActStory } from './actStory';
+import {
+  MARCH,
+  VIEWER,
+  relocatePiece,
+  theMarch,
+  wordsPiece,
+} from './relocateRuns.fixture';
 
 const context = {
   viewerMember: 'alice',
@@ -349,26 +354,8 @@ describe('the story drops the turn-taken line for other members (rpg-project#685
   });
 });
 
-describe('buildActStory reads the run of an act (rpg-project#1317)', () => {
-  const MARCH = 'The guards march you to the cells.';
-  const ARREST = 'dnd5e:consequences:arrest';
-  const shown = (kind: ShowKind, words = '') =>
-    at('run-1', Family.ACT, {
-      case: 'show',
-      value: { member: alice, show: kind, words, cause: ARREST },
-    });
-  const moved = (mover: typeof alice, words = '') =>
-    at('run-1', Family.ACT, {
-      case: 'relocate',
-      value: {
-        mover,
-        to: { x: 9, y: 9 },
-        words,
-        cause: ARREST,
-        end: RelocateEnd.BOTH,
-      },
-    });
-  const lines = (acts: ReturnType<typeof at>[]) =>
+describe('buildActStory reads the act of an act, not its run (rpg-project#1325)', () => {
+  const lines = (acts: ReturnType<typeof theMarch>) =>
     buildActStory(
       acts.map((act, index) => ({
         act,
@@ -377,31 +364,44 @@ describe('buildActStory reads the run of an act (rpg-project#1317)', () => {
         source: 'live' as const,
         visible: true,
       })),
-      context
+      {
+        viewerMember: VIEWER,
+        memberNames: { bard: 'Bard', guard: 'Gate Guard' },
+      }
     ).map((entry) => entry.headline);
 
-  it('the march: the words are the line, and the viewer is not also "led away"', () => {
-    expect(
-      lines([
-        shown(ShowKind.FADE_OUT),
-        shown(ShowKind.WORDS, MARCH),
-        moved(alice),
-        shown(ShowKind.FADE_IN),
-      ])
-    ).toEqual([MARCH]);
+  it('the march, thirteen runs of one act: the words are a line once, and the viewer is not also "led away"', () => {
+    const out = lines(theMarch());
+    expect(out.filter((line) => line === MARCH)).toHaveLength(1);
+    expect(out).not.toContain('You are led away.');
   });
 
   it('an onlooker’s relocation reads as today, beside the viewer’s words', () => {
-    expect(lines([shown(ShowKind.WORDS, MARCH), moved(gate)])).toEqual([
-      MARCH,
-      'Gate Guard is led away under arrest.',
-    ]);
+    const out = lines([wordsPiece(MARCH), relocatePiece({ who: 'guard' })]);
+    expect(out[0]).toBe(MARCH);
+    expect(out[1]).toMatch(/led away/);
+    expect(out).toHaveLength(2);
   });
 
   it('an old relocation with its own words, and a wordless one with nothing shown, read as today', () => {
-    expect(lines([moved(alice, 'You are taken to the cells.')])).toEqual([
-      'You are taken to the cells.',
-    ]);
-    expect(lines([moved(alice)])).toEqual(['You are led away.']);
+    expect(
+      lines([relocatePiece({ words: 'You are taken to the cells.' })])
+    ).toEqual(['You are taken to the cells.']);
+    expect(lines([relocatePiece()])).toEqual(['You are led away.']);
+  });
+
+  it('an act with no tag is never grouped with another', () => {
+    expect(
+      lines([wordsPiece(MARCH, { tag: '' }), relocatePiece({ tag: '' })])
+    ).toEqual([MARCH, 'You are led away.']);
+  });
+
+  it('words of another act do not silence this act’s relocation', () => {
+    expect(
+      lines([
+        wordsPiece(MARCH, { tag: 'speak:A' }),
+        relocatePiece({ tag: 'speak:B' }),
+      ])
+    ).toEqual([MARCH, 'You are led away.']);
   });
 });

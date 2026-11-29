@@ -272,18 +272,20 @@ const CAST_OUTCOME_WORD: Record<CastOutcome, string> = {
 /**
  * One act as one line, or `null` for an act that is bookkeeping rather than
  * story. A refused act still describes: it took its place in the stream.
- * `run` is the acts delivered with it (one commit): the viewer's own
- * relocation adds no second sentence beside words the viewer was shown in it.
+ * `sameAct` is the acts sharing its session and act tag (rpg-project#1325;
+ * the pieces of one giving arrive as separate runs): the viewer's own
+ * relocation adds no second sentence beside words the viewer was shown in
+ * its act.
  */
 export function describeAct(
   act: Act,
   context: DescribeContext,
-  run: readonly Act[] = []
+  sameAct: readonly Act[] = []
 ): DescribedAct | null {
   const marked = withThroughMark(act, context);
-  const described = marked(describeWith(act, context, WITH_ROLLS, run));
+  const described = marked(describeWith(act, context, WITH_ROLLS, sameAct));
   if (!described) return null;
-  const plain = marked(describeWith(act, context, WITHOUT_ROLLS, run));
+  const plain = marked(describeWith(act, context, WITHOUT_ROLLS, sameAct));
   const outcome = (plain ?? described).detail;
   return { ...described, text: describedLine(plain ?? described), outcome };
 }
@@ -334,7 +336,7 @@ function describeWith(
   act: Act,
   context: DescribeContext,
   rw: RollWords,
-  run: readonly Act[]
+  sameAct: readonly Act[]
 ): Omit<DescribedAct, 'text' | 'outcome'> | null {
   const name = (p: Party | undefined) => partyName(p, context);
   if (act.refused) {
@@ -856,8 +858,8 @@ function describeWith(
     // A member set down without walking, as this viewer saw it
     // (rpg-project#925). LEFT never names a destination.
     case 'relocate': {
-      // The words the viewer was shown in this run ARE the line.
-      const shownWords = run.some(
+      // The words the viewer was shown in this act ARE the line.
+      const shownWords = sameAct.some(
         (a) =>
           a.body.case === 'show' &&
           a.body.value.show === ShowKind.WORDS &&

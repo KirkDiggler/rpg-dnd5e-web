@@ -56,7 +56,7 @@ import {
   toggleMemberTarget,
 } from './memberTargeting';
 import { reactionWindowDeclaration } from './reactionWindow';
-import { cutFromRun, useRelocateCut, type RelocateCut } from './relocateCut';
+import { useRelocateCut, type RelocateCut } from './relocateCut';
 import {
   CONVERSATION_MOVED_ON_MESSAGE,
   isKeptRollAct,
@@ -3078,11 +3078,11 @@ export function useSessionCombatExperience({
         heard ? viewerCellRef.current : undefined
       );
       pacing.acceptActs(run, metadata);
-      // THE CUT (rpg-project#925, #989): played from the pieces of a live
-      // run (a fade out, the words, the viewer's own relocation, a fade in);
-      // a catch-up page replays history already lived and plays nothing.
-      const cut = cutFromRun(run, member, metadata.source);
-      if (cut) relocate.start(cut);
+      // THE CUT (rpg-project#925, #989, #1325): assembled across the live
+      // runs of one act (a fade out, the words, the viewer's own relocation
+      // and a fade in each arrive in a run of their own); a catch-up page
+      // replays history already lived and plays nothing.
+      relocate.accept(run, member, metadata.source);
       // A ROLL IS KEPT (rpg-project#938): the viewer's own waiting line,
       // judged as rolled by the walk that took them away from it. Its window
       // is gone with it, and the player is told why — live only: a catch-up
