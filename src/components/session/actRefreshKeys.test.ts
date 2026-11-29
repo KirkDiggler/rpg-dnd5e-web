@@ -7,6 +7,7 @@ import {
   Family,
   PartyKind,
   Sense,
+  ShowKind,
   StateKind,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import { describe, expect, it } from 'vitest';
@@ -29,6 +30,27 @@ function act(family: Family, body: ActInit['body']) {
  */
 
 const PAIRS: [string, ReturnType<typeof act>, string[]][] = [
+  [
+    'own shown words refresh nothing',
+    act(Family.ACT, {
+      case: 'show',
+      value: { member: me, show: ShowKind.WORDS, words: 'Night falls.' },
+    }),
+    [],
+  ],
+  [
+    'own fade out refreshes nothing',
+    act(Family.ACT, {
+      case: 'show',
+      value: { member: me, show: ShowKind.FADE_OUT },
+    }),
+    [],
+  ],
+  [
+    'own relocation refreshes what it did',
+    act(Family.ACT, { case: 'relocate', value: { mover: me } }),
+    ['where', 'afford', 'turn', 'view', 'roster'],
+  ],
   [
     'own walk',
     act(Family.ACT, { case: 'walk', value: { mover: me } }),
@@ -355,6 +377,16 @@ const PAIRS: [string, ReturnType<typeof act>, string[]][] = [
 describe('refreshKeysForAct', () => {
   it.each(PAIRS)('refresh keys for each family: %s', (_, a, keys) => {
     expect(new Set(refreshKeysForAct(a, VIEWER))).toEqual(new Set(keys));
+  });
+
+  it('a shown act names no keys at all: an empty list, never nothing', () => {
+    for (const kind of [ShowKind.FADE_OUT, ShowKind.WORDS, ShowKind.FADE_IN]) {
+      const shown = act(Family.ACT, {
+        case: 'show',
+        value: { member: me, show: kind, words: 'Night falls.' },
+      });
+      expect(refreshKeysForAct(shown, VIEWER)).toEqual([]);
+    }
   });
 
   it('a refused act names no keys', () => {

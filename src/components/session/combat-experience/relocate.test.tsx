@@ -12,6 +12,7 @@ import {
   PartySchema,
   PerceivedSchema,
   RelocateEnd,
+  ShowKind,
   type Act,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import '@testing-library/jest-dom/vitest';
@@ -28,11 +29,14 @@ import { cubeToWorld } from '../../hex-grid/hexMath';
 import { driftAt, driftToward } from '../../hex-grid/presentationDrift';
 import { refreshKeysForAct } from '../actRefreshKeys';
 import { buildActStory } from './actStory';
+import { describeAct } from './describeAct';
 import {
   CUT_HOLD_MS,
   CUT_IN_MS,
   CUT_MAX_MS,
   CUT_OUT_MS,
+  cutFromRun,
+  cutMaxMs,
   ownRelocation,
   useRelocateCut,
   walkOffFor,
@@ -400,5 +404,276 @@ describe('the walk-off (for show, never a move)', () => {
     expect(result.current.cut).toBeNull();
     expect(walkOffFor(result.current.cut)).toBeUndefined();
     expect(driftAt(undefined, 1e6)).toEqual({ x: 0, z: 0 });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The cut from the pieces of a run (rpg-project#1317, slice 6g of #989): a
+// fade out, the words, a fade in, each its own act in one run.
+// ---------------------------------------------------------------------------
+
+const MARCH = 'The guards march you to the cells.';
+
+function shown(
+  kind: ShowKind,
+  words = '',
+  { who = viewer, id = 'c1' } = {}
+): Act {
+  return create(ActSchema, {
+    session: 's',
+    id,
+    act: 'show:1',
+    verb: 'show',
+    family: Family.ACT,
+    body: {
+      case: 'show',
+      value: { member: member(who), show: kind, words, cause: ARREST },
+    },
+  } as never);
+}
+const fadeOut = (o?: { who?: string }) => shown(ShowKind.FADE_OUT, '', o);
+const fadeIn = (o?: { who?: string }) => shown(ShowKind.FADE_IN, '', o);
+const words = (w: string, o?: { who?: string }) => shown(ShowKind.WORDS, w, o);
+const wordless = (who = viewer) =>
+  relocate(
+    {
+      mover: member(who),
+      from: { x: 1, y: 1 },
+      to: { x: 9, y: 9 },
+      end: RelocateEnd.BOTH,
+    },
+    { id: 'c1' }
+  );
+
+describe('the cut played from the pieces of a run', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  /** What the stream does with a run: start the cut it answers, if any. */
+  function play(run: Act[], source: 'live' | 'catchup' = 'live') {
+    const hook = renderHook(() => useRelocateCut());
+    const from = cutFromRun(run, viewer, source);
+    if (from) act(() => hook.result.current.start(from));
+    return hook;
+  }
+  const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+
+  it('1. the march: out, the words in the dark, in, then no cut; the camera at `to`', () => {
+    const { result } = play([fadeOut(), words(MARCH), wordless(), fadeIn()]);
+    expect(result.current.cut?.phase).toBe('out');
+    advance(CUT_OUT_MS - 1);
+    expect(result.current.cut?.phase).toBe('out');
+    advance(1);
+    expect(result.current.cut).toMatchObject({
+      phase: 'hold',
+      words: MARCH,
+      to: { x: 9, y: 9 },
+    });
+    render(<RelocateCutOverlay cut={result.current.cut} />);
+    expect(screen.getByTestId('relocate-cut')).toHaveTextContent(MARCH);
+    advance(CUT_HOLD_MS);
+    expect(result.current.cut?.phase).toBe('in');
+    advance(CUT_IN_MS);
+    expect(result.current.cut).toBeNull();
+  });
+
+  it('2. two sets of words in one fade: each in its order, each for its hold, never both', () => {
+    const { result } = play([
+      fadeOut(),
+      words('First.'),
+      words('Second.'),
+      wordless(),
+      fadeIn(),
+    ]);
+    advance(CUT_OUT_MS);
+    expect(result.current.cut).toMatchObject({
+      phase: 'hold',
+      words: 'First.',
+    });
+    const view = render(<RelocateCutOverlay cut={result.current.cut} />);
+    expect(view.container).toHaveTextContent('First.');
+    expect(view.container).not.toHaveTextContent('Second.');
+    advance(CUT_HOLD_MS - 1);
+    expect(result.current.cut?.words).toBe('First.');
+    advance(1);
+    expect(result.current.cut).toMatchObject({
+      phase: 'hold',
+      words: 'Second.',
+    });
+    view.rerender(<RelocateCutOverlay cut={result.current.cut} />);
+    expect(view.container).toHaveTextContent('Second.');
+    expect(view.container).not.toHaveTextContent('First.');
+    advance(CUT_HOLD_MS);
+    expect(result.current.cut?.phase).toBe('in');
+    advance(CUT_IN_MS);
+    expect(result.current.cut).toBeNull();
+  });
+
+  it('3. a fade with no relocation: the same phases and words, no camera, no walk-off', () => {
+    const { result } = play([
+      fadeOut(),
+      words('You sleep through the night.'),
+      fadeIn(),
+    ]);
+    expect(result.current.cut?.phase).toBe('out');
+    expect(result.current.cut?.to).toBeUndefined();
+    expect(walkOffFor(result.current.cut)).toBeUndefined();
+    advance(CUT_OUT_MS);
+    expect(result.current.cut).toMatchObject({
+      phase: 'hold',
+      words: 'You sleep through the night.',
+    });
+    expect(result.current.cut?.to).toBeUndefined();
+    advance(CUT_HOLD_MS);
+    expect(result.current.cut?.phase).toBe('in');
+    advance(CUT_IN_MS);
+    expect(result.current.cut).toBeNull();
+  });
+
+  it('4. a fade with no words: out, one dark hold with no words, in', () => {
+    const { result } = play([fadeOut(), wordless(), fadeIn()]);
+    advance(CUT_OUT_MS);
+    expect(result.current.cut).toMatchObject({ phase: 'hold', words: '' });
+    const view = render(<RelocateCutOverlay cut={result.current.cut} />);
+    expect(view.container.querySelector('p')).toBeNull();
+    advance(CUT_HOLD_MS);
+    expect(result.current.cut?.phase).toBe('in');
+    advance(CUT_IN_MS);
+    expect(result.current.cut).toBeNull();
+  });
+
+  it('5. a relocation with its own words and no show plays today’s cut', () => {
+    const old = relocate({
+      mover: member(viewer),
+      from: { x: 1, y: 1 },
+      to: { x: 9, y: 9 },
+      words: WORDS,
+      end: RelocateEnd.BOTH,
+    });
+    const { result } = play([old]);
+    expect(result.current.cut).toMatchObject({
+      key: 's:r1',
+      phase: 'out',
+      words: WORDS,
+      to: { x: 9, y: 9 },
+    });
+    advance(CUT_OUT_MS);
+    expect(result.current.cut).toMatchObject({ phase: 'hold', words: WORDS });
+    advance(CUT_HOLD_MS);
+    expect(result.current.cut?.phase).toBe('in');
+    advance(CUT_IN_MS);
+    expect(result.current.cut).toBeNull();
+  });
+
+  it('6. a relocation with no words and no show starts no cut', () => {
+    const { result } = play([wordless()]);
+    expect(result.current.cut).toBeNull();
+    expect(cutFromRun([wordless()], viewer, 'live')).toBeUndefined();
+  });
+
+  it('7. somebody else’s pieces start nothing', () => {
+    const run = [
+      fadeOut({ who: 'barbarian' }),
+      words(MARCH, { who: 'barbarian' }),
+      wordless('barbarian'),
+      fadeIn({ who: 'barbarian' }),
+    ];
+    expect(cutFromRun(run, viewer, 'live')).toBeUndefined();
+    expect(play(run).result.current.cut).toBeNull();
+  });
+
+  it('8. it always ends: no fade in still closes itself; the bound ends it alone', () => {
+    const run = [fadeOut(), words(MARCH), wordless()];
+    const { result } = play(run);
+    advance(CUT_OUT_MS + CUT_HOLD_MS);
+    expect(result.current.cut?.phase).toBe('in');
+    advance(CUT_IN_MS);
+    expect(result.current.cut).toBeNull();
+
+    // The bound alone: the script's maximum is computed from its phases.
+    expect(cutMaxMs(2)).toBe(
+      CUT_OUT_MS + 2 * CUT_HOLD_MS + CUT_IN_MS + (CUT_MAX_MS - 3000)
+    );
+    expect(cutMaxMs(1)).toBe(CUT_MAX_MS);
+    const long = play([
+      fadeOut(),
+      words('A.'),
+      words('B.'),
+      words('C.'),
+      fadeIn(),
+    ]);
+    advance(cutMaxMs(3));
+    expect(long.result.current.cut).toBeNull();
+  });
+
+  it('9. reduced motion: no fade, each words held, then the view is back', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ matches: true }))
+    );
+    const { result } = play([
+      fadeOut(),
+      words('First.'),
+      words(MARCH),
+      wordless(),
+      fadeIn(),
+    ]);
+    expect(result.current.cut).toMatchObject({
+      phase: 'hold',
+      reduced: true,
+      words: 'First.',
+    });
+    const view = render(<RelocateCutOverlay cut={result.current.cut} />);
+    expect(screen.getByTestId('relocate-cut').style.animation).toBe('');
+    expect(view.container).toHaveTextContent('First.');
+    advance(CUT_HOLD_MS);
+    expect(result.current.cut).toMatchObject({ phase: 'hold', words: MARCH });
+    advance(CUT_HOLD_MS);
+    expect(result.current.cut).toBeNull();
+  });
+
+  it('10. catch-up plays nothing', () => {
+    const run = [fadeOut(), words(MARCH), wordless(), fadeIn()];
+    expect(cutFromRun(run, viewer, 'catchup')).toBeUndefined();
+    expect(play(run, 'catchup').result.current.cut).toBeNull();
+    expect(cutFromRun(run, viewer, 'live')).toBeDefined();
+  });
+
+  it('a fade in with no fade out plays nothing', () => {
+    expect(
+      cutFromRun([words(MARCH), fadeIn()], viewer, 'live')
+    ).toBeUndefined();
+  });
+});
+
+describe('the log, with the pieces of a run (rpg-project#1317)', () => {
+  it('11. shown words read as the words; a fade has no line; the relocation adds no second sentence', () => {
+    expect(describeAct(words(MARCH), context)?.headline).toBe(MARCH);
+    expect(describeAct(fadeOut(), context)).toBeNull();
+    expect(describeAct(fadeIn(), context)).toBeNull();
+    const run = [fadeOut(), words(MARCH), wordless(), fadeIn()];
+    // Beside no shown words it reads as today.
+    expect(describeAct(wordless(), context)?.headline).toBe(
+      'You are led away.'
+    );
+    expect(describeAct(wordless(), context, run.slice(2))?.headline).toBe(
+      'You are led away.'
+    );
+    // Beside the viewer's shown words it adds nothing.
+    expect(describeAct(wordless(), context, run)).toBeNull();
+    // A relocation with its own words reads exactly as today.
+    const own = relocate(
+      { mover: member(viewer), to: { x: 9, y: 9 }, words: WORDS },
+      { id: 'c1' }
+    );
+    expect(describeAct(own, context, run)?.headline).toBe(WORDS);
+    // Another member's shown words are not the viewer's line.
+    expect(
+      describeAct(wordless(), context, [words(MARCH, { who: 'bea' })])?.headline
+    ).toBe('You are led away.');
   });
 });

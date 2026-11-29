@@ -13,6 +13,7 @@ import {
   RelocateEnd,
   RollSchema,
   Sense,
+  ShowKind,
   StateKind,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import { describe, expect, it } from 'vitest';
@@ -267,6 +268,17 @@ const EVERY_BODY: Record<string, [ReturnType<typeof act>, string | null]> = {
       },
     }),
     "Gate Guard's turn",
+  ],
+  show: [
+    act(Family.ACT, {
+      case: 'show',
+      value: {
+        member: alice,
+        show: ShowKind.WORDS,
+        words: 'The guards march you to the cells.',
+      },
+    }),
+    'The guards march you to the cells.',
   ],
 };
 

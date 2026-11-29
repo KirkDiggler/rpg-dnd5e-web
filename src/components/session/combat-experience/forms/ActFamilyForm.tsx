@@ -48,6 +48,7 @@ export function ActFamilyForm({
     case 'barred':
     case 'relocate':
     case 'arrest':
+    case 'show':
       rolled = false;
       break;
     case 'tableAnswer':

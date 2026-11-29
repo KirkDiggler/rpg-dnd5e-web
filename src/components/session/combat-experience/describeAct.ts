@@ -26,6 +26,7 @@ import {
   InfluenceKind,
   PartyKind,
   Sense,
+  ShowKind,
   StateKind,
   type Act,
   type InteractAct,
@@ -43,6 +44,7 @@ import {
 } from '../sharedVia';
 import {
   arrestSentence,
+  isOwnRelocation,
   relocateEyebrow,
   relocateSentence,
 } from './relocateLine';
@@ -270,15 +272,18 @@ const CAST_OUTCOME_WORD: Record<CastOutcome, string> = {
 /**
  * One act as one line, or `null` for an act that is bookkeeping rather than
  * story. A refused act still describes: it took its place in the stream.
+ * `run` is the acts delivered with it (one commit): the viewer's own
+ * relocation adds no second sentence beside words the viewer was shown in it.
  */
 export function describeAct(
   act: Act,
-  context: DescribeContext
+  context: DescribeContext,
+  run: readonly Act[] = []
 ): DescribedAct | null {
   const marked = withThroughMark(act, context);
-  const described = marked(describeWith(act, context, WITH_ROLLS));
+  const described = marked(describeWith(act, context, WITH_ROLLS, run));
   if (!described) return null;
-  const plain = marked(describeWith(act, context, WITHOUT_ROLLS));
+  const plain = marked(describeWith(act, context, WITHOUT_ROLLS, run));
   const outcome = (plain ?? described).detail;
   return { ...described, text: describedLine(plain ?? described), outcome };
 }
@@ -328,7 +333,8 @@ function describedLine(d: Omit<DescribedAct, 'text' | 'outcome'>): string {
 function describeWith(
   act: Act,
   context: DescribeContext,
-  rw: RollWords
+  rw: RollWords,
+  run: readonly Act[]
 ): Omit<DescribedAct, 'text' | 'outcome'> | null {
   const name = (p: Party | undefined) => partyName(p, context);
   if (act.refused) {
@@ -849,13 +855,40 @@ function describeWith(
     }
     // A member set down without walking, as this viewer saw it
     // (rpg-project#925). LEFT never names a destination.
-    case 'relocate':
+    case 'relocate': {
+      // The words the viewer was shown in this run ARE the line.
+      const shownWords = run.some(
+        (a) =>
+          a.body.case === 'show' &&
+          a.body.value.show === ShowKind.WORDS &&
+          a.body.value.member?.id === context.viewerMember
+      );
+      if (
+        shownWords &&
+        isOwnRelocation(body.value, context.viewerMember) &&
+        !body.value.words
+      ) {
+        return null;
+      }
       return {
         eyebrow: relocateEyebrow(body.value),
         headline: relocateSentence(body.value, context.viewerMember, name),
         detail: '',
         tone: 'neutral',
       };
+    }
+    // Words shown on the viewer's own screen (rpg-project#989): the author's
+    // words, verbatim, as the own relocation's line is. A fade has nothing
+    // to say: no line in the log.
+    case 'show':
+      return body.value.show === ShowKind.WORDS && body.value.words
+        ? {
+            eyebrow: 'Shown',
+            headline: body.value.words,
+            detail: '',
+            tone: 'neutral',
+          }
+        : null;
     case 'interact':
       return describeInteract(
         body.value,
