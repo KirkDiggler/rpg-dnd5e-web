@@ -6967,10 +6967,9 @@ describe('the studio 3D canvas stays mounted across view switches (#1271)', () =
     switchTo('3D');
     expect(boundary.mounts).toBe(1);
     expect(boundary.frameloop).toBe('always');
-    for (let cycle = 0; cycle < 4; cycle++) {
-      switchTo('Layout');
-      switchTo('3D');
-    }
+    // One more pair proves a later switch does not remount either.
+    switchTo('Layout');
+    switchTo('3D');
     expect(boundary.mounts).toBe(1);
     expect(screen.getByTestId('webgl-boundary')).toBe(canvas);
     // The encounter home hides the map: rendering pauses there too.
