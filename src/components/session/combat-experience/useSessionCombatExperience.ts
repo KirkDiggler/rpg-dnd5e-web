@@ -542,7 +542,22 @@ export function useSessionCombatExperience({
     key: string;
     declarationId: string;
     guard: string;
+    /** What opened it: a standing address, or a line said to this member. */
+    source: 'address' | 'line';
   } | null>(null);
+  /**
+   * A LINE SAID TO THIS MEMBER (rpg-project#989, slice 8g): the latest live
+   * line with words, said to them by someone else, waiting for a fresh read.
+   * `since` is the offer current when it arrived; only a different array is
+   * the fresh read that judges it. `linesSeenRef` is every such line already
+   * remembered, so a line is judged once however often it is delivered.
+   */
+  const lineToMeRef = useRef<{
+    speaker: string;
+    utterance: string;
+    since: readonly Declaration[];
+  } | null>(null);
+  const linesSeenRef = useRef<Set<string>>(new Set());
   const standingAddressKeyRef = useRef<string | null>(null);
   const hailSequenceRef = useRef(0);
   const relocate = useRelocateCut();
@@ -2457,17 +2472,114 @@ export function useSessionCombatExperience({
     // said, the target list, another verb): what shows now is his choice.
     if (opened && !showingHail) hailOpenRef.current = null;
 
+    // Idle on the world clock: nothing armed, nothing pending or in flight.
+    const isIdle = () => {
+      const current = interactionRef.current;
+      return (
+        clock === ClockKind.WORLD &&
+        current.armedDeclarationId === null &&
+        current.optionDeclarationId == null &&
+        !attackInFlightRef.current &&
+        !activateInFlightRef.current &&
+        !castInFlightRef.current &&
+        !speakInFlightRef.current &&
+        !reactInFlightRef.current &&
+        !deathSaveInFlightRef.current &&
+        !endTurnInFlightRef.current &&
+        rollWindow === null &&
+        approachRef.current === null &&
+        strikeRef.current === null
+      );
+    };
+
+    // A LINE SAID TO THIS MEMBER opens the speaker's lines (rpg-project#989).
+    // Judged once, at the first fresh read after it was said, and only when
+    // idle: a line that offers nothing then, or that was said in a fight, is
+    // forgotten; one that finds the player busy waits for them.
+    const openFromLine = () => {
+      const line = lineToMeRef.current;
+      if (line === null) return;
+      if (clock !== ClockKind.WORLD) {
+        lineToMeRef.current = null;
+        return;
+      }
+      if (declarations === line.since) return;
+      const speaker: SpeakTarget = { case: 'memberId', value: line.speaker };
+      const current = interactionRef.current;
+      if (
+        current.armedDeclarationId !== null &&
+        sameSpeakTarget(current.speakTarget, speaker)
+      ) {
+        lineToMeRef.current = null;
+        return;
+      }
+      if (!isIdle()) return;
+      lineToMeRef.current = null;
+      const row = declarations.find(
+        (declaration) =>
+          declaration.verb === Verb.SPEAK &&
+          declaration.targetKind === TargetKind.MEMBER &&
+          declaration.id.length > 0 &&
+          declaration.available &&
+          speakLinesFor(declaration, speaker).length > 0
+      );
+      if (row === undefined) return;
+      carryWorldMovementRef.current = false;
+      hailOpenRef.current = {
+        key: `line\u0000${line.speaker}\u0000${line.utterance}`,
+        declarationId: row.id,
+        guard: line.speaker,
+        source: 'line',
+      };
+      setInteraction({
+        ...EMPTY_INTERACTION,
+        armedDeclarationId: row.id,
+        speakTarget: speaker,
+      });
+      setTargeting(true);
+      hailSequenceRef.current += 1;
+      setHailFocus({
+        key: `hail\u0000${line.speaker}\u0000${line.utterance}\u0000${hailSequenceRef.current}`,
+        guard: line.speaker,
+      });
+    };
+
     if (!standingAddress) {
       standingAddressKeyRef.current = null;
       hailDismissedRef.current = null;
-      hailOpenRef.current = null;
-      setHailFocus(null);
-      if (showingHail) {
-        setInteraction(EMPTY_INTERACTION);
-        setTargeting(false);
+      // The address ending closes the panel the ADDRESS opened. A panel a
+      // line opened is its own: only that speaker offering nothing closes it.
+      if (opened?.source === 'line') {
+        const guardTarget: SpeakTarget = {
+          case: 'memberId',
+          value: opened.guard,
+        };
+        const offers = declarations.some(
+          (declaration) =>
+            declaration.verb === Verb.SPEAK &&
+            declaration.available &&
+            speakLinesFor(declaration, guardTarget).length > 0
+        );
+        if (showingHail && !offers) {
+          hailOpenRef.current = null;
+          setHailFocus(null);
+          setInteraction(EMPTY_INTERACTION);
+          setTargeting(false);
+        }
+      } else {
+        hailOpenRef.current = null;
+        setHailFocus(null);
+        if (showingHail) {
+          setInteraction(EMPTY_INTERACTION);
+          setTargeting(false);
+        }
       }
+      openFromLine();
       return;
     }
+    // An address stands and owns the opening: a line from the same guard is
+    // spent, never a second opening.
+    lineToMeRef.current = null;
 
     standingAddressKeyRef.current = standingAddress.key;
     if (
@@ -2489,20 +2601,7 @@ export function useSessionCombatExperience({
     ) {
       return;
     }
-    const idle =
-      clock === ClockKind.WORLD &&
-      current.armedDeclarationId === null &&
-      current.optionDeclarationId == null &&
-      !attackInFlightRef.current &&
-      !activateInFlightRef.current &&
-      !castInFlightRef.current &&
-      !speakInFlightRef.current &&
-      !reactInFlightRef.current &&
-      !deathSaveInFlightRef.current &&
-      !endTurnInFlightRef.current &&
-      rollWindow === null &&
-      approachRef.current === null &&
-      strikeRef.current === null;
+    const idle = isIdle();
     if (!idle) return;
     if (
       !standingAddress.declaration.available ||
@@ -2515,6 +2614,7 @@ export function useSessionCombatExperience({
       key: standingAddress.key,
       declarationId: standingAddress.declaration.id,
       guard: standingAddress.guard,
+      source: 'address',
     };
     setInteraction({
       ...EMPTY_INTERACTION,
@@ -2530,6 +2630,7 @@ export function useSessionCombatExperience({
   }, [
     authorityFresh,
     clock,
+    declarations,
     interaction,
     rollWindow,
     setInteraction,
@@ -3137,6 +3238,33 @@ export function useSessionCombatExperience({
         heard ? viewerCellRef.current : undefined
       );
       pacing.acceptActs(run, metadata);
+      // A LINE SAID TO THIS MEMBER (rpg-project#989, slice 8g): remembered
+      // only from a live run, on the world clock, once per utterance.
+      if (
+        metadata.source === 'live' &&
+        authorityRef.current.clock === ClockKind.WORLD
+      ) {
+        for (const act of run) {
+          if (act.refused || act.body.case !== 'speech') continue;
+          const speech = act.body.value;
+          const speaker = speech.speaker?.id;
+          if (
+            speech.words === undefined ||
+            speech.spokenTo?.id !== member ||
+            !speaker ||
+            speaker === member ||
+            linesSeenRef.current.has(speech.utterance)
+          ) {
+            continue;
+          }
+          linesSeenRef.current.add(speech.utterance);
+          lineToMeRef.current = {
+            speaker,
+            utterance: speech.utterance,
+            since: declarationsRef.current,
+          };
+        }
+      }
       // THE CUT (rpg-project#925, #989, #1325): assembled across the live
       // runs of one act (a fade out, the words, the viewer's own relocation
       // and a fade in each arrive in a run of their own); a catch-up page
