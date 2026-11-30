@@ -58,14 +58,15 @@ import {
 import { reactionWindowDeclaration } from './reactionWindow';
 import { useRelocateCut, type RelocateCut } from './relocateCut';
 import {
-  CONVERSATION_MOVED_ON_MESSAGE,
   isKeptRollAct,
   isMovedOnRefusal,
   isSentenceRefusal,
   isStaleDeclarationRefusal,
+  MOVED_ON_MESSAGE,
   refusalNotice,
   ROLL_KEPT_MESSAGE,
   selectCombatExperience,
+  SPEAK_MOVED_ON_MESSAGE,
   staleDeclarationMessage,
 } from './selection';
 import { speakAddressOf, type HailFocus } from './speakAddress';
@@ -1259,7 +1260,7 @@ export function useSessionCombatExperience({
               invalidateAuthority();
               setInteraction((now) => ({
                 ...now,
-                changedOptionNotice: CONVERSATION_MOVED_ON_MESSAGE,
+                changedOptionNotice: MOVED_ON_MESSAGE,
               }));
               scheduleRefresh(['characterData', 'turn', 'afford', 'view']);
             } else if (isStaleDeclarationRefusal(error)) {
@@ -1711,11 +1712,7 @@ export function useSessionCombatExperience({
           // advanced past. Nothing was spent; the panel re-opens on the same
           // target from the next fresh offer.
           if (isMovedOnRefusal(error) || isStaleDeclarationRefusal(error)) {
-            reopenConversation(
-              declaration.id,
-              target,
-              CONVERSATION_MOVED_ON_MESSAGE
-            );
+            reopenConversation(declaration.id, target, SPEAK_MOVED_ON_MESSAGE);
             return;
           }
           // FAILED_PRECONDITION: a refusal with the server's sentence (a line
@@ -1791,11 +1788,7 @@ export function useSessionCombatExperience({
         } catch (error) {
           if (!mountedRef.current) return;
           if (isMovedOnRefusal(error) || isStaleDeclarationRefusal(error)) {
-            reopenConversation(
-              declaration.id,
-              target,
-              CONVERSATION_MOVED_ON_MESSAGE
-            );
+            reopenConversation(declaration.id, target, MOVED_ON_MESSAGE);
             return;
           }
           if (isSentenceRefusal(error)) {

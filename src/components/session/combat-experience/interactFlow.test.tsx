@@ -383,7 +383,7 @@ describe('do it', () => {
       latest.onInteractOption('to-chapel');
     });
     expect(screen.getByTestId('notice').textContent).toBe(
-      'The conversation moved on — pick again.'
+      'That has changed since you looked; look again.'
     );
     expect(screen.getByTestId('armed').textContent).toBe('v2.speak.sealed.1');
     expect(screen.getByTestId('notice').textContent).not.toContain('stale');

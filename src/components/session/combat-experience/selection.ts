@@ -43,9 +43,21 @@ export function refusalNotice(verb: string, error: unknown): string {
   return `${verb} failed: ${refused.rawMessage || 'unknown error'}`;
 }
 
-/** The quiet notice for a reply the shared conversation moved past. */
-export const CONVERSATION_MOVED_ON_MESSAGE =
-  'The conversation moved on — pick again.';
+/**
+ * The session's own words for a reply refused because what the one spoken to
+ * has noted about the speaker changed (rpg-project#989), written here as
+ * fixed words by this file's rule, never read from the refusal. If the
+ * session's sentence changes, this one is changed by hand.
+ */
+export const SPEAK_MOVED_ON_MESSAGE =
+  'They see you differently than when you looked; look again.';
+
+/**
+ * The notice for an Interact reply or a roll answer the game moved past (the
+ * session's own words for a thing).
+ */
+export const MOVED_ON_MESSAGE =
+  'That has changed since you looked; look again.';
 
 /** The notice for a waiting roll its speaker walked away from (rpg-project#938). */
 export const ROLL_KEPT_MESSAGE =
