@@ -398,6 +398,20 @@ function refreshedWhy(
   return undefined;
 }
 
+/** Wrap a verb sender so sending it marks `sent` (rpg-project#1370). */
+function useOwnVerb<A extends unknown[], R>(
+  sent: { current: boolean },
+  send: (...args: A) => R
+): (...args: A) => R {
+  return useCallback(
+    (...args: A): R => {
+      sent.current = true;
+      return send(...args);
+    },
+    [sent, send]
+  );
+}
+
 /** Production interaction/controller seam around the shared renderer. */
 export function useSessionCombatExperience({
   session,
@@ -663,14 +677,19 @@ export function useSessionCombatExperience({
     presentableMembers,
     presentableActivityMembers,
   });
-  const { attack } = useSessionAttack();
-  const { deathSave } = useSessionDeathSave();
-  const { activate } = useSessionActivate();
-  const { cast } = useSessionCast();
-  const { speak } = useSessionSpeak();
-  const { interact } = useSessionInteract();
-  const { endTurn } = useSessionEndTurn();
-  const { react } = useSessionReact();
+  // THIS HOOK'S OWN VERBS (rpg-project#1370). Set when the hook SENDS Attack,
+  // DeathSave, Activate, Cast, Speak, Interact, EndTurn or React; cleared at
+  // the next fresh read. The player's own walk is sent by the route, not
+  // here, so a walk is deliberately NOT marked: it may raise the notice below.
+  const ownVerbSentRef = useRef(false);
+  const attack = useOwnVerb(ownVerbSentRef, useSessionAttack().attack);
+  const deathSave = useOwnVerb(ownVerbSentRef, useSessionDeathSave().deathSave);
+  const activate = useOwnVerb(ownVerbSentRef, useSessionActivate().activate);
+  const cast = useOwnVerb(ownVerbSentRef, useSessionCast().cast);
+  const speak = useOwnVerb(ownVerbSentRef, useSessionSpeak().speak);
+  const interact = useOwnVerb(ownVerbSentRef, useSessionInteract().interact);
+  const endTurn = useOwnVerb(ownVerbSentRef, useSessionEndTurn().endTurn);
+  const react = useOwnVerb(ownVerbSentRef, useSessionReact().react);
 
   const invalidateAuthority = useCallback(() => {
     authorityRef.current = { ...authorityRef.current, fresh: false };
@@ -986,6 +1005,53 @@ export function useSessionCombatExperience({
     presentationState,
     setInteraction,
   ]);
+
+  // THE OPEN LINES SAY WHEN THEY CHANGED UNDER YOU (rpg-project#989, #1370).
+  // The revisions the open panel last showed for its target are the baseline.
+  // A fresh read that gives a line of that same target another revision, with
+  // none of this hook's own verbs sent since, shows SPEAK_MOVED_ON_MESSAGE.
+  // After an own verb the first fresh read (the verb's refresh, or the echo of
+  // its acts on the stream) takes its revisions as the new baseline silently;
+  // the other one then shows the same revisions. A walk is sent by the route,
+  // so a walk that changed a line DOES show it, as an act on the stream does.
+  const linesBaselineRef = useRef<{
+    key: string;
+    revisions: Map<string, bigint>;
+  } | null>(null);
+  const linesSeenDeclarationsRef = useRef<readonly Declaration[] | null>(null);
+  useEffect(() => {
+    if (!authorityFresh) return;
+    const read = linesSeenDeclarationsRef.current !== declarations;
+    linesSeenDeclarationsRef.current = declarations;
+    const target = presentationState.speakTarget;
+    const armed = declarations.find(
+      (candidate) => candidate.id === presentationState.armedDeclarationId
+    );
+    const revisions = new Map<string, bigint>();
+    if (presentationState.conversationSelected && target && armed) {
+      for (const line of speakLinesFor(armed, target)) {
+        revisions.set(line.optionId, line.revision);
+      }
+    }
+    const key = target ? `${target.case}:${target.value}` : '';
+    const open = revisions.size > 0 && key !== '';
+    const before = linesBaselineRef.current;
+    const ownRead = ownVerbSentRef.current;
+    if (read) ownVerbSentRef.current = false;
+    linesBaselineRef.current = open ? { key, revisions } : null;
+    if (!read || !open || ownRead || !before || before.key !== key) return;
+    for (const [optionId, revision] of revisions) {
+      const was = before.revisions.get(optionId);
+      if (was !== undefined && was !== revision) {
+        setInteraction((current) =>
+          current.conversationSelected && current.changedOptionNotice === null
+            ? { ...current, changedOptionNotice: SPEAK_MOVED_ON_MESSAGE }
+            : current
+        );
+        return;
+      }
+    }
+  }, [authorityFresh, declarations, presentationState, setInteraction]);
 
   useEffect(() => {
     const remappedMovement =
