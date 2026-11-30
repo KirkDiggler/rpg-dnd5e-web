@@ -547,7 +547,7 @@ describe('gate slice 4: reserve before dice (rpg-project#924)', () => {
 
     expect(hoisted.speakFn).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('notice').textContent).toBe(
-      'The conversation moved on — pick again.'
+      'They see you differently than when you looked; look again.'
     );
     expect(screen.getByTestId('notice').textContent).not.toContain('failed');
     expect(screen.getByTestId('armed').textContent).toBe(declaration.id);
@@ -646,7 +646,7 @@ describe('gate slice 4: reserve before dice (rpg-project#924)', () => {
 
     expect(hoisted.reactFn).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('notice').textContent).toBe(
-      'The conversation moved on — pick again.'
+      'That has changed since you looked; look again.'
     );
     expect(screen.getByTestId('notice').textContent).not.toContain('failed');
     expect(screen.getByTestId('armed').textContent).toBe(declaration.id);
