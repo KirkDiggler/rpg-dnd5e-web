@@ -24,7 +24,7 @@ import { sameIdRuns } from '../actFeed';
 
 export const VIEWER = 'bard';
 export const MARCH = 'The guards march you to the cells.';
-export const ARREST_CAUSE = 'dnd5e:consequences:arrest';
+export const SET_DOWN_CAUSE = 'dnd5e:consequences:banished';
 /** The act tag every piece of the operator's giving carried. */
 export const GIVING_TAG = 'speak:01KGIVING9E4Z';
 
@@ -98,7 +98,7 @@ function showPiece(kind: ShowKind, words: string, o: ShowOptions): Act {
         member: memberParty(o.who ?? VIEWER),
         show: kind,
         words,
-        cause: ARREST_CAUSE,
+        cause: SET_DOWN_CAUSE,
       },
     },
     { ...o, verb: 'show' }
@@ -127,7 +127,7 @@ export const relocatePiece = (
         from: { x: 1, y: 1 },
         to: o.to ?? { x: 9, y: 9 },
         words: o.words ?? '',
-        cause: ARREST_CAUSE,
+        cause: SET_DOWN_CAUSE,
         end: RelocateEnd.BOTH,
       },
     },

@@ -81,7 +81,6 @@ function offer(guardA: bigint, guardB: bigint, cookRev = 1n): Declaration {
       optionId,
       line: text,
       available: true,
-      interactionId: 'gate-talk',
       revision,
     });
   return create(DeclarationSchema, {

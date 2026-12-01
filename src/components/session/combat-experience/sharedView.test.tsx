@@ -26,7 +26,6 @@ import { arrivingWalk, ownWalk } from '../arrivingWalk';
 import { friendNames, throughMark } from '../sharedVia';
 import { buildActStory, type CombatStoryFact } from './actStory';
 import { foldLogRows } from './foldLogRows';
-import { isKeptRollAct } from './selection';
 import { speechAtSpeakers, voicesAtPlaces } from './speechAtSpeakers';
 import { StoryNoticeContent } from './StoryNoticeContent';
 
@@ -284,24 +283,6 @@ describe('known never', () => {
       sense: Sense.REVEAL,
     });
     expect(refreshKeysForAct(withVia(reveal, [bea]), viewer)).toEqual([]);
-  });
-
-  it('a kept roll is the viewer’s own, never one shown through a friend', () => {
-    const kept = create(ActSchema, {
-      ...speech(
-        'r12',
-        {
-          speaker: { kind: PartyKind.MEMBER, id: viewer },
-          words: 'I fell behind.',
-          roll: { total: 14, against: 12, beaten: true },
-        },
-        [Sense.SIGHT, Sense.HEARING]
-      ),
-      act: 'move:1',
-      verb: 'move',
-    });
-    expect(isKeptRollAct(kept, viewer)).toBe(true);
-    expect(isKeptRollAct(withVia(kept, [bea]), viewer)).toBe(false);
   });
 });
 

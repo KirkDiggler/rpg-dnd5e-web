@@ -18,7 +18,6 @@ import {
 import { describe, expect, it } from 'vitest';
 import { beatActor, needsPacing } from '../monsterBeatQueue';
 import { buildActStory, type CombatStoryFact } from './actStory';
-import { isKeptRollAct } from './selection';
 import { actorOf, toastFor } from './toastPolicy';
 
 const bard = 'char_bard';
@@ -136,22 +135,5 @@ describe('without the retired messages', () => {
     expect(beatActor(unseen)).toBeUndefined();
     expect(actorOf(unseen)).toBeUndefined();
     expect(toastFor(line, bard, false)?.case).toBe('own-outcome');
-  });
-
-  it('a kept roll is read off the viewer’s own Speech inside another verb’s act', () => {
-    const kept = create(ActSchema, {
-      ...line,
-      act: 'move:01M7X',
-      verb: 'move',
-    });
-    expect(isKeptRollAct(kept, bard)).toBe(true);
-    expect(isKeptRollAct(kept, 'char_barb')).toBe(false);
-    expect(isKeptRollAct(line, bard)).toBe(false);
-    const noRoll = create(ActSchema, {
-      ...speechAct('r5', { utterance: 'u5', speaker: bardParty, words: 'Hm.' }),
-      act: 'move:01M7Y',
-      verb: 'move',
-    });
-    expect(isKeptRollAct(noRoll, bard)).toBe(false);
   });
 });

@@ -19,7 +19,6 @@ import {
   ParticipantSchema,
   ReactChoice,
   ReactionRefSchema,
-  ShortfallReason,
   Slot,
   SpeakOptionSchema,
   Standing,
@@ -28,15 +27,10 @@ import {
   Verb,
   type Declaration,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha1/types_pb';
-import {
-  ActSchema,
-  Family,
-  PartyKind,
-} from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TargetSurface } from './TargetSurface';
-import { isKeptRollAct, selectCombatExperience } from './selection';
+import { selectCombatExperience } from './selection';
 import { useSessionCombatExperience } from './useSessionCombatExperience';
 
 const hoisted = vi.hoisted(() => ({
@@ -113,7 +107,6 @@ function speakDeclaration(slot = Slot.UNSPECIFIED): Declaration {
         optionId: 'threat',
         line: 'Move, or be moved.',
         available: true,
-        interactionId: 'gate-talk',
         revision: 4n,
       }),
       create(SpeakOptionSchema, {
@@ -456,80 +449,12 @@ describe('Speak on the turn clock', () => {
 });
 
 describe('gate slice 4: reserve before dice (rpg-project#924)', () => {
-  /** The goblin's lines with `threat` held by another speaker's waiting roll. */
-  function heldDeclaration(id = 'v2.speak.sealed.1', holder = 'rogue-2') {
-    const declaration = speakDeclaration();
-    declaration.id = id;
-    for (const option of declaration.speakOptions) {
-      if (option.optionId === 'threat') {
-        // As v0.1.268 sends it: unavailable, reserved, pending.
-        option.available = false;
-        option.shortfall = ShortfallReason.LINE_RESERVED;
-        option.pending = true;
-        option.pendingOnMemberId = holder;
-      }
-    }
-    return declaration;
-  }
-
   async function openGoblin(declaration: Declaration): Promise<void> {
     act(() => latest.onSelectDeclaration(declaration));
     await act(async () => {
       latest.onTargetClick('front-goblin');
     });
   }
-
-  it('draws a pending line as waiting on the holder by name, and it cannot be sent', async () => {
-    const declaration = heldDeclaration();
-    render(<Harness declarations={[declaration]} />);
-    await openGoblin(declaration);
-
-    const waiting = screen.getByRole('button', { name: /Move, or be moved/ });
-    expect((waiting as HTMLButtonElement).disabled).toBe(true);
-    expect(waiting.hasAttribute('data-speak-pending')).toBe(true);
-    expect(waiting.hasAttribute('data-speak-choice')).toBe(false);
-    expect(waiting.textContent).toContain("Waiting on Vex's roll");
-    // The free line beside it is untouched.
-    const free = screen.getByRole('button', { name: /troupe for the feast/ });
-    expect((free as HTMLButtonElement).disabled).toBe(false);
-    expect(free.textContent).not.toContain('Waiting');
-
-    await act(async () => {
-      fireEvent.click(waiting);
-      latest.onSpeakOption('threat');
-    });
-    expect(hoisted.speakFn).not.toHaveBeenCalled();
-  });
-
-  it('a target whose only line is held is still listed, and opens on the waiting line', async () => {
-    const declaration = speakDeclaration();
-    for (const option of declaration.speakOptions) {
-      if (option.optionId === 'pray') {
-        option.available = false;
-        option.shortfall = ShortfallReason.LINE_RESERVED;
-        option.pending = true;
-      }
-    }
-    render(<Harness declarations={[declaration]} />);
-    act(() => latest.onSelectDeclaration(declaration));
-
-    act(() => {
-      fireEvent.click(screen.getByRole('button', { name: 'altar-1' }));
-    });
-    const line = screen.getByRole('button', { name: /Grant us passage/ });
-    expect((line as HTMLButtonElement).disabled).toBe(true);
-    expect(line.textContent).toContain('Waiting on a roll');
-  });
-
-  it('names no holder it cannot place: "Waiting on a roll"', async () => {
-    const declaration = heldDeclaration('v2.speak.sealed.1', '');
-    render(<Harness declarations={[declaration]} />);
-    await openGoblin(declaration);
-
-    expect(
-      screen.getByRole('button', { name: /Move, or be moved/ }).textContent
-    ).toContain('Waiting on a roll');
-  });
 
   it('ABORTED is no error: the panel stays on the target, re-reads, and says the conversation moved on', async () => {
     hoisted.speakFn.mockRejectedValueOnce(
@@ -555,12 +480,12 @@ describe('gate slice 4: reserve before dice (rpg-project#924)', () => {
     expect(hoisted.scheduleRefresh).toHaveBeenCalledWith(['turn', 'afford']);
   });
 
-  it('FAILED_PRECONDITION on a line believed free re-reads the same way, says the server sentence (rpg-project#925), and the line comes back pending', async () => {
+  it('FAILED_PRECONDITION on a line believed free re-reads the same way, and says the server sentence (rpg-project#925)', async () => {
     hoisted.speakFn.mockRejectedValueOnce(
       new ConnectError('line reserved', Code.FailedPrecondition)
     );
     const declaration = speakDeclaration();
-    const { rerender } = render(<Harness declarations={[declaration]} />);
+    render(<Harness declarations={[declaration]} />);
     await openGoblin(declaration);
 
     await act(async () => {
@@ -568,17 +493,9 @@ describe('gate slice 4: reserve before dice (rpg-project#924)', () => {
     });
     expect(screen.getByTestId('notice').textContent).not.toContain('failed');
     expect(screen.getByTestId('notice').textContent).toBe('line reserved');
-
-    // The refreshed offer mints a new selector and holds the line.
-    rerender(<Harness declarations={[heldDeclaration('v2.speak.sealed.2')]} />);
-
-    expect(screen.getByTestId('armed').textContent).toBe('v2.speak.sealed.2');
-    expect(
-      screen.getByRole('button', { name: /Move, or be moved/ }).textContent
-    ).toContain("Waiting on Vex's roll");
   });
 
-  it('an open panel is carried across an authority refresh and re-reads the hold without the player acting', async () => {
+  it('an open panel is carried across an authority refresh and re-reads without the player acting', async () => {
     const declaration = speakDeclaration();
     const { rerender } = render(<Harness declarations={[declaration]} />);
     await openGoblin(declaration);
@@ -597,28 +514,14 @@ describe('gate slice 4: reserve before dice (rpg-project#924)', () => {
     });
     expect(hoisted.speakFn).not.toHaveBeenCalled();
 
-    // The fresh offer holds the line: the same panel shows it waiting.
-    rerender(<Harness declarations={[heldDeclaration('v2.speak.sealed.2')]} />);
+    // The fresh offer carries a new selector: the same panel stays open.
+    const fresh = speakDeclaration();
+    fresh.id = 'v2.speak.sealed.2';
+    rerender(<Harness declarations={[fresh]} />);
     expect(screen.getByTestId('armed').textContent).toBe('v2.speak.sealed.2');
     expect(screen.getByTestId('notice').textContent).toBe('none');
-    expect(
-      screen.getByRole('button', { name: /Move, or be moved/ }).textContent
-    ).toContain("Waiting on Vex's roll");
-
-    // The roll settles: the next refresh frees the line again.
-    act(() => latest.invalidateAuthority());
-    rerender(
-      <Harness
-        declarations={[heldDeclaration('v2.speak.sealed.2')]}
-        authorityFresh={false}
-      />
-    );
-    const freed = speakDeclaration();
-    freed.id = 'v2.speak.sealed.3';
-    rerender(<Harness declarations={[freed]} />);
     const line = screen.getByRole('button', { name: /Move, or be moved/ });
     expect((line as HTMLButtonElement).disabled).toBe(false);
-    expect(line.textContent).not.toContain('Waiting');
   });
 
   it('a free-roam REACT row is answered beside the open panel; ABORTED keeps the panel and says the conversation moved on', async () => {
@@ -652,70 +555,5 @@ describe('gate slice 4: reserve before dice (rpg-project#924)', () => {
     expect(screen.getByTestId('armed').textContent).toBe(declaration.id);
     expect(screen.getByText('What do you say to Goblin?')).toBeTruthy();
     expect(hoisted.scheduleRefresh).toHaveBeenCalled();
-  });
-});
-
-describe('a roll is kept when its speaker walks away (rpg-project#938)', () => {
-  const ownLine = (verb: string, by = 'bard-1') =>
-    create(ActSchema, {
-      id: `${verb}-act`,
-      family: Family.ACT,
-      act: `${verb}:1`,
-      verb,
-      // The viewer's own line as the server sends it (rpg-project#934): a
-      // Speech carrying the kept roll.
-      body: {
-        case: 'speech',
-        value: {
-          speaker: { kind: PartyKind.MEMBER, id: by },
-          words: 'I fell behind.',
-          roll: { total: 14, against: 12, beaten: true },
-        },
-      },
-    });
-
-  it('a React answered roll_kept says the roll stands and the die is kept', async () => {
-    hoisted.reactFn.mockResolvedValueOnce({ rollKept: true });
-    const declaration = speakDeclaration();
-    const window = create(DeclarationSchema, {
-      id: 'selector.window.roll',
-      verb: Verb.REACT,
-      slot: Slot.NONE,
-      available: true,
-      targetKind: TargetKind.NONE,
-      reaction: create(ReactionRefSchema, {
-        ref: 'dnd5e:spells:guidance',
-        name: 'Guidance',
-      }),
-    });
-    render(<Harness declarations={[declaration, window]} />);
-
-    await act(async () => {
-      latest.onSelectDeclaration(window, ReactChoice.STRIKE);
-    });
-
-    expect(hoisted.reactFn).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('notice').textContent).toBe(
-      'You walked away: your roll stands, your die is kept.'
-    );
-  });
-
-  it('the viewer’s own line judged inside their walk says the same, live only', () => {
-    render(<Harness declarations={[speakDeclaration()]} />);
-    act(() =>
-      latest.acceptStreamActs([ownLine('move')], { source: 'catchup' })
-    );
-    expect(screen.getByTestId('notice').textContent).toBe('none');
-    act(() => latest.acceptStreamActs([ownLine('move')], { source: 'live' }));
-    expect(screen.getByTestId('notice').textContent).toBe(
-      'You walked away: your roll stands, your die is kept.'
-    );
-  });
-
-  it('only the viewer’s own line, and only outside their Speak and their answer', () => {
-    expect(isKeptRollAct(ownLine('move'), 'bard-1')).toBe(true);
-    expect(isKeptRollAct(ownLine('move', 'rogue-2'), 'bard-1')).toBe(false);
-    expect(isKeptRollAct(ownLine('speak'), 'bard-1')).toBe(false);
-    expect(isKeptRollAct(ownLine('react'), 'bard-1')).toBe(false);
   });
 });

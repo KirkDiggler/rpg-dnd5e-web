@@ -20,35 +20,11 @@ import { Skill } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/v1alpha1/enu
  * AN UNAVAILABLE LINE IS NOT SHOWN. The offer already gated it (a `requires`
  * the actor does not meet), and drawing it greyed would tell the player a
  * line exists that their character has no way to know about.
- *
- * A PENDING LINE IS SHOWN, AND NEVER SENT (rpg-project#924). `pending` says a
- * speaker's waiting roll holds the line. It arrives with `available` false
- * and `SHORTFALL_REASON_LINE_RESERVED`, but it is not a gated line: the
- * player qualifies and the line frees itself once the roll is decided. So
- * every reader here lists an available OR pending row (the player can see the
- * conversation is waiting) and the panel draws it as waiting. The waiting
- * state keys on `pending` alone, never on `pending_on_member_id` or on the
- * shortfall reason.
  */
 
-/** Whether a row is drawn: the player may say it now, or will once it frees. */
+/** Whether a row is drawn: the player may say it now. */
 function shown(option: SpeakOption): boolean {
-  return (option.available || option.pending) && option.optionId.length > 0;
-}
-
-/**
- * The label a waiting line carries: the holder by name when the server named
- * one the client knows, else no name at all. The id is never shown raw — a
- * holder the viewer cannot place is "a roll", not a string of hex.
- */
-export function speakLineWaitingLabel(
-  option: Pick<SpeakOption, 'pendingOnMemberId'>,
-  memberNames: ReadonlyMap<string, string>
-): string {
-  const holder = option.pendingOnMemberId
-    ? memberNames.get(option.pendingOnMemberId)
-    : undefined;
-  return holder ? `Waiting on ${holder}'s roll` : 'Waiting on a roll';
+  return option.available && option.optionId.length > 0;
 }
 
 /** The row's target, unwrapped of the empty arm, or null for a malformed row. */
@@ -93,9 +69,7 @@ export function speakLinesFor(
  */
 function shownThing(option: InteractOption): boolean {
   return (
-    (option.available || option.pending) &&
-    option.optionId.length > 0 &&
-    option.propId.length > 0
+    option.available && option.optionId.length > 0 && option.propId.length > 0
   );
 }
 

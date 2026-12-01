@@ -6,8 +6,6 @@ import {
   type Shortfall,
   type TargetCandidate,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha1/types_pb';
-import type { Act } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
-import { cameThroughFriend } from '../sharedVia';
 import { isDeathSaveExecutableShape } from './deathSaveDeclaration';
 import type { CombatExperiencePresentationState } from './types';
 
@@ -58,32 +56,6 @@ export const SPEAK_MOVED_ON_MESSAGE =
  */
 export const MOVED_ON_MESSAGE =
   'That has changed since you looked; look again.';
-
-/** The notice for a waiting roll its speaker walked away from (rpg-project#938). */
-export const ROLL_KEPT_MESSAGE =
-  'You walked away: your roll stands, your die is kept.';
-
-/**
- * Whether an act is the viewer's own waiting line judged as rolled because
- * they walked away from it (rpg-project#938): the viewer's own Speech
- * arriving inside an act that is neither their Speak nor their answer to the
- * roll — the walk (or any later verb) whose commit settled the kept roll.
- * A line said or answered in the ordinary way arrives in a `speak` or a
- * `react` act and is not this.
- */
-export function isKeptRollAct(act: Act, viewer: string): boolean {
-  if (act.verb === '' || act.verb === 'speak' || act.verb === 'react')
-    return false;
-  // The viewer's own Speech, with its roll, inside another verb's act
-  // (rpg-project#934).
-  // The viewer's own roll, never one shown through a friend (rpg-project#935).
-  return (
-    act.body.case === 'speech' &&
-    act.body.value.speaker?.id === viewer &&
-    act.body.value.roll !== undefined &&
-    !cameThroughFriend(act, viewer)
-  );
-}
 
 /**
  * A reply or a roll answer the shared interaction moved past (rpg-project#924):

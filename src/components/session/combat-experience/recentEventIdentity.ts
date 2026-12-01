@@ -65,8 +65,10 @@ export function recentEventIdentity(
       return result('Cast', Sparkles);
     case 'activate':
       return result('Ability', Zap);
-    // RETIRED (rpg-project#934): a `speak` body is no longer sent.
+    // RETIRED (rpg-project#934, #989): a `speak` or `arrest` body is no
+    // longer sent.
     case 'speak':
+    case 'arrest':
       return result('Unknown event', CircleHelp, 'Unknown actor');
     case 'speech':
       // No speaker seen is no speaker named (rpg-project#934); words not
@@ -166,12 +168,10 @@ export function recentEventIdentity(
       );
     case 'relocate':
       return result(
-        relocateEyebrow(body.value),
+        relocateEyebrow(),
         Footprints,
         partyName(body.value.mover, context) || 'Someone'
       );
-    case 'arrest':
-      return result('Arrest', ShieldX, 'Guards');
     // Something shown on one member's own screen (rpg-project#989).
     case 'show':
       return result('Shown', Eye, 'You');

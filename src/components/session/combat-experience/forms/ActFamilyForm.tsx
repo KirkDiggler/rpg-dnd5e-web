@@ -37,8 +37,10 @@ export function ActFamilyForm({
     case 'interact':
       rolled = body.value.roll !== undefined;
       break;
-    // RETIRED (rpg-project#934): a `speak` body is no longer sent.
+    // RETIRED (rpg-project#934, #989): a `speak` or `arrest` body is no
+    // longer sent.
     case 'speak':
+    case 'arrest':
     case 'walk':
     case 'loot':
     case 'hold':
@@ -47,7 +49,6 @@ export function ActFamilyForm({
     case 'stay':
     case 'barred':
     case 'relocate':
-    case 'arrest':
     case 'show':
       rolled = false;
       break;
