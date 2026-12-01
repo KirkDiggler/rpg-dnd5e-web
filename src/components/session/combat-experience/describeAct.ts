@@ -43,7 +43,6 @@ import {
   type PerceptionVerb,
 } from '../sharedVia';
 import {
-  arrestSentence,
   isOwnRelocation,
   relocateEyebrow,
   relocateSentence,
@@ -450,8 +449,10 @@ function describeWith(
       };
     }
     // RETIRED (rpg-project#934): the server no longer sends a `speak` body;
-    // every spoken thing is a `speech`. Nothing of it is read.
+    // every spoken thing is a `speech`. Nothing of it is read. The same
+    // holds for `arrest` (rpg-project#989): no longer sent, nothing drawn.
     case 'speak':
+    case 'arrest':
       return null;
     case 'speech': {
       // ONE SPOKEN THING AS THIS VIEWER PERCEIVED IT (rpg-project#934). The
@@ -873,7 +874,7 @@ function describeWith(
         return null;
       }
       return {
-        eyebrow: relocateEyebrow(body.value),
+        eyebrow: relocateEyebrow(),
         headline: relocateSentence(body.value, context.viewerMember, name),
         detail: '',
         tone: 'neutral',
@@ -899,13 +900,6 @@ function describeWith(
         rw,
         cameThroughFriend(act, context.viewerMember)
       );
-    case 'arrest':
-      return {
-        eyebrow: 'Arrest',
-        headline: arrestSentence(body.value, context.viewerMember, name),
-        detail: '',
-        tone: 'danger',
-      };
     case undefined:
       return null;
     default: {

@@ -58,18 +58,15 @@ import {
 import { reactionWindowDeclaration } from './reactionWindow';
 import { useRelocateCut, type RelocateCut } from './relocateCut';
 import {
-  isKeptRollAct,
   isMovedOnRefusal,
   isSentenceRefusal,
   isStaleDeclarationRefusal,
   MOVED_ON_MESSAGE,
   refusalNotice,
-  ROLL_KEPT_MESSAGE,
   selectCombatExperience,
   SPEAK_MOVED_ON_MESSAGE,
   staleDeclarationMessage,
 } from './selection';
-import { speakAddressOf, type HailFocus } from './speakAddress';
 import {
   interactThing,
   offersAnything,
@@ -145,6 +142,17 @@ interface ReceivedRollWindow {
   readonly source: ActDeliveryMetadata['source'];
   readonly receivedDuringLocalAttack: boolean;
   readonly bypassDiceSettlement?: boolean;
+}
+
+/**
+ * Where the camera goes when a panel opens on a line said to this member: the
+ * speaker, under a key that changes once per opening, so the canvas's keyed
+ * presentation focus (the same path a monster's turn start takes) centres once
+ * and never chases.
+ */
+export interface HailFocus {
+  readonly key: string;
+  readonly guard: string;
 }
 
 export interface UseSessionCombatExperienceArgs {
@@ -257,8 +265,8 @@ export interface UseSessionCombatExperienceResult {
   /** Speak to a creature from its menu (rpg-project#872 D3). */
   onSpeakTo: (subject: string) => void;
   /**
-   * The guard whose hail last opened the reply panel (rpg-project#923), for
-   * the camera to centre on once per opening. Null when no address stands.
+   * The speaker whose line said to this member last opened the reply panel,
+   * for the camera to centre on once per opening. Null when none opened it.
    */
   hailFocus: HailFocus | null;
   /**
@@ -530,20 +538,13 @@ export function useSessionCombatExperience({
     arrived: boolean;
   } | null>(null);
   /**
-   * THE HAIL (rpg-project#923). `hailDismissedRef` is the address the player
-   * closed (Escape or any cancel), kept only while that address stands
-   * without a break, so the panel does not spring back at him; in memory
-   * only, so a reload while addressed opens it again. `hailOpenRef` is the
-   * panel the hail itself opened, so the address ending closes it and only
-   * it. `standingAddressKeyRef` lets a cancel name the address it closes.
+   * `hailOpenRef` is the panel a line said to this member opened, so the
+   * speaker offering nothing closes it and only it.
    */
-  const hailDismissedRef = useRef<string | null>(null);
   const hailOpenRef = useRef<{
     key: string;
     declarationId: string;
     guard: string;
-    /** What opened it: a standing address, or a line said to this member. */
-    source: 'address' | 'line';
   } | null>(null);
   /**
    * A LINE SAID TO THIS MEMBER (rpg-project#989, slice 8g): the latest live
@@ -558,7 +559,6 @@ export function useSessionCombatExperience({
     since: readonly Declaration[];
   } | null>(null);
   const linesSeenRef = useRef<Set<string>>(new Set());
-  const standingAddressKeyRef = useRef<string | null>(null);
   const hailSequenceRef = useRef(0);
   const relocate = useRelocateCut();
   const [hailFocus, setHailFocus] = useState<HailFocus | null>(null);
@@ -592,11 +592,6 @@ export function useSessionCombatExperience({
     carryWorldMovementRef.current = false;
     approachRef.current = null;
     strikeRef.current = null;
-    // A cancel while a guard addresses this member closes his hail for as
-    // long as that address stands (rpg-project#923).
-    if (standingAddressKeyRef.current !== null) {
-      hailDismissedRef.current = standingAddressKeyRef.current;
-    }
     hailOpenRef.current = null;
     setInteraction(EMPTY_INTERACTION);
     setTargeting(false);
@@ -1307,7 +1302,7 @@ export function useSessionCombatExperience({
         }
         void (async () => {
           try {
-            const answered = await react({
+            await react({
               session,
               member,
               declarationId: current.id,
@@ -1320,15 +1315,6 @@ export function useSessionCombatExperience({
             // later question would be a number from a die already resolved.
             setReceivedRollWindow(null);
             invalidateAuthority();
-            // A ROLL IS KEPT (rpg-project#938): the speaker had walked away
-            // before this answer, so the server settled it declined — the
-            // die kept, whatever was chosen. Said, not an error.
-            if (answered.rollKept) {
-              setInteraction((now) => ({
-                ...now,
-                changedOptionNotice: ROLL_KEPT_MESSAGE,
-              }));
-            }
             scheduleRefresh(['characterData', 'turn', 'afford', 'view']);
           } catch (error) {
             if (!mountedRef.current) return;
@@ -1764,10 +1750,7 @@ export function useSessionCombatExperience({
       const target = interactionRef.current.speakTarget;
       if (!target) return;
       const line = speakLine(declaration, target, optionId);
-      // A PENDING LINE IS NEVER SENT (rpg-project#924). The panel draws it
-      // disabled; this is the same rule asked of the current offer, so a
-      // click from a render the hold has since reached sends nothing.
-      if (!line || line.pending) return;
+      if (!line) return;
       setInteraction(EMPTY_INTERACTION);
       setTargeting(false);
       speakInFlightRef.current = true;
@@ -1850,7 +1833,7 @@ export function useSessionCombatExperience({
       const target = interactionRef.current.speakTarget;
       if (target?.case !== 'propId') return;
       const thing = interactThing(declaration, target, optionId);
-      if (!thing || thing.pending) return;
+      if (!thing) return;
       setInteraction(EMPTY_INTERACTION);
       setTargeting(false);
       speakInFlightRef.current = true;
@@ -2426,36 +2409,19 @@ export function useSessionCombatExperience({
   );
 
   /**
-   * THE HAIL OPENS THE PANEL (rpg-project#923). A fresh offer whose Speak row
-   * carries `address` arms that row on the addressing guard, exactly the state
-   * a Speak click and a click on him would leave, so the panel is the one the
-   * player already knows and a manual Speak is untouched.
+   * A LINE SAID TO THIS MEMBER opens the speaker's lines (rpg-project#989),
+   * only when the client is idle on the world clock: fresh authority, nothing
+   * armed, no cast option tray, no command in flight, no post-roll window, and
+   * no Speak approach or strike walk still waiting to settle. A choice the
+   * player is in the middle of is never yanked.
    *
-   * IT OPENS ONLY WHEN THE CLIENT IS IDLE ON THE WORLD CLOCK: the world clock,
-   * fresh authority, nothing armed (a free-roam walk arms nothing; Move is
-   * selected only on a turn), no cast option tray, no command in flight, no post-roll
-   * window, and no Speak approach or strike walk still waiting to settle. A
-   * choice the player is in the middle of is never yanked; the hail waits
-   * and opens once he is idle, while the address still stands.
-   *
-   * IT OPENS ONCE PER ADDRESS. A cancel while addressed (Escape, the close
-   * button) keeps it closed while that guard and interaction keep addressing
-   * him; a fresh offer without the address forgets that, so leaving and
-   * coming back is hailed again. Saying a line is not a cancel: when the next
-   * offer still carries the address, the panel opens on the guard's
-   * remaining lines.
-   *
-   * IT CLOSES WHEN THE ADDRESS ENDS, but only the panel the hail opened and
-   * only while it still shows that guard: a player who stepped back to the
-   * target list or chose something else keeps what he chose.
+   * IT CLOSES WHEN THE SPEAKER OFFERS NOTHING, but only the panel the line
+   * opened and only while it still shows that speaker: a player who stepped
+   * back to the target list or chose something else keeps what they chose.
    *
    * Declared after the coherence check and the approach and strike settles,
    * so on one commit it reads the state they leave and its write is the last.
    */
-  const standingAddress = useMemo(
-    () => speakAddressOf(declarations),
-    [declarations]
-  );
   useEffect(() => {
     if (!authorityFresh) return;
     const opened = hailOpenRef.current;
@@ -2529,7 +2495,6 @@ export function useSessionCombatExperience({
         key: `line\u0000${line.speaker}\u0000${line.utterance}`,
         declarationId: row.id,
         guard: line.speaker,
-        source: 'line',
       };
       setInteraction({
         ...EMPTY_INTERACTION,
@@ -2544,89 +2509,26 @@ export function useSessionCombatExperience({
       });
     };
 
-    if (!standingAddress) {
-      standingAddressKeyRef.current = null;
-      hailDismissedRef.current = null;
-      // The address ending closes the panel the ADDRESS opened. A panel a
-      // line opened is its own: only that speaker offering nothing closes it.
-      if (opened?.source === 'line') {
-        const guardTarget: SpeakTarget = {
-          case: 'memberId',
-          value: opened.guard,
-        };
-        const offers = declarations.some(
-          (declaration) =>
-            declaration.verb === Verb.SPEAK &&
-            declaration.available &&
-            speakLinesFor(declaration, guardTarget).length > 0
-        );
-        if (showingHail && !offers) {
-          hailOpenRef.current = null;
-          setHailFocus(null);
-          setInteraction(EMPTY_INTERACTION);
-          setTargeting(false);
-        }
-      } else {
+    // The panel a line opened closes when its speaker offers nothing.
+    if (opened) {
+      const guardTarget: SpeakTarget = {
+        case: 'memberId',
+        value: opened.guard,
+      };
+      const offers = declarations.some(
+        (declaration) =>
+          declaration.verb === Verb.SPEAK &&
+          declaration.available &&
+          speakLinesFor(declaration, guardTarget).length > 0
+      );
+      if (showingHail && !offers) {
         hailOpenRef.current = null;
         setHailFocus(null);
-        if (showingHail) {
-          setInteraction(EMPTY_INTERACTION);
-          setTargeting(false);
-        }
+        setInteraction(EMPTY_INTERACTION);
+        setTargeting(false);
       }
-      openFromLine();
-      return;
     }
-    // An address stands and owns the opening: a line from the same guard is
-    // spent, never a second opening.
-    lineToMeRef.current = null;
-
-    standingAddressKeyRef.current = standingAddress.key;
-    if (
-      hailDismissedRef.current !== null &&
-      hailDismissedRef.current !== standingAddress.key
-    ) {
-      hailDismissedRef.current = null;
-    }
-    if (hailDismissedRef.current === standingAddress.key) return;
-
-    const current = interactionRef.current;
-    const guard: SpeakTarget = {
-      case: 'memberId',
-      value: standingAddress.guard,
-    };
-    if (
-      current.armedDeclarationId === standingAddress.declaration.id &&
-      sameSpeakTarget(current.speakTarget, guard)
-    ) {
-      return;
-    }
-    const idle = isIdle();
-    if (!idle) return;
-    if (
-      !standingAddress.declaration.available ||
-      speakLinesFor(standingAddress.declaration, guard).length === 0
-    ) {
-      return;
-    }
-    carryWorldMovementRef.current = false;
-    hailOpenRef.current = {
-      key: standingAddress.key,
-      declarationId: standingAddress.declaration.id,
-      guard: standingAddress.guard,
-      source: 'address',
-    };
-    setInteraction({
-      ...EMPTY_INTERACTION,
-      armedDeclarationId: standingAddress.declaration.id,
-      speakTarget: guard,
-    });
-    setTargeting(true);
-    hailSequenceRef.current += 1;
-    setHailFocus({
-      key: `hail\u0000${standingAddress.key}\u0000${hailSequenceRef.current}`,
-      guard: standingAddress.guard,
-    });
+    openFromLine();
   }, [
     authorityFresh,
     clock,
@@ -2634,7 +2536,6 @@ export function useSessionCombatExperience({
     interaction,
     rollWindow,
     setInteraction,
-    standingAddress,
   ]);
 
   // runActivate is held in a ref so onSelectDeclaration can call it without
@@ -3270,20 +3171,6 @@ export function useSessionCombatExperience({
       // and a fade in each arrive in a run of their own); a catch-up page
       // replays history already lived and plays nothing.
       relocate.accept(run, member, metadata.source);
-      // A ROLL IS KEPT (rpg-project#938): the viewer's own waiting line,
-      // judged as rolled by the walk that took them away from it. Its window
-      // is gone with it, and the player is told why — live only: a catch-up
-      // page replays history the player already lived through.
-      if (
-        metadata.source === 'live' &&
-        run.some((act) => isKeptRollAct(act, member))
-      ) {
-        setReceivedRollWindow(null);
-        setInteraction((now) => ({
-          ...now,
-          changedOptionNotice: ROLL_KEPT_MESSAGE,
-        }));
-      }
       // THE ONLY PLACE THE ROLL IS TOLD. Recorded for this viewer alone: the
       // window's audience is exactly one member, and a window naming
       // somebody else is a fact about their decision, not this dock's panel.

@@ -112,6 +112,15 @@ const EVERY_BODY: Record<string, [ReturnType<typeof act>, string | null]> = {
     }),
     null,
   ],
+  // RETIRED (rpg-project#989): no longer sent; the proto arm remains and
+  // describes to nothing.
+  arrest: [
+    act(Family.STATE, {
+      case: 'arrest',
+      value: {},
+    }),
+    null,
+  ],
   deathSave: [
     act(Family.ACT, {
       case: 'deathSave',
@@ -200,11 +209,11 @@ const EVERY_BODY: Record<string, [ReturnType<typeof act>, string | null]> = {
       value: {
         mover: gate,
         from: { x: 1, y: 1 },
-        cause: 'dnd5e:consequences:arrest',
+        cause: 'dnd5e:consequences:relocate',
         end: RelocateEnd.LEFT,
       },
     }),
-    'Gate Guard is led away under arrest.',
+    'Gate Guard slips away.',
   ],
   interact: [
     act(Family.ACT, {
@@ -216,13 +225,6 @@ const EVERY_BODY: Record<string, [ReturnType<typeof act>, string | null]> = {
       },
     }),
     'Gate Guard: lifts the grate and climbs in.',
-  ],
-  arrest: [
-    act(Family.STATE, {
-      case: 'arrest',
-      value: { interaction: 'front-gate', taken: [alice], cell: 'cells' },
-    }),
-    'You are under arrest.',
   ],
   speech: [
     act(

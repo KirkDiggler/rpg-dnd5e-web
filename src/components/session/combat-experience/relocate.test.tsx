@@ -1,8 +1,6 @@
 /**
- * The cut and the arrest (rpg-project#925), from fixtures shaped as the wire
- * sends them (rpg-api-protos v0.1.276): a `RelocateAct` per recipient, with
- * only the end that recipient perceived, and an `ArrestAct` naming who was
- * taken as they perceived it.
+ * The cut (rpg-project#925), from fixtures shaped as the wire sends them: a
+ * `RelocateAct` per recipient, with only the end that recipient perceived.
  */
 import { create } from '@bufbuild/protobuf';
 import {
@@ -50,14 +48,13 @@ import {
   theMarch,
   wordsPiece,
 } from './relocateRuns.fixture';
-import { toastFor } from './toastPolicy';
 
 const viewer = 'bard';
 const names = { bard: 'Bard', barbarian: 'Barbarian', bea: 'Bea' };
 const context = { viewerMember: viewer, memberNames: names };
 const member = (id: string) =>
   create(PartySchema, { kind: PartyKind.MEMBER, id });
-const ARREST = 'dnd5e:consequences:arrest';
+const CAUSE = 'dnd5e:consequences:banished';
 const WORDS = 'You are taken to the cells.';
 
 function relocate(
@@ -73,23 +70,7 @@ function relocate(
     perceived: via.length
       ? create(PerceivedSchema, { via: via.map(member) })
       : undefined,
-    body: { case: 'relocate', value: { cause: ARREST, ...value } },
-  } as never);
-}
-
-function arrest(taken: string[]): Act {
-  return create(ActSchema, {
-    session: 's',
-    id: 'a1',
-    family: Family.STATE,
-    body: {
-      case: 'arrest',
-      value: {
-        interaction: 'front-gate',
-        taken: taken.map(member),
-        cell: 'cells',
-      },
-    },
+    body: { case: 'relocate', value: { cause: CAUSE, ...value } },
   } as never);
 }
 
@@ -136,7 +117,7 @@ describe('the log line, by end', () => {
           end: RelocateEnd.BOTH,
         })
       ).headline
-    ).toBe('Barbarian is led away under arrest.');
+    ).toBe('Barbarian is led away.');
     expect(
       row(
         relocate({
@@ -145,7 +126,7 @@ describe('the log line, by end', () => {
           end: RelocateEnd.LEFT,
         })
       ).headline
-    ).toBe('Barbarian is led away under arrest.');
+    ).toBe('Barbarian is led away.');
     expect(
       row(
         relocate({
@@ -154,7 +135,7 @@ describe('the log line, by end', () => {
           end: RelocateEnd.ARRIVED,
         })
       ).headline
-    ).toBe('Barbarian is brought in under arrest.');
+    ).toBe('Barbarian is brought in.');
   });
 
   it('a passage names no place: the witness reads a slip away and an appearance (rpg-project#958)', () => {
@@ -178,10 +159,6 @@ describe('the log line, by end', () => {
         })
       ).eyebrow
     ).toBe('Moved');
-    expect(
-      row(relocate({ mover: member('barbarian'), end: RelocateEnd.LEFT }))
-        .eyebrow
-    ).toBe('Taken');
   });
 
   it('an unknown cause falls back to the generic words', () => {
@@ -232,7 +209,7 @@ describe('the log line, by end', () => {
       },
       { via: ['bea'] }
     );
-    expect(row(seen).eyebrow).toBe('Taken · through Bea');
+    expect(row(seen).eyebrow).toBe('Moved · through Bea');
   });
 
   it('refreshes: the mover re-reads where they are; anyone else the view', () => {
@@ -248,24 +225,6 @@ describe('the log line, by end', () => {
         viewer
       )
     ).toEqual(['view', 'roster']);
-  });
-});
-
-describe('the arrest', () => {
-  it('reads to the taken and to others, and names nobody wanted', () => {
-    expect(row(arrest([viewer])).headline).toBe('You are under arrest.');
-    expect(row(arrest([viewer, 'barbarian'])).headline).toBe(
-      'You and Barbarian are under arrest.'
-    );
-    expect(row(arrest(['barbarian'])).headline).toBe('Barbarian is arrested.');
-    expect(row(arrest(['barbarian', 'bea'])).headline).toBe(
-      'Barbarian and Bea are arrested.'
-    );
-  });
-
-  it('toasts for the taken; another’s arrest stays in the log', () => {
-    expect(toastFor(arrest([viewer]), viewer, false)?.case).toBe('done-to-you');
-    expect(toastFor(arrest(['barbarian']), viewer, false)).toBeNull();
   });
 });
 

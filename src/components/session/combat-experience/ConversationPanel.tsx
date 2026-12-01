@@ -7,7 +7,6 @@ import styles from './ConversationPanel.module.css';
 import {
   interactThingsFor,
   speakLinesFor,
-  speakLineWaitingLabel,
   speakTargetsOf,
 } from './speakOptions';
 
@@ -109,23 +108,6 @@ export function ConversationPanel({
                   // The doer's own words name the deed; none authored, the
                   // option id stands in, as a line with no words does.
                   const label = thing.doWords || thing.optionId;
-                  if (thing.pending) {
-                    const waiting = speakLineWaitingLabel(thing, memberNames);
-                    return (
-                      <li key={`do:${thing.optionId}`}>
-                        <button
-                          type="button"
-                          data-interact-pending={thing.optionId}
-                          className={styles.choice}
-                          disabled
-                          aria-description={waiting}
-                        >
-                          {label}
-                          <span className={styles.waiting}>{waiting}</span>
-                        </button>
-                      </li>
-                    );
-                  }
                   return (
                     <li key={`do:${thing.optionId}`}>
                       <button
@@ -154,26 +136,6 @@ export function ConversationPanel({
                   const said = option.line
                     ? `“${option.line}”`
                     : option.optionId;
-                  // A PENDING LINE IS DRAWN AND CANNOT BE SENT (rpg-project#924):
-                  // another speaker's roll holds it. Disabled, so neither a click
-                  // nor the panel's opening focus can reach it.
-                  if (option.pending) {
-                    const waiting = speakLineWaitingLabel(option, memberNames);
-                    return (
-                      <li key={option.optionId}>
-                        <button
-                          type="button"
-                          data-speak-pending={option.optionId}
-                          className={styles.choice}
-                          disabled
-                          aria-description={waiting}
-                        >
-                          {said}
-                          <span className={styles.waiting}>{waiting}</span>
-                        </button>
-                      </li>
-                    );
-                  }
                   return (
                     <li key={option.optionId}>
                       <button

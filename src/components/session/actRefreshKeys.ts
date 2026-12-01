@@ -69,8 +69,9 @@ export function refreshKeysForAct(
         return [];
       }
       return body.value.results.some((r) => r.stabilization) ? FULL : COMBAT;
-    // RETIRED (rpg-project#934): no `speak` body is sent any more.
+    // RETIRED (rpg-project#934, #989): no `speak` or `arrest` body is sent.
     case 'speak':
+    case 'arrest':
       return [];
     // Something shown on the viewer's own screen (rpg-project#989): it
     // changes nothing in the world, so there is nothing to re-read.
@@ -124,11 +125,6 @@ export function refreshKeysForAct(
       return body.value.actor?.id === member
         ? ['characterData', 'afford']
         : ['afford', 'view'];
-    // An arrest changes what the taken may do (they are held).
-    case 'arrest':
-      return body.value.taken.some((party) => party.id === member)
-        ? ['afford', 'characterData']
-        : [];
     // answered refreshes for everybody; tempered refreshes nothing.
     case 'tableAnswer':
       return body.value.dealt ? [] : ['afford', 'view'];

@@ -58,7 +58,6 @@ const TO_CHAPEL = create(InteractOptionSchema, {
   optionId: 'to-chapel',
   doWords: 'You lift the grate and take the way up.',
   available: true,
-  interactionId: 'kitchen-way',
   revision: 3n,
 });
 const TO_CELLS = create(InteractOptionSchema, {
@@ -349,26 +348,6 @@ describe('do it', () => {
       'afford',
       'view',
     ]);
-  });
-
-  it('a pending thing is drawn and never sent', async () => {
-    const held = create(InteractOptionSchema, {
-      ...TO_CHAPEL,
-      available: false,
-      pending: true,
-    });
-    render(<Harness declarations={[speakRow([held])]} />);
-    act(() => {
-      latest.onPropClick('grate');
-    });
-    const button = screen.getByRole('button', {
-      name: /You lift the grate and take the way up\./,
-    }) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
-    await act(async () => {
-      latest.onInteractOption('to-chapel');
-    });
-    expect(hoisted.interactFn).not.toHaveBeenCalled();
   });
 
   it('a stale thing (ABORTED) re-opens the menu as a moved-on line does', async () => {

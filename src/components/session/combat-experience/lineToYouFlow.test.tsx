@@ -16,7 +16,6 @@ import {
   MemberKind,
   ParticipantSchema,
   Slot,
-  SpeakAddressSchema,
   SpeakOptionSchema,
   Standing,
   TargetCandidateSchema,
@@ -81,7 +80,7 @@ const line = (id: string, text: string) =>
 /** The visitor's Speak row; `lines` are what the guard is offered. */
 function speakRow(
   lines: readonly string[],
-  { id = 'v2.speak.gate.1', addressed = false } = {}
+  { id = 'v2.speak.gate.1' } = {}
 ): Declaration {
   return create(DeclarationSchema, {
     id,
@@ -93,12 +92,6 @@ function speakRow(
       create(TargetCandidateSchema, { member: 'gate-1', available: true }),
     ],
     speakOptions: lines.map((text, index) => line(`line-${index}`, text)),
-    address: addressed
-      ? create(SpeakAddressSchema, {
-          guardMemberId: 'gate-1',
-          interactionId: 'front-gate',
-        })
-      : undefined,
   });
 }
 
@@ -396,25 +389,9 @@ describe('a line said to you opens your lines', () => {
     expect(screen.getByTestId('armed').textContent).toBe(armedBefore);
   });
 
-  it('10. beside an address: one opening, one focus key; and no address does not close a line-opened panel', () => {
-    const { rerender } = render(
-      <Harness declarations={[speakRow([], { addressed: true })]} />
-    );
+  it('10. no address needed: a line-opened panel stays across reads that keep offering his lines, one focus key per opening', () => {
+    const { rerender } = render(<Harness declarations={[speakRow([])]} />);
     hear([said()]);
-    rerender(
-      <Harness declarations={[speakRow([TROUPE], { addressed: true })]} />
-    );
-    expect(panelOpen()).toBe(true);
-    const key = latest.hailFocus?.key;
-    rerender(
-      <Harness declarations={[speakRow([TROUPE], { addressed: true })]} />
-    );
-    expect(latest.hailFocus?.key).toBe(key);
-    expect(panelOpen()).toBe(true);
-
-    // No address at all: a panel a line opened stays across reads that keep
-    // offering his lines.
-    rerender(<Harness declarations={[speakRow([])]} />);
     rerender(<Harness declarations={[speakRow([TROUPE])]} />);
     hear([said({ utterance: 'u2', words: 'Again.' })]);
     rerender(<Harness declarations={[speakRow([TROUPE])]} />);
