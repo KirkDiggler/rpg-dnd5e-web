@@ -77,12 +77,24 @@ export type OptionRead =
   | { fact: string }
   | { carries: string }
   | InteractionRead
-  | NotedRead;
+  | NotedRead
+  | NotedMappingRead;
+
+/** `noted: { topic, about: anyone }` or `noted: { topic: standing, as: <x> }`:
+ * the engine's mapping forms of the question. The studio does not judge what is
+ * inside the mapping (the engine does), edits none of it, and carries it as
+ * written, keys in the order read. */
+export interface NotedMappingRead {
+  noted: Record<string, unknown>;
+}
+
+/** The reads the studio edits. */
+export type KnownRead = Exclude<OptionRead, NotedMappingRead>;
 
 /** Whether a read is one of the forms the studio edits. A read written in
  * any other key — the retired `recognized` and `holds` among them (rpg-project#1005) —
  * is carried as written, said as written, and left to the engine to name. */
-export function isKnownRead(read: OptionRead): boolean {
+export function isKnownRead(read: OptionRead): read is KnownRead {
   const r = read as Record<string, unknown>;
   return (
     typeof r.fact === 'string' ||

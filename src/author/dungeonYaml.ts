@@ -2397,6 +2397,18 @@ function optionLines(options: OptionShape[], indent: string): string[] {
   return lines;
 }
 
+/** A value the studio does not edit (a `noted:` mapping, rpg-project#1380),
+ * written back in flow form with its keys in the order read. */
+function flowValue(value: unknown): string {
+  if (typeof value === 'string') return scalar(value);
+  if (Array.isArray(value)) return `[${value.map(flowValue).join(', ')}]`;
+  if (value !== null && typeof value === 'object')
+    return `{ ${Object.entries(value)
+      .map(([key, inner]) => `${scalar(key)}: ${flowValue(inner)}`)
+      .join(', ')} }`;
+  return String(value);
+}
+
 /** An option's `requires` as the file writes it (rpg-project#922): a list as
  * a list, a single mapping as a mapping, each requirement in flow form. */
 function requiresText(r: OptionRequires): string {
@@ -2404,7 +2416,8 @@ function requiresText(r: OptionRequires): string {
   if ('not' in r) return `{ not: ${requiresText(r.not)} }`;
   if ('fact' in r) return `{ fact: ${scalar(r.fact)} }`;
   if ('carries' in r) return `{ carries: ${scalar(r.carries)} }`;
-  if ('noted' in r) return `{ noted: ${scalar(r.noted)} }`;
+  if ('noted' in r)
+    return `{ noted: ${typeof r.noted === 'string' ? scalar(r.noted) : flowValue(r.noted)} }`;
   // A read in a retired word (`recognized`, `holds`, rpg-project#1005) is carried and
   // written back as it was read; the engine names the word that replaced it.
   if (!('interaction' in r))
