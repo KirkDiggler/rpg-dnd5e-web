@@ -1454,7 +1454,7 @@ function validateApproaches(
  * non-empty LIST of them that must all hold — the engine's
  * `RequiresSpec.UnmarshalYAML`. The spelling is kept as written. A longer
  * list's items are judged at `requires[i]`, as the engine names them. */
-function validateOptionRequires(
+export function validateOptionRequires(
   value: unknown,
   path: string
 ): OptionRequiresShape {
@@ -1526,6 +1526,9 @@ function validateOptionRequirement(
     return { ...value } as unknown as OptionRead;
   if (form === 'noted') {
     const topic = value.noted;
+    // The engine also reads a mapping (`{ topic, about: anyone }`,
+    // `{ topic: standing, as: <x> }`); what is inside is the engine's to judge.
+    if (isMapping(topic)) return { noted: topic };
     if (typeof topic !== 'string' || topic === '')
       fail(`${path}.noted`, 'must name a topic');
     return { noted: topic };

@@ -57,6 +57,12 @@ function RequirementFields({
   const read = requiresRead(requirement);
   const label = (what: string): string =>
     `Line ${of.line} requires ${what}${of.k} for ${of.owner}`;
+  if (!isKnownRead(read))
+    return (
+      <span aria-label={label('as written')} className="wb-help">
+        {writtenRead(read)} — kept as written
+      </span>
+    );
   if ('fact' in read)
     return (
       <label>
@@ -76,12 +82,6 @@ function RequirementFields({
           ))}
         </datalist>
       </label>
-    );
-  if (!isKnownRead(read))
-    return (
-      <span aria-label={label('as written')} className="wb-help">
-        {writtenRead(read)} — kept as written
-      </span>
     );
   if ('carries' in read)
     return (
