@@ -2,7 +2,7 @@ import { isRecordObject } from '@/components/session/recordCapture';
 import type { RecordRow } from '@/components/session/recordFeed';
 import type { RoomHexCell } from '../world-building/workspaceGeometry';
 import type { MachineLayout } from './machineLayout';
-import { studioCellOf, type RunStep } from './runView';
+import { speechOf, studioCellOf, type RunStep } from './runView';
 
 export interface FollowEdge {
   from: string;
@@ -11,6 +11,7 @@ export interface FollowEdge {
   index: number;
 }
 export interface FollowStop {
+  id: string;
   step: number;
   through: number;
   label: string;
@@ -62,6 +63,11 @@ export function stopsInStep(
   through: number
 ): FollowStop[] {
   const out: FollowStop[] = [];
+  const lines = new Map(
+    speechOf(rows, through, start)
+      .filter((line) => line.speaker === member && line.words !== undefined)
+      .map((line) => [line.index, line])
+  );
   let sound = false,
     path: FollowStop | undefined,
     moveAct: string | undefined,
@@ -71,6 +77,7 @@ export function stopsInStep(
     const f = row.fields;
     if (!f) continue;
     const base = {
+      id: row.id,
       step,
       through: i + 1,
       cells: [] as RoomHexCell[],
@@ -103,16 +110,13 @@ export function stopsInStep(
       path.detail = `${path.cells.length} recorded ${path.cells.length === 1 ? 'hex' : 'hexes'} toward the sound.`;
       continue;
     }
-    if (
-      row.beat === 'speech' &&
-      f.speaker === member &&
-      typeof f.words === 'string'
-    ) {
+    const line = lines.get(i);
+    if (line) {
       out.push({
         ...base,
         label:
           clearAct && clearAct === row.act ? 'Gave the all-clear' : 'Spoke',
-        detail: `“${f.words}”`,
+        detail: `“${line.words}”`,
       });
       clearAct = undefined;
       continue;
@@ -123,7 +127,7 @@ export function stopsInStep(
       !Array.isArray(f.outcomes)
     )
       continue;
-    for (const outcome of f.outcomes) {
+    for (const [ordinal, outcome] of f.outcomes.entries()) {
       if (
         !isRecordObject(outcome) ||
         outcome.committed !== true ||
@@ -166,6 +170,7 @@ export function stopsInStep(
             : 'Changed state';
       out.push({
         ...base,
+        id: `${row.id}:${ordinal}`,
         label,
         detail: `${trace.from} → ${trace.to}${reason ? ` · ${reason}` : ''}`,
         edge: Number.isInteger(selected?.index)

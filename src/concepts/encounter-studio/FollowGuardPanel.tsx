@@ -9,11 +9,7 @@ export function FollowGuardPanel({
   step: number;
 }) {
   const { active, stops, pick } = follow;
-  const index = active
-    ? stops.findIndex(
-        (s) => s.through === active.through && s.label === active.label
-      )
-    : -1;
+  const index = active ? stops.findIndex((s) => s.id === active.id) : -1;
   if (!active) {
     if (!stops.length)
       return (
@@ -41,7 +37,7 @@ export function FollowGuardPanel({
       </div>
       <ol>
         {stops.map((s, i) => (
-          <li key={`${s.through}:${i}`}>
+          <li key={s.id}>
             <button
               type="button"
               aria-current={i === index ? 'step' : undefined}
