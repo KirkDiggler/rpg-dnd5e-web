@@ -135,6 +135,8 @@ interface ReceivedRollWindow {
   readonly presentationId?: string;
   readonly storyId: string;
   readonly offerRef: string;
+  /** The offer's own name, for the line shown if its question closes. */
+  readonly offerName: string;
   readonly roll: number;
   readonly total: number;
   readonly session: string;
@@ -308,6 +310,14 @@ export interface UseSessionCombatExperienceResult {
     run: readonly Act[],
     metadata: ActDeliveryMetadata
   ) => void;
+}
+
+/** The one line for a die question that closed unanswered: what the page
+ * knows, the offer's name, and no reason. */
+function dieQuestionClosedMessage(offerName: string): string {
+  return offerName
+    ? `The ${offerName} question closed.`
+    : 'The die question closed.';
 }
 
 /**
@@ -646,11 +656,38 @@ export function useSessionCombatExperience({
   // after the beat that revoked authority, so never the gap the comment on
   // `receivedRollWindow` warns about — poses no window at all; otherwise the
   // stale d20 would keep the client looking busy and block the hail.
+  //
+  // THE PLAYER IS TOLD, in one line, from what the page knows and no more
+  // (rpg-project#1446): the wire carries no reason. It is said only for a
+  // question that was shown and that the player did not answer: an answered
+  // offer is in `answeredOfferRefsRef` (the same key `rollWindowAnswered`
+  // joins on), and a second question replacing the first keeps its own row,
+  // so this branch is not reached between them.
+  const shownOfferRefRef = useRef<string | null>(null);
+  const answeredOfferRefsRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!authorityFresh) return;
+    const shown = reactionWindowDeclaration(declarations);
+    if (shown) shownOfferRefRef.current = shown.reaction?.ref ?? null;
+  }, [authorityFresh, declarations]);
   useEffect(() => {
     if (!authorityFresh || receivedRollWindow === null) return;
     if (reactionWindowDeclaration(declarations)) return;
+    const wasShown = shownOfferRefRef.current === receivedRollWindow.offerRef;
+    const wasAnswered = answeredOfferRefsRef.current.has(
+      receivedRollWindow.offerRef
+    );
+    if (wasShown && !wasAnswered) {
+      setInteraction((current) => ({
+        ...current,
+        changedOptionNotice:
+          current.changedOptionNotice ??
+          dieQuestionClosedMessage(receivedRollWindow.offerName),
+      }));
+    }
+    shownOfferRefRef.current = null;
     setReceivedRollWindow(null);
-  }, [authorityFresh, declarations, receivedRollWindow]);
+  }, [authorityFresh, declarations, receivedRollWindow, setInteraction]);
 
   const rollWindow = useMemo<CombatExperienceRollWindow | null>(() => {
     const received = receivedRollWindow;
@@ -1317,6 +1354,9 @@ export function useSessionCombatExperience({
         }
         // Read when the answer is sent: the window this answer belongs to.
         const answeredOfferRef = current.reaction?.ref;
+        if (answeredOfferRef !== undefined) {
+          answeredOfferRefsRef.current.add(answeredOfferRef);
+        }
         void (async () => {
           try {
             await react({
@@ -3205,10 +3245,12 @@ export function useSessionCombatExperience({
         }
         const opened = act.body.value.rollWindow;
         if (!opened || opened.audience?.id !== member) return;
+        answeredOfferRefsRef.current.clear();
         setReceivedRollWindow({
           presentationId: opened.presentationId || undefined,
           storyId: actStoryId(act, index),
           offerRef: opened.offer?.ref ?? '',
+          offerName: opened.offer?.name ?? '',
           // The act's own dice, each named by its source (Bless, Bane), and
           // total; else its expression; with neither the dock draws the
           // bare d20 and total itself.
