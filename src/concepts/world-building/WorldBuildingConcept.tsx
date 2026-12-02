@@ -260,6 +260,7 @@ import {
   type StudioDoorPreview,
   type StudioDoorTarget,
 } from './studioDoorEditing';
+import { StudioPropDrawers } from './StudioPropDrawers';
 import { TablesPanel } from './TablesPanel';
 import type {
   ArrangementLibrary,
@@ -271,6 +272,7 @@ import type {
   WorldProp,
   WorldScene,
 } from './types';
+import { usePropDrawers } from './usePropDrawers';
 import type { RoomPublishingCapability } from './useRoomPublishing';
 import { useWorldMaterialCatalog } from './useWorldMaterialCatalog';
 import { applyWallCornerJoin, type WallCornerJoin } from './wallCornerJoins';
@@ -291,7 +293,10 @@ import {
 } from './worldBuildingDrag';
 import type { WorldBuildingTool } from './WorldBuildingInteraction';
 import { WorldBuildingPaletteCard } from './WorldBuildingPaletteCard';
-import type { WorldBuildingDropTarget } from './worldBuildingPointer';
+import {
+  placementTransform,
+  type WorldBuildingDropTarget,
+} from './worldBuildingPointer';
 import {
   WorldBuildingViewport,
   type WorldBuildingViewportProps,
@@ -720,6 +725,41 @@ export function WorldBuildingConcept({
     };
     viewportGenerationRef.current += 1;
   }
+  // Epoch-bound: switching document, tools, view or home retires an armed stamp.
+  const [brush, setBrush] = useState<{ id: string; epoch: number } | null>(
+    null
+  );
+  const brushRef =
+    brush?.epoch === viewportGenerationRef.current ? brush.id : null;
+  const placementStudio = studioHome === 'build' && studioView !== 'layout';
+  const facingKey = `studio.prop-facing:${roomDraft.id}`;
+  const [facings, setFacings] = useState<Record<string, number>>({});
+  const placementDegrees = useMemo(() => {
+    if (!placementStudio) return 0;
+    if (facings[facingKey] !== undefined) return facings[facingKey]!;
+    try {
+      const n = Number(localStorage.getItem(facingKey));
+      return Number.isInteger(n) && n >= 0 && n < 360 ? n : 0;
+    } catch {
+      return 0;
+    }
+  }, [placementStudio, facingKey, facings]);
+  const turnBrush = useCallback(
+    (delta: number) => {
+      const next = (placementDegrees + delta + 360) % 360;
+      setFacings((prev) => ({ ...prev, [facingKey]: next }));
+      try {
+        localStorage.setItem(facingKey, String(next));
+      } catch {
+        /* In-memory facing still works. */
+      }
+    },
+    [placementDegrees, facingKey]
+  );
+  const armBrush = useCallback((id: string) => {
+    setActiveDrag(null);
+    setBrush({ id, epoch: viewportGenerationRef.current });
+  }, []);
   const cancelTransients = useCallback(() => {
     setArmedCreature(null);
     setRoomTool((current) => (current === 'monster' ? 'select' : current));
@@ -1096,10 +1136,7 @@ export function WorldBuildingConcept({
         }
         try {
           const id = idFactory();
-          const transform =
-            target.kind === 'surface'
-              ? { ...target.point, rotationY: 0 }
-              : { ...target.point, y: 0, rotationY: 0 };
+          const transform = placementTransform(target, placementDegrees);
           const accepted = commit(
             addProp(
               scene,
@@ -1169,7 +1206,15 @@ export function WorldBuildingConcept({
         setNotice(error instanceof Error ? error.message : String(error));
       }
     },
-    [commit, idFactory, library.arrangements, roomDraft.room, roomMode, scene]
+    [
+      commit,
+      idFactory,
+      library.arrangements,
+      roomDraft.room,
+      roomMode,
+      scene,
+      placementDegrees,
+    ]
   );
 
   const selectInScene = useCallback(
@@ -1632,6 +1677,27 @@ export function WorldBuildingConcept({
       ) {
         return;
       }
+      if (
+        brushRef &&
+        placementStudio &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey
+      ) {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          setBrush(null);
+          return;
+        }
+        const delta = ({ '[': -90, ']': 90, f: 180 } as Record<string, number>)[
+          event.key.toLowerCase()
+        ];
+        if (delta !== undefined) {
+          event.preventDefault();
+          if (!event.repeat) turnBrush(delta);
+          return;
+        }
+      }
       if (event.key === 'Escape') setPaintingConcealmentId(null);
       // Membership picking must not rotate, duplicate or delete a previous
       // scene selection. Undo/redo still operate on the document below.
@@ -1720,6 +1786,9 @@ export function WorldBuildingConcept({
     return () => window.removeEventListener('keydown', handleKey);
   }, [
     activeConcealmentId,
+    brushRef,
+    placementStudio,
+    turnBrush,
     applyToSelection,
     clearStudioSelection,
     duplicate,
@@ -2096,6 +2165,7 @@ export function WorldBuildingConcept({
       setSelectedWallId(null);
   }, [walls, selectedWallId]);
 
+  const propDrawers = usePropDrawers();
   const filteredCatalog = useMemo(() => {
     const needle = search.trim().toLowerCase();
     return needle
@@ -2111,6 +2181,18 @@ export function WorldBuildingConcept({
       : WORLD_BUILDING_CATALOG;
   }, [search]);
 
+  // Search the entire catalog before paging. Hundreds of interactive cards
+  // otherwise stay in the DOM even behind the Studio's inactive 3D view.
+  const [assetLimit, setAssetLimit] = useState(48);
+  const matchingAssets =
+    placementStudio && propDrawers.only
+      ? filteredCatalog.filter((entry) =>
+          propDrawers.drawer.refs.includes(entry.ref)
+        )
+      : filteredCatalog;
+  const shownAssets = isStudio
+    ? matchingAssets.slice(0, assetLimit)
+    : matchingAssets;
   const saveNow = () => {
     if (refuseWhilePublishing()) return;
     if (roomMode) {
@@ -3024,13 +3106,19 @@ export function WorldBuildingConcept({
     (ref: string, transfer: DataTransfer): void => {
       const payload: WorldBuildingDragPayload = { kind: 'prop', id: ref };
       writeWorldBuildingDragPayload(transfer, payload);
+      setBrush(null);
+      if (placementStudio && transfer.setDragImage) {
+        const blank = document.createElement('canvas');
+        blank.width = blank.height = 1;
+        transfer.setDragImage(blank, 0, 0);
+      }
       setActiveDrag(payload);
       if (roomMode) {
         setRepeatAssetRef(null);
         setRoomTool((current) => (current === 'repeat' ? 'select' : current));
       }
     },
-    [roomMode]
+    [roomMode, placementStudio]
   );
   const finishPaletteDrag = useCallback((): void => setActiveDrag(null), []);
   const repeatPaletteAsset = useCallback((ref: string): void => {
@@ -3073,12 +3161,49 @@ export function WorldBuildingConcept({
           placeholder="table, candles…"
         />
       </label>
-      <p className="wb-help">
-        Drag an asset onto the ground or an upward-facing loaded tabletop.
-        Clicking a card never arms placement.
-      </p>
+      {placementStudio && (
+        <StudioPropDrawers
+          state={propDrawers}
+          search={search}
+          onSearch={setSearch}
+        />
+      )}
+      {placementStudio ? (
+        <section className="wb-brush" aria-label="Prop placement">
+          <strong>Next placement · {placementDegrees}°</strong>
+          <div>
+            {[-90, 90, 180].map((delta) => (
+              <button
+                key={delta}
+                type="button"
+                onClick={() => turnBrush(delta)}
+              >
+                {delta === 180 ? 'Flip 180°' : delta === 90 ? '+90°' : '−90°'}
+              </button>
+            ))}
+          </div>
+          {brushRef ? (
+            <>
+              <small>
+                {WORLD_BUILDING_CATALOG_BY_REF.get(brushRef)?.label} · Click to
+                place. [ / ] to turn, F to flip.
+              </small>
+              <button type="button" onClick={() => setBrush(null)}>
+                Cancel
+              </button>
+            </>
+          ) : (
+            <small>Choose Place to preview on the map, or drag an asset.</small>
+          )}
+        </section>
+      ) : (
+        <p className="wb-help">
+          Drag an asset onto the ground or an upward-facing loaded tabletop.
+          Clicking a card never arms placement.
+        </p>
+      )}
       <div className="wb-palette-list">
-        {filteredCatalog.map((entry) => (
+        {shownAssets.map((entry) => (
           <WorldBuildingPaletteCard
             key={entry.ref}
             entry={entry}
@@ -3087,8 +3212,23 @@ export function WorldBuildingConcept({
             onDragStart={startPaletteDrag}
             onDragEnd={finishPaletteDrag}
             onRepeat={repeatPaletteAsset}
+            onPlace={placementStudio ? armBrush : undefined}
+            onPin={placementStudio ? propDrawers.toggle : undefined}
+            drawerName={placementStudio ? propDrawers.drawer.name : undefined}
+            pinned={
+              placementStudio && propDrawers.drawer.refs.includes(entry.ref)
+            }
           />
         ))}
+        {shownAssets.length < matchingAssets.length && (
+          <button
+            type="button"
+            onClick={() => setAssetLimit((limit) => limit + 48)}
+          >
+            Show more assets ({matchingAssets.length - shownAssets.length}{' '}
+            remaining)
+          </button>
+        )}
       </div>
     </>
   );
@@ -4414,6 +4554,8 @@ export function WorldBuildingConcept({
     selectedIds: selectedIds,
     tool: publishBusy ? 'select' : tool,
     activeDrag: activeDrag,
+    placementDegrees: placementStudio ? placementDegrees : undefined,
+    brushRef: placementStudio && !activeConcealmentId ? brushRef : null,
     roomAuthoring: roomMode
       ? {
           tool: roomTool,
@@ -4582,7 +4724,10 @@ export function WorldBuildingConcept({
       selectInScene(ids);
     },
     onDrop: dropIntoScene,
-    onDragFinished: () => setActiveDrag(null),
+    onDragFinished: () => {
+      setActiveDrag(null);
+      setBrush(null);
+    },
     onTransformPreview: setPreviewScene,
     onTransformCommit: (next) => commit(next),
     onTransformReject: (message) => {

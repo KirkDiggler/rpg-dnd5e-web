@@ -109,6 +109,8 @@ export interface WorldBuildingViewportProps {
   selectedIds: readonly string[];
   tool: WorldBuildingTool;
   activeDrag: WorldBuildingDragPayload | null;
+  placementDegrees?: number;
+  brushRef?: string | null;
   onSelect: (ids: string[]) => void;
   onDrop: (
     payload: WorldBuildingDragPayload,
@@ -1508,6 +1510,8 @@ export function WorldSceneContents(
         activeDrag={
           props.roomAuthoring?.activeConcealmentId ? null : activeDrag
         }
+        placementDegrees={props.placementDegrees}
+        brushRef={props.brushRef}
         floorY={DUNGEON_SURFACE_Y}
         onDrop={props.onDrop}
         onDragFinished={props.onDragFinished}

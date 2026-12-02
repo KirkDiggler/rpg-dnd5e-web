@@ -709,17 +709,22 @@ function WorldHarness({
     onStream((run) => acceptStreamActs(run, { source: 'live' }));
   }, [acceptStreamActs, onStream]);
   return (
-    <ActionDock
-      clock={clock}
-      viewerMember="fighter-1"
-      participants={[fighter, skeleton]}
-      declarations={declarations}
-      authorityFresh
-      memberNames={memberNames}
-      rollWindow={combat.rollWindow}
-      onSelectDeclaration={combat.onSelectDeclaration}
-      onEndTurn={combat.onEndTurn}
-    />
+    <>
+      <span data-testid="changed-option-notice">
+        {combat.presentationState.changedOptionNotice ?? ''}
+      </span>
+      <ActionDock
+        clock={clock}
+        viewerMember="fighter-1"
+        participants={[fighter, skeleton]}
+        declarations={declarations}
+        authorityFresh
+        memberNames={memberNames}
+        rollWindow={combat.rollWindow}
+        onSelectDeclaration={combat.onSelectDeclaration}
+        onEndTurn={combat.onEndTurn}
+      />
+    </>
   );
 }
 
@@ -891,5 +896,133 @@ describe('a second die question about the same roll', () => {
 
     expect(screen.queryByTestId('reaction-window')).toBeNull();
     expect(screen.queryByTestId('roll-window-settling')).toBeNull();
+  });
+});
+
+describe('a die question that closes without an answer', () => {
+  let stream: (run: readonly Act[]) => void;
+  const onStream = (accept: (run: readonly Act[]) => void) => {
+    stream = accept;
+  };
+  const deliver = (beat: Act) => act(() => stream([beat]));
+  const notice = () => screen.getByTestId('changed-option-notice').textContent;
+
+  beforeEach(() => {
+    hoisted.reactFn.mockReset();
+    hoisted.reactFn.mockResolvedValue({ saved: true });
+  });
+
+  async function showFirstQuestion(clock?: ClockKind) {
+    const view = render(
+      <WorldHarness
+        declarations={[guidanceQuestion()]}
+        clock={clock}
+        onStream={onStream}
+      />
+    );
+    deliver(guidanceBeat());
+    await waitFor(() =>
+      expect(screen.getByTestId('reaction-window').textContent).toContain(
+        'You rolled d20 9 + 4 = 13'
+      )
+    );
+    return view;
+  }
+
+  it.each([
+    ['world', ClockKind.WORLD],
+    ['turn', ClockKind.TURN],
+  ])(
+    'names the question that went away unanswered on the %s clock',
+    async (_name, clock) => {
+      const view = await showFirstQuestion(clock);
+
+      view.rerender(
+        <WorldHarness declarations={[]} clock={clock} onStream={onStream} />
+      );
+
+      await waitFor(() =>
+        expect(notice()).toBe('The Guidance question closed.')
+      );
+    }
+  );
+
+  it.each([
+    ['Spend', 'reaction-strike'],
+    ['Keep', 'reaction-hold'],
+  ])('says nothing after the player answers %s', async (_name, button) => {
+    const view = await showFirstQuestion();
+
+    fireEvent.click(screen.getByTestId(button));
+    await waitFor(() => expect(hoisted.reactFn).toHaveBeenCalledTimes(1));
+    view.rerender(<WorldHarness declarations={[]} onStream={onStream} />);
+
+    await waitFor(() =>
+      expect(screen.queryByTestId('reaction-window')).toBeNull()
+    );
+    expect(notice()).toBe('');
+  });
+
+  it('says nothing when the fresh read lands before the answer’s reply', async () => {
+    let resolveReact!: (value: { saved: boolean }) => void;
+    hoisted.reactFn.mockReturnValue(
+      new Promise<{ saved: boolean }>((resolve) => {
+        resolveReact = resolve;
+      })
+    );
+    const view = await showFirstQuestion();
+
+    fireEvent.click(screen.getByTestId('reaction-hold'));
+    await waitFor(() => expect(hoisted.reactFn).toHaveBeenCalledTimes(1));
+    view.rerender(<WorldHarness declarations={[]} onStream={onStream} />);
+    await act(async () => resolveReact({ saved: true }));
+
+    expect(notice()).toBe('');
+  });
+
+  it('says nothing between two questions, and names the second if it closes unanswered', async () => {
+    const view = await showFirstQuestion();
+    fireEvent.click(screen.getByTestId('reaction-hold'));
+    await waitFor(() => expect(hoisted.reactFn).toHaveBeenCalledTimes(1));
+    deliver(inspirationBeat());
+    view.rerender(
+      <WorldHarness
+        declarations={[inspirationQuestion()]}
+        onStream={onStream}
+      />
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('reaction-window').textContent).toContain(
+        'Bardic Inspiration'
+      )
+    );
+    expect(notice()).toBe('');
+
+    view.rerender(<WorldHarness declarations={[]} onStream={onStream} />);
+
+    await waitFor(() =>
+      expect(notice()).toBe('The Bardic Inspiration question closed.')
+    );
+  });
+
+  it('says nothing for a question the player was never shown', async () => {
+    render(<WorldHarness declarations={[]} onStream={onStream} />);
+
+    deliver(guidanceBeat());
+
+    expect(notice()).toBe('');
+  });
+
+  it('goes away when the player takes the next action', async () => {
+    const view = await showFirstQuestion();
+    view.rerender(<WorldHarness declarations={[]} onStream={onStream} />);
+    await waitFor(() => expect(notice()).toBe('The Guidance question closed.'));
+
+    view.rerender(
+      <WorldHarness declarations={[attackDeclaration()]} onStream={onStream} />
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^Longsword/ }));
+
+    await waitFor(() => expect(notice()).toBe(''));
   });
 });
