@@ -854,6 +854,69 @@ button.wb-tree-row[aria-pressed='true'] {
  * nothing peeks through the seam at the sides. `display: block` is required
  * because a `<label>` is inline by default and an inline box does not stick
  * reliably (rpg-dnd5e-web#1152). */
+.wb-drawers {
+  display: grid;
+  gap: 0.35rem;
+  margin-block: 0.35rem;
+}
+.wb-drawers div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.wb-drawers input,
+.wb-drawers select {
+  min-width: 0;
+  max-width: 100%;
+}
+.wb-drawers input {
+  width: 7.5rem;
+}
+.wb-drawers summary {
+  cursor: pointer;
+}
+.wb-drawers details > * {
+  margin-block: 0.25rem;
+}
+.wb-list-views button[aria-pressed='true'] {
+  background: #245153;
+  border-color: #75c8c2;
+}
+.wb-list-views button,
+.wb-list-membership {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.wb-list-membership {
+  display: block;
+  margin-top: 0.3rem;
+}
+.es-palette .wb-repeat-action + .wb-repeat-action {
+  margin-left: 0.25rem;
+}
+.es-palette .wb-palette-entry img {
+  width: 3.25rem;
+  height: 3.25rem;
+}
+.wb-brush {
+  display: grid;
+  gap: 0.4rem;
+  margin-block: 0.5rem;
+  padding: 0.6rem;
+  border: 1px solid #407273;
+  border-radius: 0.4rem;
+  background: #162e35;
+}
+.wb-brush > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.wb-brush small {
+  line-height: 1.35;
+}
+
 .wb-palette-search {
   display: block;
   position: sticky;

@@ -1,6 +1,8 @@
+import { ErrorBoundary } from '@/components/ui/Feedback/ErrorBoundary';
 import { TransformControls } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
 import {
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -10,6 +12,8 @@ import {
 } from 'react';
 import * as THREE from 'three';
 import type { TransformControls as TransformControlsImpl } from 'three-stdlib';
+import { WorldPropModel } from './WorldPropModel';
+import { WORLD_BUILDING_CATALOG_BY_REF } from './catalog';
 import { previewSelectionTransform, selectionPivot } from './sceneState';
 import { validateScene } from './serialization';
 import { previewWallTransform, wallMidpoint } from './structuralWallEditing';
@@ -24,6 +28,7 @@ import {
 } from './worldBuildingDrag';
 import {
   dropTargetFromIntersections,
+  placementTransform,
   type WorldBuildingDropTarget,
 } from './worldBuildingPointer';
 
@@ -32,6 +37,8 @@ export type WorldBuildingTool = 'select' | 'move' | 'rotate';
 interface WorldBuildingDropInteractionProps {
   activeDrag: WorldBuildingDragPayload | null;
   floorY: number;
+  brushRef?: string | null;
+  placementDegrees?: number;
   onDrop: (
     payload: WorldBuildingDragPayload,
     target: WorldBuildingDropTarget
@@ -42,6 +49,8 @@ interface WorldBuildingDropInteractionProps {
 export function WorldBuildingDropInteraction({
   activeDrag,
   floorY,
+  brushRef,
+  placementDegrees,
   onDrop,
   onDragFinished,
 }: WorldBuildingDropInteractionProps) {
@@ -51,7 +60,7 @@ export function WorldBuildingDropInteraction({
   const [preview, setPreview] = useState<WorldBuildingDropTarget | null>(null);
 
   const targetAt = useCallback(
-    (event: DragEvent, payload: WorldBuildingDragPayload) => {
+    (event: MouseEvent, payload: WorldBuildingDragPayload) => {
       const rect = gl.domElement.getBoundingClientRect();
       if (
         rect.width <= 0 ||
@@ -119,40 +128,95 @@ export function WorldBuildingDropInteraction({
     };
   }, [activeDrag, gl.domElement, onDragFinished, onDrop, targetAt]);
 
-  useEffect(() => setPreview(null), [activeDrag]);
+  useEffect(() => {
+    if (!brushRef) return;
+    const element = gl.domElement;
+    const payload = { kind: 'prop' as const, id: brushRef };
+    const move = (event: PointerEvent) => setPreview(targetAt(event, payload));
+    const leave = () => setPreview(null);
+    // Consume the placement gesture before the scene selection / orbit tools.
+    const stop = (event: MouseEvent) => {
+      if (event.button !== 0) return;
+      event.stopImmediatePropagation();
+      event.preventDefault();
+    };
+    const click = (event: MouseEvent) => {
+      if (event.button !== 0) return;
+      stop(event);
+      const at = targetAt(event, payload);
+      if (at) {
+        setPreview(null);
+        onDragFinished();
+        onDrop(payload, at);
+      }
+    };
+    element.addEventListener('pointermove', move);
+    element.addEventListener('pointerleave', leave);
+    element.addEventListener('pointerdown', stop, true);
+    element.addEventListener('pointerup', stop, true);
+    element.addEventListener('click', click, true);
+    return () => {
+      element.removeEventListener('pointermove', move);
+      element.removeEventListener('pointerleave', leave);
+      element.removeEventListener('pointerdown', stop, true);
+      element.removeEventListener('pointerup', stop, true);
+      element.removeEventListener('click', click, true);
+    };
+  }, [brushRef, gl.domElement, onDragFinished, onDrop, targetAt]);
+
+  useEffect(() => setPreview(null), [activeDrag, brushRef]);
 
   if (!preview) return null;
   const position: [number, number, number] =
     preview.kind === 'surface'
       ? [preview.point.x, preview.point.y + floorY + 0.035, preview.point.z]
       : [preview.point.x, floorY + 0.035, preview.point.z];
+  const ref = brushRef ?? (activeDrag?.kind === 'prop' ? activeDrag.id : null);
+  const entry =
+    placementDegrees !== undefined && ref
+      ? WORLD_BUILDING_CATALOG_BY_REF.get(ref)
+      : null;
+  const t = placementTransform(preview, placementDegrees ?? 0);
   return (
-    <group position={position} raycast={() => null}>
-      <mesh
-        name="world-building-drop-preview"
-        rotation={[-Math.PI / 2, 0, 0]}
-        raycast={() => null}
-      >
-        <ringGeometry args={[0.18, 0.3, 32]} />
-        <meshBasicMaterial
-          color="#5eead4"
-          transparent
-          opacity={0.82}
-          depthTest={false}
-          toneMapped={false}
-        />
-      </mesh>
-      <mesh position={[0, 0.15, 0]} raycast={() => null}>
-        <coneGeometry args={[0.08, 0.24, 16]} />
-        <meshBasicMaterial
-          color="#f8d577"
-          transparent
-          opacity={0.78}
-          depthTest={false}
-          toneMapped={false}
-        />
-      </mesh>
-    </group>
+    <>
+      {entry && (
+        <Suspense fallback={null}>
+          <ErrorBoundary key={entry.ref} fallback={null}>
+            <WorldPropModel
+              entry={entry}
+              position={[t.x, t.y, t.z]}
+              rotationY={t.rotationY}
+            />
+          </ErrorBoundary>
+        </Suspense>
+      )}
+      <group position={position} raycast={() => null}>
+        <mesh
+          name="world-building-drop-preview"
+          rotation={[-Math.PI / 2, 0, 0]}
+          raycast={() => null}
+        >
+          <ringGeometry args={[0.18, 0.3, 32]} />
+          <meshBasicMaterial
+            color="#5eead4"
+            transparent
+            opacity={0.82}
+            depthTest={false}
+            toneMapped={false}
+          />
+        </mesh>
+        <mesh position={[0, 0.15, 0]} raycast={() => null}>
+          <coneGeometry args={[0.08, 0.24, 16]} />
+          <meshBasicMaterial
+            color="#f8d577"
+            transparent
+            opacity={0.78}
+            depthTest={false}
+            toneMapped={false}
+          />
+        </mesh>
+      </group>
+    </>
   );
 }
 

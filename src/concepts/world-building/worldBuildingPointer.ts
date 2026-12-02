@@ -10,6 +10,18 @@ export type WorldBuildingDropTarget =
       supportId: string;
     };
 
+export function placementTransform(
+  target: WorldBuildingDropTarget,
+  degrees: number
+) {
+  return {
+    x: target.point.x,
+    y: target.kind === 'surface' ? target.point.y : 0,
+    z: target.point.z,
+    rotationY: (degrees * Math.PI) / 180,
+  };
+}
+
 interface TaggedObject extends THREE.Object3D {
   userData: {
     worldBuildingGround?: boolean;
