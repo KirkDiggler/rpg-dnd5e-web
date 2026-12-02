@@ -37,7 +37,13 @@ import {
   RollSchema,
   type Act,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { useEffect, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ActionDock } from './ActionDock';
@@ -621,5 +627,269 @@ describe('answering a post-roll window on your own d20', () => {
     );
     expect(screen.getByTestId('reaction-hold').textContent).toContain('Hold');
     expect(panel.textContent).not.toContain('d20');
+  });
+});
+
+const GUIDANCE_REF = 'dnd5e:conditions:guidance';
+
+function questionDeclaration(
+  id: string,
+  ref: string,
+  name: string
+): Declaration {
+  const declaration = rollWindowDeclaration();
+  declaration.id = id;
+  declaration.reaction = create(ReactionRefSchema, { ref, name });
+  return declaration;
+}
+
+/** One window's beat for one named offer, on the same d20. */
+function questionBeat(ref: string, name: string, total: number): Act {
+  return create(ActSchema, {
+    session: 'crypt-run',
+    id: `id-window-${ref}`,
+    act: 'attack:id-swing',
+    verb: 'attack',
+    family: Family.CLOCK,
+    body: {
+      case: 'clock',
+      value: {
+        mark: ClockMark.ROLL_WINDOW_OPENED,
+        rollWindow: {
+          presentationId: '',
+          audience: { kind: PartyKind.MEMBER, id: 'fighter-1' },
+          roll: { dice: [9], total },
+          offer: { ref, name },
+        },
+      },
+    },
+  });
+}
+
+const guidanceQuestion = () =>
+  questionDeclaration('selector.postroll.1', GUIDANCE_REF, 'Guidance');
+const inspirationQuestion = () =>
+  questionDeclaration(
+    'selector.postroll.2',
+    INSPIRATION_REF,
+    'Bardic Inspiration'
+  );
+const guidanceBeat = () => questionBeat(GUIDANCE_REF, 'Guidance', 13);
+const inspirationBeat = () =>
+  questionBeat(INSPIRATION_REF, 'Bardic Inspiration', 13);
+
+interface WorldHarnessProps {
+  declarations: readonly Declaration[];
+  clock?: ClockKind;
+  /** Hands the test the stream's entry point, so each beat arrives when the
+   * test says, in either order against the React reply. */
+  onStream: (accept: (run: readonly Act[]) => void) => void;
+}
+
+function WorldHarness({
+  declarations,
+  clock = ClockKind.WORLD,
+  onStream,
+}: WorldHarnessProps) {
+  const combat = useSessionCombatExperience({
+    session: 'crypt-run',
+    member: 'fighter-1',
+    clock,
+    active: 'fighter-1',
+    authorityFresh: true,
+    memberNames,
+    memberRoles,
+    participants: [fighter, skeleton],
+    declarations,
+    invalidateAuthoritySnapshots: () => {},
+    scheduleRefresh: () => {},
+  });
+  const { acceptStreamActs } = combat;
+  useEffect(() => {
+    onStream((run) => acceptStreamActs(run, { source: 'live' }));
+  }, [acceptStreamActs, onStream]);
+  return (
+    <ActionDock
+      clock={clock}
+      viewerMember="fighter-1"
+      participants={[fighter, skeleton]}
+      declarations={declarations}
+      authorityFresh
+      memberNames={memberNames}
+      rollWindow={combat.rollWindow}
+      onSelectDeclaration={combat.onSelectDeclaration}
+      onEndTurn={combat.onEndTurn}
+    />
+  );
+}
+
+describe('a second die question about the same roll', () => {
+  let stream: (run: readonly Act[]) => void;
+  const onStream = (accept: (run: readonly Act[]) => void) => {
+    stream = accept;
+  };
+  const deliver = (beat: Act) => act(() => stream([beat]));
+
+  beforeEach(() => {
+    hoisted.reactFn.mockReset();
+    hoisted.reactFn.mockResolvedValue({ saved: true });
+  });
+
+  async function openFirstQuestion(clock?: ClockKind) {
+    const view = render(
+      <WorldHarness
+        declarations={[guidanceQuestion()]}
+        clock={clock}
+        onStream={onStream}
+      />
+    );
+    deliver(guidanceBeat());
+    await waitFor(() =>
+      expect(screen.getByTestId('reaction-window').textContent).toContain(
+        'You rolled d20 9 + 4 = 13'
+      )
+    );
+    return view;
+  }
+
+  function expectSecondQuestionDrawn() {
+    const panel = screen.getByTestId('reaction-window');
+    expect(screen.queryByTestId('roll-window-settling')).toBeNull();
+    expect(panel.textContent).toContain('Bardic Inspiration');
+    expect(panel.textContent).toContain('You rolled d20 9 + 4 = 13');
+    expect(screen.getByTestId('reaction-strike').textContent).toContain(
+      'Spend'
+    );
+    expect(screen.getByTestId('reaction-hold').textContent).toContain('Keep');
+  }
+
+  it('draws the second question whole when its beat arrives after the reply', async () => {
+    const view = await openFirstQuestion();
+
+    fireEvent.click(screen.getByTestId('reaction-hold'));
+    await waitFor(() => expect(hoisted.reactFn).toHaveBeenCalledTimes(1));
+    deliver(inspirationBeat());
+    view.rerender(
+      <WorldHarness
+        declarations={[inspirationQuestion()]}
+        onStream={onStream}
+      />
+    );
+
+    await waitFor(() => expectSecondQuestionDrawn());
+  });
+
+  it('draws the second question whole when its beat arrives before the reply', async () => {
+    let resolveReact!: (value: { saved: boolean }) => void;
+    hoisted.reactFn.mockReturnValue(
+      new Promise<{ saved: boolean }>((resolve) => {
+        resolveReact = resolve;
+      })
+    );
+    const view = await openFirstQuestion();
+
+    fireEvent.click(screen.getByTestId('reaction-hold'));
+    await waitFor(() => expect(hoisted.reactFn).toHaveBeenCalledTimes(1));
+    deliver(inspirationBeat());
+    view.rerender(
+      <WorldHarness
+        declarations={[inspirationQuestion()]}
+        onStream={onStream}
+      />
+    );
+    await waitFor(() => expectSecondQuestionDrawn());
+
+    await act(async () => resolveReact({ saved: true }));
+
+    expectSecondQuestionDrawn();
+  });
+
+  it('draws the same on the turn clock when its beat arrives before the reply', async () => {
+    let resolveReact!: (value: { saved: boolean }) => void;
+    hoisted.reactFn.mockReturnValue(
+      new Promise<{ saved: boolean }>((resolve) => {
+        resolveReact = resolve;
+      })
+    );
+    const view = await openFirstQuestion(ClockKind.TURN);
+
+    fireEvent.click(screen.getByTestId('reaction-hold'));
+    await waitFor(() => expect(hoisted.reactFn).toHaveBeenCalledTimes(1));
+    deliver(inspirationBeat());
+    view.rerender(
+      <WorldHarness
+        declarations={[inspirationQuestion()]}
+        clock={ClockKind.TURN}
+        onStream={onStream}
+      />
+    );
+    await act(async () => resolveReact({ saved: true }));
+
+    expectSecondQuestionDrawn();
+  });
+
+  it('names its own offer, never the first question’s', async () => {
+    const view = await openFirstQuestion();
+    expect(screen.getByTestId('reaction-window').textContent).toContain(
+      'Guidance'
+    );
+
+    fireEvent.click(screen.getByTestId('reaction-hold'));
+    await waitFor(() => expect(hoisted.reactFn).toHaveBeenCalledTimes(1));
+    deliver(inspirationBeat());
+    view.rerender(
+      <WorldHarness
+        declarations={[inspirationQuestion()]}
+        onStream={onStream}
+      />
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId('reaction-window').textContent).toContain(
+        'Bardic Inspiration'
+      )
+    );
+    expect(screen.getByTestId('reaction-window').textContent).not.toContain(
+      'Guidance'
+    );
+  });
+
+  it('clears the dock once the second question is answered', async () => {
+    const view = await openFirstQuestion();
+    fireEvent.click(screen.getByTestId('reaction-hold'));
+    await waitFor(() => expect(hoisted.reactFn).toHaveBeenCalledTimes(1));
+    deliver(inspirationBeat());
+    view.rerender(
+      <WorldHarness
+        declarations={[inspirationQuestion()]}
+        onStream={onStream}
+      />
+    );
+    await waitFor(() => expectSecondQuestionDrawn());
+
+    fireEvent.click(screen.getByTestId('reaction-hold'));
+    await waitFor(() => expect(hoisted.reactFn).toHaveBeenCalledTimes(2));
+    view.rerender(<WorldHarness declarations={[]} onStream={onStream} />);
+
+    await waitFor(() =>
+      expect(screen.queryByTestId('reaction-window')).toBeNull()
+    );
+    expect(screen.queryByTestId('roll-window-settling')).toBeNull();
+  });
+
+  it('leaves a single question as it was: its numbers clear with its answer', async () => {
+    const view = await openFirstQuestion();
+
+    fireEvent.click(screen.getByTestId('reaction-hold'));
+    await waitFor(() => expect(hoisted.reactFn).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId('reaction-window')?.textContent ?? ''
+      ).not.toContain('You rolled')
+    );
+    view.rerender(<WorldHarness declarations={[]} onStream={onStream} />);
+
+    expect(screen.queryByTestId('reaction-window')).toBeNull();
+    expect(screen.queryByTestId('roll-window-settling')).toBeNull();
   });
 });

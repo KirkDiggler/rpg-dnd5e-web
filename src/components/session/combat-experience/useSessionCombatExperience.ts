@@ -311,6 +311,21 @@ export interface UseSessionCombatExperienceResult {
 }
 
 /**
+ * What the client holds about an open roll window once an answer lands: the
+ * window the answer belongs to is spent, any other is kept. The wire carries
+ * no window id and the React response names no window, so the join is the
+ * offer ref, the same one the dock matches a window's numbers to its question
+ * by. A second question about the same roll can arrive while the first
+ * answer is still in flight; its numbers are not the first answer's to spend.
+ */
+function rollWindowAnswered(
+  held: ReceivedRollWindow | null,
+  answeredOfferRef: string | undefined
+): ReceivedRollWindow | null {
+  return held !== null && held.offerRef === answeredOfferRef ? null : held;
+}
+
+/**
  * What an authority refresh leaves of the current interaction when nothing
  * else carries it: an open Speak panel is carried (rpg-project#924), every
  * other armed offer is dropped. Asked of the last-good declarations, because
@@ -1300,6 +1315,8 @@ export function useSessionCombatExperience({
           setInteraction(EMPTY_INTERACTION);
           setTargeting(false);
         }
+        // Read when the answer is sent: the window this answer belongs to.
+        const answeredOfferRef = current.reaction?.ref;
         void (async () => {
           try {
             await react({
@@ -1310,10 +1327,13 @@ export function useSessionCombatExperience({
               option: choice === ReactChoice.STRIKE ? option : undefined,
             });
             if (!mountedRef.current) return;
-            // The window is answered and its numbers are spent with it. The
-            // next one brings its own beat; a leftover roll shown under a
-            // later question would be a number from a die already resolved.
-            setReceivedRollWindow(null);
+            // The window is answered and its numbers are spent with it, and
+            // only its own: a second question about the same roll may already
+            // have arrived while this call was in flight, and its numbers
+            // are not this answer's to spend.
+            setReceivedRollWindow((held) =>
+              rollWindowAnswered(held, answeredOfferRef)
+            );
             invalidateAuthority();
             scheduleRefresh(['characterData', 'turn', 'afford', 'view']);
           } catch (error) {
@@ -1323,7 +1343,9 @@ export function useSessionCombatExperience({
               // was released before the answer landed. Nothing was spent;
               // not an error — re-read the offer with a quiet notice.
               // An open conversation beside it is carried, not closed.
-              setReceivedRollWindow(null);
+              setReceivedRollWindow((held) =>
+                rollWindowAnswered(held, answeredOfferRef)
+              );
               invalidateAuthority();
               setInteraction((now) => ({
                 ...now,
