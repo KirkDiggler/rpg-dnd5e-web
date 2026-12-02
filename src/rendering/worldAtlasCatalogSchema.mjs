@@ -1,6 +1,8 @@
 // The schema3 target/compatibility/recommendation wire. Geometry validation belongs
 // to the exact model adapter; these names alone never certify a loaded model.
 const NAME = /^[A-Za-z_][A-Za-z0-9_.-]*$/;
+// GLTFLoader preserves material names literally, unlike node identifiers.
+const MATERIAL_NAME = /^(?=.*\S)[^\p{C}\p{Zl}\p{Zp}]+$/u;
 const SHA = /^[a-f0-9]{64}$/;
 const COLLECTION =
   /^dnd5e:material-collection:[a-z0-9]+(?:-[a-z0-9]+)*:[a-z0-9]+(?:_[a-z0-9]+)*$/;
@@ -131,7 +133,12 @@ export function parseWorldAtlasMetadata({
       );
       const id = pattern(surface.id, NAME, `${path}.id`);
       const node = pattern(surface.node, NAME, `${path}.node`);
-      const material = pattern(surface.material, NAME, `${path}.material`);
+      const material = pattern(
+        surface.material,
+        MATERIAL_NAME,
+        `${path}.material`
+      );
+      if (material !== material.trim()) fail(`${path}.material is padded`);
       const target = JSON.stringify([node, material]);
       if (ids.has(id) || targets.has(target))
         fail(`${path} has duplicate surface scope`);

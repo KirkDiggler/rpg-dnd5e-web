@@ -36,6 +36,20 @@ afterEach(() =>
 );
 
 describe('shared authored-UV material catalog', () => {
+  it('retains literal GLTF material names instead of treating them as identifiers', () => {
+    const f = fixture();
+    f.binding.surfaces[0].material = 'Source Look - Wood (A)';
+    f.save();
+    expect(readV3(f).bindings[0].surfaces[0].material).toBe(
+      'Source Look - Wood (A)'
+    );
+    for (const invalid of ['', '   ', 'Wood\u0000Trim', 'Wood\nTrim']) {
+      f.binding.surfaces[0].material = invalid;
+      f.save();
+      expect(() => readV3(f)).toThrow();
+    }
+  });
+
   it('retains masonry and exposes the atlas collection and exact bound scope from one catalog', () => {
     const f = fixture();
     const result = readV3(f);
@@ -163,6 +177,7 @@ describe('shared authored-UV material catalog', () => {
       mkdirSync(dirname(join(f.modelRoot, file)), { recursive: true });
       writeFileSync(join(f.modelRoot, file), bytes);
       f.binding.glbSha256 = sha;
+      f.binding.surfaces[0].material = 'Source Look - Wood (A)';
       const channels = [
         {
           assetRef: f.binding.assetRef,
