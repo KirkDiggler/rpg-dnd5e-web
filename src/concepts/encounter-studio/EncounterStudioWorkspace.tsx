@@ -138,6 +138,7 @@ import { StudioWallControls } from './StudioWallControls';
 import { StudioWatch } from './StudioWatch';
 import { StudioWatchTimeline } from './StudioWatchTimeline';
 import type { ThreadHub } from './threadHubs';
+import { useFollowGuard } from './useFollowGuard';
 import { useItemWords } from './useItemWords';
 import { useMachineWords } from './useMachineWords';
 import { usePlacesView } from './usePlacesView';
@@ -1158,7 +1159,8 @@ function StudioSurface({
   });
   const replaying = savedRun.watch !== null && watch === null;
   const shownWatch = replaying ? savedRun.watch : watch;
-  const shownRun = replaying ? savedRun.run : run;
+  const followed = useFollowGuard(savedRun);
+  const shownRun = replaying ? followed.run : run;
   const shownNames = replaying ? savedRun.names : watchNames;
   const savedRunInput = useRef<HTMLInputElement>(null);
   /** Where the studio was before a saved run opened: Close goes back. */
@@ -2223,6 +2225,9 @@ function StudioSurface({
                             // A saved run is read-only: no step.
                             steps: replaying ? undefined : layoutSteps,
                             said: saidThisStep,
+                            trail: replaying
+                              ? followed.controls.active?.cells
+                              : undefined,
                             // A refusal belongs to the Live step.
                             tried:
                               !replaying && run.step === null
@@ -2270,7 +2275,8 @@ function StudioSurface({
                   {replaying && savedRun.watch && (
                     <StudioWatch
                       watch={savedRun.watch}
-                      run={savedRun.run}
+                      run={shownRun}
+                      follow={followed.controls}
                       readBack={savedRun.readBack}
                       names={savedRun.names}
                       width={watchWidth}
@@ -2292,7 +2298,7 @@ function StudioSurface({
                 {replaying && savedRun.watch && (
                   <StudioWatchTimeline
                     watch={savedRun.watch}
-                    run={savedRun.run}
+                    run={shownRun}
                     draft={savedRun.draft}
                     names={savedRun.names}
                   />

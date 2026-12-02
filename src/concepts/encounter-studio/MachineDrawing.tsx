@@ -40,6 +40,7 @@ export function MachineDrawing({
   routine,
   layout,
   selected,
+  fired,
   onSelect,
   refused,
   onOpenRefused,
@@ -48,6 +49,8 @@ export function MachineDrawing({
   layout: MachineLayout;
   /** The marked box's or arrow's id. */
   selected: string | null;
+  /** The arrow the record says actually fired, independent of the state box. */
+  fired?: string;
   onSelect(id: string): void;
   /** The engine's refusals of steps, by the box or arrow that draws the
    * step. */
@@ -94,6 +97,19 @@ export function MachineDrawing({
           >
             <path d="M 0 0 L 10 5 L 0 10 z" className="es-machine-arrowhead" />
           </marker>
+          {fired && (
+            <marker
+              id={`${marker}-fired`}
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="4"
+              markerHeight="4"
+              orient="auto"
+            >
+              <path d="M 0 0 L 10 5 L 0 10 z" className="es-fired-head" />
+            </marker>
+          )}
         </defs>
         {layout.memory.length > 0 && (
           // What the machine remembers (encounter v0.228.0): each flag
@@ -119,7 +135,8 @@ export function MachineDrawing({
             key={piece.id}
             routine={routine}
             piece={piece}
-            marker={marker}
+            marker={fired === piece.id ? `${marker}-fired` : marker}
+            fired={fired === piece.id}
             selected={selected === piece.id}
             refused={refused?.get(piece.id)}
             choose={choose(piece.id)}
@@ -297,6 +314,7 @@ function Piece({
   routine,
   piece,
   marker,
+  fired,
   selected,
   refused,
   choose,
@@ -304,6 +322,7 @@ function Piece({
   routine: string;
   piece: LaidPiece;
   marker: string;
+  fired: boolean;
   selected: boolean;
   refused?: readonly MarkRefusal[];
   choose: Choose;
@@ -320,12 +339,13 @@ function Piece({
       data-from={piece.from.join(' ')}
       data-to={piece.to}
       data-beat={piece.edge.beat}
+      data-fired={fired || undefined}
       data-selected={selected || undefined}
       data-refused={refused?.length ? '' : undefined}
       role="button"
       tabIndex={0}
       aria-pressed={selected}
-      aria-label={pieceName(piece)}
+      aria-label={`${fired ? 'Fired this step: ' : ''}${pieceName(piece)}`}
       aria-description={[
         ...refusedText(refused),
         ...piece.steps.map((step) => step.statement.sentence),

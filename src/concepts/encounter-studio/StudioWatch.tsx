@@ -38,12 +38,15 @@ import { RecordPanel } from '@/components/session/combat-experience/RecordPanel'
 import { type RecordFeedSnapshot } from '@/components/session/recordFeed';
 import type { ReadBack } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/authoring/v1alpha1/service_pb';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { firedMark, stopsInStep } from './followGuard';
+import { FollowGuardPanel } from './FollowGuardPanel';
 import { MachineDrawing } from './MachineDrawing';
 import { shortHash, type RunIdentity } from './runIdentity';
 import { runSpeechLine } from './runSpeech';
 import { rowsAbout, runStateLabel, speechOf, stepSightOf } from './runView';
 import { machinesRunBy, type RunWatch, type WatchedRun } from './runWatch';
 import { StudioDialog } from './StudioDialog';
+import type { FollowControls } from './useFollowGuard';
 import { useMachineWords } from './useMachineWords';
 import { FIGHT_MOVES_IN_THE_GAME, type StudioStep } from './useStudioStep';
 import {
@@ -71,6 +74,7 @@ export function StudioWatch({
   onResize,
   save,
   replay,
+  follow,
   identity,
 }: {
   watch: WatchedRun;
@@ -99,6 +103,7 @@ export function StudioWatch({
   /** A saved run, opened read-only (#1013): the panel draws it with no
    * Live, no stepping and no way into the game. */
   replay?: WatchReplay;
+  follow?: FollowControls;
   /** What the watched run is a run of (rpg-project#1017), and its one
    * comparison line with the open encounter; absent says nothing. */
   identity?: WatchIdentity;
@@ -115,6 +120,16 @@ export function StudioWatch({
     () => (member ? machinesRunBy(readBack, member, machineWords) : []),
     [readBack, member, machineWords]
   );
+  const stop = follow?.active;
+  const edge = useMemo(() => {
+    if (stop || !selected) return stop?.edge;
+    // Ordinary Back / Forward / Live: only this member's changes in the
+    // displayed step, never the previous step's last known transition.
+    return stopsInStep(feed.rows, selected, at, run.from, upTo)
+      .reverse()
+      .find((s) => s.edge)?.edge;
+  }, [stop, selected, feed.rows, at, run.from, upTo]);
+  const fired = firedMark(machines, edge);
   const memberFeed = useMemo<RecordFeedSnapshot>(
     () => ({
       ...feed,
@@ -483,6 +498,9 @@ export function StudioWatch({
                 )}
               </h4>
             </summary>
+            {follow && !member.party && (
+              <FollowGuardPanel name={memberName} follow={follow} step={at} />
+            )}
             {member.lastReason && (
               <p className="es-help">Last change: {member.lastReason}</p>
             )}
@@ -527,6 +545,9 @@ export function StudioWatch({
                     routine={machine.routine}
                     layout={machine.layout}
                     selected={machine.live}
+                    fired={
+                      fired?.routine === machine.routine ? fired.id : undefined
+                    }
                     onSelect={() => {}}
                   />
                 </FittedMachine>
@@ -545,7 +566,7 @@ export function StudioWatch({
       {member && (
         <details
           className="es-watch-section es-watch-trace"
-          open
+          open={!follow?.active}
           aria-label={`Trace of ${memberName}`}
           data-testid="watch-trace"
         >

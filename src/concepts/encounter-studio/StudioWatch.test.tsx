@@ -115,6 +115,45 @@ describe('StudioWatch', () => {
   });
 });
 
+it('marks the fired arrow and the destination box in ordinary Watch, only on the step that fired', () => {
+  const decision = row('decision', 'move:1', 'behavior_decision', {
+    member: 'gate-1',
+    outcomes: [
+      {
+        id: 'body',
+        committed: true,
+        step: {
+          fired: true,
+          from: 'posted',
+          to: 'alert',
+          on: 'heard',
+          transitions: [{ selected: true, index: 5 }],
+        },
+      },
+    ],
+  });
+  const shownFeed = {
+    ...feed,
+    rows: [...rows.slice(0, 2), decision, ...rows.slice(2)],
+  };
+  render(<Harness selected="gate-1" shownFeed={shownFeed} />);
+  const edge = () =>
+    document.querySelector(
+      '[data-machine="gate-1-policy"] .es-machine-step[data-fired]'
+    );
+  expect(edge()).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(edge()?.getAttribute('data-beat')).toBe('heard');
+  expect(
+    document.querySelector('[data-state="alert"][data-selected]')
+  ).toBeTruthy();
+  expect(
+    edge()?.querySelector('[marker-end]')?.getAttribute('marker-end')
+  ).toContain('fired');
+  fireEvent.click(screen.getByRole('button', { name: 'Live' }));
+  expect(edge()).toBeNull();
+});
+
 describe('StudioWatch steps as the record ages', () => {
   it('a chosen step stays the same verb when older rows leave the feed', () => {
     // An earlier party walk the feed will drop.

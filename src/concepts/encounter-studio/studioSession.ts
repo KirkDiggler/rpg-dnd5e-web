@@ -216,6 +216,7 @@ export interface LayoutRoutePick {
 /** Watching a run (rpg-project#1004): the record's members drawn over the
  * Layout, and where a click goes. Absent is the ordinary Layout. */
 export interface LayoutWatching {
+  trail?: readonly RoomHexCell[];
   members: readonly import('./runView').RunMember[];
   names?: ReadonlyMap<string, string>;
   selectedId: string | null;

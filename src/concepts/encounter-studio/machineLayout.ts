@@ -536,8 +536,17 @@ export function layoutMachine(
   // one below the last; a lane per channelled piece.
   const channels = rows.length + 1;
   const lanes: PieceDraft[][] = Array.from({ length: channels }, () => []);
-  for (const piece of pieces)
-    if (piece.kind === 'channel') lanes[piece.channel]!.push(piece);
+  for (const piece of pieces) {
+    if (piece.kind !== 'channel') continue;
+    // A single row has two free sides. Put a returning arrow below it
+    // instead of letting its verticals push the forward label off its line.
+    if (
+      rows.length === 1 &&
+      piece.from.every((id) => colOf.get(id)! > colOf.get(piece.to)!)
+    )
+      piece.channel = 1;
+    lanes[piece.channel]!.push(piece);
+  }
   // Above the top row, the outermost lane's words are crossed by no other
   // arrow's stroke (every other one stops below it): the longest words go
   // there, so they are drawn whole (rpg-project#1015).
@@ -892,10 +901,9 @@ export function layoutMachine(
   for (const { laid, lo, hi, endX, short } of placed) {
     const spanLo = Math.min(lo, endX);
     const spanHi = Math.max(hi, endX);
-    const want =
-      spanHi - spanLo >= laid.label.w + 12
-        ? (spanLo + spanHi) / 2 - laid.label.w / 2
-        : endX + 6;
+    // A long label may overhang its stroke. Prefer its centre over that
+    // stroke too; settle only moves it when another stroke is in the way.
+    const want = (spanLo + spanHi - laid.label.w) / 2;
     settle(laid, laid.label, 12, want, short);
     if (laid.caption) settle(laid, laid.caption, 11, lo + 4);
   }
