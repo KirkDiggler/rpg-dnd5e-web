@@ -8,7 +8,7 @@ import type {
 
 const REF = 'dnd5e:env:fantasy-kingdom:house_wall_05';
 const SHA = 'a'.repeat(64);
-function fixture() {
+function fixture(materialName = 'SyntyAtlas') {
   const root = new THREE.Group();
   const node = new THREE.Group();
   node.name = 'HouseWall';
@@ -32,7 +32,7 @@ function fixture() {
     opacity: 0.8,
     color: 0xeeeecc,
   });
-  material.name = 'SyntyAtlas';
+  material.name = materialName;
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 3), material);
   node.add(mesh);
   const fixedMaterial = new THREE.MeshStandardMaterial({ color: 0x334455 });
@@ -46,7 +46,7 @@ function fixture() {
       {
         id: 'atlas',
         node: 'HouseWall',
-        material: 'SyntyAtlas',
+        material: materialName,
         texCoord: 0,
         defaultBaseColorSha256: 'b'.repeat(64),
         sampler: {
@@ -91,7 +91,7 @@ const drawn = (root: THREE.Object3D) =>
 
 describe('instance-owned authored-UV atlas choice', () => {
   it('gives two placements independent looks while preserving UVs, trim and cached originals', () => {
-    const f = fixture(),
+    const f = fixture('Source Look - Wood (A)'),
       a = f.root.clone(true),
       b = f.root.clone(true);
     const first = choice('01_a', [20, 40, 60]),
