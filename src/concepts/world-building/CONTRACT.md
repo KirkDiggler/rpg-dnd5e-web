@@ -56,6 +56,15 @@ for disposable-context interaction checks and the DOM tests' WebGL boundary.
 The older sections below describe their own extensions or the standalone prop
 composer; they do not narrow this current Studio boundary.
 
+## Studio prop placement and lists
+
+Build → 3D offers a one-shot **Place** command as well as drag and repeat. The
+pointer preview and the committed prop use the same ground or support target
+and facing; `[` / `]` turn 90°, `F` flips, and Escape cancels. The next-drop
+facing is a browser preference per draft, not a change to a selected prop.
+Asset lists store chosen catalog refs; saved searches store the query instead.
+Both belong to the editor, not the encounter or its exported site file.
+
 ## The studio loads whatever the engine runs (rpg-project#857)
 
 The studio loads whatever the engine runs; the dungeonspec compiler is the

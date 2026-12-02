@@ -9,6 +9,10 @@ export interface WorldBuildingPaletteCardProps {
   onDragStart: (ref: string, transfer: DataTransfer) => void;
   onDragEnd: () => void;
   onRepeat: (ref: string) => void;
+  onPlace?: (ref: string) => void;
+  onPin?: (ref: string) => void;
+  pinned?: boolean;
+  drawerName?: string;
 }
 
 /** Static catalog images keep loading/error state local to the image. */
@@ -19,6 +23,10 @@ export const WorldBuildingPaletteCard = memo(function WorldBuildingPaletteCard({
   onDragStart,
   onDragEnd,
   onRepeat,
+  onPlace,
+  onPin,
+  pinned,
+  drawerName,
 }: WorldBuildingPaletteCardProps) {
   return (
     <article
@@ -44,6 +52,17 @@ export const WorldBuildingPaletteCard = memo(function WorldBuildingPaletteCard({
           {entry.source === 'legacy' ? entry.role : entry.category}
           {entry.supportsDecoration ? ' · surface' : ''}
         </small>
+        {onPlace && (
+          <button
+            type="button"
+            className="wb-repeat-action"
+            disabled={repeatDisabled}
+            aria-label={`Place ${entry.label}`}
+            onClick={() => onPlace(entry.ref)}
+          >
+            Place
+          </button>
+        )}
         {roomMode && entry.source === 'generated' && (
           <button
             type="button"
@@ -56,6 +75,15 @@ export const WorldBuildingPaletteCard = memo(function WorldBuildingPaletteCard({
             }}
           >
             Repeat
+          </button>
+        )}
+        {onPin && (
+          <button
+            type="button"
+            className="wb-list-membership"
+            onClick={() => onPin(entry.ref)}
+          >
+            {pinned ? 'Remove from' : '+ Add to'} {drawerName}
           </button>
         )}
       </span>
