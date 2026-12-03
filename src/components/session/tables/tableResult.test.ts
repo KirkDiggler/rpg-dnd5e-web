@@ -1,5 +1,8 @@
 import { create } from '@bufbuild/protobuf';
-import { TableHandResultSchema } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
+import {
+  TableHandResultSchema,
+  TablePaymentSchema,
+} from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
 import { describe, expect, it } from 'vitest';
 import { resultWords } from './tableResult';
 import {
@@ -42,6 +45,24 @@ describe('resultWords', () => {
     );
     expect(w.detail).toBe('1 cp carries to the next hand');
     expect([...w.winners].sort()).toEqual([ANA, DOV].sort());
+  });
+
+  it('a tie share is read from the payment as sent, never worked out from the pot', () => {
+    // NOT a split the engine produces (it would pay 30 each and carry 1). The
+    // fixture exists only to tell a share that is read (25 copper) from one that
+    // is computed (floor(61 / 2) = 30 copper).
+    const odd = create(TableHandResultSchema, {
+      ...RESULT_TIE,
+      potCopper: 61,
+      paid: [
+        create(TablePaymentSchema, { memberId: DOV, amountCopper: 25 }),
+        create(TablePaymentSchema, { memberId: ANA, amountCopper: 25 }),
+      ],
+      carryCopper: 11,
+    });
+    expect(resultWords(odd, BO, name).headline).toBe(
+      'Dov and Ana split the pot, 2 sp 5 cp each, with a total of 3'
+    );
   });
 
   it('a voided hand says no one took it and what carries', () => {
