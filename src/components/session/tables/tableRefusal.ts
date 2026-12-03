@@ -15,12 +15,15 @@ const KNOWN_REFUSALS: ReadonlyArray<readonly [RegExp, string]> = [
     /cannot cover the stake|stake is not covered/i,
     'Someone at the table cannot cover the stake.',
   ],
+  [/out of range/i, 'You are too far from the table.'],
+  [/cannot afford/i, 'You do not have the coins for the stake.'],
+  [/cannot be made at this table/i, 'That move cannot be made right now.'],
   [/fewer than two seats/i, 'Not enough players can be dealt in.'],
   [/not your turn/i, 'It is not your turn.'],
   [/a hand is open/i, 'A hand is already being played.'],
   [/no hand is open/i, 'No hand is being played. Deal one first.'],
-  [/already seated/i, 'You are already at that table.'],
-  [/not seated/i, 'You are not seated at that table.'],
+  [/tableplay: already seated/i, 'You are already at that table.'],
+  [/tableplay: not seated/i, 'You are not seated at that table.'],
   [/table is full/i, 'The table is full.'],
 ];
 

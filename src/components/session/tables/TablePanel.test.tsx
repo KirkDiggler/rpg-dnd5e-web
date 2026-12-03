@@ -171,6 +171,25 @@ describe('TablePanel', () => {
     expect(screen.getByText(/Pot 1 ep 1 sp/)).toBeTruthy();
   });
 
+  it('no move is live while the shown table is behind the latest one', () => {
+    panel({ table: ANA_ACTIVE, behind: true });
+    for (const name of ['Deal', 'Roll', 'Keep', 'Sit out', 'Leave']) {
+      expect(button(name).disabled).toBe(true);
+    }
+  });
+
+  it('the played step line is announced politely', () => {
+    panel({
+      playing: create(TableStepActSchema, {
+        kind: TableStepKind.SAT,
+        seatMemberId: ANA,
+      }),
+    });
+    expect(screen.getByTestId('table-step').getAttribute('aria-live')).toBe(
+      'polite'
+    );
+  });
+
   it('busy disables every control', () => {
     panel({ busy: true });
     for (const b of screen.getAllByRole('button'))

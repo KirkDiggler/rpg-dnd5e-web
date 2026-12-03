@@ -20,6 +20,8 @@ export interface TablePanelProps {
   /** The step being shown now, for its one line. */
   playing: TableStepAct | null;
   busy: boolean;
+  /** The shown table is behind the latest received; moves wait for it. */
+  behind?: boolean;
   /** A refused move, already in plain words. */
   notice?: string | null;
   onMove: (move: TableMove) => void;
@@ -95,6 +97,7 @@ export function TablePanel({
   walletCopper,
   playing,
   busy,
+  behind = false,
   notice,
   onMove,
 }: TablePanelProps) {
@@ -143,7 +146,11 @@ export function TablePanel({
           walletCopper={walletCopper}
         />
         {line && (
-          <div className={styles.step} data-testid="table-step">
+          <div
+            className={styles.step}
+            data-testid="table-step"
+            aria-live="polite"
+          >
             {line.headline}
             {line.detail ? ` · ${line.detail}` : ''}
           </div>
@@ -158,7 +165,7 @@ export function TablePanel({
           table={table}
           viewerMember={viewerMember}
           memberNames={memberNames}
-          busy={busy}
+          busy={busy || behind}
           onMove={onMove}
         />
       </div>

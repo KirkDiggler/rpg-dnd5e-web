@@ -33,6 +33,32 @@ describe('tableRefusalSentence', () => {
     ).toBe('The table is full.');
   });
 
+  it('a sit that is out of reach or short of coins has its own sentence', () => {
+    expect(
+      tableRefusalSentence(
+        new Error('[failed_precondition] target out of range')
+      )
+    ).toBe('You are too far from the table.');
+    expect(
+      tableRefusalSentence(
+        new Error('[failed_precondition] actor cannot afford this trade')
+      )
+    ).toBe('You do not have the coins for the stake.');
+  });
+
+  it('the session-seat refusal is not the table-seat one', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(
+      tableRefusalSentence(
+        new Error('[permission_denied] player is not seated in this session')
+      )
+    ).toBe(UNKNOWN_REFUSAL);
+    expect(warn).toHaveBeenCalled();
+    expect(
+      tableRefusalSentence(new Error('x: dnd5e tableplay: not seated: pc'))
+    ).toBe('You are not seated at that table.');
+  });
+
   it('an unknown refusal reads the generic sentence and the raw text goes to the console', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const s = tableRefusalSentence(new Error('[internal] boom char_abc'));

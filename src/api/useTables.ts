@@ -14,6 +14,8 @@ export interface UseTablesResult {
   tables: readonly GameTable[];
   /** The step being shown now, or null (none yet, or after a catch-up). */
   playing: TableStepAct | null;
+  /** The shown table is behind the latest one received (steps still queued). */
+  behind: boolean;
   loading: boolean;
   error: Error | null;
   refetch: () => Promise<void>;
@@ -45,7 +47,11 @@ export function useTables(session: string, member: string): UseTablesResult {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
 
-  const queueRef = useRef<TableStepAct[]>([]);
+  // Each queued step is tagged with the order it arrived, so a refetch can
+  // drop the steps older than the table it read and keep the newer ones.
+  const queueRef = useRef<{ order: number; step: TableStepAct }[]>([]);
+  const orderRef = useRef(0);
+  const [behind, setBehind] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const stopTimer = useCallback(() => {
@@ -67,19 +73,24 @@ export function useTables(session: string, member: string): UseTablesResult {
   const advance = useCallback(() => {
     timerRef.current = null;
     const next = queueRef.current.shift();
+    setBehind(queueRef.current.length > 0);
     if (!next) return;
-    applyStep(next);
+    applyStep(next.step);
     timerRef.current = setTimeout(advance, TABLE_STEP_PACE_MS);
   }, [applyStep]);
 
   const refetch = useCallback(async () => {
     if (!session || !member) return;
     const requested = `${session}\u0000${member}`;
+    // Steps that arrived before this read was sent are older than its answer.
+    const sentAfter = orderRef.current;
     setLoading(true);
     try {
       const response = await sessionClient.listTables({ session, member });
       if (keyRef.current !== requested) return;
       setTables(response.tables);
+      queueRef.current = queueRef.current.filter((q) => q.order > sentAfter);
+      setBehind(queueRef.current.length > 0);
       setError(null);
     } catch (err) {
       if (keyRef.current !== requested) return;
@@ -91,6 +102,7 @@ export function useTables(session: string, member: string): UseTablesResult {
 
   useEffect(() => {
     queueRef.current = [];
+    setBehind(false);
     stopTimer();
     setTables([]);
     setPlaying(null);
@@ -106,8 +118,9 @@ export function useTables(session: string, member: string): UseTablesResult {
       if (steps.length === 0) return;
       if (source === 'catchup') {
         stopTimer();
-        const all = [...queueRef.current, ...steps];
+        const all = [...queueRef.current.map((q) => q.step), ...steps];
         queueRef.current = [];
+        setBehind(false);
         setTables((previous) =>
           all.reduce(
             (acc, step) => (step.table ? replaceTable(acc, step.table) : acc),
@@ -117,11 +130,14 @@ export function useTables(session: string, member: string): UseTablesResult {
         setPlaying(null);
         return;
       }
-      queueRef.current.push(...steps);
+      for (const step of steps) {
+        queueRef.current.push({ order: ++orderRef.current, step });
+      }
+      setBehind(true);
       if (timerRef.current === null) advance();
     },
     [advance, stopTimer]
   );
 
-  return { tables, playing, loading, error, refetch, acceptActs };
+  return { tables, playing, behind, loading, error, refetch, acceptActs };
 }

@@ -125,6 +125,65 @@ describe('useTables', () => {
     expect(result.current.playing?.table).toBe(second);
   });
 
+  it('a refetch drops queued steps older than the table it read, so none rolls it back', async () => {
+    const { result } = await mounted();
+    vi.useFakeTimers();
+    const older = create(GameTableSchema, { ...ANA_ACTIVE, handsPlayed: 5 });
+    const fresh = create(GameTableSchema, { ...ANA_ACTIVE, handsPlayed: 7 });
+    act(() => {
+      result.current.acceptActs([stepAct(ANA_ACTIVE), stepAct(older)], 'live');
+    });
+    expect(result.current.behind).toBe(true);
+    hoisted.listTables.mockResolvedValue({ tables: [fresh] });
+    await act(async () => {
+      await result.current.refetch();
+    });
+    expect(result.current.tables[0]).toBe(fresh);
+    expect(result.current.behind).toBe(false);
+    act(() => {
+      vi.advanceTimersByTime(TABLE_STEP_PACE_MS * 3);
+    });
+    expect(result.current.tables[0]).toBe(fresh);
+  });
+
+  it('a step that arrives while a refetch is in flight is newer and still plays', async () => {
+    const { result } = await mounted();
+    vi.useFakeTimers();
+    const fresh = create(GameTableSchema, { ...ANA_ACTIVE, handsPlayed: 7 });
+    const newer = create(GameTableSchema, { ...ANA_ACTIVE, handsPlayed: 8 });
+    let release: (v: { tables: GameTable[] }) => void = () => {};
+    hoisted.listTables.mockReturnValue(new Promise((r) => (release = r)));
+    let pending: Promise<void> = Promise.resolve();
+    act(() => {
+      pending = result.current.refetch();
+    });
+    act(() => {
+      result.current.acceptActs([stepAct(ANA_ACTIVE), stepAct(newer)], 'live');
+    });
+    await act(async () => {
+      release({ tables: [fresh] });
+      await pending;
+    });
+    act(() => {
+      vi.advanceTimersByTime(TABLE_STEP_PACE_MS);
+    });
+    expect(result.current.tables[0]).toBe(newer);
+  });
+
+  it('is behind while steps are queued and level once the last has played', async () => {
+    const { result } = await mounted();
+    vi.useFakeTimers();
+    const second = create(GameTableSchema, { ...ANA_ACTIVE, handsPlayed: 9 });
+    act(() => {
+      result.current.acceptActs([stepAct(ANA_ACTIVE), stepAct(second)], 'live');
+    });
+    expect(result.current.behind).toBe(true);
+    act(() => {
+      vi.advanceTimersByTime(TABLE_STEP_PACE_MS);
+    });
+    expect(result.current.behind).toBe(false);
+  });
+
   it('a live step that arrives while one is showing waits for the pace', async () => {
     const { result } = await mounted();
     vi.useFakeTimers();

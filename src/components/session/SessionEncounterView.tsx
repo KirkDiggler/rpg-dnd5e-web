@@ -162,6 +162,8 @@ import { SeatKnowledgeProbe } from './SeatKnowledgeProbe';
 import { SessionCanvas } from './SessionCanvas';
 import { isSightedDowned, sightingsToEntities } from './sightingEntities';
 import { SneakToggle } from './SneakToggle';
+import { sitOrInteract } from './tables/sitOrInteract';
+import { TableNotice } from './tables/TableNotice';
 import { TablePanel } from './tables/TablePanel';
 import { tableRefusalSentence } from './tables/tableRefusal';
 import {
@@ -1668,26 +1670,35 @@ function SessionEncounterScope({
   const handleVendorInteract = useCallback(
     (subject: string) => {
       if (!member) return;
-      if (sitGuards.has(subject)) {
-        handleTableSit(subject);
-        return;
-      }
       setVendorNotice(null);
       // Clear any already-open vendor before firing — a failed or
       // descriptor-less response for THIS click must never leave a
       // PREVIOUS vendor's stale popover on screen (Copilot review, PR #920).
       setActiveVendor(null);
+      // Whether the creature had something to interact about.
+      const tryInteract = async (): Promise<boolean> => {
+        const response = await interact({
+          session: sessionId,
+          actor: member,
+          target: subject,
+        });
+        if (!response.npcDescriptor) return false;
+        setEquipmentOpen(false);
+        setActiveVendor({ subject, descriptor: response.npcDescriptor });
+        return true;
+      };
       void (async () => {
-        try {
-          const response = await interact({
-            session: sessionId,
-            actor: member,
-            target: subject,
+        if (sitGuards.has(subject)) {
+          // A world creature that also holds a seat: Sit never takes his
+          // own verb away, so his interact is tried first.
+          await sitOrInteract({
+            interact: tryInteract,
+            sit: () => handleTableSit(subject),
           });
-          if (response.npcDescriptor) {
-            setEquipmentOpen(false);
-            setActiveVendor({ subject, descriptor: response.npcDescriptor });
-          }
+          return;
+        }
+        try {
+          await tryInteract();
         } catch (error) {
           setVendorNotice(errorMessage(error));
         }
@@ -2244,6 +2255,7 @@ function SessionEncounterScope({
                 {sneakError && <span role="alert">{sneakError.message}</span>}
                 {holdingNotice && <span>{holdingNotice}</span>}
                 {vendorNotice && <span>{vendorNotice}</span>}
+                <TableNotice notice={tableNotice} seated={!!seatedTable} />
                 {unpackNotice && <span>{unpackNotice}</span>}
                 {equipNotice && <span role="alert">{equipNotice}</span>}
               </>
@@ -2604,6 +2616,7 @@ function SessionEncounterScope({
                     : null
                 }
                 busy={tableMoving}
+                behind={tables.behind}
                 notice={tableNotice}
                 onMove={(move) => handleTableMove(seatedTable.id, move)}
               />
