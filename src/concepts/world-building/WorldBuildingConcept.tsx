@@ -115,6 +115,7 @@ import {
   selectionOptionSections,
 } from './propOptionSections';
 import { PropOrders } from './PropOrders';
+import { PropTurnButtons } from './PropTurnButtons';
 import { resolveRegions } from './regionBoundaryGeometry';
 import {
   createRegion,
@@ -3171,17 +3172,7 @@ export function WorldBuildingConcept({
       {placementStudio ? (
         <section className="wb-brush" aria-label="Prop placement">
           <strong>Next placement · {placementDegrees}°</strong>
-          <div>
-            {[-90, 90, 180].map((delta) => (
-              <button
-                key={delta}
-                type="button"
-                onClick={() => turnBrush(delta)}
-              >
-                {delta === 180 ? 'Flip 180°' : delta === 90 ? '+90°' : '−90°'}
-              </button>
-            ))}
-          </div>
+          <PropTurnButtons label="Turn next placement" onTurn={turnBrush} />
           {brushRef ? (
             <>
               <small>

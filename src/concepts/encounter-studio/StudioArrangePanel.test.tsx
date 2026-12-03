@@ -272,6 +272,58 @@ describe('Arrange staged fields joined to the actual document owner', () => {
     expect(joined.session.canUndo).toBe(false);
   });
 
+  it('quick-turns the selected prop in the inspector without applying or dropping other staged fields', () => {
+    const joined = owner();
+    joined.selectScene(['studio-decoration']);
+    const before = joined.session.document;
+    change('World X', '7');
+    change('Y facing (degrees)', '12.5');
+    const turns = within(
+      screen.getByRole('group', { name: 'Turn selected props' })
+    );
+    fireEvent.click(turns.getByRole('button', { name: '+90°' }));
+    expect(token('Y facing (degrees)')).toBe('102.5');
+    expect(token('World X')).toBe('7');
+    expect(joined.calls[0]).toEqual({
+      kind: 'scene-edit',
+      target: { kind: 'scene', ids: ['studio-decoration'] },
+      rotation: { kind: 'absolute', radians: (102.5 * Math.PI) / 180 },
+    });
+    fireEvent.click(turns.getByRole('button', { name: '−90°' }));
+    expect(token('Y facing (degrees)')).toBe('12.5');
+    act(() => joined.session.undo());
+    act(() => joined.session.undo());
+    expect(joined.session.document).toEqual(before);
+  });
+
+  it('refuses an invalid staged angle; a multi-root quick turn uses the shared pivot and never leaves a stale pending delta', () => {
+    const joined = owner();
+    joined.selectScene(['table', 'cellar-door']);
+    const turns = within(
+      screen.getByRole('group', { name: 'Turn selected props' })
+    );
+    change('Rotate by (degrees)', '-');
+    fireEvent.click(turns.getByRole('button', { name: 'Flip 180°' }));
+    expect(joined.calls).toHaveLength(0);
+    expect(screen.getByRole('alert').textContent).toMatch(/valid rotation/);
+    change('Rotate by (degrees)', '5');
+    fireEvent.click(turns.getByRole('button', { name: 'Flip 180°' }));
+    expect(joined.calls[0]).toMatchObject({
+      rotation: { kind: 'relative', radians: (185 * Math.PI) / 180 },
+    });
+    expect(token('Rotate by (degrees)')).toBe('0');
+    change('World X', '7');
+    change('Rotate by (degrees)', '90');
+    fireEvent.click(turns.getByRole('button', { name: '−90°' }));
+    expect(joined.calls).toHaveLength(1);
+    expect(token('Rotate by (degrees)')).toBe('0');
+    expect(token('World X')).toBe('7');
+    act(() => joined.session.undo());
+    joined.selectScene(['table', 'cellar-door']);
+    expect(token('World X')).not.toBe('7');
+    expect(joined.session.canUndo).toBe(false);
+  });
+
   it('keeps mixed height honest and uses relative rotation at a true multi-root pivot; successful rotation resets to zero', () => {
     const document = createPopulatedStudioDocument();
     document.draft.scene.items.find(
