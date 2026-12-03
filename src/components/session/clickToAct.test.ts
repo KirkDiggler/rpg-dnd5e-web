@@ -182,6 +182,7 @@ describe('creatureVerbs: only what the server offers for him', () => {
         attack: inReach,
         speakListed: false,
         speakApproachable: false,
+        sittable: false,
         bumpable: false,
       })
     ).toEqual([{ verb: 'attack', reach: 'in-reach' }]);
@@ -194,6 +195,7 @@ describe('creatureVerbs: only what the server offers for him', () => {
         attack: inReach,
         speakListed: false,
         speakApproachable: false,
+        sittable: false,
         bumpable: false,
       })
     ).toEqual([]);
@@ -206,6 +208,7 @@ describe('creatureVerbs: only what the server offers for him', () => {
         attack: inReach,
         speakListed: true,
         speakApproachable: false,
+        sittable: false,
         bumpable: true,
       })
     ).toEqual([]);
@@ -218,6 +221,7 @@ describe('creatureVerbs: only what the server offers for him', () => {
         attack: inReach,
         speakListed: true,
         speakApproachable: false,
+        sittable: false,
         bumpable: true,
       }).map((verb) => verb.verb)
     ).toEqual(['attack', 'speak', 'bump']);
@@ -233,6 +237,7 @@ describe('Speak beyond reach (rpg-project#872 D3, R4 approach)', () => {
       attack: approach,
       speakListed: false,
       speakApproachable: true,
+      sittable: false,
       bumpable: false,
     });
     expect(verbs.map((verb) => verb.verb)).toEqual(['attack', 'speak']);
@@ -245,6 +250,7 @@ describe('Speak beyond reach (rpg-project#872 D3, R4 approach)', () => {
       attack: null,
       speakListed: false,
       speakApproachable: true,
+      sittable: false,
       bumpable: true,
     });
     expect(verbs.map((verb) => verb.verb)).toEqual(['speak', 'bump']);
@@ -258,6 +264,7 @@ describe('Speak beyond reach (rpg-project#872 D3, R4 approach)', () => {
           attack: approach,
           speakListed: false,
           speakApproachable: false,
+          sittable: false,
           bumpable: false,
         })
       )
@@ -290,5 +297,30 @@ describe('creatureClick: one verb acts, more than one shows the choices', () => 
     expect(verbLabel({ verb: 'bump' }, 'Guard')).toBe('Walk up to Guard');
     expect(verbEnabled(far)).toBe(false);
     expect(verbEnabled(strike)).toBe(true);
+  });
+});
+
+describe('Sit down (rpg-project#1458)', () => {
+  const base = {
+    member: undefined,
+    attack: null,
+    speakListed: false,
+    speakApproachable: false,
+    bumpable: false,
+  };
+  it('a guard you can sit with offers Sit down after Speak', () => {
+    const member = {
+      remembered: false,
+      stance: 'neutral',
+    } as unknown as Parameters<typeof creatureVerbs>[0]['member'];
+    expect(
+      creatureVerbs({ ...base, member, speakListed: true, sittable: true })
+    ).toEqual([{ verb: 'speak' }, { verb: 'sit' }]);
+  });
+  it('Sit down alone acts at once', () => {
+    expect(creatureClick([{ verb: 'sit' }])).toBe('sit');
+  });
+  it('is labelled Sit down', () => {
+    expect(verbLabel({ verb: 'sit' }, 'Dov')).toBe('Sit down');
   });
 });

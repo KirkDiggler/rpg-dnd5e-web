@@ -36,6 +36,7 @@ export type TargetClickIntent =
   | 'bump'
   | 'strike'
   | 'speak'
+  | 'sit'
   | 'menu'
   | 'none';
 
