@@ -518,9 +518,9 @@ export function WorldBuildingConcept({
   /** Wall drawing arms a repeatable asset; the authored asset stays explicit
    * and drawing is refused until one is chosen. Snap is optional. */
   const [wallAssetRef, setWallAssetRef] = useState<string | null>(null);
-  const [wallSnapEnabled, setWallSnapEnabled] = useState(false);
+  const [wallSnapEnabled, setWallSnapEnabled] = useState(true);
   const [wallEndpointSnapEnabled, setWallEndpointSnapEnabled] = useState(true);
-  const [wallRightAngleEnabled, setWallRightAngleEnabled] = useState(false);
+  const [wallRightAngleEnabled, setWallRightAngleEnabled] = useState(true);
   /** The selected authored wall — its own selection, never a scene prop id. */
   const [selectedWallId, setSelectedWallId] = useState<string | null>(null);
   /** Room-only actor authoring state. Distinct from the scene's selectedIds:

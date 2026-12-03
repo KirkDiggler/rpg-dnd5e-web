@@ -1200,7 +1200,9 @@ describe('right-angle wall editing through the real owner', () => {
     fireEvent.click(button('Wall'));
     chooseAppearance(castleWallRef, 'castle_wall_01');
     const writes = storage.roomWrites();
-    fireEvent.click(screen.getByLabelText('Right angles'));
+    expect(
+      (screen.getByLabelText('Right angles') as HTMLInputElement).checked
+    ).toBe(true);
     expect(storage.roomWrites()).toBe(writes);
     fireEvent.pointerDown(surface(), pointer(storage, { x: 0, z: 0 }));
     fireEvent.pointerMove(surface(), pointer(storage, { x: -4.2, z: 3.1 }));
@@ -2804,9 +2806,14 @@ describe('joined structural walls in the populated Studio document', () => {
     expectPreserved(floor, original);
     const states: RoomDraftDocument[] = [original, floor];
     fireEvent.click(button('Wall'));
-    expect((screen.getByLabelText(snapLabel) as HTMLInputElement).checked).toBe(
-      false
-    );
+    for (const label of [snapLabel, 'Snap corners', 'Right angles']) {
+      expect((screen.getByLabelText(label) as HTMLInputElement).checked).toBe(
+        true
+      );
+    }
+    // Exercise free-angle drawing both off-grid and on-grid below.
+    fireEvent.click(screen.getByLabelText('Right angles'));
+    fireEvent.click(screen.getByLabelText(snapLabel));
     chooseAppearance(castleWallRef, 'castle_wall_01');
     for (const [start, end, snapped] of [
       [{ x: -1.2, z: 3.2 }, { x: 1.6, z: 4.1 }, false],
@@ -3098,7 +3105,7 @@ describe('joined structural walls in the populated Studio document', () => {
     switchTo('Layout');
     fireEvent.click(button('Wall'));
     expect((screen.getByLabelText(snapLabel) as HTMLInputElement).checked).toBe(
-      true
+      false
     );
     expect(storage.document()).toEqual(original);
     expect(storage.bytes.get(ROOM_DRAFT_STORAGE_KEY)).toBe(bytes);
@@ -4581,6 +4588,8 @@ describe('Arrange joined presentation and canonical document receipts', () => {
     const storage = new MemoryStorage(original);
     const mounted = mount(storage);
     await settled();
+    fireEvent.click(button('Wall'));
+    fireEvent.click(screen.getByLabelText(snapLabel)); // test an explicit off-grid body drag
     fireEvent.click(button('Select'));
     selectWall(storage, original.draft.room.walls![0]);
     const writes = storage.roomWrites();

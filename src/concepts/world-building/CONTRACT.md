@@ -256,7 +256,7 @@ assets without a door leaf role. Explicit `wall-section` assets belong in the
 once-placed section chooser, not new repeating-wall choices; existing imported
 repeat intent remains readable/renderable. No appearance is armed by default.
 
-Wall stays armed for consecutive draws. Hex snapping starts off and targets hex
+Wall stays armed for consecutive draws. Hex snapping starts on and targets hex
 centres/corners/side midpoints. Wall-endpoint snapping starts on independently,
 targets other walls' endpoints within12 CSS pixels, and takes priority over hex
 snapping during drawing and endpoint reshaping. The control is labeled **Snap
@@ -274,7 +274,7 @@ Whole-wall translation retains its existing free/hex-snap behavior. Both preview
 helpers. Dismiss hides settings without exiting drawing; Escape/right-click exits
 Wall and cancels the unfinished gesture without clearing appearance or snap.
 
-**Right angles** is an independent editor-only setting, initially off, shared by
+**Right angles** is an independent editor-only setting, initially on, shared by
 Walls and the selected wall's inspector controls. It constrains drawing and endpoint
 handles, not numeric fields or whole-wall translation. At gesture start, the
 accepted drawing start or the fixed opposite endpoint chooses a reference from
