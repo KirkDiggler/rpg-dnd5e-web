@@ -296,6 +296,26 @@ describe('Arrange staged fields joined to the actual document owner', () => {
     expect(joined.session.document).toEqual(before);
   });
 
+  it('quick-turns two props with nothing typed as one undoable relative turn', () => {
+    const joined = owner();
+    joined.selectScene(['table', 'cellar-door']);
+    const before = joined.session.document;
+    const turns = within(
+      screen.getByRole('group', { name: 'Turn selected props' })
+    );
+    fireEvent.click(turns.getByRole('button', { name: '+90°' }));
+    expect(joined.calls).toEqual([
+      {
+        kind: 'scene-edit',
+        target: { kind: 'scene', ids: ['cellar-door', 'table'] },
+        rotation: { kind: 'relative', radians: Math.PI / 2 },
+      },
+    ]);
+    expect(token('Rotate by (degrees)')).toBe('0');
+    act(() => joined.session.undo());
+    expect(joined.session.document).toEqual(before);
+  });
+
   it('refuses an invalid staged angle; a multi-root quick turn uses the shared pivot and never leaves a stale pending delta', () => {
     const joined = owner();
     joined.selectScene(['table', 'cellar-door']);
