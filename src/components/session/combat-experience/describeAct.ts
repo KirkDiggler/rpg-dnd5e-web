@@ -513,7 +513,12 @@ function describeWith(
             : h.from.id === me
               ? `You hand ${name(h.by)} ${thing}.`
               : `${name(h.from)} hands ${name(h.by)} ${thing}.`;
-        return { eyebrow: 'Hold', headline, detail: '', tone: 'neutral' };
+        return {
+          eyebrow: 'Handed over',
+          headline,
+          detail: '',
+          tone: 'neutral',
+        };
       }
       return {
         eyebrow: 'Hold',

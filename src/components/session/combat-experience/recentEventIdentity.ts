@@ -86,7 +86,12 @@ export function recentEventIdentity(
     case 'loot':
       return result('Loot', PackageOpen);
     case 'hold':
-      return result('Pick up', Hand);
+      // A HAND-OVER (rpg-project#1517): `from` is who the thing came from, so
+      // the card is headed by them and tagged for what happened, not for
+      // the receiver's pick-up.
+      return body.value.from?.id
+        ? result('Handed over', Hand, partyName(body.value.from, context))
+        : result('Pick up', Hand);
     case 'drop':
       return result('Drop', ArrowDownToLine);
     case 'door':

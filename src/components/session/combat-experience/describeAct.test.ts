@@ -1116,3 +1116,18 @@ describe('a thing handed over reads as handed over (rpg-project#1503)', () => {
     );
   });
 });
+
+describe('a hand-over’s log label (rpg-project#1517)', () => {
+  const key = { kind: PartyKind.PROP, id: 'iron-key' };
+  const hold = (by: typeof alice, from?: typeof gate) =>
+    act(Family.ACT, { case: 'hold', value: { by, prop: key, from } });
+
+  it('a hand-over is labelled "Handed over", the pick-up beside it stays "Hold", the sentences unchanged', () => {
+    const handed = describeAct(hold(alice, gate), context)!;
+    expect(handed.eyebrow).toBe('Handed over');
+    expect(handed.headline).toBe('Gate Guard hands you the iron key.');
+    const pickUp = describeAct(hold(alice), context)!;
+    expect(pickUp.eyebrow).toBe('Hold');
+    expect(pickUp.headline).toBe('Alice holds the iron key');
+  });
+});

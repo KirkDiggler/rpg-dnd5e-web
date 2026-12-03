@@ -137,3 +137,63 @@ describe('recent event what/who', () => {
     ).toBe('Unknown actor');
   });
 });
+
+describe('a hand-over says it is a hand-over (rpg-project#1517)', () => {
+  const key = { kind: PartyKind.PROP, id: 'iron-key' };
+  const hold = (by: string, from?: string) =>
+    create(ActSchema, {
+      family: Family.ACT,
+      body: {
+        case: 'hold',
+        value: {
+          by: member(by),
+          prop: key,
+          from: from ? member(from) : undefined,
+        },
+      },
+    });
+  const seenBy = (viewerMember: string) => ({
+    viewerMember,
+    memberNames: { guard: 'Goblin', player: 'Aldric', mira: 'Mira' },
+  });
+
+  it('a hand-over to the viewer: tag "Handed over", headed by the one who handed it over', () => {
+    expect(
+      recentEventIdentity(hold('player', 'guard'), seenBy('player'))
+    ).toMatchObject({
+      what: 'Handed over',
+      who: 'Goblin',
+    });
+  });
+
+  it('a hand-over by the viewer, and one between two others, read the same way', () => {
+    expect(
+      recentEventIdentity(hold('guard', 'player'), seenBy('player'))
+    ).toMatchObject({
+      what: 'Handed over',
+      who: 'Aldric',
+    });
+    expect(
+      recentEventIdentity(hold('mira', 'guard'), seenBy('player'))
+    ).toMatchObject({
+      what: 'Handed over',
+      who: 'Goblin',
+    });
+  });
+
+  it('a pick-up keeps its tag and its name, beside the hand-over that changed', () => {
+    expect(
+      recentEventIdentity(hold('player', 'guard'), seenBy('player')).what
+    ).toBe('Handed over');
+    expect(recentEventIdentity(hold('player'), seenBy('player'))).toMatchObject(
+      {
+        what: 'Pick up',
+        who: 'Aldric',
+      }
+    );
+    expect(recentEventIdentity(hold('mira'), seenBy('player'))).toMatchObject({
+      what: 'Pick up',
+      who: 'Mira',
+    });
+  });
+});
