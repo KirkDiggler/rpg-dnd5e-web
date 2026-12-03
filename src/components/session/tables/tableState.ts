@@ -50,6 +50,8 @@ export function sittableGuards(
 
 export interface TableControlState {
   deal: boolean;
+  /** Why Deal is not offered while the viewer sits out, in the panel's words. */
+  dealNote: string | null;
   roll: boolean;
   keep: boolean;
   sitOut: { label: 'Sit out' | 'Deal me in'; out: boolean };
@@ -69,7 +71,11 @@ export function tableControls(
   const viewerSeat = table.seats.find((s) => !s.guard && s.memberId === member);
   const rolled = mine?.rolled.length ?? 0;
   return {
-    deal: hand === undefined,
+    deal: hand === undefined && !viewerSeat?.sittingOut,
+    dealNote:
+      hand === undefined && viewerSeat?.sittingOut
+        ? 'You are sitting out. Another seated player deals, or deal yourself in.'
+        : null,
     roll: active && rolled === 0,
     keep:
       active &&

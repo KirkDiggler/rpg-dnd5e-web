@@ -66,6 +66,11 @@ export function TableControls({
       >
         Leave
       </button>
+      {controls.dealNote && (
+        <div className={styles.hint} data-testid="table-deal-note">
+          {controls.dealNote}
+        </div>
+      )}
     </div>
   );
 }

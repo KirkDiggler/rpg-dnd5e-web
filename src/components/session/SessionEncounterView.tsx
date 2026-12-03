@@ -163,6 +163,7 @@ import { SessionCanvas } from './SessionCanvas';
 import { isSightedDowned, sightingsToEntities } from './sightingEntities';
 import { SneakToggle } from './SneakToggle';
 import { TablePanel } from './tables/TablePanel';
+import { tableRefusalSentence } from './tables/tableRefusal';
 import {
   seatedTableOf,
   sittableGuards,
@@ -310,7 +311,7 @@ function SessionEncounterScope({
         try {
           await tableMove({ session: sessionId, member, tableId, move });
         } catch (error) {
-          setTableNotice(errorMessage(error));
+          setTableNotice(tableRefusalSentence(error));
         }
       })();
     },
@@ -2243,7 +2244,6 @@ function SessionEncounterScope({
                 {sneakError && <span role="alert">{sneakError.message}</span>}
                 {holdingNotice && <span>{holdingNotice}</span>}
                 {vendorNotice && <span>{vendorNotice}</span>}
-                {tableNotice && <span role="alert">{tableNotice}</span>}
                 {unpackNotice && <span>{unpackNotice}</span>}
                 {equipNotice && <span role="alert">{equipNotice}</span>}
               </>
@@ -2604,6 +2604,7 @@ function SessionEncounterScope({
                     : null
                 }
                 busy={tableMoving}
+                notice={tableNotice}
                 onMove={(move) => handleTableMove(seatedTable.id, move)}
               />
             )}

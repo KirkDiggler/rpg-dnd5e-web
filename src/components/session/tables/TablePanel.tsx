@@ -20,6 +20,8 @@ export interface TablePanelProps {
   /** The step being shown now, for its one line. */
   playing: TableStepAct | null;
   busy: boolean;
+  /** A refused move, already in plain words. */
+  notice?: string | null;
   onMove: (move: TableMove) => void;
 }
 
@@ -93,6 +95,7 @@ export function TablePanel({
   walletCopper,
   playing,
   busy,
+  notice,
   onMove,
 }: TablePanelProps) {
   const hand = table.hand;
@@ -143,6 +146,11 @@ export function TablePanel({
           <div className={styles.step} data-testid="table-step">
             {line.headline}
             {line.detail ? ` · ${line.detail}` : ''}
+          </div>
+        )}
+        {notice && (
+          <div className={styles.hint} role="alert" data-testid="table-notice">
+            {notice}
           </div>
         )}
         <Picker

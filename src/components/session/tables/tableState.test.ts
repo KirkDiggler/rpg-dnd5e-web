@@ -57,6 +57,7 @@ describe('tableState', () => {
       const c = tableControls(BETWEEN_HANDS, ANA, []);
       expect(c).toEqual({
         deal: true,
+        dealNote: null,
         roll: false,
         keep: false,
         sitOut: { label: 'Sit out', out: true },

@@ -84,6 +84,33 @@ describe('TablePanel', () => {
     });
   });
 
+  it('while you sit out Deal is off with the reason, and Deal me in stays offered', () => {
+    const out = create(GameTableSchema, {
+      ...BETWEEN_HANDS,
+      seats: BETWEEN_HANDS.seats.map((s) =>
+        s.memberId === ANA ? { ...s, sittingOut: true } : s
+      ),
+    });
+    panel({ table: out });
+    expect(button('Deal').disabled).toBe(true);
+    expect(button('Deal me in').disabled).toBe(false);
+    expect(screen.getByTestId('table-deal-note').textContent).toBe(
+      'You are sitting out. Another seated player deals, or deal yourself in.'
+    );
+  });
+
+  it('seated and dealt in there is no deal note', () => {
+    panel();
+    expect(screen.queryByTestId('table-deal-note')).toBeNull();
+  });
+
+  it('a refused move shows its sentence in the panel', () => {
+    panel({ notice: 'It is not your turn.' });
+    expect(screen.getByTestId('table-notice').textContent).toBe(
+      'It is not your turn.'
+    );
+  });
+
   it('on your turn you pick dice and Keep sends their indexes', () => {
     const onMove = panel({ table: ANA_ACTIVE });
     expect(diceButtons()).toHaveLength(4);
