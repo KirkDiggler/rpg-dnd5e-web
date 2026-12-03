@@ -50,6 +50,8 @@ export function sittableGuards(
 
 export interface TableControlState {
   deal: boolean;
+  /** Deal reads "Deal the next hand" while a hand's result shows. */
+  dealLabel: 'Deal' | 'Deal the next hand';
   /** Why Deal is not offered while the viewer sits out, in the panel's words. */
   dealNote: string | null;
   roll: boolean;
@@ -72,6 +74,8 @@ export function tableControls(
   const rolled = mine?.rolled.length ?? 0;
   return {
     deal: hand === undefined && !viewerSeat?.sittingOut,
+    dealLabel:
+      hand === undefined && table.lastHand ? 'Deal the next hand' : 'Deal',
     dealNote:
       hand === undefined && viewerSeat?.sittingOut
         ? 'You are sitting out. Another seated player deals, or deal yourself in.'

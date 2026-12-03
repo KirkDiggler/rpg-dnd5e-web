@@ -12,6 +12,7 @@ import {
   ANA,
   ANA_ACTIVE,
   BETWEEN_HANDS,
+  BETWEEN_HANDS_WITH_RESULT,
   BO,
   DOV,
   GUARD_ACTIVE,
@@ -57,6 +58,7 @@ describe('tableState', () => {
       const c = tableControls(BETWEEN_HANDS, ANA, []);
       expect(c).toEqual({
         deal: true,
+        dealLabel: 'Deal',
         dealNote: null,
         roll: false,
         keep: false,
@@ -64,6 +66,18 @@ describe('tableState', () => {
         leave: true,
       });
     });
+    it('dealLabel is Deal the next hand only between hands with a result', () => {
+      expect(tableControls(BETWEEN_HANDS, ANA, []).dealLabel).toBe('Deal');
+      expect(tableControls(BETWEEN_HANDS_WITH_RESULT, ANA, []).dealLabel).toBe(
+        'Deal the next hand'
+      );
+      const dealt = create(GameTableSchema, {
+        ...ANA_ACTIVE,
+        lastHand: BETWEEN_HANDS_WITH_RESULT.lastHand,
+      });
+      expect(tableControls(dealt, ANA, []).dealLabel).toBe('Deal');
+    });
+
     it('your turn, nothing picked', () => {
       const c = tableControls(ANA_ACTIVE, ANA, []);
       expect([c.deal, c.roll, c.keep]).toEqual([false, false, false]);

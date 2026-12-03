@@ -1,3 +1,4 @@
+import type { UseTableHandsResult } from '@/api/useTableHands';
 import type { TableMove } from '@/api/useTableMove';
 import { formatMoney } from '@/utils/money';
 import type { TableStepAct } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
@@ -6,7 +7,9 @@ import { useState } from 'react';
 import { resolveName } from '../participantNames';
 import { TableControls } from './TableControls';
 import { TableDice } from './TableDice';
+import { TableHands } from './TableHands';
 import styles from './TablePanel.module.css';
+import { TableResult } from './TableResult';
 import { TableSeats } from './TableSeats';
 import { tableControls } from './tableState';
 import { tableStepLine } from './tableStepLine';
@@ -22,6 +25,8 @@ export interface TablePanelProps {
   busy: boolean;
   /** The shown table is behind the latest received; moves wait for it. */
   behind?: boolean;
+  /** The hands of the sitting, read on their own (a step never carries them). */
+  pastHands?: Pick<UseTableHandsResult, 'hands' | 'read' | 'error'>;
   /** A refused move, already in plain words. */
   notice?: string | null;
   onMove: (move: TableMove) => void;
@@ -30,10 +35,15 @@ export interface TablePanelProps {
 function statusLine(
   table: GameTable,
   viewerMember: string,
-  memberNames: ReadonlyMap<string, string>
+  memberNames: ReadonlyMap<string, string>,
+  showResult: boolean
 ): string {
   const hand = table.hand;
-  if (!hand) return 'Between hands: any seated player can deal';
+  if (!hand) {
+    return showResult && table.lastHand
+      ? `Hand ${table.lastHand.handNumber} is over`
+      : 'Between hands: any seated player can deal';
+  }
   if (!hand.activeMemberId) return 'The hand is settling';
   if (hand.activeMemberId === viewerMember) return 'Your turn';
   return `${resolveName(memberNames as Map<string, string>, hand.activeMemberId, viewerMember)}'s turn`;
@@ -98,6 +108,7 @@ export function TablePanel({
   playing,
   busy,
   behind = false,
+  pastHands,
   notice,
   onMove,
 }: TablePanelProps) {
@@ -121,6 +132,8 @@ export function TablePanel({
     ? `Scores ${game.faceScores.map((score, i) => `${i + 1}→${score}`).join(' ')} · ${game.lowWins ? 'lowest total wins' : 'highest total wins'}`
     : null;
 
+  // The result waits for the last queued step to play.
+  const showResult = !hand && !!table.lastHand && !behind;
   const line = playing
     ? tableStepLine(playing, (id) => memberNames.get(id) ?? id)
     : null;
@@ -137,8 +150,16 @@ export function TablePanel({
         <div className={styles.money}>{money.join(' · ')}</div>
         {legend && <div className={styles.legend}>{legend}</div>}
         <div className={styles.status} data-testid="table-status">
-          {statusLine(table, viewerMember, memberNames)}
+          {statusLine(table, viewerMember, memberNames, showResult)}
         </div>
+        {showResult && table.lastHand && (
+          <TableResult
+            result={table.lastHand}
+            viewerMember={viewerMember}
+            memberNames={memberNames}
+            sides={game?.sides ?? 0}
+          />
+        )}
         <TableSeats
           table={table}
           viewerMember={viewerMember}
@@ -168,6 +189,17 @@ export function TablePanel({
           busy={busy || behind}
           onMove={onMove}
         />
+        {pastHands && (
+          <TableHands
+            tableId={table.id}
+            source={pastHands}
+            viewerMember={viewerMember}
+            memberNames={memberNames}
+            sides={game?.sides ?? 0}
+            playing={playing}
+            behind={behind}
+          />
+        )}
       </div>
     </section>
   );

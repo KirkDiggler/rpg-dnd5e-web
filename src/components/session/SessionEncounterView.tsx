@@ -30,6 +30,7 @@ import { useSessionUnpack } from '@/api/useSessionUnpack';
 import { useSessionWait } from '@/api/useSessionWait';
 import { useSetDiscoverySharing } from '@/api/useSetDiscoverySharing';
 import { useSetSneaking } from '@/api/useSetSneaking';
+import { useTableHands } from '@/api/useTableHands';
 import { type TableMove, useTableMove } from '@/api/useTableMove';
 import { useTables } from '@/api/useTables';
 import { useUnequipItem } from '@/api/useUnequipItem';
@@ -293,6 +294,7 @@ function SessionEncounterScope({
   // by `TableStepAct` acts; every number on the panel is the server's.
   const tables = useTables(sessionId, member);
   const { acceptActs: acceptTableActs, refetch: refetchTables } = tables;
+  const pastHands = useTableHands(sessionId, member);
   const { tableMove, loading: tableMoving } = useTableMove();
   const [tableNotice, setTableNotice] = useState<string | null>(null);
   const seatedTable = useMemo(
@@ -2617,6 +2619,7 @@ function SessionEncounterScope({
                 }
                 busy={tableMoving}
                 behind={tables.behind}
+                pastHands={pastHands}
                 notice={tableNotice}
                 onMove={(move) => handleTableMove(seatedTable.id, move)}
               />

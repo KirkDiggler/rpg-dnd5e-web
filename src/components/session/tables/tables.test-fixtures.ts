@@ -1,7 +1,9 @@
 import { create } from '@bufbuild/protobuf';
 import {
   GameTableSchema,
+  TableHandResultSchema,
   type GameTable,
+  type TableHandResult,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
 
 export const ANA = 'pc-ana';
@@ -87,4 +89,69 @@ export const GUARD_ACTIVE: GameTable = create(GameTableSchema, {
       { memberId: BO, kept: [1], rolled: [4, 4, 2, 6], done: false, total: 1 },
     ],
   },
+});
+
+const result = (
+  init: Parameters<typeof create<typeof TableHandResultSchema>>[1]
+) => create(TableHandResultSchema, init);
+
+/** Hand 3 closed: Ana kept five threes (total 0) and takes the 6 sp pot. */
+export const RESULT_ANA_WINS: TableHandResult = result({
+  handNumber: 3,
+  potCopper: 60,
+  seats: [
+    { memberId: DOV, kept: [1, 2, 4, 5, 6], done: true, total: 18 },
+    { memberId: ANA, kept: [3, 3, 3, 3, 3], done: true, total: 0 },
+    { memberId: BO, kept: [2, 2, 1, 4, 5], done: true, total: 14 },
+  ],
+  winnerMemberIds: [ANA],
+  paid: [{ memberId: ANA, amountCopper: 60 }],
+  carryCopper: 0,
+});
+
+/** Hand 2 closed: Bo wins with a total of 3. */
+export const RESULT_BO_WINS: TableHandResult = result({
+  handNumber: 2,
+  potCopper: 60,
+  seats: [
+    { memberId: DOV, kept: [1, 2, 4, 5, 6], done: true, total: 18 },
+    { memberId: BO, kept: [3, 3, 1, 2, 3], done: true, total: 3 },
+  ],
+  winnerMemberIds: [BO],
+  paid: [{ memberId: BO, amountCopper: 60 }],
+  carryCopper: 0,
+});
+
+/** A tie: Ana and Dov split 6 sp, 2.5 sp each, and 1 sp carries. */
+export const RESULT_TIE: TableHandResult = result({
+  handNumber: 4,
+  potCopper: 60,
+  seats: [
+    { memberId: DOV, kept: [3, 3, 1, 2, 3], done: true, total: 3 },
+    { memberId: ANA, kept: [3, 3, 3, 1, 2], done: true, total: 3 },
+    { memberId: BO, kept: [5, 5, 5, 5, 5], done: true, total: 25 },
+  ],
+  winnerMemberIds: [DOV, ANA],
+  paid: [
+    { memberId: DOV, amountCopper: 25 },
+    { memberId: ANA, amountCopper: 25 },
+  ],
+  carryCopper: 10,
+});
+
+/** Everyone left: no seats, no winners, the pot carries. */
+export const RESULT_VOIDED: TableHandResult = result({
+  handNumber: 5,
+  potCopper: 60,
+  seats: [],
+  winnerMemberIds: [],
+  paid: [],
+  carryCopper: 60,
+  voided: true,
+});
+
+/** Between hands with hand 3's result showing. */
+export const BETWEEN_HANDS_WITH_RESULT: GameTable = create(GameTableSchema, {
+  ...BASE,
+  lastHand: RESULT_ANA_WINS,
 });

@@ -1,0 +1,112 @@
+import type { UseTableHandsResult } from '@/api/useTableHands';
+import { formatMoney } from '@/utils/money';
+import {
+  TableStepKind,
+  type TableStepAct,
+} from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
+import type { TableHandResult } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
+import { useEffect, useRef, useState } from 'react';
+import { resolveName } from '../participantNames';
+import styles from './TablePanel.module.css';
+import { ResultSeats } from './TableResult';
+
+export interface TableHandsProps {
+  tableId: string;
+  source: Pick<UseTableHandsResult, 'hands' | 'read' | 'error'>;
+  viewerMember: string;
+  memberNames: ReadonlyMap<string, string>;
+  sides: number;
+  /** The step being shown, and whether more are queued behind it. */
+  playing: TableStepAct | null;
+  behind: boolean;
+}
+
+/** One line of the list: hand, winners, the winner's total, the pot. */
+function rowLine(
+  hand: TableHandResult,
+  viewer: string,
+  names: ReadonlyMap<string, string>
+): string {
+  const winners =
+    hand.winnerMemberIds.length > 0
+      ? hand.winnerMemberIds
+          .map((id) => resolveName(names as Map<string, string>, id, viewer))
+          .join(' and ')
+      : 'no one';
+  const seat = hand.seats.find((s) => s.memberId === hand.winnerMemberIds[0]);
+  const total = seat ? ` · total ${seat.total}` : '';
+  return `Hand ${hand.handNumber} · ${winners}${total} · pot ${formatMoney(hand.potCopper)}`;
+}
+
+/**
+ * "Hands this sitting": the hands the server kept, newest first. It reads on
+ * open, and again after a settled or voided step has played and the queue is
+ * empty. It shows what was read and works nothing out.
+ */
+export function TableHands({
+  tableId,
+  source,
+  viewerMember,
+  memberNames,
+  sides,
+  playing,
+  behind,
+}: TableHandsProps) {
+  const { read } = source;
+  const [open, setOpen] = useState(false);
+  const settled = useRef(false);
+
+  useEffect(() => {
+    if (
+      playing &&
+      (playing.kind === TableStepKind.SETTLED ||
+        playing.kind === TableStepKind.VOIDED)
+    ) {
+      settled.current = true;
+    }
+    if (settled.current && !behind) {
+      settled.current = false;
+      if (open) void read();
+    }
+  }, [playing, behind, open, read]);
+
+  const hands = source.hands(tableId);
+  return (
+    <details
+      className={styles.hint}
+      data-testid="table-hands"
+      onToggle={(e) => {
+        const next = (e.currentTarget as HTMLDetailsElement).open;
+        setOpen(next);
+        if (next) void read();
+      }}
+    >
+      <summary>Hands this sitting</summary>
+      {source.error ? (
+        <div role="alert">Could not read the hands: {source.error.message}</div>
+      ) : hands === null ? null : hands.length === 0 ? (
+        <div>No hands finished yet this sitting</div>
+      ) : (
+        <ul>
+          {hands.map((hand) => (
+            <li key={hand.handNumber}>
+              <details data-testid={`table-hand-${hand.handNumber}`}>
+                <summary>{rowLine(hand, viewerMember, memberNames)}</summary>
+                {hand.voided ? (
+                  <div>No one took the pot</div>
+                ) : (
+                  <ResultSeats
+                    result={hand}
+                    viewerMember={viewerMember}
+                    memberNames={memberNames}
+                    sides={sides}
+                  />
+                )}
+              </details>
+            </li>
+          ))}
+        </ul>
+      )}
+    </details>
+  );
+}

@@ -1,9 +1,15 @@
 /**
- * A refused table move, in the panel's own words. The server's refusal reads
- * like `[failed_precondition] table move: ... dnd5e tableplay: ...` and can
- * carry a member id, so it is never shown. Known refusals map to a short
- * sentence; anything else reads {@link UNKNOWN_REFUSAL} and the raw text goes
- * to the console only.
+ * A refused table move, in words a player can read. Two shapes arrive:
+ *
+ * - The reworded engine: `[code] table move: <sentinel words>: <a sentence a
+ *   player can read>`. The sentence is shown as the server wrote it, without
+ *   the `[code]` prefix or the sentinel words before it.
+ * - The older engine: `[code] table move: ... dnd5e tableplay: ...`, which can
+ *   carry a package name and a member id and is never shown. Known refusals
+ *   there map to a short sentence by pattern (the fallback below).
+ *
+ * Anything else reads {@link UNKNOWN_REFUSAL} and the raw text goes to the
+ * console only.
  */
 export const UNKNOWN_REFUSAL = 'The table refused that move.';
 
@@ -27,8 +33,19 @@ const KNOWN_REFUSALS: ReadonlyArray<readonly [RegExp, string]> = [
   [/table is full/i, 'The table is full.'],
 ];
 
+/** The server's own sentence, or null when the message carries none. */
+function serverSentence(raw: string): string | null {
+  // The older engine's text names the package or a member id: not for a player.
+  if (/tableplay|tablegame|char_/i.test(raw)) return null;
+  const withoutCode = raw.replace(/^\[[a-z_]+\]\s*/i, '');
+  const last = withoutCode.split(': ').pop()?.trim() ?? '';
+  return /^[A-Z]/.test(last) && /[.!?]$/.test(last) ? last : null;
+}
+
 export function tableRefusalSentence(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err);
+  const sentence = serverSentence(raw);
+  if (sentence) return sentence;
   for (const [pattern, sentence] of KNOWN_REFUSALS) {
     if (pattern.test(raw)) return sentence;
   }

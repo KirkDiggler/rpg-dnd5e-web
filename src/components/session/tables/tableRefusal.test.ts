@@ -3,7 +3,47 @@ import { tableRefusalSentence, UNKNOWN_REFUSAL } from './tableRefusal';
 
 afterEach(() => vi.restoreAllMocks());
 
-describe('tableRefusalSentence', () => {
+describe('tableRefusalSentence, the reworded engine', () => {
+  it("shows the server's sentence without the code or the sentinel words", () => {
+    expect(
+      tableRefusalSentence(
+        new Error(
+          '[failed_precondition] table move: the stake is not covered: You are sitting out of this hand, so you cannot deal it.'
+        )
+      )
+    ).toBe('You are sitting out of this hand, so you cannot deal it.');
+  });
+
+  it('reads the same with no handler prefix', () => {
+    expect(
+      tableRefusalSentence(
+        new Error(
+          '[failed_precondition] not your turn: Wait for your turn to roll.'
+        )
+      )
+    ).toBe('Wait for your turn to roll.');
+  });
+
+  it('prefers the server sentence over a pattern that would also match', () => {
+    expect(
+      tableRefusalSentence(
+        new Error(
+          "[failed_precondition] table move: not your turn: It is Bo's turn to roll."
+        )
+      )
+    ).toBe("It is Bo's turn to roll.");
+  });
+
+  it('falls back to the pattern table for a message with no such sentence', () => {
+    expect(
+      tableRefusalSentence(
+        new Error('[failed_precondition] target out of range')
+      )
+    ).toBe('You are too far from the table.');
+  });
+});
+
+describe('tableRefusalSentence, the older engine', () => {
   it('a sitting-out dealer reads plainly and never shows the id', () => {
     const s = tableRefusalSentence(
       new Error(
