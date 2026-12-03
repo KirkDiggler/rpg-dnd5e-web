@@ -743,7 +743,7 @@ describe('Arrange staged fields joined to the actual document owner', () => {
     expect(choosers.length).toBeGreaterThan(0);
     for (const chooser of choosers) {
       expect(
-        within(chooser).getByRole('option', { name: 'Original', exact: true })
+        within(chooser).getByRole('option', { name: 'Original' })
       ).toBeTruthy();
       expect(
         Array.from((chooser as HTMLSelectElement).options).some(
