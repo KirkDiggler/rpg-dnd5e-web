@@ -272,6 +272,8 @@ export interface SessionCanvasProps {
   onStrikeClick?: (subject: string) => void;
   /** A click that speaks to a creature the Speak row lists. */
   onSpeakToClick?: (subject: string) => void;
+  /** "Sit down" on a guard seated at a table (rpg-project#1458). */
+  onSitClick?: (subject: string) => void;
   /** An armed CELL cast owns creature clicks as cell placement. The creature's
    * observed `otherMembers` position routes through the same `onHexClick` seam
    * as exposed floor; MEMBER selection remains unchanged when false. */
@@ -412,6 +414,7 @@ export function SessionScene({
   clickToAct,
   onStrikeClick,
   onSpeakToClick,
+  onSitClick,
   cellAimEnabled = false,
   onHoverEntity,
   onMovementPainted,
@@ -607,6 +610,7 @@ export function SessionScene({
             attack: clickToAct.attackReach.get(subject) ?? null,
             speakListed: clickToAct.speakListed.has(subject),
             speakApproachable: clickToAct.speakApproachable,
+            sittable: clickToAct.sitAt?.has(subject) ?? false,
             bumpable: bumpArmed && blocksTheWay(observed),
           })
         : undefined,
@@ -620,9 +624,10 @@ export function SessionScene({
       if (!verbEnabled(verb)) return;
       if (verb.verb === 'attack') onStrikeClick?.(subject);
       else if (verb.verb === 'speak') onSpeakToClick?.(subject);
+      else if (verb.verb === 'sit') onSitClick?.(subject);
       else onBumpClick?.(subject);
     },
-    [onStrikeClick, onSpeakToClick, onBumpClick]
+    [onStrikeClick, onSpeakToClick, onSitClick, onBumpClick]
   );
   const handleTargetClick = useCallback(
     (subject: string) => {
@@ -661,6 +666,9 @@ export function SessionScene({
         case 'speak':
           onSpeakToClick?.(subject);
           return;
+        case 'sit':
+          onSitClick?.(subject);
+          return;
         case 'none':
           if (observed && !memberTargeting)
             onPropUnderFigure?.(observed.position);
@@ -682,6 +690,7 @@ export function SessionScene({
       onBumpClick,
       onStrikeClick,
       onSpeakToClick,
+      onSitClick,
       onPropUnderFigure,
       bumpArmed,
       verbsFor,
@@ -890,6 +899,9 @@ export function SessionScene({
         tone: 'attack',
         walkTo: reach?.kind === 'approach' ? positionToCube(reach.cell) : null,
       };
+    }
+    if (hoveredIntent === 'sit') {
+      return { hint: 'Sit down', tone: 'verb', walkTo: null };
     }
     if (hoveredIntent === 'speak') {
       return { hint: `Speak to ${name}`, tone: 'verb', walkTo: null };
