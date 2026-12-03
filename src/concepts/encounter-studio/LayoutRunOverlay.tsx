@@ -50,6 +50,7 @@ export function LayoutRunOverlay({
   steps,
   said,
   tried,
+  trail,
   transform,
   worldTransform,
 }: {
@@ -57,6 +58,7 @@ export function LayoutRunOverlay({
   /** Display names by member id; the id when absent. */
   names?: ReadonlyMap<string, string>;
   selectedId: string | null;
+  trail?: readonly RoomHexCell[];
   steps?: LayoutSteps;
   /** The shown step's line by member id. */
   said?: ReadonlyMap<string, RunSaid>;
@@ -74,6 +76,37 @@ export function LayoutRunOverlay({
         aria-label="The run"
         data-testid="run-overlay"
       >
+        {!!trail?.length && (
+          <g aria-label="Recorded movement trail" pointerEvents="none">
+            {trail.map((cell, i) => (
+              <polygon
+                key={i}
+                data-trail-cell={`${cell.q},${cell.r}`}
+                points={layoutCellCorners(cell)
+                  .map((p) => `${p.x},${p.z}`)
+                  .join(' ')}
+                fill="#ffd76d"
+                fillOpacity={0.24 + (0.32 * (i + 1)) / trail.length}
+                stroke="#ffe59a"
+                strokeWidth={2}
+                vectorEffect="non-scaling-stroke"
+              />
+            ))}
+            <polyline
+              points={trail
+                .map((cell) => {
+                  const p = layoutCellCenter(cell);
+                  return `${p.x},${p.z}`;
+                })
+                .join(' ')}
+              stroke="#fff0ae"
+              fill="none"
+              strokeWidth={2}
+              strokeDasharray="4 3"
+              vectorEffect="non-scaling-stroke"
+            />
+          </g>
+        )}
         {steps && (
           <g
             className="es-layout-run-steps"

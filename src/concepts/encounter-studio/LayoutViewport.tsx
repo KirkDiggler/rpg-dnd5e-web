@@ -1427,6 +1427,7 @@ export function LayoutViewport({
           selectedId={watching.selectedId}
           steps={watching.steps}
           said={watching.said}
+          trail={watching.trail}
           tried={watching.tried}
           transform={transform}
           worldTransform={worldTransform}

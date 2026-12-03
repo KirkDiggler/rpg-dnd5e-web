@@ -2184,11 +2184,41 @@
   fill: var(--wb-muted);
   font-size: 11px;
 }
-.es-machine-step:is(:hover, [data-selected]) .es-machine-stroke {
+.es-follow {
+  margin-block: 0.5rem;
+  padding: 0.65rem;
+  background: #172e36;
+  border-left: 3px solid #ffd76d;
+}
+.es-follow-head,
+.es-follow ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+.es-follow-head {
+  justify-content: space-between;
+}
+.es-follow ol {
+  list-style: none;
+  margin: 0.6rem 0;
+  padding: 0;
+}
+.es-follow [aria-current='step'] {
+  border-color: #ffd76d;
+  color: #ffe59a;
+}
+.es-follow small {
+  opacity: 0.8;
+}
+.es-machine-step:is(:hover, [data-selected], [data-fired]) .es-machine-stroke {
   stroke: var(--wb-accent);
   stroke-width: 2.2;
 }
-.es-machine-step:is(:hover, [data-selected]) .es-machine-label {
+.es-machine-step:is(:hover, [data-selected], [data-fired])
+  :is(.es-machine-label, .es-machine-caption),
+.es-fired-head {
   fill: var(--wb-accent);
 }
 .es-readback-marked {
