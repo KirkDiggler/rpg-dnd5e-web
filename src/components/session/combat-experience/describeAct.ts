@@ -515,6 +515,17 @@ function describeWith(
     case 'door': {
       const d = body.value;
       const who = d.by ? name(d.by) : 'Someone';
+      // A KEY OPENED IT (rpg-project#1448): no die was rolled, so there is
+      // no roll to draw. The act carries only the key's id, so the others
+      // are told a key was used, not which.
+      if (d.key) {
+        return {
+          eyebrow: 'Door',
+          headline: `${who} unlocks the ${authoredWords(d.door)} with a key`,
+          detail: '',
+          tone: 'neutral',
+        };
+      }
       return {
         eyebrow: 'Door',
         headline: `${who}: the ${authoredWords(d.door)} is ${d.state}`,

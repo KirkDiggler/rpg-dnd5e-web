@@ -956,3 +956,41 @@ describe('a fight join', () => {
     expect(d?.detail).toBe('acts this round');
   });
 });
+
+describe('a door act, by a key or by a roll (rpg-project#1448)', () => {
+  const doorAct = (value: Record<string, unknown>) =>
+    act(Family.ACT, {
+      case: 'door',
+      value: { by: alice, door: 'gate-door', state: 'open', ...value },
+    });
+
+  it('reads an unlock by key as one, with no roll in it', () => {
+    const described = describeAct(
+      doorAct({ key: 'dnd5e:items:gate-key' }),
+      context
+    );
+
+    expect(described?.text).toBe('Alice unlocks the gate door with a key');
+    expect(described?.text).not.toContain('dnd5e:items:gate-key');
+    expect(described?.roll).toBeUndefined();
+  });
+
+  it('reads an unlock by a roll as it always did', () => {
+    const described = describeAct(
+      doorAct({
+        roll: {
+          expression: '1d20+5',
+          dice: [15],
+          total: 20,
+          against: 12,
+          beaten: true,
+        },
+      }),
+      context
+    );
+
+    expect(described?.headline).toBe('Alice: the gate door is open');
+    expect(described?.roll?.total).toBe(20);
+    expect(described?.text).not.toContain('with a key');
+  });
+});
