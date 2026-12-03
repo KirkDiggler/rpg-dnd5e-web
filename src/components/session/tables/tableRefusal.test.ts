@@ -43,6 +43,23 @@ describe('tableRefusalSentence, the reworded engine', () => {
   });
 });
 
+describe('tableRefusalSentence, the cup', () => {
+  it.each([
+    ['no cup', 'You have no roll under the cup to show.'],
+    [
+      'beat not passed',
+      'The roll has not been under the cup long enough to show yet.',
+    ],
+    ['not shown', 'Show the roll under the cup to the table first.'],
+  ])('%s reads as the server sent it', (words, sentence) => {
+    expect(
+      tableRefusalSentence(
+        new Error(`[failed_precondition] table move: ${words}: ${sentence}`)
+      )
+    ).toBe(sentence);
+  });
+});
+
 describe('tableRefusalSentence, the older engine', () => {
   it('a sitting-out dealer reads plainly and never shows the id', () => {
     const s = tableRefusalSentence(

@@ -11,6 +11,7 @@ import {
 import {
   ANA,
   ANA_ACTIVE,
+  ANA_UNDER_CUP,
   BETWEEN_HANDS,
   BETWEEN_HANDS_WITH_RESULT,
   BO,
@@ -85,6 +86,13 @@ describe('tableState', () => {
       expect(
         tableControls(BETWEEN_HANDS_WITH_RESULT, ANA, [], false).dealLabel
       ).toBe('Deal the next hand');
+    });
+
+    it('Keep is live on a shown roll with a die picked, and off under the cup', () => {
+      expect(tableControls(ANA_ACTIVE, ANA, [0]).keep).toBe(true);
+      const cupped = tableControls(ANA_UNDER_CUP, ANA, [0]);
+      expect(cupped.keep).toBe(false);
+      expect(cupped.roll).toBe(false);
     });
 
     it('your turn, nothing picked', () => {

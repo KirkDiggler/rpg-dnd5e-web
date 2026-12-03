@@ -4,15 +4,24 @@ import {
   TableStepKind,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import { GameTableSchema } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { TablePanel, type TablePanelProps } from './TablePanel';
 import {
   ANA,
   ANA_ACTIVE,
+  ANA_UNDER_CUP,
   BETWEEN_HANDS,
   BETWEEN_HANDS_WITH_RESULT,
   BO,
+  BO_UNDER_CUP,
   DOV,
   GUARD_ACTIVE,
   NAMES,
@@ -272,5 +281,63 @@ describe('TablePanel', () => {
     expect(screen.getByTestId('table-step').textContent).toContain(
       'Bo rolls 4, 4, 2, 6'
     );
+  });
+});
+
+describe('TablePanel, the cup', () => {
+  it('my dice show to me under the cup, with a line that the table has not seen them', () => {
+    panel({ table: ANA_UNDER_CUP });
+    expect(
+      diceButtons().length + screen.getAllByRole('img').length
+    ).toBeGreaterThan(0);
+    const dice = screen.getByTestId('table-dice');
+    expect(dice.textContent).toContain(
+      'Your roll is under the cup. The table has not seen it yet.'
+    );
+    expect(dice.querySelectorAll('[role="img"]')).toHaveLength(4);
+  });
+
+  it('Roll and Keep are off under the cup, and on without it', () => {
+    panel({ table: ANA_ACTIVE });
+    expect(button('Keep').disabled).toBe(true); // nothing picked
+    cleanup();
+    panel({ table: ANA_UNDER_CUP });
+    expect(button('Roll').disabled).toBe(true);
+    expect(button('Keep').disabled).toBe(true);
+  });
+
+  it('another seat under the cup shows a cup and no dice, where a shown seat shows dice', () => {
+    panel({ table: BO_UNDER_CUP });
+    // Positive first: a seat that has shown its dice draws them.
+    expect(
+      within(screen.getByTestId(`table-seat-${DOV}`)).getAllByRole('img').length
+    ).toBeGreaterThan(0);
+    expect(screen.getByTestId(`table-cup-${BO}`)).toBeTruthy();
+    expect(screen.getByTestId('table-dice').textContent).toContain(
+      'Bo rolled under the cup'
+    );
+    expect(
+      within(screen.getByTestId('table-dice')).queryAllByRole('img')
+    ).toHaveLength(0);
+  });
+
+  it('once the roll is shown the cup is gone and the dice appear', () => {
+    panel({ table: GUARD_ACTIVE });
+    expect(screen.queryByTestId(`table-cup-${BO}`)).toBeNull();
+    expect(
+      within(screen.getByTestId('table-dice')).getAllByRole('img').length
+    ).toBeGreaterThan(0);
+  });
+
+  it('shows my roll by itself once, with no Show button', async () => {
+    vi.useFakeTimers();
+    const onShow = vi.fn().mockResolvedValue(undefined);
+    panel({ table: ANA_UNDER_CUP, onShow, rollAck: { at: Date.now() } });
+    expect(screen.queryByRole('button', { name: /show/i })).toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000);
+    });
+    expect(onShow).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
   });
 });

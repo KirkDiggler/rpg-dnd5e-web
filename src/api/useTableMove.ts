@@ -8,6 +8,7 @@ export type TableMove =
   | { case: 'sitOut'; value: { out: boolean } }
   | { case: 'deal'; value: Record<string, never> }
   | { case: 'roll'; value: Record<string, never> }
+  | { case: 'show'; value: Record<string, never> }
   | { case: 'keep'; value: { picks: number[] } };
 
 export interface TableMoveParams {

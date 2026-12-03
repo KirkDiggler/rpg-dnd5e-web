@@ -30,13 +30,20 @@ export function TableDice({
   const rolled =
     hand.seats.find((s) => s.memberId === hand.activeMemberId)?.rolled ?? [];
   const showing = rolled.length > 0;
-  const heading = mine
-    ? showing
-      ? 'Your roll'
-      : 'Roll your dice'
-    : showing
-      ? `${name} rolled`
-      : `Waiting for ${name} to roll`;
+  const underCup =
+    hand.seats.find((s) => s.memberId === hand.activeMemberId)?.underCup ??
+    false;
+  const heading = underCup
+    ? mine
+      ? 'Your roll is under the cup. The table has not seen it yet.'
+      : `${name} rolled under the cup`
+    : mine
+      ? showing
+        ? 'Your roll'
+        : 'Roll your dice'
+      : showing
+        ? `${name} rolled`
+        : `Waiting for ${name} to roll`;
   const sides = table.game?.sides ?? 0;
   return (
     <div className={styles.dice} data-testid="table-dice">
@@ -49,13 +56,13 @@ export function TableDice({
               face={face}
               sides={sides}
               size="large"
-              selected={mine ? selected.includes(i) : undefined}
-              onToggle={mine ? () => onToggle(i) : undefined}
+              selected={mine && !underCup ? selected.includes(i) : undefined}
+              onToggle={mine && !underCup ? () => onToggle(i) : undefined}
             />
           ))}
         </div>
       )}
-      {mine && showing && (
+      {mine && showing && !underCup && (
         <div className={styles.hint}>
           Pick the dice you keep (at least {table.game?.keepAtLeast})
         </div>

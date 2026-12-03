@@ -24,6 +24,7 @@ export function TableSeats({
     <ul className={styles.seats}>
       {table.seats.map((seat) => {
         const entry = hand?.seats.find((s) => s.memberId === seat.memberId);
+        const cupped = !!entry?.underCup && seat.memberId !== viewerMember;
         const badges: string[] = [];
         if (seat.memberId === table.buttonMemberId) badges.push('Button');
         if (hand && seat.memberId === hand.activeMemberId) badges.push('Turn');
@@ -64,6 +65,16 @@ export function TableSeats({
                     <DieFace key={i} face={face} sides={sides} size="small" />
                   ))}
                 </span>
+                {cupped && (
+                  <span
+                    className={styles.badge}
+                    role="img"
+                    aria-label="A roll under the cup"
+                    data-testid={`table-cup-${seat.memberId}`}
+                  >
+                    🥤 Under the cup
+                  </span>
+                )}
                 <span className={styles.total}>Total {entry.total}</span>
               </>
             )}

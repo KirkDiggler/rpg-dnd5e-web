@@ -155,3 +155,42 @@ export const BETWEEN_HANDS_WITH_RESULT: GameTable = create(GameTableSchema, {
   ...BASE,
   lastHand: RESULT_ANA_WINS,
 });
+
+/** The game with a beat of `seconds`, on any table. */
+export function withBeat(table: GameTable, seconds: number): GameTable {
+  return create(GameTableSchema, {
+    ...table,
+    game: { ...table.game!, rollBeatSeconds: seconds },
+  });
+}
+
+/** `member`'s seat marked under the cup. The server sends `rolled` only to the roller. */
+export function underCupOf(
+  table: GameTable,
+  member: string,
+  rolled: number[]
+): GameTable {
+  return create(GameTableSchema, {
+    ...table,
+    hand: {
+      ...table.hand!,
+      activeMemberId: member,
+      seats: table.hand!.seats.map((s) =>
+        s.memberId === member ? { ...s, underCup: true, rolled } : s
+      ),
+    },
+  });
+}
+
+/** Ana rolled under a cup with a 3 s beat; she sees her own faces. */
+export const ANA_UNDER_CUP: GameTable = underCupOf(
+  withBeat(ANA_ACTIVE, 3),
+  ANA,
+  [5, 1, 6, 2]
+);
+/** Bo (a guard) rolled under the cup; Ana is told only that, with no faces. */
+export const BO_UNDER_CUP: GameTable = underCupOf(
+  withBeat(GUARD_ACTIVE, 3),
+  BO,
+  []
+);
