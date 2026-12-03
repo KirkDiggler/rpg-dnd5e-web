@@ -499,13 +499,29 @@ function describeWith(
         detail: '',
         tone: 'neutral',
       };
-    case 'hold':
+    case 'hold': {
+      const h = body.value;
+      // A THING HANDED OVER (rpg-project#1503): `from` is who it came from,
+      // absent for a pick-up. The viewer is "you" as in the neighbours
+      // ("says to you", "You hear"); anyone else is a named party.
+      if (h.from?.id) {
+        const me = context.viewerMember;
+        const thing = name(h.prop);
+        const headline =
+          h.by?.id === me
+            ? `${name(h.from)} hands you ${thing}.`
+            : h.from.id === me
+              ? `You hand ${name(h.by)} ${thing}.`
+              : `${name(h.from)} hands ${name(h.by)} ${thing}.`;
+        return { eyebrow: 'Hold', headline, detail: '', tone: 'neutral' };
+      }
       return {
         eyebrow: 'Hold',
-        headline: `${name(body.value.by)} holds ${name(body.value.prop)}`,
+        headline: `${name(h.by)} holds ${name(h.prop)}`,
         detail: '',
         tone: 'neutral',
       };
+    }
     case 'drop':
       return {
         eyebrow: 'Drop',

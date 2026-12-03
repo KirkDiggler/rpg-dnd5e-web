@@ -1079,7 +1079,6 @@ describe('a door named without its site (rpg-project#1448)', () => {
 
 describe('a thing handed over reads as handed over (rpg-project#1503)', () => {
   const key = { kind: PartyKind.PROP, id: 'brass-key' };
-  const bram = { kind: PartyKind.MEMBER, id: 'bram' };
   const hold = (by: typeof alice, from?: typeof gate) =>
     act(Family.ACT, { case: 'hold', value: { by, prop: key, from } });
   const asViewer = (viewerMember: string) => ({
@@ -1115,6 +1114,5 @@ describe('a thing handed over reads as handed over (rpg-project#1503)', () => {
     expect(describeAct(hold(alice, gate), asViewer('bram'))!.headline).not.toBe(
       'Alice holds the brass key'
     );
-    expect(bram.id).toBe('bram');
   });
 });
