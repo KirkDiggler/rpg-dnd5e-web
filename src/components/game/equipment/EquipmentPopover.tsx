@@ -34,6 +34,7 @@ import type {
   ItemLike,
   SlotDefLike,
 } from './equipmentTypes';
+import { HeldThings } from './HeldThings';
 import { InventoryLight } from './InventoryLight';
 
 export interface EquipmentPopoverProps {
@@ -54,6 +55,10 @@ export interface EquipmentPopoverProps {
    * rpg-toolkit#1534). Undefined renders no wallet line rather than
    * claiming "0 cp". */
   walletCopper?: number;
+  /** What the character is HOLDING in this run (`viewerHoldings.ts`), prop
+   * ids in the order held. Passed only by a run's view: undefined (the
+   * lobby, the concepts) renders no Holding section at all. */
+  held?: readonly string[];
 }
 
 export function EquipmentPopover({
@@ -68,6 +73,7 @@ export function EquipmentPopover({
   onIntent,
   busy,
   walletCopper,
+  held,
 }: EquipmentPopoverProps) {
   const reduced = useReducedMotion();
   const hasStatsBeforeWallet =
@@ -122,6 +128,7 @@ export function EquipmentPopover({
               onIntent={onIntent}
               busy={busy}
             />
+            {held && <HeldThings held={held} />}
           </div>
         </motion.div>
       )}

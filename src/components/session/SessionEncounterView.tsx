@@ -2519,6 +2519,7 @@ function SessionEncounterScope({
                 onIntent={(intent) => void handleEquipIntent(intent)}
                 busy={equipping || unequipping || unpacking}
                 walletCopper={visibleCharacterData.wallet?.copper}
+                held={viewerHolding}
               />
             )}
             {runEnded === null && activeVendor && (
