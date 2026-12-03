@@ -122,10 +122,10 @@ export const RESULT_BO_WINS: TableHandResult = result({
   carryCopper: 0,
 });
 
-/** A tie: Ana and Dov split 6 sp, 2.5 sp each, and 1 sp carries. */
+/** A tie as the engine splits it: an even split, the odd coin carried (61 copper, 30 each, 1 carried). */
 export const RESULT_TIE: TableHandResult = result({
   handNumber: 4,
-  potCopper: 60,
+  potCopper: 61,
   seats: [
     { memberId: DOV, kept: [3, 3, 1, 2, 3], done: true, total: 3 },
     { memberId: ANA, kept: [3, 3, 3, 1, 2], done: true, total: 3 },
@@ -133,10 +133,10 @@ export const RESULT_TIE: TableHandResult = result({
   ],
   winnerMemberIds: [DOV, ANA],
   paid: [
-    { memberId: DOV, amountCopper: 25 },
-    { memberId: ANA, amountCopper: 25 },
+    { memberId: DOV, amountCopper: 30 },
+    { memberId: ANA, amountCopper: 30 },
   ],
-  carryCopper: 10,
+  carryCopper: 1,
 });
 
 /** Everyone left: no seats, no winners, the pot carries. */

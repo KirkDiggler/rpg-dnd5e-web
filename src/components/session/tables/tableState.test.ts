@@ -78,6 +78,15 @@ describe('tableState', () => {
       expect(tableControls(dealt, ANA, []).dealLabel).toBe('Deal');
     });
 
+    it('while behind, the greyed Deal keeps its plain label', () => {
+      expect(
+        tableControls(BETWEEN_HANDS_WITH_RESULT, ANA, [], true).dealLabel
+      ).toBe('Deal');
+      expect(
+        tableControls(BETWEEN_HANDS_WITH_RESULT, ANA, [], false).dealLabel
+      ).toBe('Deal the next hand');
+    });
+
     it('your turn, nothing picked', () => {
       const c = tableControls(ANA_ACTIVE, ANA, []);
       expect([c.deal, c.roll, c.keep]).toEqual([false, false, false]);

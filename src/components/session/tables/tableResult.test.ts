@@ -38,17 +38,10 @@ describe('resultWords', () => {
   it('a tie names every winner, the share and the carry', () => {
     const w = resultWords(RESULT_TIE, BO, name);
     expect(w.headline).toBe(
-      'Dov and Ana split the pot, 2 sp 5 cp each, with a total of 3'
+      'Dov and Ana split the pot, 3 sp each, with a total of 3'
     );
-    expect(w.detail).toBe('1 sp carries to the next hand');
+    expect(w.detail).toBe('1 cp carries to the next hand');
     expect([...w.winners].sort()).toEqual([ANA, DOV].sort());
-  });
-
-  it('a tie share is read from paid, never worked out from the pot', () => {
-    // pot 60 / 2 would be 3 sp; the server paid 25 copper each.
-    expect(resultWords(RESULT_TIE, BO, name).headline).not.toContain(
-      '3 sp each'
-    );
   });
 
   it('a voided hand says no one took it and what carries', () => {

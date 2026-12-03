@@ -3,11 +3,13 @@ import {
   TableStepActSchema,
   TableStepKind,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
+import { TableHandResultSchema } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { TableHands, type TableHandsProps } from './TableHands';
 import {
   ANA,
+  BO,
   NAMES,
   RESULT_ANA_WINS,
   RESULT_BO_WINS,
@@ -80,12 +82,80 @@ describe('TableHands', () => {
     expect(screen.getByText('No hands finished yet this sitting')).toBeTruthy();
   });
 
+  it('a failed read says a plain sentence, sends the raw text to the console only', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mount({
+      source: {
+        hands: () => null,
+        read: vi.fn(),
+        error: new Error('[unavailable] rpc to char_9712ae0d failed'),
+      },
+    });
+    expect(screen.getByRole('alert').textContent).toBe(
+      'The past hands could not be read. Try again in a moment.'
+    );
+    expect(document.body.textContent).not.toContain('char_9712ae0d');
+    expect(spy).toHaveBeenCalledWith(
+      'reading the past hands failed:',
+      expect.objectContaining({
+        message: '[unavailable] rpc to char_9712ae0d failed',
+      })
+    );
+    spy.mockRestore();
+  });
+
+  it('a first read in flight shows a line that goes once the hands arrive', () => {
+    const read = vi.fn();
+    const base = {
+      tableId: TABLE,
+      viewerMember: ANA,
+      memberNames: NAMES,
+      sides: 6,
+      playing: null,
+      behind: false,
+    };
+    const view = render(
+      <TableHands
+        {...base}
+        source={{ hands: () => null, read, error: null, loading: true }}
+      />
+    );
+    expect(screen.getByRole('status').textContent).toBe('Reading the hands…');
+    view.rerender(
+      <TableHands
+        {...base}
+        source={{
+          hands: () => [RESULT_ANA_WINS],
+          read,
+          error: null,
+          loading: false,
+        }}
+      />
+    );
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByTestId('table-hand-3')).toBeTruthy();
+  });
+
+  it('a winner with no seat row still shows, saying part could not be read', () => {
+    const odd = create(TableHandResultSchema, {
+      handNumber: 7,
+      potCopper: 60,
+      seats: [],
+      winnerMemberIds: [BO],
+      paid: [],
+    });
+    mount({}, () => [odd]);
+    expect(screen.getByTestId('table-hand-7').textContent).toContain(
+      'Hand 7 · Bo · part of this result could not be read · pot 1 ep 1 sp'
+    );
+  });
+
   it('a failed read says so and shows no stale list', () => {
     mount({
       source: { hands: () => null, read: vi.fn(), error: new Error('boom') },
     });
     expect(screen.getByRole('alert').textContent).toBe(
-      'Could not read the hands: boom'
+      'The past hands could not be read. Try again in a moment.'
     );
     expect(screen.queryByTestId('table-hand-3')).toBeNull();
   });

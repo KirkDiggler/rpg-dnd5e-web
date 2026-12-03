@@ -12,7 +12,9 @@ import { ResultSeats } from './TableResult';
 
 export interface TableHandsProps {
   tableId: string;
-  source: Pick<UseTableHandsResult, 'hands' | 'read' | 'error'>;
+  source: Pick<UseTableHandsResult, 'hands' | 'read' | 'error'> & {
+    loading?: boolean;
+  };
   viewerMember: string;
   memberNames: ReadonlyMap<string, string>;
   sides: number;
@@ -34,7 +36,12 @@ function rowLine(
           .join(' and ')
       : 'no one';
   const seat = hand.seats.find((s) => s.memberId === hand.winnerMemberIds[0]);
-  const total = seat ? ` · total ${seat.total}` : '';
+  const total =
+    hand.winnerMemberIds.length === 0
+      ? ''
+      : seat
+        ? ` · total ${seat.total}`
+        : ' · part of this result could not be read';
   return `Hand ${hand.handNumber} · ${winners}${total} · pot ${formatMoney(hand.potCopper)}`;
 }
 
@@ -70,6 +77,12 @@ export function TableHands({
     }
   }, [playing, behind, open, read]);
 
+  // The raw error is for the console; the player reads a plain sentence.
+  const { error } = source;
+  useEffect(() => {
+    if (error) console.error('reading the past hands failed:', error);
+  }, [error]);
+
   const hands = source.hands(tableId);
   return (
     <details
@@ -83,8 +96,14 @@ export function TableHands({
     >
       <summary>Hands this sitting</summary>
       {source.error ? (
-        <div role="alert">Could not read the hands: {source.error.message}</div>
-      ) : hands === null ? null : hands.length === 0 ? (
+        <div role="alert">
+          The past hands could not be read. Try again in a moment.
+        </div>
+      ) : hands === null ? (
+        source.loading ? (
+          <div role="status">Reading the hands…</div>
+        ) : null
+      ) : hands.length === 0 ? (
         <div>No hands finished yet this sitting</div>
       ) : (
         <ul>

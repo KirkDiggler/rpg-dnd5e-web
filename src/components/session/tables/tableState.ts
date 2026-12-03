@@ -64,7 +64,8 @@ export interface TableControlState {
 export function tableControls(
   table: GameTable,
   member: string,
-  selected: readonly number[]
+  selected: readonly number[],
+  behind = false
 ): TableControlState {
   const hand = table.hand;
   const mine = hand?.seats.find((s) => s.memberId === member);
@@ -75,7 +76,9 @@ export function tableControls(
   return {
     deal: hand === undefined && !viewerSeat?.sittingOut,
     dealLabel:
-      hand === undefined && table.lastHand ? 'Deal the next hand' : 'Deal',
+      hand === undefined && table.lastHand && !behind
+        ? 'Deal the next hand'
+        : 'Deal',
     dealNote:
       hand === undefined && viewerSeat?.sittingOut
         ? 'You are sitting out. Another seated player deals, or deal yourself in.'

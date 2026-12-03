@@ -64,6 +64,8 @@ export function resultWords(
       winners,
     };
   }
+  // "each" reads the first payment: the engine splits a tie evenly and carries
+  // the odd coin, so every winner was paid the same.
   const each = payment ? `, ${formatMoney(payment.amountCopper)} each` : '';
   return {
     headline: `${joinNames(result.winnerMemberIds.map(who))} split the pot${each}${withTotal ? `,${withTotal}` : ''}`,

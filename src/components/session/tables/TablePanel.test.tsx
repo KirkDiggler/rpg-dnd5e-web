@@ -16,6 +16,8 @@ import {
   DOV,
   GUARD_ACTIVE,
   NAMES,
+  RESULT_ANA_WINS,
+  RESULT_BO_WINS,
 } from './tables.test-fixtures';
 
 function panel(over: Partial<TablePanelProps> = {}) {
@@ -232,6 +234,24 @@ describe('TablePanel', () => {
     panel();
     expect(screen.getByRole('button', { name: 'Deal' })).toBeTruthy();
     expect(screen.queryByTestId('table-result')).toBeNull();
+  });
+
+  it("the hands list shows the source's rows, never the shown table's pastHands", () => {
+    const shown = create(GameTableSchema, {
+      ...BETWEEN_HANDS_WITH_RESULT,
+      pastHands: [],
+    });
+    panel({
+      table: shown,
+      pastHands: {
+        hands: () => [RESULT_ANA_WINS, RESULT_BO_WINS],
+        read: vi.fn().mockResolvedValue(undefined),
+        error: null,
+      },
+    });
+    expect(screen.getByTestId('table-hand-3').textContent).toContain('Hand 3');
+    expect(screen.getByTestId('table-hand-2').textContent).toContain('Hand 2');
+    expect(screen.queryByText('No hands finished yet this sitting')).toBeNull();
   });
 
   it('busy disables every control', () => {

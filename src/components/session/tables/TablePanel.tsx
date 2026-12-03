@@ -26,7 +26,9 @@ export interface TablePanelProps {
   /** The shown table is behind the latest received; moves wait for it. */
   behind?: boolean;
   /** The hands of the sitting, read on their own (a step never carries them). */
-  pastHands?: Pick<UseTableHandsResult, 'hands' | 'read' | 'error'>;
+  pastHands?: Pick<UseTableHandsResult, 'hands' | 'read' | 'error'> & {
+    loading?: boolean;
+  };
   /** A refused move, already in plain words. */
   notice?: string | null;
   onMove: (move: TableMove) => void;
@@ -55,13 +57,14 @@ function Picker({
   viewerMember,
   memberNames,
   busy,
+  behind = false,
   onMove,
 }: Pick<
   TablePanelProps,
-  'table' | 'viewerMember' | 'memberNames' | 'busy' | 'onMove'
+  'table' | 'viewerMember' | 'memberNames' | 'busy' | 'behind' | 'onMove'
 >) {
   const [selected, setSelected] = useState<number[]>([]);
-  const controls = tableControls(table, viewerMember, selected);
+  const controls = tableControls(table, viewerMember, selected, behind);
   const toggle = (index: number) =>
     setSelected((prev) =>
       prev.includes(index) ? prev.filter((i) => i !== index) : [...prev, index]
@@ -187,6 +190,7 @@ export function TablePanel({
           viewerMember={viewerMember}
           memberNames={memberNames}
           busy={busy || behind}
+          behind={behind}
           onMove={onMove}
         />
         {pastHands && (
