@@ -994,3 +994,60 @@ describe('a door act, by a key or by a roll (rpg-project#1448)', () => {
     expect(described?.text).not.toContain('with a key');
   });
 });
+
+describe('a door named without its site (rpg-project#1448)', () => {
+  const SITED = 'some-site/gate-wall-door';
+  const doorAct = (value: Record<string, unknown>) =>
+    act(Family.ACT, {
+      case: 'door',
+      value: { by: alice, door: SITED, state: 'open', ...value },
+    });
+
+  it('reads a key unlock without the site', () => {
+    expect(
+      describeAct(doorAct({ key: 'dnd5e:items:gate-key' }), context)?.text
+    ).toBe('Alice unlocks the gate wall door with a key');
+  });
+
+  it('reads an open and a close without the site', () => {
+    expect(describeAct(doorAct({}), context)?.text).toBe(
+      'Alice: the gate wall door is open'
+    );
+    expect(describeAct(doorAct({ state: 'closed' }), context)?.text).toBe(
+      'Alice: the gate wall door is closed'
+    );
+  });
+
+  it('reads a roll’s formula without the site', () => {
+    const formula = formatRollFormula(
+      doorAct({
+        roll: {
+          expression: '1d20+5',
+          dice: [15],
+          total: 20,
+          against: 12,
+          beaten: true,
+        },
+      }),
+      context
+    );
+
+    expect(formula).toContain('gate wall door');
+    expect(formula).not.toContain('some site');
+  });
+
+  it('reads a barred door as before', () => {
+    const barred = act(Family.ACT, {
+      case: 'barred',
+      value: {
+        barrier: gate,
+        mover: alice,
+        door: SITED,
+      },
+    });
+
+    expect(describeAct(barred, context)?.text).toBe(
+      'Gate Guard bars the door — Alice at the gate wall door'
+    );
+  });
+});
