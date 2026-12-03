@@ -109,6 +109,7 @@ describe('useCupShow', () => {
     await tick(2999); // not the old 600 ms, and not before the beat is out
     expect(send).toHaveBeenCalledTimes(1);
     await tick(1);
+    await tick(0);
     expect(send).toHaveBeenCalledTimes(2);
     // Refused twice: the mark is cleared and the next beat tries again, once.
     await tick(2999);
@@ -127,6 +128,7 @@ describe('useCupShow', () => {
     mount({ send });
     await tick(3000);
     await tick(3000);
+    await tick(0);
     expect(send).toHaveBeenCalledTimes(2);
     await tick(60000);
     expect(send).toHaveBeenCalledTimes(2);
@@ -141,6 +143,7 @@ describe('useCupShow', () => {
     const { onFail } = mount({ send });
     await tick(3000);
     await tick(3000);
+    await tick(0);
     expect(send).toHaveBeenCalledTimes(2);
     expect(onFail).not.toHaveBeenCalled();
   });
@@ -194,12 +197,107 @@ describe('useCupShow', () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
-  it('a refusal that is not about the beat is reported once, with no retry', async () => {
-    const send = vi.fn().mockRejectedValue(new Error('[internal] boom'));
+  it('any other refusal is reported and tried again a beat later, never in a tight loop', async () => {
+    const send = vi
+      .fn()
+      .mockRejectedValueOnce(
+        new Error('[failed_precondition] table move: something else')
+      )
+      .mockResolvedValue(undefined);
+    const { onFail } = mount({ send });
+    await tick(3000);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(onFail).toHaveBeenCalledTimes(1);
+    await tick(2999);
+    expect(send).toHaveBeenCalledTimes(1);
+    await tick(1);
+    await tick(0);
+    expect(send).toHaveBeenCalledTimes(2);
+    await tick(60000);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('a dropped connection does not stick the cup: the next Show goes a beat later', async () => {
+    const send = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('[unavailable] fetch failed'))
+      .mockResolvedValue(undefined);
+    mount({ send });
+    await tick(3000);
+    expect(send).toHaveBeenCalledTimes(1);
+    await tick(2999);
+    expect(send).toHaveBeenCalledTimes(1);
+    await tick(1);
+    await tick(0);
+    expect(send).toHaveBeenCalledTimes(2);
+    await tick(60000);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('a no-roll-under-the-cup refusal settles it: no notice and no retry', async () => {
+    // Positive first: another refusal does notify.
+    const other = mount({
+      send: vi.fn().mockRejectedValue(new Error('[internal] boom')),
+    });
+    await tick(3000);
+    expect(other.onFail).toHaveBeenCalledTimes(1);
+    other.hook.unmount();
+    const send = vi
+      .fn()
+      .mockRejectedValue(
+        new Error(
+          '[failed_precondition] table move: no cup: You have no roll under the cup to show.'
+        )
+      );
     const { onFail } = mount({ send });
     await tick(3000);
     await tick(60000);
     expect(send).toHaveBeenCalledTimes(1);
-    expect(onFail).toHaveBeenCalledTimes(1);
+    expect(onFail).not.toHaveBeenCalled();
+  });
+
+  it('a retry that falls due while steps are queued waits for the queue', async () => {
+    const send = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('[unavailable] fetch failed'))
+      .mockResolvedValue(undefined);
+    const { hook, base } = mount({ send });
+    await tick(3000);
+    hook.rerender({ ...base, behind: true });
+    await tick(60000);
+    expect(send).toHaveBeenCalledTimes(1);
+    hook.rerender({ ...base, behind: false });
+    await tick(0);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('unmounted mid-flight: a failure that lands later reports nothing and schedules nothing', async () => {
+    let fail: (e: Error) => void = () => {};
+    const send = vi
+      .fn()
+      .mockReturnValue(new Promise<void>((_, rej) => (fail = rej)));
+    const { hook, onFail } = mount({ send });
+    await tick(3000);
+    hook.unmount();
+    await act(async () => {
+      fail(new Error('[unavailable] fetch failed'));
+    });
+    expect(onFail).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('cup cleared mid-flight: a failure that lands later reports nothing and schedules nothing', async () => {
+    let fail: (e: Error) => void = () => {};
+    const send = vi
+      .fn()
+      .mockReturnValue(new Promise<void>((_, rej) => (fail = rej)));
+    const { hook, base, onFail } = mount({ send });
+    await tick(3000);
+    hook.rerender({ ...base, table: BETWEEN_HANDS });
+    await act(async () => {
+      fail(new Error('[unavailable] fetch failed'));
+    });
+    expect(onFail).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

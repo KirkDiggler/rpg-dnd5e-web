@@ -9,6 +9,8 @@ export type RollAck = { at: number } | 'pending' | null;
  * sentinel words, or its code, so rewording one does not silence the retry.
  */
 const TOO_EARLY = /long enough|beat not passed|beat_not_passed/i;
+/** The refusal for a Show with no roll under the cup (another tab showed it). */
+const NO_CUP = /no roll under the cup|no cup|no_cup/i;
 /** The least wait before an early Show is tried again. */
 export const SHOW_RETRY_MIN_MS = 600;
 
@@ -38,11 +40,20 @@ export interface UseCupShowArgs {
  * answered. The server judges the beat; this only waits, and sends no time
  * and no faces.
  *
- * A too-early refusal is the client's own timing, so the player never reads
- * it: the Show is tried once more after a full beat, and if that is refused
- * too the mark is cleared and the next beat tries again. That is at most one
- * attempt per beat, so a roll cannot stick under the cup and nothing loops.
- * No attempt is made unless my seat is still under the cup at this table.
+ * Every exit from a send, and what happens next. An attempt only runs while
+ * my seat is still under the cup at this table, the hook is mounted and no
+ * steps are queued; a failed attempt tries again a beat later (at least
+ * 600 ms), so there is at most one attempt per beat and nothing loops.
+ *
+ * | exit from a send                  | what happens next                                  |
+ * |-----------------------------------|----------------------------------------------------|
+ * | success                           | settled: the Shown step clears the cup             |
+ * | too early (beat not passed)       | no notice; try again a beat later                  |
+ * | no roll under the cup             | settled (another tab showed it): no notice, no retry |
+ * | any other refusal, network error  | notice once per attempt; try again a beat later    |
+ * | unmounted mid-flight              | nothing: no notice, no timer                       |
+ * | cup cleared mid-flight            | nothing: no notice, no timer                       |
+ * | steps queued when a retry is due  | the retry waits until the queue has played         |
  */
 export function useCupShow({
   table,
@@ -98,29 +109,25 @@ export function useCupShow({
     const waited = rollAck ? Date.now() - rollAck.at : beatMs;
     const stillMine = () => mounted.current && liveKey.current === key;
 
-    const attempt = async (retry: boolean): Promise<void> => {
+    const attempt = async (): Promise<void> => {
       if (!stillMine()) return;
       sentFor.current = key;
       try {
         await latest.current.send();
       } catch (error) {
         if (!stillMine()) return;
-        if (!(error instanceof Error && TOO_EARLY.test(error.message))) {
-          latest.current.onFail(error);
-          return;
-        }
-        if (!retry) {
-          later(() => void attempt(true), waitMs);
-          return;
-        }
-        // Refused twice: clear the mark and try again a beat later.
+        const message = error instanceof Error ? error.message : String(error);
+        // Another tab already showed it: the Shown step settles this one.
+        if (NO_CUP.test(message)) return;
+        if (!TOO_EARLY.test(message)) latest.current.onFail(error);
+        // Clear the mark and try again a beat later, whatever the failure.
         sentFor.current = null;
         later(() => setRearm((n) => n + 1), waitMs);
       }
     };
 
     const timer = setTimeout(
-      () => void attempt(false),
+      () => void attempt(),
       Math.max(0, beatMs - waited)
     );
     return () => clearTimeout(timer);
