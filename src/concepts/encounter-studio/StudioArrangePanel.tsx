@@ -4,6 +4,7 @@ import { GENERATED_WORLD_ASSETS } from '@/generated/worldAssetCatalog';
 import { NPC_APPEARANCE_FAMILIES } from '@/npc-appearances/npcAppearanceChoices';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { castMemberOf } from '../world-building/cast';
+import { PropTurnButtons } from '../world-building/PropTurnButtons';
 import {
   deriveWallCornerFits,
   wallFitAsset,
@@ -153,23 +154,48 @@ function SelectedArrange({
   }, [session.document, session.intentEpoch]);
   /** A self-contained picker applies on change, as its own history entry
    * (S5-Q1). Text and number fields stay staged behind Apply. */
-  const commitPicker = (patch: ArrangeDraft): void => {
+  const commitPicker = (patch: ArrangeDraft): boolean => {
     let intent;
     try {
       intent = arrangeIntent(selection, patch);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
+      return false;
+    }
+    if (!intent) return false;
+    pickerCommit.current = true;
+    if (session.commitArrange(intent)) {
+      setError(null);
+      return true;
+    }
+    pickerCommit.current = false;
+    setError(
+      'Edit refused. Review the document notice; your inputs are unchanged.'
+    );
+    return false;
+  };
+  const turnSelection = (degrees: number): void => {
+    if (selection.kind !== 'scene' || preview || session.publishing.busy)
+      return;
+    const typed = draft.yaw;
+    if (
+      typed !== undefined &&
+      (!typed.trim() || !Number.isFinite(Number(typed)))
+    ) {
+      setError('Enter a valid rotation before turning.');
       return;
     }
-    if (!intent) return;
-    pickerCommit.current = true;
-    if (session.commitArrange(intent)) setError(null);
-    else {
-      pickerCommit.current = false;
-      setError(
-        'Edit refused. Review the document notice; your inputs are unchanged.'
-      );
-    }
+    const current = ((selection.yaw ?? 0) * 180) / Math.PI;
+    const result = (typed === undefined ? current : Number(typed)) + degrees;
+    // A typed delta can exactly cancel the quick turn. There would be no
+    // document change to consume a pending picker commit in that case.
+    if (result !== current && !commitPicker({ yaw: String(result) })) return;
+    setError(null);
+    setDraft((previous) => {
+      const next = { ...previous };
+      delete next.yaw;
+      return next;
+    });
   };
   const cornerInfo = useMemo(
     () => deriveWallCornerFits(session.document.draft.room.walls ?? []),
@@ -392,7 +418,22 @@ function SelectedArrange({
             }}
           />
           <div className="es-arrange-fields">
-            {fields.filter((field) => !field.secondary).map(renderField)}
+            {fields
+              .filter((field) => !field.secondary)
+              .map((field) =>
+                field.key === 'yaw' && selection.kind === 'scene' ? (
+                  <div key={field.key} className="es-arrange-field">
+                    {renderField(field)}
+                    <PropTurnButtons
+                      label="Turn selected props"
+                      onTurn={turnSelection}
+                      disabled={preview || session.publishing.busy}
+                    />
+                  </div>
+                ) : (
+                  renderField(field)
+                )
+              )}
             {fields.some((field) => field.secondary) && (
               <details>
                 <summary>Position · whole wall</summary>
