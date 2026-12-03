@@ -1,6 +1,7 @@
 import { GENERATED_PROP_MODEL_IDENTITIES } from '@/components/hex-grid/generatedPropCatalog';
 import { GENERATED_WORLD_MATERIALS } from '@/generated/worldMaterialCatalog';
 import { describe, expect, it } from 'vitest';
+import { projectStudioArrange } from '../../world-building/studioArrange';
 import { buildAppearanceSheet } from './appearanceSheet';
 import {
   appearanceFixture as fixture,
@@ -201,7 +202,9 @@ describe('shared appearance sheet from provider facts', () => {
         materialOverrides: [{ surfaceId: 'atlas', materialRef: PACK }],
       },
     });
-    const old = sheet.fields.find((row) => row.kind === 'atlas-pack');
+    const old = sheet.fields.find(
+      (row) => row.kind === 'atlas-pack' && row.surfaceId === 'atlas'
+    );
     if (old?.kind !== 'atlas-pack') throw Error('Lost unresolved intent');
     expect(old.value).toBe(PACK);
     expect(old.choices.map((choice) => choice.value)).toEqual(['']);
@@ -303,10 +306,26 @@ describe('shared appearance sheet from provider facts', () => {
   });
 
   it('does not collapse a multiple-root selection to one prop', () => {
-    const { input } = fixture({
-      kind: 'scene',
+    const target = {
+      kind: 'scene' as const,
       ids: ['table', 'studio-decoration'],
-    });
-    expect(buildAppearanceSheet(input).fields).toEqual([]);
+    };
+    const { document, input } = fixture(target);
+    // The decoration normally belongs to the table's assembly; make this
+    // genuinely two independent roots rather than relying on missing bindings.
+    const decoration = document.draft.scene.items.find(
+      (row) => row.id === 'studio-decoration'
+    )!;
+    delete decoration.parentId;
+    delete decoration.supportId;
+    const selection = projectStudioArrange({
+      draft: document.draft,
+      target,
+      selectionRevision: 1,
+    })!;
+    expect(selection.kind).toBe('scene');
+    if (selection.kind !== 'scene') throw Error('Expected scene selection');
+    expect(selection.rootCount).toBe(2);
+    expect(buildAppearanceSheet({ ...input, selection }).fields).toEqual([]);
   });
 });
