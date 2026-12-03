@@ -1,0 +1,119 @@
+import { create } from '@bufbuild/protobuf';
+import { GameTableSchema } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
+import { describe, expect, it } from 'vitest';
+import {
+  replaceTable,
+  seatedTableOf,
+  sittableGuards,
+  tableControls,
+  tableOfGuard,
+} from './tableState';
+import {
+  ANA,
+  ANA_ACTIVE,
+  BETWEEN_HANDS,
+  BO,
+  DOV,
+  GUARD_ACTIVE,
+} from './tables.test-fixtures';
+
+function withKeepAtLeast(table: typeof ANA_ACTIVE, keepAtLeast: number) {
+  return create(GameTableSchema, {
+    ...table,
+    game: { ...table.game!, keepAtLeast },
+  });
+}
+
+describe('tableState', () => {
+  it('replaceTable replaces by id in place and appends an unknown table', () => {
+    const other = create(GameTableSchema, { id: 'x' });
+    const list = [other, BETWEEN_HANDS];
+    const replaced = replaceTable(list, ANA_ACTIVE);
+    expect(replaced).toEqual([other, ANA_ACTIVE]);
+    expect(list[1]).toBe(BETWEEN_HANDS);
+    expect(replaceTable([other], ANA_ACTIVE)).toEqual([other, ANA_ACTIVE]);
+  });
+
+  it('seatedTableOf finds a player seat and never a guard seat', () => {
+    expect(seatedTableOf([BETWEEN_HANDS], ANA)).toBe(BETWEEN_HANDS);
+    expect(seatedTableOf([BETWEEN_HANDS], BO)).toBeUndefined();
+  });
+
+  it('tableOfGuard finds the guard table', () => {
+    expect(tableOfGuard([BETWEEN_HANDS], DOV)).toBe(BETWEEN_HANDS);
+    expect(tableOfGuard([BETWEEN_HANDS], ANA)).toBeUndefined();
+  });
+
+  it('sittableGuards is every guard, and empty once the viewer is seated', () => {
+    expect([...sittableGuards([BETWEEN_HANDS], 'pc-new')].sort()).toEqual([
+      BO,
+      DOV,
+    ]);
+    expect(sittableGuards([BETWEEN_HANDS], ANA).size).toBe(0);
+  });
+
+  describe('tableControls', () => {
+    it('between hands', () => {
+      const c = tableControls(BETWEEN_HANDS, ANA, []);
+      expect(c).toEqual({
+        deal: true,
+        roll: false,
+        keep: false,
+        sitOut: { label: 'Sit out', out: true },
+        leave: true,
+      });
+    });
+    it('your turn, nothing picked', () => {
+      const c = tableControls(ANA_ACTIVE, ANA, []);
+      expect([c.deal, c.roll, c.keep]).toEqual([false, false, false]);
+    });
+    it('your turn, one picked', () => {
+      expect(tableControls(ANA_ACTIVE, ANA, [1]).keep).toBe(true);
+    });
+    it("a guard's turn", () => {
+      const c = tableControls(GUARD_ACTIVE, ANA, [0]);
+      expect([c.deal, c.roll, c.keep]).toEqual([false, false, false]);
+    });
+    it('keepAtLeast 2 needs two picks', () => {
+      const t = withKeepAtLeast(ANA_ACTIVE, 2);
+      expect(tableControls(t, ANA, [1]).keep).toBe(false);
+      expect(tableControls(t, ANA, [1, 2]).keep).toBe(true);
+    });
+    it('keepAtLeast 2 with one die left keeps that die', () => {
+      const t = create(GameTableSchema, {
+        ...withKeepAtLeast(ANA_ACTIVE, 2),
+        hand: {
+          ...ANA_ACTIVE.hand!,
+          seats: ANA_ACTIVE.hand!.seats.map((s) =>
+            s.memberId === ANA ? { ...s, rolled: [5] } : s
+          ),
+        },
+      });
+      expect(tableControls(t, ANA, [0]).keep).toBe(true);
+    });
+    it('nothing showing means roll', () => {
+      const t = create(GameTableSchema, {
+        ...ANA_ACTIVE,
+        hand: {
+          ...ANA_ACTIVE.hand!,
+          seats: ANA_ACTIVE.hand!.seats.map((s) =>
+            s.memberId === ANA ? { ...s, rolled: [] } : s
+          ),
+        },
+      });
+      expect(tableControls(t, ANA, []).roll).toBe(true);
+    });
+    it('sitting out offers Deal me in', () => {
+      const t = create(GameTableSchema, {
+        ...BETWEEN_HANDS,
+        seats: BETWEEN_HANDS.seats.map((s) =>
+          s.memberId === ANA ? { ...s, sittingOut: true } : s
+        ),
+      });
+      expect(tableControls(t, ANA, []).sitOut).toEqual({
+        label: 'Deal me in',
+        out: false,
+      });
+    });
+  });
+});

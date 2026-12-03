@@ -1,0 +1,85 @@
+import type { GameTable } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
+
+/** The table with `table.id` replaced in place, or appended when unknown. Never mutates. */
+export function replaceTable(
+  tables: readonly GameTable[],
+  table: GameTable
+): GameTable[] {
+  const at = tables.findIndex((t) => t.id === table.id);
+  if (at < 0) return [...tables, table];
+  const next = [...tables];
+  next[at] = table;
+  return next;
+}
+
+/** The table where `member` holds a player (non-guard) seat. */
+export function seatedTableOf(
+  tables: readonly GameTable[],
+  member: string
+): GameTable | undefined {
+  if (!member) return undefined;
+  return tables.find((t) =>
+    t.seats.some((s) => !s.guard && s.memberId === member)
+  );
+}
+
+/** The table where `subject` holds a guard seat. */
+export function tableOfGuard(
+  tables: readonly GameTable[],
+  subject: string
+): GameTable | undefined {
+  return tables.find((t) =>
+    t.seats.some((s) => s.guard && s.memberId === subject)
+  );
+}
+
+/** Every guard seat's member id, or an empty set when `member` is seated at any table. */
+export function sittableGuards(
+  tables: readonly GameTable[],
+  member: string
+): ReadonlySet<string> {
+  if (seatedTableOf(tables, member)) return new Set();
+  const ids = new Set<string>();
+  for (const table of tables) {
+    for (const seat of table.seats) {
+      if (seat.guard) ids.add(seat.memberId);
+    }
+  }
+  return ids;
+}
+
+export interface TableControlState {
+  deal: boolean;
+  roll: boolean;
+  keep: boolean;
+  sitOut: { label: 'Sit out' | 'Deal me in'; out: boolean };
+  leave: boolean;
+}
+
+/** Which moves to offer, read from the table and nothing else. The server decides. */
+export function tableControls(
+  table: GameTable,
+  member: string,
+  selected: readonly number[]
+): TableControlState {
+  const hand = table.hand;
+  const mine = hand?.seats.find((s) => s.memberId === member);
+  const active =
+    hand !== undefined && hand.activeMemberId === member && mine !== undefined;
+  const viewerSeat = table.seats.find((s) => !s.guard && s.memberId === member);
+  const rolled = mine?.rolled.length ?? 0;
+  return {
+    deal: hand === undefined,
+    roll: active && rolled === 0,
+    keep:
+      active &&
+      rolled > 0 &&
+      selected.length > 0 &&
+      (selected.length >= (table.game?.keepAtLeast ?? 0) ||
+        selected.length === rolled),
+    sitOut: viewerSeat?.sittingOut
+      ? { label: 'Deal me in', out: false }
+      : { label: 'Sit out', out: true },
+    leave: true,
+  };
+}
