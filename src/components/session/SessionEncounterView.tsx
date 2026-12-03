@@ -1579,10 +1579,14 @@ function SessionEncounterScope({
               member,
               door,
             });
+            // A KEY OPENED IT (rpg-project#1448): no die was rolled, so no
+            // total or DC is read.
             setDoorNotice(
-              response.beaten
-                ? `Picked the lock — ${response.total} vs DC ${response.dc}. The door swings open.`
-                : `The lock holds — ${response.total} vs DC ${response.dc}.`
+              response.key
+                ? `You unlock it with the ${response.key.name || response.key.item}. The door swings open.`
+                : response.beaten
+                  ? `Picked the lock — ${response.total} vs DC ${response.dc}. The door swings open.`
+                  : `The lock holds — ${response.total} vs DC ${response.dc}.`
             );
           } else {
             await sessionClient.openDoor({ session: sessionId, member, door });
