@@ -44,6 +44,24 @@ describe('resultWords', () => {
     expect([...w.winners].sort()).toEqual([ANA, DOV].sort());
   });
 
+  it('a tie share is read from the payment as sent, never worked out from the pot', () => {
+    // NOT a split the engine produces (it would pay 30 each and carry 1). The
+    // fixture exists only to tell a share that is read (25 copper) from one that
+    // is computed (floor(61 / 2) = 30 copper).
+    const odd = create(TableHandResultSchema, {
+      ...RESULT_TIE,
+      potCopper: 61,
+      paid: [
+        { memberId: DOV, amountCopper: 25 },
+        { memberId: ANA, amountCopper: 25 },
+      ],
+      carryCopper: 11,
+    });
+    expect(resultWords(odd, BO, name).headline).toBe(
+      'Dov and Ana split the pot, 2 sp 5 cp each, with a total of 3'
+    );
+  });
+
   it('a voided hand says no one took it and what carries', () => {
     const w = resultWords(RESULT_VOIDED, ANA, name);
     expect(w.headline).toBe('No one took the pot');
