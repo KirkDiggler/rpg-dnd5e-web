@@ -1,17 +1,20 @@
 import type { GameTable } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 /** When my last Roll was sent and answered, so the beat is measured from the answer. */
 export type RollAck = { at: number } | 'pending' | null;
 
-/** The refusal the server gives a Show that came too early. */
-const TOO_EARLY = /long enough/i;
-/** How long to wait before the one retry of an early Show. */
-export const SHOW_RETRY_MS = 600;
+/**
+ * The refusal the server gives a Show that came too early: its sentence, its
+ * sentinel words, or its code, so rewording one does not silence the retry.
+ */
+const TOO_EARLY = /long enough|beat not passed|beat_not_passed/i;
+/** The least wait before an early Show is tried again. */
+export const SHOW_RETRY_MIN_MS = 600;
 
 /**
  * A key for my roll while it is under the cup and I can see my faces, or
- * null. The faces and the dice already kept tell one roll from the next.
+ * null. Only my own seat counts: another seat's cup is never mine to show.
  */
 export function myCupKey(table: GameTable, member: string): string | null {
   const seat = table.hand?.seats.find((s) => s.memberId === member);
@@ -33,7 +36,13 @@ export interface UseCupShowArgs {
  * An honest roll is Roll, then Show. There is no Show button: the client
  * sends it by itself once the game's beat has passed since my roll was
  * answered. The server judges the beat; this only waits, and sends no time
- * and no faces. An early refusal is retried once, never looped.
+ * and no faces.
+ *
+ * A too-early refusal is the client's own timing, so the player never reads
+ * it: the Show is tried once more after a full beat, and if that is refused
+ * too the mark is cleared and the next beat tries again. That is at most one
+ * attempt per beat, so a roll cannot stick under the cup and nothing loops.
+ * No attempt is made unless my seat is still under the cup at this table.
  */
 export function useCupShow({
   table,
@@ -45,55 +54,76 @@ export function useCupShow({
 }: UseCupShowArgs): void {
   const key = myCupKey(table, viewerMember);
   const beatMs = (table.game?.rollBeatSeconds ?? 0) * 1000;
+  const waitMs = Math.max(beatMs, SHOW_RETRY_MIN_MS);
   const sentFor = useRef<string | null>(null);
-  const retry = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const timers = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+  const liveKey = useRef<string | null>(key);
+  liveKey.current = key;
+  const mounted = useRef(true);
   const latest = useRef({ send, onFail });
   latest.current = { send, onFail };
+  const [rearm, setRearm] = useState(0);
 
+  const later = (fn: () => void, ms: number) => {
+    const t = setTimeout(() => {
+      timers.current.delete(t);
+      fn();
+    }, ms);
+    timers.current.add(t);
+  };
+  const clearAll = () => {
+    for (const t of timers.current) clearTimeout(t);
+    timers.current.clear();
+  };
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      clearAll();
+    };
+  }, []);
   useEffect(() => {
     if (!key) {
       sentFor.current = null;
-      if (retry.current !== null) {
-        clearTimeout(retry.current);
-        retry.current = null;
-      }
+      clearAll();
     }
   }, [key]);
-  useEffect(
-    () => () => {
-      if (retry.current !== null) clearTimeout(retry.current);
-    },
-    []
-  );
 
   useEffect(() => {
     // Steps still queued may hold my own Shown, which would settle this.
     if (!key || behind || rollAck === 'pending') return;
     if (sentFor.current === key) return;
-    // No answer on record is a reload: the beat has likely passed.
+    // No answer on record is a reload or a second tab: the beat may have passed.
     const waited = rollAck ? Date.now() - rollAck.at : beatMs;
+    const stillMine = () => mounted.current && liveKey.current === key;
+
+    const attempt = async (retry: boolean): Promise<void> => {
+      if (!stillMine()) return;
+      sentFor.current = key;
+      try {
+        await latest.current.send();
+      } catch (error) {
+        if (!stillMine()) return;
+        if (!(error instanceof Error && TOO_EARLY.test(error.message))) {
+          latest.current.onFail(error);
+          return;
+        }
+        if (!retry) {
+          later(() => void attempt(true), waitMs);
+          return;
+        }
+        // Refused twice: clear the mark and try again a beat later.
+        sentFor.current = null;
+        later(() => setRearm((n) => n + 1), waitMs);
+      }
+    };
+
     const timer = setTimeout(
-      () => {
-        sentFor.current = key;
-        void (async () => {
-          try {
-            await latest.current.send();
-          } catch (error) {
-            const early =
-              error instanceof Error && TOO_EARLY.test(error.message);
-            if (!early) {
-              latest.current.onFail(error);
-              return;
-            }
-            retry.current = setTimeout(() => {
-              retry.current = null;
-              void latest.current.send().catch(latest.current.onFail);
-            }, SHOW_RETRY_MS);
-          }
-        })();
-      },
+      () => void attempt(false),
       Math.max(0, beatMs - waited)
     );
     return () => clearTimeout(timer);
-  }, [key, behind, rollAck, beatMs]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, behind, rollAck, beatMs, rearm]);
 }

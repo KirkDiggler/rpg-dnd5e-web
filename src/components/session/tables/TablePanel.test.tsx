@@ -27,6 +27,7 @@ import {
   NAMES,
   RESULT_ANA_WINS,
   RESULT_BO_WINS,
+  underCupOf,
 } from './tables.test-fixtures';
 
 function panel(over: Partial<TablePanelProps> = {}) {
@@ -161,7 +162,8 @@ describe('TablePanel', () => {
     const dice = screen.getByTestId('table-dice');
     expect(within(dice).getAllByRole('img')).toHaveLength(4);
     expect(diceButtons()).toHaveLength(0);
-    expect(dice.textContent).toContain('Bo rolled');
+    // The step line says what Bo did; the dice area does not say it again.
+    expect(dice.textContent).not.toContain('Bo rolled');
     expect(screen.getByTestId('table-status').textContent).toContain(
       "Bo's turn"
     );
@@ -313,8 +315,8 @@ describe('TablePanel, the cup', () => {
       within(screen.getByTestId(`table-seat-${DOV}`)).getAllByRole('img').length
     ).toBeGreaterThan(0);
     expect(screen.getByTestId(`table-cup-${BO}`)).toBeTruthy();
-    expect(screen.getByTestId('table-dice').textContent).toContain(
-      'Bo rolled under the cup'
+    expect(screen.getByTestId(`table-cup-${BO}`).textContent).toBe(
+      'Under the cup'
     );
     expect(
       within(screen.getByTestId('table-dice')).queryAllByRole('img')
@@ -339,5 +341,64 @@ describe('TablePanel, the cup', () => {
     });
     expect(onShow).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
+  });
+
+  it("another seat's cup draws no dice even when its faces arrive", () => {
+    // Positive first: a shown roll with the same faces draws them.
+    panel({ table: GUARD_ACTIVE });
+    expect(
+      within(screen.getByTestId('table-dice')).getAllByRole('img')
+    ).toHaveLength(4);
+    cleanup();
+    panel({ table: underCupOf(BO_UNDER_CUP, BO, [4, 4, 2, 6]) });
+    expect(screen.getByTestId(`table-cup-${BO}`)).toBeTruthy();
+    expect(
+      within(screen.getByTestId('table-dice')).queryAllByRole('img')
+    ).toHaveLength(0);
+  });
+
+  it('my own seat row draws no cup in place of my dice', () => {
+    panel({ table: BO_UNDER_CUP });
+    expect(screen.getByTestId(`table-cup-${BO}`)).toBeTruthy(); // drawn for another seat
+    cleanup();
+    panel({ table: ANA_UNDER_CUP });
+    expect(screen.queryByTestId(`table-cup-${ANA}`)).toBeNull();
+    expect(
+      within(screen.getByTestId('table-dice')).getAllByRole('img')
+    ).toHaveLength(4);
+  });
+
+  it('one line while the cup is down: rolls under the cup, said once', () => {
+    panel({
+      table: BO_UNDER_CUP,
+      playing: create(TableStepActSchema, {
+        kind: TableStepKind.CUPPED,
+        seatMemberId: BO,
+      }),
+    });
+    const text = screen.getByTestId('table-panel').textContent ?? '';
+    expect(text.match(/rolls under the cup/g)).toHaveLength(1);
+    expect(text).not.toMatch(/Bo rolled/);
+  });
+
+  it('one line once shown: shows the faces, with no leftover rolled line', () => {
+    panel({
+      table: GUARD_ACTIVE,
+      playing: create(TableStepActSchema, {
+        kind: TableStepKind.SHOWN,
+        seatMemberId: BO,
+        faces: [4, 4, 2, 6],
+      }),
+    });
+    const text = screen.getByTestId('table-panel').textContent ?? '';
+    expect(text.match(/Bo shows 4, 4, 2, 6/g)).toHaveLength(1);
+    expect(text).not.toMatch(/Bo rolled/);
+  });
+
+  it('the cup chip is words, not a picture', () => {
+    panel({ table: BO_UNDER_CUP });
+    expect(screen.getByTestId(`table-cup-${BO}`).textContent).not.toMatch(
+      /\p{Extended_Pictographic}/u
+    );
   });
 });

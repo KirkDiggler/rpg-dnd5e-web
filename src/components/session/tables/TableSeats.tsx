@@ -72,7 +72,7 @@ export function TableSeats({
                     aria-label="A roll under the cup"
                     data-testid={`table-cup-${seat.memberId}`}
                   >
-                    🥤 Under the cup
+                    Under the cup
                   </span>
                 )}
                 <span className={styles.total}>Total {entry.total}</span>

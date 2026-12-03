@@ -4,14 +4,13 @@ import {
   ANA,
   ANA_ACTIVE,
   ANA_UNDER_CUP,
+  BETWEEN_HANDS,
+  BO,
+  BO_UNDER_CUP,
+  underCupOf,
   withBeat,
 } from './tables.test-fixtures';
-import {
-  myCupKey,
-  SHOW_RETRY_MS,
-  useCupShow,
-  type UseCupShowArgs,
-} from './useCupShow';
+import { myCupKey, useCupShow, type UseCupShowArgs } from './useCupShow';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -98,22 +97,101 @@ describe('useCupShow', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it('retries a too-early refusal once, and never loops', async () => {
-    const send = vi
-      .fn()
-      .mockRejectedValue(
-        new Error(
-          '[failed_precondition] The roll has not been under the cup long enough to show yet.'
-        )
-      );
+  const early = (
+    words = 'The roll has not been under the cup long enough to show yet.'
+  ) => new Error(`[failed_precondition] table move: beat not passed: ${words}`);
+
+  it('retries a too-early refusal after a full beat, never shows it, and tries again one beat later', async () => {
+    const send = vi.fn().mockRejectedValue(early());
     const { onFail } = mount({ send });
     await tick(3000);
     expect(send).toHaveBeenCalledTimes(1);
-    await tick(SHOW_RETRY_MS);
+    await tick(2999); // not the old 600 ms, and not before the beat is out
+    expect(send).toHaveBeenCalledTimes(1);
+    await tick(1);
+    expect(send).toHaveBeenCalledTimes(2);
+    // Refused twice: the mark is cleared and the next beat tries again, once.
+    await tick(2999);
+    expect(send).toHaveBeenCalledTimes(2);
+    await tick(1);
+    await tick(0);
+    expect(send).toHaveBeenCalledTimes(3);
+    expect(onFail).not.toHaveBeenCalled();
+  });
+
+  it('a roll that was early at first is shown once the server accepts', async () => {
+    const send = vi
+      .fn()
+      .mockRejectedValueOnce(early())
+      .mockResolvedValue(undefined);
+    mount({ send });
+    await tick(3000);
+    await tick(3000);
     expect(send).toHaveBeenCalledTimes(2);
     await tick(60000);
     expect(send).toHaveBeenCalledTimes(2);
-    expect(onFail).toHaveBeenCalledTimes(1);
+  });
+
+  it('matches the early refusal on its sentinel words as well as its sentence', async () => {
+    const send = vi
+      .fn()
+      .mockRejectedValue(
+        new Error('[failed_precondition] table move: beat not passed')
+      );
+    const { onFail } = mount({ send });
+    await tick(3000);
+    await tick(3000);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(onFail).not.toHaveBeenCalled();
+  });
+
+  it("never shows another seat's cup, even when its faces arrive", async () => {
+    // Positive first: my own cup does send.
+    const mine = mount();
+    await tick(3000);
+    expect(mine.send).toHaveBeenCalledTimes(1);
+    const other = mount({ table: underCupOf(BO_UNDER_CUP, BO, [4, 4, 2, 6]) });
+    await tick(60000);
+    expect(other.send).not.toHaveBeenCalled();
+  });
+
+  it('a closed hand cancels a pending retry', async () => {
+    const send = vi.fn().mockRejectedValue(early());
+    const { hook, base } = mount({ send });
+    await tick(3000);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBeGreaterThan(0); // the retry is pending
+    hook.rerender({ ...base, table: BETWEEN_HANDS });
+    expect(vi.getTimerCount()).toBe(0); // and the closed hand cleared it
+    await tick(60000);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('unmounting clears a pending retry', async () => {
+    const send = vi.fn().mockRejectedValue(early());
+    const { hook } = mount({ send });
+    await tick(3000);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    hook.unmount();
+    expect(vi.getTimerCount()).toBe(0);
+    await tick(60000);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('an early refusal that lands after the cup cleared schedules nothing', async () => {
+    let refuse: (e: Error) => void = () => {};
+    const send = vi
+      .fn()
+      .mockReturnValue(new Promise<void>((_, rej) => (refuse = rej)));
+    const { hook, base } = mount({ send });
+    await tick(3000);
+    hook.rerender({ ...base, table: BETWEEN_HANDS });
+    await act(async () => {
+      refuse(early());
+    });
+    await tick(60000);
+    expect(send).toHaveBeenCalledTimes(1);
   });
 
   it('a refusal that is not about the beat is reported once, with no retry', async () => {
