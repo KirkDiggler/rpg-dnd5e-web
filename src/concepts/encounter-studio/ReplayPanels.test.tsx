@@ -105,7 +105,14 @@ function Harness({ live = false }: { live?: boolean }) {
         readBack={null}
         onStop={vi.fn()}
         replay={live ? undefined : replay}
-        timeline={<StudioWatchTimeline watch={watch} run={run} draft={draft} />}
+        timeline={(onOpenMachine) => (
+          <StudioWatchTimeline
+            watch={watch}
+            run={run}
+            draft={draft}
+            onOpenMachine={onOpenMachine}
+          />
+        )}
       />
     </>
   );
@@ -125,6 +132,18 @@ it('switches subject without advancing the exact record boundary, including at t
     document.querySelector('[data-member="guard"][data-step="2"]')!
   );
   expect(screen.getByTestId('intersection').textContent).toBe('guard:2:4:saw');
+  expect(
+    screen.getByRole('tab', { name: 'Timeline' }).getAttribute('aria-selected')
+  ).toBe('true');
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Open machine for peddler' })
+  );
+  expect(
+    screen.getByRole('tab', { name: 'Machine' }).getAttribute('aria-selected')
+  ).toBe('true');
+  expect(screen.getByTestId('intersection').textContent).toBe(
+    'peddler:2:4:saw'
+  );
 });
 it('uses one keyboard-navigable advanced view, with the same transport in expanded mode', () => {
   render(<Harness />);

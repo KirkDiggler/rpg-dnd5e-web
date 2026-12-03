@@ -2680,6 +2680,30 @@ li.es-machine-step[data-refused],
   background: var(--wb-bg);
   border-right: 1px solid var(--wb-border);
 }
+.es-timeline-name > button {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+  font: inherit;
+  line-height: normal;
+  text-align: left;
+}
+.es-trace-decisions {
+  padding-left: 1.5rem;
+}
+.es-trace-decisions > li {
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--wb-border);
+}
+.es-trace-decisions p {
+  margin: 0.2rem 0;
+}
+.es-replay-content pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .es-timeline-track {
   position: relative;
   flex: 0 0 auto;

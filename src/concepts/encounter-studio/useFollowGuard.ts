@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { followStops, type FollowStop } from './followGuard';
-import { foldRun } from './runView';
 import type { SavedRunReplay } from './useSavedRun';
 
 export interface FollowControls {
@@ -9,19 +8,15 @@ export interface FollowControls {
   pick: (stop: FollowStop) => void;
   close: () => void;
 }
-export function useFollowGuard(replay: SavedRunReplay) {
-  const { run, opened, draft, watch } = replay;
-  const [cursor, setCursor] = useState<{
+export function useFollowGuard({ run, opened }: SavedRunReplay) {
+  // Follow owns the selected outcome (there can be two on one record).
+  // The run owns the moment, including after Follow closes.
+  const [highlight, setHighlight] = useState<{
     file: typeof opened;
-    member: string | null;
+    member: string;
     stop: FollowStop;
   } | null>(null);
-  const moment =
-    cursor && opened && cursor.file === opened && cursor.stop.step === run.step
-      ? cursor.stop
-      : null;
-  const active =
-    cursor?.member && cursor.member === run.selected ? moment : null;
+  const close = () => setHighlight(null);
   const stops = useMemo(
     () =>
       opened && run.selected
@@ -29,34 +24,21 @@ export function useFollowGuard(replay: SavedRunReplay) {
         : [],
     [opened, run.selected, run.feed.rows, run.view.steps]
   );
-  const view = useMemo(
-    () =>
-      moment
-        ? foldRun(
-            {
-              creatures: draft.room.monsterDeclarations.map((m) => ({
-                id: m.id,
-                cell: m.startingCell.location,
-              })),
-              partyStart: draft.room.partyStart,
-              self: watch?.member,
-            },
-            run.feed.rows,
-            moment.through
-          )
-        : run.view,
-    [moment, draft, watch?.member, run.feed.rows, run.view]
-  );
-  const close = () =>
-    setCursor((current) => current && { ...current, member: null });
   const controls: FollowControls = {
-    active,
     stops,
+    active:
+      opened &&
+      highlight?.file === opened &&
+      highlight.member === run.selected &&
+      highlight.stop.step === run.step &&
+      highlight.stop.through === run.upTo
+        ? highlight.stop
+        : null,
     pick: (stop) => {
-      if (run.selected) {
-        run.setStep(stop.step);
-        setCursor({ file: opened, member: run.selected, stop });
-      }
+      const row = run.feed.rows[stop.through - 1];
+      if (!run.selected || !row) return;
+      run.seekRecord(row.id);
+      setHighlight({ file: opened, member: run.selected, stop });
     },
     close,
   };
@@ -64,10 +46,12 @@ export function useFollowGuard(replay: SavedRunReplay) {
     controls,
     run: {
       ...run,
-      view,
-      upTo: moment?.through ?? run.upTo,
+      seekRecord: (id: string) => {
+        close();
+        run.seekRecord(id);
+      },
       setStep: (n: number | null) => {
-        setCursor(null);
+        close();
         run.setStep(n);
       },
       setSelected: (id: string | null) => {

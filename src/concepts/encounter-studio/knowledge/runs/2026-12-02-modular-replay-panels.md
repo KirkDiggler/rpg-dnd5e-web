@@ -6,6 +6,8 @@ Slice [web#1530](https://github.com/KirkDiggler/rpg-dnd5e-web/issues/1530) of [W
 
 - Machine, Timeline and Trace share a keyboard-operated tab group and an expandable view. Both sizes use the same bound transport — [slice](https://github.com/KirkDiggler/rpg-dnd5e-web/issues/1530).
 
+- The Timeline name opens Machine, and the fired arrow opens the source decision. All decisions filters without seeking; Go to this moment seeks the exact record — [operator look](https://github.com/KirkDiggler/rpg-dnd5e-web/issues/1530#issuecomment-7370398144).
+
 ## Decided
 
 - Panel position owns no replay state: change subject without changing time, change time without changing subject, and keep the exact beat within a step. Wall controls and a layout editor are not part of this cut — [operator’s brief](https://github.com/KirkDiggler/rpg-dnd5e-web/issues/1530).
@@ -16,4 +18,4 @@ Slice [web#1530](https://github.com/KirkDiggler/rpg-dnd5e-web/issues/1530) of [W
 
 ## Mistaken
 
-- None observed — [slice](https://github.com/KirkDiggler/rpg-dnd5e-web/issues/1530).
+- Keeping the decision inspection inside the tab lost the evidence card on Expand; the regression test now jumps to a decision, expands it, and checks that the same evidence remains — [work PR](https://github.com/KirkDiggler/rpg-dnd5e-web/pull/1532).

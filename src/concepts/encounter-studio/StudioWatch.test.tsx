@@ -135,7 +135,12 @@ it('marks the fired arrow and the destination box in ordinary Watch, only on the
   });
   const shownFeed = {
     ...feed,
-    rows: [...rows.slice(0, 2), decision, ...rows.slice(2)],
+    rows: [
+      ...rows.slice(0, 2),
+      decision,
+      row('late', 'move:1', 'state', { member: 'gate-1', to: 'challenged' }),
+      ...rows.slice(2),
+    ],
   };
   render(<Harness selected="gate-1" shownFeed={shownFeed} />);
   const edge = () =>
@@ -146,11 +151,35 @@ it('marks the fired arrow and the destination box in ordinary Watch, only on the
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   expect(edge()?.getAttribute('data-beat')).toBe('heard');
   expect(
-    document.querySelector('[data-state="alert"][data-selected]')
+    document.querySelector('[data-state="challenged"][data-selected]')
   ).toBeTruthy();
   expect(
     edge()?.querySelector('[marker-end]')?.getAttribute('marker-end')
   ).toContain('fired');
+  fireEvent.click(edge()!);
+  expect(
+    screen.getByRole('tab', { name: 'Trace' }).getAttribute('aria-selected')
+  ).toBe('true');
+  expect(screen.getByRole('heading', { name: /Heard a sound/ })).toBeTruthy();
+  expect(screen.getByText(/posted → alert/)).toBeTruthy();
+  // Inspecting the exact evidence didn't rewind past the later state row.
+  fireEvent.click(screen.getByRole('tab', { name: 'Machine' }));
+  expect(screen.getByTestId('watch-state').textContent).toBe('challenged');
+  fireEvent.click(screen.getByRole('button', { name: 'Live' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Trace' }));
+  fireEvent.click(screen.getByRole('button', { name: 'All decisions' }));
+  expect(screen.getByTestId('watch-step').textContent).toContain('Live');
+  fireEvent.click(screen.getByRole('button', { name: 'Go to this moment' }));
+  expect(screen.getByTestId('watch-step').textContent).toContain('step 1');
+  fireEvent.click(screen.getByRole('button', { name: 'Expand' }));
+  expect(
+    within(screen.getByRole('dialog')).getByRole('heading', {
+      name: /Heard a sound/,
+    })
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Machine' }));
+  expect(screen.getByTestId('watch-state').textContent).toBe('alert');
   fireEvent.click(screen.getByRole('button', { name: 'Live' }));
   expect(edge()).toBeNull();
 });

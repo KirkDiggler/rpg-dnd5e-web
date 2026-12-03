@@ -4,7 +4,7 @@ import { StudioDialog } from './StudioDialog';
 interface Panel {
   id: string;
   label: string;
-  content: ReactNode;
+  content: ReactNode | ((open: (id: string) => void) => ReactNode);
 }
 
 /** Panels arrive bound. Moving a view or its controls never opens a run,
@@ -67,7 +67,12 @@ export function ReplayPanels({
       tabIndex={0}
       className="es-replay-content"
     >
-      {active.content}
+      {typeof active.content === 'function'
+        ? active.content((id) => {
+            select(id);
+            document.getElementById(`${prefix}-${id}`)?.focus();
+          })
+        : active.content}
     </div>
   );
   return (

@@ -2255,15 +2255,16 @@ function StudioSurface({
                     <StudioWatch
                       watch={watch}
                       run={run}
-                      timeline={
+                      timeline={(onOpenMachine) => (
                         <StudioWatchTimeline
+                          onOpenMachine={onOpenMachine}
                           watch={watch}
                           run={run}
                           draft={session.document.draft}
                           names={watchNames}
                           refusal={studioStep.refusal}
                         />
-                      }
+                      )}
                       stepping={studioStep}
                       readBack={readBack.readBack}
                       names={watchNames}
@@ -2286,13 +2287,16 @@ function StudioSurface({
                     <StudioWatch
                       watch={savedRun.watch}
                       run={shownRun}
-                      timeline={
-                        <StudioWatchTimeline
-                          watch={savedRun.watch}
-                          run={shownRun}
-                          draft={savedRun.draft}
-                          names={savedRun.names}
-                        />
+                      timeline={(onOpenMachine) =>
+                        savedRun.watch && (
+                          <StudioWatchTimeline
+                            onOpenMachine={onOpenMachine}
+                            watch={savedRun.watch}
+                            run={shownRun}
+                            draft={savedRun.draft}
+                            names={savedRun.names}
+                          />
+                        )
                       }
                       follow={followed.controls}
                       readBack={savedRun.readBack}
