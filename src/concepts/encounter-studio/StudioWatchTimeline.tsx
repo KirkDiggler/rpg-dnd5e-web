@@ -82,7 +82,9 @@ export function StudioWatchTimeline({
   const agedOut = feed.notice === RECORD_AGED_OUT_NOTICE;
   const pick = (index: number, id: string): void => {
     if (index < 0 || index > last) return;
-    setStep(index >= last ? null : index);
+    // Choosing another subject in this column is not a seek: the cursor
+    // may be between two recorded outcomes of this very step.
+    if (index !== at) setStep(index >= last ? null : index);
     setSelected(id);
   };
   const scroller = useRef<HTMLDivElement>(null);

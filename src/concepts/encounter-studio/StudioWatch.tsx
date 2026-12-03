@@ -41,11 +41,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { firedMark, stopsInStep } from './followGuard';
 import { FollowGuardPanel } from './FollowGuardPanel';
 import { MachineDrawing } from './MachineDrawing';
+import { ReplayPanels } from './ReplayPanels';
 import { shortHash, type RunIdentity } from './runIdentity';
 import { runSpeechLine } from './runSpeech';
 import { rowsAbout, runStateLabel, speechOf, stepSightOf } from './runView';
 import { machinesRunBy, type RunWatch, type WatchedRun } from './runWatch';
-import { StudioDialog } from './StudioDialog';
 import type { FollowControls } from './useFollowGuard';
 import { useMachineWords } from './useMachineWords';
 import { FIGHT_MOVES_IN_THE_GAME, type StudioStep } from './useStudioStep';
@@ -76,7 +76,9 @@ export function StudioWatch({
   replay,
   follow,
   identity,
+  timeline,
 }: {
+  timeline?: React.ReactNode;
   watch: WatchedRun;
   run: RunWatch;
   /** One step from the Layout; absent offers none. */
@@ -175,16 +177,7 @@ export function StudioWatch({
     ? stepSight.find((s) => s.observer === member.id)
     : undefined;
   const memberLabel = member ? runStateLabel(member) : '';
-  const [traceOpen, setTraceOpen] = useState(false);
-  /** A selected creature's section comes into view without hunting. */
-  const creatureRef = useRef<HTMLDetailsElement>(null);
-  useEffect(() => {
-    if (!member?.id) return;
-    creatureRef.current?.scrollIntoView?.({
-      block: 'start',
-      behavior: 'smooth',
-    });
-  }, [member?.id]);
+
   const stepLine = `${step === null && !replay ? 'Live · ' : ''}${
     at === 0 || !shownStep
       ? 'the start'
@@ -438,7 +431,7 @@ export function StudioWatch({
           )}
         </section>
       </div>
-      <div className="es-watch-top">
+      <div className="es-watch-notes">
         {run.agedOut && (
           <p className="es-help" role="status" data-testid="watch-aged-out">
             Earlier steps are no longer in the record; showing the earliest step
@@ -452,7 +445,6 @@ export function StudioWatch({
         )}
         <details
           className="es-watch-section"
-          open
           aria-label="What was said"
           data-testid="watch-said"
         >
@@ -471,142 +463,142 @@ export function StudioWatch({
             </ol>
           )}
         </details>
-        {!member ? (
-          <p className="es-help">
-            {feed.rows.length === 0
-              ? replay
-                ? 'This saved run holds no beats.'
-                : 'No record beats yet. Play in the game to start the clock.'
-              : 'Select a creature on the map to see its machine and why it changed.'}
-          </p>
-        ) : (
-          <details
-            ref={creatureRef}
-            className="es-watch-section"
-            open
-            aria-label={`Creature ${memberName}`}
-            data-testid="watch-creature"
-          >
-            <summary>
-              <h4>
-                {memberName}
-                {memberLabel && (
-                  <>
-                    {' '}
-                    · <span data-testid="watch-state">{memberLabel}</span>
-                  </>
-                )}
-              </h4>
-            </summary>
-            {follow && !member.party && (
-              <FollowGuardPanel name={memberName} follow={follow} step={at} />
-            )}
-            {member.lastReason && (
-              <p className="es-help">Last change: {member.lastReason}</p>
-            )}
-            {Object.entries(member.roleStates ?? {}).map(([role, rs]) => (
-              <p key={role} className="es-help" data-testid="watch-role">
-                Role <code>{role}</code>
-                {rs.recipe ? (
-                  <>
-                    {' '}
-                    (<code>{rs.recipe}</code>)
-                  </>
-                ) : null}
-                : {rs.state}
-                {rs.reason ? ` · last change: ${rs.reason}` : ''}
-              </p>
-            ))}
-            {member.sees && (
-              <p className="es-help" data-testid="watch-sees">
-                {feed.notice
-                  ? 'Sees, from the steps the record holds: '
-                  : 'Sees: '}
-                {member.sees.length > 0
-                  ? member.sees.map((id) => names?.get(id) ?? id).join(', ')
-                  : 'no one'}
-              </p>
-            )}
-            {memberSight && sightTextOf(memberSight, names) && (
-              <p className="es-help" data-testid="watch-sight-step">
-                This step: {sightTextOf(memberSight, names)}
-              </p>
-            )}
-            {machines.map((machine) => (
-              <div key={machine.routine} data-live-state={machine.live ?? ''}>
-                <p className="es-help">
-                  Runs <code>{machine.routine}</code>
-                  {machine.live
-                    ? ''
-                    : ' · its state now is not one of this drawing’s boxes'}
-                </p>
-                <FittedMachine width={machine.layout.width}>
-                  <MachineDrawing
-                    routine={machine.routine}
-                    layout={machine.layout}
-                    selected={machine.live}
-                    fired={
-                      fired?.routine === machine.routine ? fired.id : undefined
-                    }
-                    onSelect={() => {}}
-                  />
-                </FittedMachine>
-              </div>
-            ))}
-            {!member.party && machines.length === 0 && (
-              <p className="es-help">
-                {readBack
-                  ? 'The engine says no machine this creature runs.'
-                  : 'The engine has not said the machines yet.'}
-              </p>
-            )}
-          </details>
-        )}
       </div>
-      {member && (
-        <details
-          className="es-watch-section es-watch-trace"
-          open={!follow?.active}
-          aria-label={`Trace of ${memberName}`}
-          data-testid="watch-trace"
-        >
-          <summary>
-            <h4>Trace</h4>{' '}
-            <button
-              type="button"
-              className="es-watch-expand"
-              onClick={(e) => {
-                e.preventDefault();
-                setTraceOpen(true);
-              }}
-              data-testid="watch-trace-expand"
-            >
-              Expand
-            </button>
-          </summary>
-          <RecordPanel feed={memberFeed} />
-        </details>
-      )}
-      {member && traceOpen && (
-        <StudioDialog
-          title={`Trace of ${memberName}`}
-          onClose={() => setTraceOpen(false)}
-          host={
-            typeof document === 'undefined'
-              ? null
-              : document.querySelector('.encounter-studio')
-          }
-          className="es-dialog-trace"
-          testId="watch-trace-dialog"
-        >
-          <div className="es-dialog-trace-steps">
-            {stepControls('watch-trace-step')}
-          </div>
-          <div className="es-dialog-body wb-panel">
-            <RecordPanel feed={memberFeed} />
-          </div>
-        </StudioDialog>
-      )}
+      <ReplayPanels
+        subject={memberName || 'Run'}
+        controls={stepControls('watch-expanded-step')}
+        panels={[
+          {
+            id: 'machine',
+            label: 'Machine',
+            content: !member ? (
+              <p className="es-help">
+                {feed.rows.length === 0
+                  ? replay
+                    ? 'This saved run holds no beats.'
+                    : 'No record beats yet. Play in the game to start the clock.'
+                  : 'Select a creature on the map to see its machine and why it changed.'}
+              </p>
+            ) : (
+              <details
+                className="es-watch-section"
+                open
+                aria-label={`Creature ${memberName}`}
+                data-testid="watch-creature"
+              >
+                <summary>
+                  <h4>
+                    {memberName}
+                    {memberLabel && (
+                      <>
+                        {' '}
+                        · <span data-testid="watch-state">{memberLabel}</span>
+                      </>
+                    )}
+                  </h4>
+                </summary>
+                {follow && !member.party && (
+                  <FollowGuardPanel
+                    name={memberName}
+                    follow={follow}
+                    step={at}
+                  />
+                )}
+                {member.lastReason && (
+                  <p className="es-help">Last change: {member.lastReason}</p>
+                )}
+                {Object.entries(member.roleStates ?? {}).map(([role, rs]) => (
+                  <p key={role} className="es-help" data-testid="watch-role">
+                    Role <code>{role}</code>
+                    {rs.recipe ? (
+                      <>
+                        {' '}
+                        (<code>{rs.recipe}</code>)
+                      </>
+                    ) : null}
+                    : {rs.state}
+                    {rs.reason ? ` · last change: ${rs.reason}` : ''}
+                  </p>
+                ))}
+                {member.sees && (
+                  <p className="es-help" data-testid="watch-sees">
+                    {feed.notice
+                      ? 'Sees, from the steps the record holds: '
+                      : 'Sees: '}
+                    {member.sees.length > 0
+                      ? member.sees.map((id) => names?.get(id) ?? id).join(', ')
+                      : 'no one'}
+                  </p>
+                )}
+                {memberSight && sightTextOf(memberSight, names) && (
+                  <p className="es-help" data-testid="watch-sight-step">
+                    This step: {sightTextOf(memberSight, names)}
+                  </p>
+                )}
+                {machines.map((machine) => (
+                  <div
+                    key={machine.routine}
+                    data-live-state={machine.live ?? ''}
+                  >
+                    <p className="es-help">
+                      Runs <code>{machine.routine}</code>
+                      {machine.live
+                        ? ''
+                        : ' · its state now is not one of this drawing’s boxes'}
+                    </p>
+                    <FittedMachine width={machine.layout.width}>
+                      <MachineDrawing
+                        routine={machine.routine}
+                        layout={machine.layout}
+                        selected={machine.live}
+                        fired={
+                          fired?.routine === machine.routine
+                            ? fired.id
+                            : undefined
+                        }
+                        onSelect={() => {}}
+                      />
+                    </FittedMachine>
+                  </div>
+                ))}
+                {!member.party && machines.length === 0 && (
+                  <p className="es-help">
+                    {readBack
+                      ? 'The engine says no machine this creature runs.'
+                      : 'The engine has not said the machines yet.'}
+                  </p>
+                )}
+              </details>
+            ),
+          },
+          ...(timeline
+            ? [{ id: 'timeline', label: 'Timeline', content: timeline }]
+            : []),
+          {
+            id: 'trace',
+            label: 'Trace',
+            content: member ? (
+              <section
+                data-testid="watch-trace"
+                aria-label={`Trace of ${memberName}`}
+              >
+                <h4>{memberName} · Recorded history</h4>
+                {rowsAbout(feed.rows.slice(run.from, upTo), member.id)
+                  .length === 0 && (
+                  <p className="es-help">
+                    No record for {memberName} this step.
+                  </p>
+                )}
+                <RecordPanel feed={memberFeed} />
+              </section>
+            ) : (
+              <p className="es-help">
+                Select a creature on the map or timeline to see its trace.
+              </p>
+            ),
+          },
+        ]}
+      />
     </aside>
   );
 }

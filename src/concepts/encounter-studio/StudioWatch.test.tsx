@@ -95,6 +95,7 @@ describe('StudioWatch', () => {
     expect(screen.getByText(/the stranger came close/)).toBeTruthy();
     // Its record: the acts holding its own beats; the party's second walk,
     // which names only the party, is not among them.
+    fireEvent.click(screen.getByRole('tab', { name: 'Trace' }));
     const acts = [...document.querySelectorAll('[data-act-key]')].map((li) =>
       li.getAttribute('data-act-key')
     );
@@ -378,8 +379,13 @@ describe('StudioWatch layout (rpg-project#1006)', () => {
     ) as HTMLDetailsElement;
     expect(details.open).toBe(false);
     expect(details.textContent).toContain('run-1');
-    for (const id of ['watch-said', 'watch-creature', 'watch-trace'])
-      expect((screen.getByTestId(id) as HTMLDetailsElement).open).toBe(true);
+    expect((screen.getByTestId('watch-said') as HTMLDetailsElement).open).toBe(
+      false
+    );
+    expect(
+      (screen.getByTestId('watch-creature') as HTMLDetailsElement).open
+    ).toBe(true);
+    expect(screen.queryByTestId('watch-trace')).toBeNull();
   });
 
   it('the panel’s edge resizes it from the keyboard, and a double-click resets it', () => {
@@ -398,29 +404,30 @@ describe('StudioWatch layout (rpg-project#1006)', () => {
 describe('StudioWatch: the trace has room (rpg-project#1011)', () => {
   it('Expand opens the trace with the step controls; Escape closes it and focus returns', () => {
     render(<Harness selected="gate-1" />);
-    const expand = screen.getByTestId('watch-trace-expand');
+    fireEvent.click(screen.getByRole('tab', { name: 'Trace' }));
+    const expand = screen.getByRole('button', { name: 'Expand' });
     expand.focus();
     fireEvent.click(expand);
-    const dialog = screen.getByTestId('watch-trace-dialog');
-    expect(dialog.getAttribute('role')).toBe('dialog');
+    const dialog = screen.getByRole('dialog');
     expect(dialog.textContent).toContain('Back');
-    expect(screen.getByTestId('watch-trace-step').textContent).toContain(
+    expect(screen.getByTestId('watch-expanded-step').textContent).toContain(
       'Live'
     );
     // The trace itself, inside the pop-up.
     expect(within(dialog).getByLabelText('Filter by beat')).toBeTruthy();
     expect(within(dialog).getByRole('list', { name: 'Record' })).toBeTruthy();
     fireEvent.keyDown(dialog, { key: 'Escape' });
-    expect(screen.queryByTestId('watch-trace-dialog')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(expand);
   });
 
   it('the Back in the pop-up walks the run', () => {
     render(<Harness selected="gate-1" />);
-    fireEvent.click(screen.getByTestId('watch-trace-expand'));
-    const dialog = screen.getByTestId('watch-trace-dialog');
+    fireEvent.click(screen.getByRole('tab', { name: 'Trace' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Expand' }));
+    const dialog = screen.getByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Back' }));
-    expect(screen.getByTestId('watch-trace-step').textContent).not.toContain(
+    expect(screen.getByTestId('watch-expanded-step').textContent).not.toContain(
       'Live'
     );
   });

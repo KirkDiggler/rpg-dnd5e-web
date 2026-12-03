@@ -13,17 +13,15 @@ export function useFollowGuard(replay: SavedRunReplay) {
   const { run, opened, draft, watch } = replay;
   const [cursor, setCursor] = useState<{
     file: typeof opened;
-    member: string;
+    member: string | null;
     stop: FollowStop;
   } | null>(null);
-  const active =
-    cursor &&
-    opened &&
-    cursor.file === opened &&
-    cursor.member === run.selected &&
-    cursor.stop.step === run.step
+  const moment =
+    cursor && opened && cursor.file === opened && cursor.stop.step === run.step
       ? cursor.stop
       : null;
+  const active =
+    cursor?.member && cursor.member === run.selected ? moment : null;
   const stops = useMemo(
     () =>
       opened && run.selected
@@ -33,7 +31,7 @@ export function useFollowGuard(replay: SavedRunReplay) {
   );
   const view = useMemo(
     () =>
-      active
+      moment
         ? foldRun(
             {
               creatures: draft.room.monsterDeclarations.map((m) => ({
@@ -44,12 +42,13 @@ export function useFollowGuard(replay: SavedRunReplay) {
               self: watch?.member,
             },
             run.feed.rows,
-            active.through
+            moment.through
           )
         : run.view,
-    [active, draft, watch?.member, run.feed.rows, run.view]
+    [moment, draft, watch?.member, run.feed.rows, run.view]
   );
-  const close = () => setCursor(null);
+  const close = () =>
+    setCursor((current) => current && { ...current, member: null });
   const controls: FollowControls = {
     active,
     stops,
@@ -66,13 +65,13 @@ export function useFollowGuard(replay: SavedRunReplay) {
     run: {
       ...run,
       view,
-      upTo: active?.through ?? run.upTo,
+      upTo: moment?.through ?? run.upTo,
       setStep: (n: number | null) => {
-        close();
+        setCursor(null);
         run.setStep(n);
       },
       setSelected: (id: string | null) => {
-        close();
+        if (id !== run.selected) close();
         run.setSelected(id);
       },
     },
