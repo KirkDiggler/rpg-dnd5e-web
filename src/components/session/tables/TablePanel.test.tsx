@@ -11,10 +11,13 @@ import {
   ANA,
   ANA_ACTIVE,
   BETWEEN_HANDS,
+  BETWEEN_HANDS_WITH_RESULT,
   BO,
   DOV,
   GUARD_ACTIVE,
   NAMES,
+  RESULT_ANA_WINS,
+  RESULT_BO_WINS,
 } from './tables.test-fixtures';
 
 function panel(over: Partial<TablePanelProps> = {}) {
@@ -188,6 +191,67 @@ describe('TablePanel', () => {
     expect(screen.getByTestId('table-step').getAttribute('aria-live')).toBe(
       'polite'
     );
+  });
+
+  it('between hands with a result the result shows and Deal reads Deal the next hand', () => {
+    panel({ table: BETWEEN_HANDS_WITH_RESULT });
+    expect(screen.getByTestId('table-result').textContent).toBe(
+      'You win 1 ep 1 sp with a total of 0'
+    );
+    expect(screen.getByTestId('table-status').textContent).toBe(
+      'Hand 3 is over'
+    );
+    expect(button('Deal the next hand').disabled).toBe(false);
+  });
+
+  it('while steps are still queued the result waits', () => {
+    panel({ table: BETWEEN_HANDS_WITH_RESULT, behind: true });
+    expect(screen.queryByTestId('table-result')).toBeNull();
+    expect(screen.getByTestId('table-status').textContent).toBe(
+      'Between hands: any seated player can deal'
+    );
+  });
+
+  it('once a hand is dealt the result is gone', () => {
+    const dealt = create(GameTableSchema, {
+      ...ANA_ACTIVE,
+      lastHand: BETWEEN_HANDS_WITH_RESULT.lastHand,
+    });
+    panel({ table: dealt });
+    expect(screen.queryByTestId('table-result')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Deal the next hand' })
+    ).toBeNull();
+  });
+
+  it('Leave and Sit out stay offered under a result', () => {
+    panel({ table: BETWEEN_HANDS_WITH_RESULT });
+    expect(button('Leave').disabled).toBe(false);
+    expect(button('Sit out').disabled).toBe(false);
+  });
+
+  it('without a result Deal reads Deal', () => {
+    panel();
+    expect(screen.getByRole('button', { name: 'Deal' })).toBeTruthy();
+    expect(screen.queryByTestId('table-result')).toBeNull();
+  });
+
+  it("the hands list shows the source's rows, never the shown table's pastHands", () => {
+    const shown = create(GameTableSchema, {
+      ...BETWEEN_HANDS_WITH_RESULT,
+      pastHands: [],
+    });
+    panel({
+      table: shown,
+      pastHands: {
+        hands: () => [RESULT_ANA_WINS, RESULT_BO_WINS],
+        read: vi.fn().mockResolvedValue(undefined),
+        error: null,
+      },
+    });
+    expect(screen.getByTestId('table-hand-3').textContent).toContain('Hand 3');
+    expect(screen.getByTestId('table-hand-2').textContent).toContain('Hand 2');
+    expect(screen.queryByText('No hands finished yet this sitting')).toBeNull();
   });
 
   it('busy disables every control', () => {

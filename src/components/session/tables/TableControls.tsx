@@ -31,7 +31,7 @@ export function TableControls({
         disabled={busy || !controls.deal}
         onClick={onDeal}
       >
-        Deal
+        {controls.dealLabel}
       </button>
       <button
         type="button"
