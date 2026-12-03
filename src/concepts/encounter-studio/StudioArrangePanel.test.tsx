@@ -693,10 +693,69 @@ describe('Arrange staged fields joined to the actual document owner', () => {
   it('shows the same Appearance area when a prop has no published material controls', () => {
     const joined = owner();
     joined.selectScene(['studio-decoration']);
+    const session = joined.session;
+    const finishes = session.wallEditing.finishes;
+    const catalog = finishes?.catalog.catalog;
+    if (!finishes || !catalog?.atlas)
+      throw Error('Expected loaded catalog fixture');
+    // This prop is now enrolled normally. Make the absent-declaration case
+    // explicit instead of relying on a gap in the live published library.
+    const assetRef = session.document.draft.scene.items.find(
+      (item) => item.id === 'studio-decoration'
+    )!.assetRef;
+    cleanup();
+    render(
+      <StudioArrangePanel
+        expanded
+        session={{
+          ...session,
+          wallEditing: {
+            ...session.wallEditing,
+            finishes: {
+              ...finishes,
+              catalog: {
+                ...finishes.catalog,
+                catalog: {
+                  ...catalog,
+                  atlas: {
+                    ...catalog.atlas,
+                    bindings: catalog.atlas.bindings.filter(
+                      (binding) => binding.assetRef !== assetRef
+                    ),
+                  },
+                },
+              },
+            },
+          },
+        }}
+      />
+    );
     expect(screen.getByRole('group', { name: 'Appearance' })).toBeTruthy();
     expect(
       screen.getByText('This asset has no published material choices.')
     ).toBeTruthy();
+  });
+
+  it('offers the full normal library on the previously unenrolled decoration', () => {
+    const joined = owner();
+    joined.selectScene(['studio-decoration']);
+    const choosers = screen.getAllByRole('combobox', { name: /^Texture pack/ });
+    expect(choosers.length).toBeGreaterThan(0);
+    for (const chooser of choosers) {
+      expect(
+        within(chooser).getByRole('option', { name: 'Original' })
+      ).toBeTruthy();
+      expect(
+        Array.from((chooser as HTMLSelectElement).options).some(
+          (option) =>
+            option.value ===
+            'dnd5e:material:model-originals:color_d83068070af2e5868b3891a4'
+        )
+      ).toBe(true);
+    }
+    expect(
+      screen.queryByText('This asset has no published material choices.')
+    ).toBeNull();
   });
 
   it('stages atlas choices on one prop through Apply Cancel and history', async () => {

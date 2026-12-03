@@ -40,7 +40,9 @@ export function StudioWatchTimeline({
   draft,
   names,
   refusal,
+  onOpenMachine,
 }: {
+  onOpenMachine?: () => void;
   /** The Live step's own refusal or stop sentence (the Move answer). */
   refusal?: string | null;
   watch: WatchedRun;
@@ -82,7 +84,9 @@ export function StudioWatchTimeline({
   const agedOut = feed.notice === RECORD_AGED_OUT_NOTICE;
   const pick = (index: number, id: string): void => {
     if (index < 0 || index > last) return;
-    setStep(index >= last ? null : index);
+    // Choosing another subject in this column is not a seek: the cursor
+    // may be between two recorded outcomes of this very step.
+    if (index !== at) setStep(index >= last ? null : index);
     setSelected(id);
   };
   const scroller = useRef<HTMLDivElement>(null);
@@ -188,7 +192,20 @@ export function StudioWatchTimeline({
               }
             >
               <div className="es-timeline-name" role="rowheader" title={row.id}>
-                {name(row.id)}
+                {onOpenMachine ? (
+                  <button
+                    type="button"
+                    aria-label={`Open machine for ${name(row.id)}`}
+                    onClick={() => {
+                      setSelected(row.id);
+                      onOpenMachine();
+                    }}
+                  >
+                    {name(row.id)}
+                  </button>
+                ) : (
+                  name(row.id)
+                )}
               </div>
               <div className="es-timeline-track" style={{ width }}>
                 {stateSegments(row.cells).map((seg) =>

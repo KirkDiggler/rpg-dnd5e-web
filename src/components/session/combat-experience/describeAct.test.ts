@@ -15,6 +15,7 @@ import {
   Sense,
   ShowKind,
   StateKind,
+  TableStepKind,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import { describe, expect, it } from 'vitest';
 import {
@@ -282,7 +283,31 @@ const EVERY_BODY: Record<string, [ReturnType<typeof act>, string | null]> = {
     }),
     'The guards march you to the cells.',
   ],
+  tableStep: [
+    act(Family.ACT, {
+      case: 'tableStep',
+      value: {
+        tableId: 't1',
+        kind: TableStepKind.KEPT,
+        seatMemberId: 'alice',
+        faces: [3],
+        total: 0,
+      },
+    }),
+    'Alice keeps 3',
+  ],
 };
+
+describe('table steps', () => {
+  it('a table step reads as its step', () => {
+    const a = EVERY_BODY.tableStep[0];
+    expect(describeAct(a, context)).toMatchObject({
+      eyebrow: 'Table',
+      headline: 'Alice keeps 3',
+      detail: 'Total so far 0',
+    });
+  });
+});
 
 describe('describeAct', () => {
   it('describe every family', () => {

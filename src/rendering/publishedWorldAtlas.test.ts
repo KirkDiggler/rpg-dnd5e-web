@@ -1,3 +1,5 @@
+import { GENERATED_PROP_MODEL_IDENTITIES } from '@/components/hex-grid/generatedPropCatalog';
+import { WORLD_BUILDING_CATALOG } from '@/concepts/world-building/catalog';
 import { GENERATED_WORLD_ASSETS } from '@/generated/worldAssetCatalog';
 import {
   GENERATED_WORLD_ATLAS_BINDINGS,
@@ -27,7 +29,7 @@ const owners = [
   'dnd5e:props:fantasy-kingdom:chair_fancy_01',
 ];
 
-describe('normal pinned Kingdom atlas delivery', () => {
+describe('normal pinned atlas delivery', () => {
   it.each([
     '01_A',
     '01_B',
@@ -79,11 +81,49 @@ describe('normal pinned Kingdom atlas delivery', () => {
 
   it('joins every declared target to the independently pinned model bytes', () => {
     expect(catalog.atlas!.bindings.length).toBeGreaterThan(0);
+    const identities: Readonly<Record<string, { glbSha256: string }>> = {
+      ...GENERATED_PROP_MODEL_IDENTITIES,
+      ...GENERATED_WORLD_ASSETS,
+    };
     for (const binding of catalog.atlas!.bindings) {
-      expect(
-        GENERATED_WORLD_ASSETS[binding.assetRef]?.glbSha256,
-        binding.assetRef
-      ).toBe(binding.glbSha256);
+      expect(identities[binding.assetRef]?.glbSha256, binding.assetRef).toBe(
+        binding.glbSha256
+      );
     }
+  });
+
+  it('covers the actual loaded palette and resolves the dog alternative using normal resource URLs', () => {
+    const bound = new Set(catalog.atlas!.bindings.map((row) => row.assetRef));
+    expect(
+      WORLD_BUILDING_CATALOG.filter((entry) => !bound.has(entry.ref)).map(
+        (entry) => entry.ref
+      )
+    ).toEqual([]);
+    const models: Readonly<
+      Record<string, { file: string; glbSha256: string }>
+    > = GENERATED_PROP_MODEL_IDENTITIES;
+    for (const entry of WORLD_BUILDING_CATALOG)
+      if (entry.source === 'legacy')
+        expect(models[entry.ref].file, entry.ref).toBe(entry.variant.file);
+    const assetRef = 'dnd5e:props:plushie:skeleton-dog';
+    const binding = catalog.atlas!.bindings.find(
+      (row) => row.assetRef === assetRef
+    )!;
+    const result = resolveWorldAtlasMaterials({
+      assetRef,
+      glbSha256: models[assetRef].glbSha256,
+      overrides: [
+        {
+          surfaceId: binding.surfaces[0].id,
+          materialRef:
+            'dnd5e:material:model-originals:color_d83068070af2e5868b3891a4',
+        },
+      ],
+      atlas: catalog.atlas,
+    })!;
+    expect(result.plans[0].material.baseColor.url).toMatch(
+      /^\/models\/synty\/world-materials\/images\/[a-f0-9]{64}\.png\?v=/
+    );
+    expect(JSON.stringify(catalog)).not.toContain('world-material-preview');
   });
 });

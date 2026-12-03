@@ -60,7 +60,8 @@ export function stopsInStep(
   member: string,
   step: number,
   start: number,
-  through: number
+  through: number,
+  includeStayingActions = false
 ): FollowStop[] {
   const out: FollowStop[] = [];
   const lines = new Map(
@@ -138,15 +139,22 @@ export function stopsInStep(
       if (trace.fired !== true) continue;
       if (outcome.selected === true && outcome.requested === 'all-clear')
         clearAct = row.act;
+      // A staying action has no move endpoints on the wire. The recorded
+      // before/after must positively identify the same state; mere speech
+      // or an absent destination is not evidence that a particular rule ran.
+      const noMove = !trace.from && !trace.to && trace.before === trace.after;
+      const from = noMove ? trace.before : trace.from;
+      const to = noMove ? trace.after : trace.to;
       if (
-        typeof trace.from !== 'string' ||
-        !trace.from ||
-        typeof trace.to !== 'string' ||
-        !trace.to ||
-        trace.from === trace.to ||
+        typeof from !== 'string' ||
+        !from ||
+        typeof to !== 'string' ||
+        !to ||
         typeof trace.on !== 'string'
       )
         continue;
+      const staying = from === to;
+      if (staying && !includeStayingActions) continue;
       const selected = Array.isArray(trace.transitions)
         ? trace.transitions.find(
             (t) => isRecordObject(t) && t.selected === true
@@ -167,16 +175,20 @@ export function stopsInStep(
             ? noun
               ? `Saw the ${noun}`
               : 'Saw someone'
-            : 'Changed state';
+            : staying
+              ? trace.on === 'approached'
+                ? 'Hailed someone'
+                : 'Acted without changing state'
+              : 'Changed state';
       out.push({
         ...base,
         id: `${row.id}:${ordinal}`,
         label,
-        detail: `${trace.from} → ${trace.to}${reason ? ` · ${reason}` : ''}`,
+        detail: `${staying ? `Stayed in ${from} · ${trace.on}` : `${from} → ${to}`}${reason ? ` · ${reason}` : ''}`,
         edge: Number.isInteger(selected?.index)
           ? {
-              from: trace.from,
-              to: trace.to,
+              from,
+              to,
               beat: trace.on,
               index: selected.index,
             }
@@ -193,6 +205,22 @@ export function firedMark(
   edge?: FollowEdge
 ) {
   if (!edge) return null;
+  const matchesIndex = (path: string) =>
+    path.endsWith(`.transitions[${edge.index}]`);
+  if (edge.from === edge.to) {
+    const hits = machines.flatMap((m) =>
+      m.layout.boxes
+        .filter((box) => box.state.id === edge.from)
+        .flatMap((box) =>
+          box.state.stays
+            .filter(
+              (s) => s.beat === edge.beat && matchesIndex(s.statement.path)
+            )
+            .map((s) => ({ routine: m.routine, id: s.statement.path }))
+        )
+    );
+    return hits.length === 1 ? hits[0] : null;
+  }
   const hits = machines.flatMap((m) =>
     m.layout.pieces
       .filter((p) =>
@@ -201,7 +229,7 @@ export function firedMark(
             s.from === edge.from &&
             s.to === edge.to &&
             s.beat === edge.beat &&
-            s.statement.path.endsWith(`.transitions[${edge.index}]`)
+            matchesIndex(s.statement.path)
         )
       )
       .map((p) => ({ routine: m.routine, id: p.id }))
