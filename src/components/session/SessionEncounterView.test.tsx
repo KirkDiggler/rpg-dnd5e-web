@@ -6511,6 +6511,40 @@ describe('the Leave button learns what the viewer carries (rpg-dnd5e-web#927)', 
     );
   });
 
+  it('goes quiet when the member hands the thing to another (rpg-project#1503)', async () => {
+    readyScene();
+    const stream = liveActs();
+    renderView();
+    await screen.findByTestId('session-combat-leave-button');
+    const prop = { kind: PartyKind.PROP, id: 'purse' };
+    stream.push(
+      makeAct(Family.ACT, {
+        case: 'hold',
+        value: { by: memberParty('char-1'), prop },
+      } as Act['body'])
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByTestId('session-combat-leave-button').textContent
+      ).toBe('🚪Leave (drops the purse)')
+    );
+    stream.push(
+      makeAct(Family.ACT, {
+        case: 'hold',
+        value: {
+          by: memberParty('skeleton-1'),
+          from: memberParty('char-1'),
+          prop,
+        },
+      } as Act['body'])
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByTestId('session-combat-leave-button').textContent
+      ).toBe('🚪Leave')
+    );
+  });
+
   it('says nothing about a holding that belongs to somebody else', async () => {
     // Somebody else's pickup first, then the viewer's own. The second
     // beat is what proves the first was DELIVERED and ignored rather than
