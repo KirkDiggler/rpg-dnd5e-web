@@ -4483,7 +4483,7 @@ export function WorldBuildingConcept({
     previewPlacement: showDoorPlacement,
     previewMove: showDoorMove,
     cancelPreview: cancelDoorPreview,
-    create: (wallId, point): boolean => {
+    create: (wallId, point, stayArmed = false): boolean => {
       if (
         !doorContextCurrent() ||
         !doorPlacementCurrent() ||
@@ -4508,7 +4508,7 @@ export function WorldBuildingConcept({
         setPreviewDoor(null);
         activateStudioTarget({ kind: 'door', wallId, openingId, doorId });
         setTool('select');
-        setRoomTool('select');
+        if (!stayArmed) setRoomTool('select');
         return true;
       } catch (error) {
         return rejectEdit(error);

@@ -2319,6 +2319,100 @@ describe('structural wall visual hit ownership', () => {
     showCompositionBounds: false,
   };
 
+  it('shows the final height, thickness and constrained axis before committing the displayed line', async () => {
+    const create = vi.fn();
+    const view = await ReactThreeTestRenderer.create(
+      <WorldSceneContents
+        {...baseProps}
+        roomAuthoring={{
+          tool: 'wall',
+          workspace: { hexRadius: 8, horizontalLimit: 16 },
+          floorCells: [],
+          propDeclarations: {},
+          onWalkableGesture: vi.fn(),
+          onWallGesture: create,
+          wallDraw: {
+            body: { height: 3.5, thickness: 0.45 },
+            editing: {
+              snapEnabled: false,
+              endpointSnapEnabled: true,
+              rightAngleEnabled: true,
+              reportRefusal: vi.fn(),
+            },
+          },
+        }}
+      />
+    );
+    const floor = view.scene.findByProps({
+      name: 'world-building-finite-ground',
+    });
+    const event = (x: number, z: number) => ({
+      point: new THREE.Vector3(x, 0, z),
+      pointerId: 12,
+      button: 0,
+      buttons: 1,
+      target: {},
+      stopPropagation: vi.fn(),
+    });
+    await view.fireEvent(floor, 'pointerDown', event(0, 0));
+    await view.fireEvent(floor, 'pointerMove', event(7, 1));
+    const ghost = view.scene.findByProps({
+      name: 'structural-wall-draw-preview',
+    });
+    expect(ghost.props.position).toEqual([3.5, DUNGEON_SURFACE_Y + 1.75, 0]);
+    expect(
+      (ghost.instance as THREE.Mesh<THREE.BoxGeometry>).geometry.parameters
+    ).toMatchObject({ width: 7, height: 3.5, depth: 0.45 });
+    await view.fireEvent(floor, 'pointerUp', event(7, 2));
+    expect(create.mock.calls[0][0]).toEqual({
+      start: { x: 0, z: 0 },
+      end: { x: 7, z: 0 },
+    });
+  });
+  it('fits the hovered static window without an opening and rejects an end overhang without a write', async () => {
+    const wall = wallFixture({ openings: [] });
+    const edit = vi.fn(() => true),
+      select = vi.fn(() => true),
+      reportRefusal = vi.fn();
+    const v = await ReactThreeTestRenderer.create(
+      <WorldSceneContents
+        {...baseProps}
+        roomAuthoring={{
+          tool: 'wall',
+          workspace: { hexRadius: 8, horizontalLimit: 16 },
+          floorCells: [],
+          propDeclarations: {},
+          walls: [wall],
+          onWalkableGesture: vi.fn(),
+          sectionPlacement: {
+            ref: 'dnd5e:env:fantasy-kingdom:castle_wall_window_03',
+            editing: { edit, select, reportRefusal },
+          },
+        }}
+      />
+    );
+    const hit = v.scene.findByProps({ name: 'section-hit-wall-1' });
+    const ev = (x: number) => ({
+      point: new THREE.Vector3(x, 1, 0),
+      button: 0,
+      buttons: 0,
+      stopPropagation: vi.fn(),
+    });
+    await v.fireEvent(hit, 'pointerMove', ev(4));
+    expect(edit).not.toHaveBeenCalled();
+    await v.fireEvent(hit, 'pointerDown', ev(4));
+    expect(edit.mock.calls[0]).toEqual([
+      expect.objectContaining({
+        openings: [],
+        appearance: expect.objectContaining({
+          sections: [expect.objectContaining({ position: 4 })],
+        }),
+      }),
+    ]);
+    await v.fireEvent(hit, 'pointerDown', ev(0));
+    expect(reportRefusal).toHaveBeenCalled();
+    expect(edit).toHaveBeenCalledTimes(1);
+  });
   it('renders the wall hit box only while Select owns the canvas', async () => {
     const onSelectWall = vi.fn();
     const paint = await ReactThreeTestRenderer.create(

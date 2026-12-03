@@ -59,7 +59,13 @@ import {
   type WallFinishProjection,
 } from './wallFinishProjection';
 
+import {
+  WallSectionPlacement,
+  type SectionPlacement,
+} from './WallSectionPlacement';
+
 export interface StructuralWallVisualProps {
+  sectionPlacement?: SectionPlacement;
   walls: readonly StructuralWall[];
   finishProjection?: WallFinishProjection;
   patternRegionId?: string;
@@ -512,7 +518,28 @@ function WallVisual({
   );
 }
 
-export function StructuralWallVisual({
+export function StructuralWallVisual(props: StructuralWallVisualProps) {
+  if (!props.sectionPlacement) return <WallScene {...props} />;
+  return (
+    <WallSectionPlacement
+      key={`${props.sectionPlacement.ref}:${props.intentEpoch}`}
+      placement={props.sectionPlacement}
+      walls={props.walls}
+    >
+      {(preview) => (
+        <WallScene
+          {...props}
+          walls={
+            preview
+              ? props.walls.map((w) => (w.id === preview.id ? preview : w))
+              : props.walls
+          }
+        />
+      )}
+    </WallSectionPlacement>
+  );
+}
+function WallScene({
   walls,
   finishProjection,
   patternRegionId,

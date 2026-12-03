@@ -61,7 +61,7 @@ export interface StudioDoorEditing {
   setActive(active: boolean): boolean;
   select(target: StudioDoorTarget | null): boolean;
   previewPlacement(wallId: string, point: WorldPoint): boolean;
-  create(wallId: string, point: WorldPoint): boolean;
+  create(wallId: string, point: WorldPoint, stayArmed?: boolean): boolean;
   previewMove(target: StudioDoorTarget, position: number): boolean;
   move(target: StudioDoorTarget, position: number): boolean;
   cancelPreview(): void;

@@ -1186,6 +1186,66 @@ describe('two-wall corner snaps through the real owner', () => {
   });
 });
 
+describe('building walls from the 3D overview', () => {
+  it('arms Wall without leaving 3D, draws consecutive segments and restores Props', async () => {
+    const storage = new MemoryStorage(seed());
+    mount(storage);
+    await settled();
+    switchTo('3D');
+    fireEvent.click(button('Wall'));
+    expect(viewport().roomAuthoring?.tool).toBe('wall');
+    const palette = screen.getByRole('region', { name: 'Wall pieces' });
+    for (const group of ['Walls', 'Windows & sections', 'Doors'])
+      expect(within(palette).getByRole('button', { name: group })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Props' })).toBeNull();
+    chooseAppearance(castleWallRef, 'castle_wall_01');
+    const n = storage.document().draft.room.walls!.length;
+    act(() =>
+      viewport().roomAuthoring!.onWallGesture!({
+        start: { x: 0, z: 0 },
+        end: { x: 8, z: 0 },
+      })
+    );
+    act(() =>
+      viewport().roomAuthoring!.onWallGesture!({
+        start: { x: 8, z: 0 },
+        end: { x: 8, z: 8 },
+      })
+    );
+    const drawn = storage.document();
+    expect(drawn.draft.room.walls).toHaveLength(n + 2);
+    expect(viewport().roomAuthoring?.tool).toBe('wall');
+    fireEvent.click(
+      within(palette).getByRole('button', { name: 'Windows & sections' })
+    );
+    const windowChoice = within(palette)
+      .getAllByRole('button')
+      .find((b) => b.title.includes('window'))!;
+    fireEvent.click(windowChoice);
+    expect(viewport().roomAuthoring!.sectionPlacement!.ref).toBe(
+      windowChoice.title
+    );
+    fireEvent.click(within(palette).getByRole('button', { name: 'Doors' }));
+    const doorChoice = within(palette)
+      .getAllByRole('button')
+      .find((b) => b.title.includes('castle_wall_doorway_single_01'))!;
+    fireEvent.click(doorChoice);
+    const leg = drawn.draft.room.walls!.at(-1)!;
+    act(() =>
+      viewport().roomAuthoring!.doorEditing!.create(leg.id, { x: 8, z: 4 })
+    );
+    const attached = storage.document();
+    expect(attached.draft.room.walls!.at(-1)!.openings[0]?.door?.assetRef).toBe(
+      doorChoice.title
+    );
+    expectCodecs(attached);
+    fireEvent.click(button('Undo'));
+    expect(storage.document()).toEqual(drawn);
+    fireEvent.click(button('Exit Wall'));
+    expect(button('Props')).toBeTruthy();
+  });
+});
+
 describe('right-angle wall editing through the real owner', () => {
   it('joins a rotated guide, previews then commits once, and preserves the document through Undo/Redo', () => {
     const doc = seed();

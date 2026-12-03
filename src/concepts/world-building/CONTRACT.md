@@ -256,6 +256,8 @@ assets without a door leaf role. Explicit `wall-section` assets belong in the
 once-placed section chooser, not new repeating-wall choices; existing imported
 repeat intent remains readable/renderable. No appearance is armed by default.
 
+In Studio's 3D overview, Wall replaces the placement palette until exit. Its Walls list uses declared body fits among repeatable appearances; Windows & sections uses static section fits, while Doors uses complete working doorway assemblies. The floor drag previews the selected body's height, thickness and final constrained line. Hovering a section fits it at the wall-local position without changing the document; applying it does not create a passage. Door placement uses the existing attached-opening transaction. Layout, 3D and the inspector read the same document.
+
 Wall stays armed for consecutive draws. Hex snapping starts on and targets hex
 centres/corners/side midpoints. Wall-endpoint snapping starts on independently,
 targets other walls' endpoints within12 CSS pixels, and takes priority over hex

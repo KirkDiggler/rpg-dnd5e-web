@@ -34,6 +34,7 @@ import type {
   OrbitControls as OrbitControlsImpl,
   TransformControls as TransformControlsImpl,
 } from 'three-stdlib';
+import type { StudioWallEditing } from '../encounter-studio/studioSession';
 import { WORLD_BUILDING_CATALOG_BY_REF } from './catalog';
 import { authoredActorName } from './creaturePalette';
 import { createGroundBoundaryGeometry } from './groundBoundaryGeometry';
@@ -71,6 +72,13 @@ import type { StudioArrangeTarget } from './studioArrange';
 import type { StudioDoorEditing } from './studioDoorEditing';
 import type { WorldPoint, WorldScene, WorldTransform } from './types';
 import { usePresentationWorkspace } from './usePresentationWorkspace';
+import { constrainWallPoint, wallAngleReference } from './wallAngleConstraint';
+import {
+  snapPerpendicularCorner,
+  type WallCornerJoin,
+} from './wallCornerJoins';
+import { snapEndpoint, type WallConstraint } from './wallDrawConstraint';
+import type { SectionPlacement } from './WallSectionPlacement';
 import { WorkspaceCellOverlay } from './WorkspaceCellOverlay';
 import { createWorkspaceFloorGeometry } from './workspaceFloorGeometry';
 import { WorkspaceFloorUnderlay } from './WorkspaceFloorUnderlay';
@@ -211,7 +219,21 @@ export interface WorldBuildingViewportProps {
     onWallTransformPreview?: (wall: StructuralWall | null) => void;
     onWallTransformCommit?: (wall: StructuralWall) => void;
     wallSnapEnabled?: boolean;
-    onWallGesture?: (line: { start: WorldPoint; end: WorldPoint }) => void;
+    wallDraw?: {
+      body: { height: number; thickness: number } | null;
+      editing: Pick<
+        StudioWallEditing,
+        | 'snapEnabled'
+        | 'endpointSnapEnabled'
+        | 'rightAngleEnabled'
+        | 'reportRefusal'
+      >;
+    };
+    sectionPlacement?: SectionPlacement;
+    onWallGesture?: (
+      line: { start: WorldPoint; end: WorldPoint },
+      join?: WallCornerJoin
+    ) => void;
     onSelectWall?: (id: string | null) => void;
   };
 }
@@ -700,7 +722,11 @@ export function WorldSceneContents(
     onSelect,
     onMeasuredBounds,
   } = props;
-  const { gl } = useThree();
+  const { gl, camera, viewport: cameraViewport, size } = useThree();
+  const wallScale = (p: WorldPoint) =>
+    size.width /
+    cameraViewport.getCurrentViewport(camera, new THREE.Vector3(p.x, 0, p.z))
+      .width;
   const groundRef = useRef<THREE.Mesh>(null);
   // Ground and actor overlays pick the same authored cell. Markers intercept
   // pointer events, so their occupied floor must use this path too.
@@ -777,6 +803,8 @@ export function WorldSceneContents(
       } & CapturedFloorPointer)
     | ({
         kind: 'wall';
+        constraint?: WallConstraint;
+        corner?: ReturnType<typeof snapPerpendicularCorner>;
         start: WorldPoint;
         end: WorldPoint;
       } & CapturedFloorPointer)
@@ -784,6 +812,7 @@ export function WorldSceneContents(
   >(null);
   const [rectanglePreview, setRectanglePreview] = useState<RoomHexCell[]>([]);
   const [wallPreview, setWallPreview] = useState<{
+    corner?: ReturnType<typeof snapPerpendicularCorner>;
     start: WorldPoint;
     end: WorldPoint;
   } | null>(null);
@@ -910,6 +939,7 @@ export function WorldSceneContents(
   useEffect(cancelFloorGesture, [
     cancelFloorGesture,
     props.roomAuthoring?.tool,
+    props.roomAuthoring?.intentEpoch,
     props.roomAuthoring?.activeConcealmentId,
     scene,
     props.roomAuthoring?.workspace,
@@ -959,24 +989,30 @@ export function WorldSceneContents(
           const dz = wallPreview.end.z - wallPreview.start.z;
           const length = Math.hypot(dx, dz);
           const rotationY = length === 0 ? 0 : Math.atan2(-dz, dx);
+          const { height, thickness } = props.roomAuthoring?.wallDraw?.body ?? {
+            height: 0.02,
+            thickness: 0.1,
+          };
           return (
             <mesh
               name="structural-wall-draw-preview"
               userData={{ length }}
               position={[
                 (wallPreview.start.x + wallPreview.end.x) / 2,
-                DUNGEON_SURFACE_Y + 0.06,
+                DUNGEON_SURFACE_Y + height / 2,
                 (wallPreview.start.z + wallPreview.end.z) / 2,
               ]}
               rotation={[0, rotationY, 0]}
               raycast={() => null}
             >
-              <boxGeometry args={[Math.max(length, 0.04), 0.02, 0.1]} />
+              <boxGeometry
+                args={[Math.max(length, 0.0001), height, thickness]}
+              />
               <meshBasicMaterial
                 color="#67e8f9"
                 transparent
-                opacity={0.9}
-                depthTest={false}
+                opacity={0.55}
+                depthWrite={false}
                 toneMapped={false}
               />
             </mesh>
@@ -985,9 +1021,11 @@ export function WorldSceneContents(
       {props.roomAuthoring && (props.roomAuthoring.walls?.length ?? 0) > 0 && (
         <StructuralWallVisual
           walls={(props.roomAuthoring.walls ?? []).map((wall) =>
-            props.roomAuthoring?.previewWall?.id === wall.id
-              ? props.roomAuthoring.previewWall
-              : wall
+            wallPreview?.corner?.wall.id === wall.id
+              ? wallPreview.corner.wall
+              : props.roomAuthoring?.previewWall?.id === wall.id
+                ? props.roomAuthoring.previewWall
+                : wall
           )}
           finishProjection={props.roomAuthoring.roomFinishes}
           patternRegionId={props.roomAuthoring.patternRegionId}
@@ -995,6 +1033,7 @@ export function WorldSceneContents(
           visualLighting={visualLighting}
           doorBindings={props.roomAuthoring.doorBindings}
           doorEditing={props.roomAuthoring.doorEditing}
+          sectionPlacement={props.roomAuthoring.sectionPlacement}
           intentEpoch={props.roomAuthoring.intentEpoch}
           selectable={
             ['select', 'move', 'rotate', 'door'].includes(
@@ -1177,15 +1216,43 @@ export function WorldSceneContents(
           // release, zero length a no-op. Snapping is optional and uses the
           // one shared pure helper for both the preview and the commit.
           if (roomTool === 'wall') {
-            const start = snapWallPoint({
-              point: { x: event.point.x, z: event.point.z },
-              enabled: props.roomAuthoring?.wallSnapEnabled ?? false,
-            }).point;
+            const draw = authoring?.wallDraw;
+            if (draw && !draw.body) {
+              if (!authoring?.sectionPlacement)
+                draw.editing.reportRefusal(
+                  'Choose a wall piece before drawing.'
+                );
+              return;
+            }
+            const point = { x: event.point.x, z: event.point.z };
+            const walls = authoring?.walls ?? [];
+            const start = draw
+              ? snapEndpoint(point, draw.editing, walls, wallScale(point)).point
+              : snapWallPoint({
+                  point,
+                  enabled: authoring?.wallSnapEnabled ?? false,
+                }).point;
+            let constraint: WallConstraint | undefined;
+            try {
+              if (draw?.editing.rightAngleEnabled) {
+                constraint = {
+                  anchor: start,
+                  reference: wallAngleReference({ anchor: start, walls }),
+                };
+                constrainWallPoint({ ...constraint, point: start });
+              }
+            } catch (e) {
+              draw?.editing.reportRefusal(
+                e instanceof Error ? e.message : String(e)
+              );
+              return;
+            }
             if (rectangular && !pickGroundCell(start)) return;
             const target = event.target as Element;
             target.setPointerCapture?.(event.pointerId);
             floorGesture.current = {
               kind: 'wall',
+              constraint,
               start,
               end: start,
               pointerId: event.pointerId,
@@ -1253,13 +1320,47 @@ export function WorldSceneContents(
             return;
           }
           if (roomTool === 'wall' && gesture.kind === 'wall') {
-            const end = snapWallPoint({
-              point: { x: event.point.x, z: event.point.z },
-              enabled: props.roomAuthoring?.wallSnapEnabled ?? false,
-            }).point;
-            if (rectangular && !pickGroundCell(end)) return;
-            gesture.end = end;
-            setWallPreview({ start: gesture.start, end });
+            const room = props.roomAuthoring;
+            const draw = room?.wallDraw;
+            const point = { x: event.point.x, z: event.point.z };
+            const walls = room?.walls ?? [];
+            try {
+              const target = draw
+                ? snapEndpoint(
+                    point,
+                    draw.editing,
+                    walls,
+                    wallScale(point),
+                    undefined,
+                    gesture.constraint
+                  )
+                : snapWallPoint({
+                    point,
+                    enabled: room?.wallSnapEnabled ?? false,
+                  });
+              const desired = gesture.constraint
+                ? constrainWallPoint({ ...gesture.constraint, point }).point
+                : point;
+              const corner = draw?.editing.endpointSnapEnabled
+                ? snapPerpendicularCorner({
+                    line: { start: gesture.start, end: desired },
+                    endpoint: 'end',
+                    point: desired,
+                    walls,
+                    radius: 12 / wallScale(point),
+                  })
+                : undefined;
+              const end = corner?.join.point ?? target.point;
+              if (rectangular && !pickGroundCell(end)) return;
+              gesture.end = end;
+              gesture.corner = corner;
+              setWallPreview({ start: gesture.start, end, corner });
+            } catch (e) {
+              cancelFloorGesture();
+              draw?.editing.reportRefusal(
+                e instanceof Error ? e.message : String(e)
+              );
+            }
             return;
           }
           if (
@@ -1296,10 +1397,13 @@ export function WorldSceneContents(
               gesture.end.z - gesture.start.z
             );
             if (length > 0) {
-              props.roomAuthoring?.onWallGesture?.({
-                start: { ...gesture.start },
-                end: { ...gesture.end },
-              });
+              props.roomAuthoring?.onWallGesture?.(
+                {
+                  start: { ...gesture.start },
+                  end: { ...gesture.end },
+                },
+                gesture.corner?.join
+              );
             }
           } else {
             props.roomAuthoring?.onWalkableGesture(
