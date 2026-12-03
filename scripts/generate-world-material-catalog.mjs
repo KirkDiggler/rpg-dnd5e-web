@@ -76,6 +76,8 @@ export function renderWorldMaterialCatalogModule({ commit, catalog }) {
     {
       input: source,
       encoding: 'utf8',
+      // Match the catalog Git-read budget; full libraries exceed Node's 1MiB default.
+      maxBuffer: 50 * 1024 * 1024,
       // The caller's ignore rules must not change the generated pin bytes.
       cwd: resolve(dirname(FORMAT_PATH), '../..'),
     }

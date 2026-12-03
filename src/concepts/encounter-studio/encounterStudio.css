@@ -2134,6 +2134,12 @@
 .es-machine-line {
   fill: var(--wb-text);
 }
+.es-machine-line[data-fired] {
+  fill: var(--wb-accent);
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
 .es-machine-line[data-muted] {
   fill: var(--wb-muted);
 }
@@ -2532,20 +2538,40 @@ li.es-machine-step[data-refused],
   background: #101923;
   border-left: 1px solid var(--wb-border);
 }
-/* Everything above the trace scrolls on its own; the trace takes the
-   remaining height with its own scroll, so the page never scrolls. */
-.es-watch .es-watch-top {
-  flex: 0 1 auto;
-  min-height: 0;
+.es-watch-notes {
+  max-height: 20%;
   overflow: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
 }
-.es-watch .es-watch-trace {
-  flex: 1 1 0;
-  min-height: 30%;
+.es-replay-head,
+.es-replay-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.es-replay-head {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--wb-border);
+  padding-bottom: 0.35rem;
+}
+.es-replay-tabs [aria-selected='true'] {
+  border-color: var(--wb-accent);
+  box-shadow: inset 0 -2px var(--wb-accent);
+}
+.es-replay-content {
+  min-height: 0;
+  flex: 1;
   overflow: auto;
+}
+.es-replay-content .es-timeline {
+  max-height: 100%;
+  box-sizing: border-box;
+}
+.es-replay-content h4 {
+  margin: 0 0 0.3rem;
+}
+.es-dialog-replay .es-watch-machine-scroll .es-machine {
+  max-height: none;
 }
 .es-watch .es-watch-section > summary {
   cursor: pointer;
@@ -2660,6 +2686,30 @@ li.es-machine-step[data-refused],
   background: var(--wb-bg);
   border-right: 1px solid var(--wb-border);
 }
+.es-timeline-name > button {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+  font: inherit;
+  line-height: normal;
+  text-align: left;
+}
+.es-trace-decisions {
+  padding-left: 1.5rem;
+}
+.es-trace-decisions > li {
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--wb-border);
+}
+.es-trace-decisions p {
+  margin: 0.2rem 0;
+}
+.es-replay-content pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .es-timeline-track {
   position: relative;
   flex: 0 0 auto;
@@ -2755,20 +2805,26 @@ li.es-machine-step[data-refused],
   background: rgba(245, 158, 11, 0.12);
   color: #fde68a;
 }
-.es-watch .es-watch-trace > summary .es-watch-expand {
-  margin-left: 0.5rem;
-  padding: 0.1rem 0.45rem;
+/* One expanded view and the same transport; no second inspector underneath. */
+.es-dialog.es-dialog-replay {
+  width: 92vw;
+  height: 90vh;
+  max-height: 90vh;
 }
-/* The trace, expanded: most of the screen, scrolling inside. */
-.es-dialog.es-dialog-trace {
-  width: 85vw;
-  height: 85vh;
-  max-height: 85vh;
+.es-dialog-replay > :is(.es-replay-head, .es-watch-steps, .es-replay-content) {
+  padding: 0.5rem 0.9rem;
 }
-.es-dialog-trace .es-dialog-trace-steps {
-  flex: none;
-  padding: 0.4rem 0.9rem;
-  border-bottom: 1px solid var(--wb-border, #33504d);
+@media (max-width: 760px) {
+  .es-canvas.es-canvas-watching {
+    --es-watch-default-width: min(310px, 56vw);
+  }
+  .es-watch .es-watch-fixed {
+    max-height: 42%;
+    overflow: auto;
+  }
+  .es-dialog.es-dialog-replay {
+    width: 96vw;
+  }
 }
 
 /* THE CONVERSATIONS WRITTEN ONCE (rpg-project#1027): the list beside the

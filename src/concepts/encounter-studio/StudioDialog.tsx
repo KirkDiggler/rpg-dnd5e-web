@@ -10,6 +10,7 @@ import { createPortal } from 'react-dom';
 
 export function StudioDialog({
   title,
+  closeLabel = 'Close',
   onClose,
   host,
   className = '',
@@ -17,6 +18,7 @@ export function StudioDialog({
   children,
 }: {
   title: string;
+  closeLabel?: string;
   onClose(): void;
   /** The studio root to render into, or null to render in place. */
   host: Element | null;
@@ -71,7 +73,7 @@ export function StudioDialog({
         <header className="es-dialog-header">
           <h3 id={titleId}>{title}</h3>
           <button type="button" onClick={onClose}>
-            Close
+            {closeLabel}
           </button>
         </header>
         {children}

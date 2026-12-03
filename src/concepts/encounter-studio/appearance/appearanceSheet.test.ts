@@ -1,5 +1,7 @@
+import { GENERATED_PROP_MODEL_IDENTITIES } from '@/components/hex-grid/generatedPropCatalog';
 import { GENERATED_WORLD_MATERIALS } from '@/generated/worldMaterialCatalog';
 import { describe, expect, it } from 'vitest';
+import { projectStudioArrange } from '../../world-building/studioArrange';
 import { buildAppearanceSheet } from './appearanceSheet';
 import {
   appearanceFixture as fixture,
@@ -200,7 +202,9 @@ describe('shared appearance sheet from provider facts', () => {
         materialOverrides: [{ surfaceId: 'atlas', materialRef: PACK }],
       },
     });
-    const old = sheet.fields.find((row) => row.kind === 'atlas-pack');
+    const old = sheet.fields.find(
+      (row) => row.kind === 'atlas-pack' && row.surfaceId === 'atlas'
+    );
     if (old?.kind !== 'atlas-pack') throw Error('Lost unresolved intent');
     expect(old.value).toBe(PACK);
     expect(old.choices.map((choice) => choice.value)).toEqual(['']);
@@ -260,11 +264,68 @@ describe('shared appearance sheet from provider facts', () => {
     expect(document).toEqual(before);
   });
 
-  it('does not collapse a multiple-root selection to one prop', () => {
-    const { input } = fixture({
+  it('offers the same choices for a verified legacy prop, but refuses stale geometry', () => {
+    const { document, input } = fixture({
       kind: 'scene',
-      ids: ['table', 'studio-decoration'],
+      ids: ['studio-decoration'],
     });
-    expect(buildAppearanceSheet(input).fields).toEqual([]);
+    const ref = 'dnd5e:props:plushie:skeleton-dog';
+    document.draft.scene.items.find(
+      (row) => row.id === 'studio-decoration'
+    )!.assetRef = ref;
+    const atlas = input.catalog.atlas!;
+    const binding = {
+      ...atlas.bindings[0],
+      assetRef: ref,
+      glbSha256: GENERATED_PROP_MODEL_IDENTITIES[ref].glbSha256 as string,
+    };
+    const propsInput = {
+      ...input,
+      propModels: GENERATED_PROP_MODEL_IDENTITIES,
+      catalog: { ...input.catalog, atlas: { ...atlas, bindings: [binding] } },
+    };
+    const field = buildAppearanceSheet(propsInput).fields.find(
+      (row) => row.kind === 'atlas-pack'
+    );
+    expect(field).not.toHaveProperty('unavailable');
+    expect(
+      field &&
+        'choices' in field &&
+        field.choices.some((row) => row.value === PACK)
+    ).toBe(true);
+    expect(
+      document.draft.scene.items.find((row) => row.id === 'studio-decoration')!
+        .materialOverrides
+    ).toBeUndefined();
+    binding.glbSha256 = '0'.repeat(64);
+    expect(
+      buildAppearanceSheet(propsInput).fields.find(
+        (row) => row.kind === 'atlas-pack'
+      )
+    ).toHaveProperty('unavailable');
+  });
+
+  it('does not collapse a multiple-root selection to one prop', () => {
+    const target = {
+      kind: 'scene' as const,
+      ids: ['table', 'studio-decoration'],
+    };
+    const { document, input } = fixture(target);
+    // The decoration normally belongs to the table's assembly; make this
+    // genuinely two independent roots rather than relying on missing bindings.
+    const decoration = document.draft.scene.items.find(
+      (row) => row.id === 'studio-decoration'
+    )!;
+    delete decoration.parentId;
+    delete decoration.supportId;
+    const selection = projectStudioArrange({
+      draft: document.draft,
+      target,
+      selectionRevision: 1,
+    })!;
+    expect(selection.kind).toBe('scene');
+    if (selection.kind !== 'scene') throw Error('Expected scene selection');
+    expect(selection.rootCount).toBe(2);
+    expect(buildAppearanceSheet({ ...input, selection }).fields).toEqual([]);
   });
 });

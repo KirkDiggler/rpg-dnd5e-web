@@ -1890,6 +1890,7 @@ function StudioSurface({
             </div>
           )}
           {home === 'build' &&
+            !(shownWatch && view === 'layout') &&
             (view === 'layout' ? (
               <div
                 className="es-buttons"
@@ -1996,7 +1997,7 @@ function StudioSurface({
               Redo
             </button>
           </div>
-          {home === 'build' && view === 'layout' && (
+          {home === 'build' && view === 'layout' && !shownWatch && (
             <div
               className="es-buttons"
               role="group"
@@ -2254,6 +2255,16 @@ function StudioSurface({
                     <StudioWatch
                       watch={watch}
                       run={run}
+                      timeline={(onOpenMachine) => (
+                        <StudioWatchTimeline
+                          onOpenMachine={onOpenMachine}
+                          watch={watch}
+                          run={run}
+                          draft={session.document.draft}
+                          names={watchNames}
+                          refusal={studioStep.refusal}
+                        />
+                      )}
                       stepping={studioStep}
                       readBack={readBack.readBack}
                       names={watchNames}
@@ -2276,6 +2287,17 @@ function StudioSurface({
                     <StudioWatch
                       watch={savedRun.watch}
                       run={shownRun}
+                      timeline={(onOpenMachine) =>
+                        savedRun.watch && (
+                          <StudioWatchTimeline
+                            onOpenMachine={onOpenMachine}
+                            watch={savedRun.watch}
+                            run={shownRun}
+                            draft={savedRun.draft}
+                            names={savedRun.names}
+                          />
+                        )
+                      }
                       follow={followed.controls}
                       readBack={savedRun.readBack}
                       names={savedRun.names}
@@ -2286,23 +2308,6 @@ function StudioSurface({
                     />
                   )}
                 </div>
-                {watch && (
-                  <StudioWatchTimeline
-                    watch={watch}
-                    run={run}
-                    draft={session.document.draft}
-                    names={watchNames}
-                    refusal={studioStep.refusal}
-                  />
-                )}
-                {replaying && savedRun.watch && (
-                  <StudioWatchTimeline
-                    watch={savedRun.watch}
-                    run={shownRun}
-                    draft={savedRun.draft}
-                    names={savedRun.names}
-                  />
-                )}
                 <LayoutFooter draft={session.document.draft} />
               </div>
             </div>
