@@ -1,5 +1,8 @@
 import { create } from '@bufbuild/protobuf';
-import { TableHandResultSchema } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
+import {
+  TableHandResultSchema,
+  TablePaymentSchema,
+} from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
 import { describe, expect, it } from 'vitest';
 import { resultWords } from './tableResult';
 import {
@@ -52,8 +55,8 @@ describe('resultWords', () => {
       ...RESULT_TIE,
       potCopper: 61,
       paid: [
-        { memberId: DOV, amountCopper: 25 },
-        { memberId: ANA, amountCopper: 25 },
+        create(TablePaymentSchema, { memberId: DOV, amountCopper: 25 }),
+        create(TablePaymentSchema, { memberId: ANA, amountCopper: 25 }),
       ],
       carryCopper: 11,
     });
