@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { EquipmentPopover } from './EquipmentPopover';
 import type { EquippedMap, ItemLike, SlotDefLike } from './equipmentTypes';
@@ -135,5 +135,51 @@ describe('EquipmentPopover', () => {
     const text = screen.getByTestId('equipment-popover').textContent ?? '';
     expect(text).not.toContain('gp');
     expect(text).not.toContain('cp');
+  });
+
+  describe('the Holding section (rpg-project#1512)', () => {
+    const open = (held?: readonly string[]) =>
+      render(
+        <EquipmentPopover
+          open
+          characterName="Sir Aldric"
+          classLabel="Fighter"
+          slots={SLOTS}
+          equipped={EQUIPPED}
+          items={ITEMS}
+          armorClass={undefined}
+          mainHandDamage=""
+          onIntent={vi.fn()}
+          held={held}
+        />
+      );
+
+    it('in a run with nothing held it shows "Holding", "Nothing held." and why a key is not above', () => {
+      open([]);
+      const section = screen.getByTestId('held-things');
+      expect(within(section).getByText('Holding')).toBeTruthy();
+      expect(within(section).getByText('Nothing held.')).toBeTruthy();
+      expect(
+        within(section).getByText(
+          'Held things stay in this run. Things you take are in your inventory.'
+        )
+      ).toBeTruthy();
+    });
+
+    it('two things held are two lines, named as words, in the order they came to be held', () => {
+      open(['purse', 'brass-key']);
+      const lines = within(screen.getByTestId('held-things'))
+        .getAllByRole('listitem')
+        .map((li) => li.textContent);
+      expect(lines).toEqual(['purse', 'brass key']);
+      expect(screen.queryByText('Nothing held.')).toBeNull();
+    });
+
+    it('outside a run (no held list) the panel has no Holding section, beside the Carried section it does show', () => {
+      open(undefined);
+      expect(screen.getByTestId('inventory-light')).toBeTruthy();
+      expect(screen.queryByTestId('held-things')).toBeNull();
+      expect(screen.queryByText('Holding')).toBeNull();
+    });
   });
 });
