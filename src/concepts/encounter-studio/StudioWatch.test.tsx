@@ -184,6 +184,71 @@ it('marks the fired arrow and the destination box in ordinary Watch, only on the
   expect(edge()).toBeNull();
 });
 
+it('marks the recorded hail inside ready without inventing an arrow; opens that decision, not its later speech', () => {
+  const decision = row('captain-decision', 'move:1', 'behavior_decision', {
+    member: 'captain',
+    outcomes: [
+      {
+        id: 'policy',
+        committed: true,
+        selected: true,
+        step: {
+          before: 'ready',
+          after: 'ready',
+          from: '',
+          to: '',
+          on: 'approached',
+          fired: true,
+          transitions: [{ index: 3, selected: true }],
+        },
+      },
+      {
+        id: 'gate',
+        committed: true,
+        step: {
+          before: 'posted',
+          after: 'posted',
+          fired: false,
+          on: 'approached',
+          transitions: [],
+        },
+      },
+    ],
+  });
+  render(
+    <Harness
+      selected="captain"
+      shownFeed={{
+        ...feed,
+        rows: [
+          rows[0]!,
+          row('ready', 'move:1', 'state', { member: 'captain', to: 'ready' }),
+          decision,
+          row('said', 'move:1', 'speech', {
+            speaker: 'captain',
+            words: 'Speak.',
+          }),
+          rows[2]!,
+        ],
+      }}
+    />
+  );
+  expect(document.querySelector('[data-fired]')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  const line = document.querySelector(
+    '[data-machine="captain-policy"] .es-machine-line[data-fired]'
+  );
+  expect(line?.textContent).toMatch(/approached/);
+  expect(document.querySelector('.es-machine-step[data-fired]')).toBeNull();
+  fireEvent.click(line!);
+  expect(
+    screen
+      .getByRole('article', { name: 'Decision evidence' })
+      .getAttribute('data-record-id')
+  ).toBe('captain-decision');
+  expect(screen.getByText(/Stayed in ready/)).toBeTruthy();
+});
+
 describe('StudioWatch steps as the record ages', () => {
   it('a chosen step stays the same verb when older rows leave the feed', () => {
     // An earlier party walk the feed will drop.

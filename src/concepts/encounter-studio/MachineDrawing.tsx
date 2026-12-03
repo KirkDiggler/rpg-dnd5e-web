@@ -144,6 +144,8 @@ export function MachineDrawing({
         ))}
         {layout.boxes.map((box) => (
           <Box
+            fired={fired}
+            chooseLine={choose}
             key={box.id}
             routine={routine}
             box={box}
@@ -217,6 +219,8 @@ type Choose = {
 };
 
 function Box({
+  fired,
+  chooseLine,
   routine,
   box,
   selected,
@@ -225,6 +229,8 @@ function Box({
 }: {
   routine: string;
   box: LaidBox;
+  fired?: string;
+  chooseLine(id: string): Choose;
   selected: boolean;
   refused?: readonly MarkRefusal[];
   choose: Choose;
@@ -233,80 +239,107 @@ function Box({
   // A jump from a sentence lands here: an SVG mark takes focus and scrolls
   // like any other revealed item.
   const reveal = useRevealable(machineMarkKey(routine, box.id));
+  const firedLines = fired
+    ? box.lines.filter((line) => line.statement.path === fired)
+    : [];
   return (
-    <g
-      ref={(element) => reveal(element as unknown as HTMLElement | null)}
-      className="es-machine-state"
-      data-state={box.state.id}
-      data-mark={box.id}
-      data-selected={selected || undefined}
-      data-final={box.state.final || undefined}
-      data-no-way-out={box.state.noWayOut || undefined}
-      data-refused={refused?.length ? '' : undefined}
-      role="button"
-      tabIndex={0}
-      aria-pressed={selected}
-      aria-label={boxName(box)}
-      aria-description={refusedText(refused).join(' ') || undefined}
-      {...choose}
-    >
-      <title>
-        {[
-          ...refusedText(refused),
-          ...box.statements.map((st) => st.sentence),
-          alsoText(box.also),
-        ]
-          .filter(Boolean)
-          .join('\n')}
-      </title>
-      <rect
-        className="es-machine-box"
-        x={rect.x}
-        y={rect.y}
-        width={rect.w}
-        height={rect.h}
-        rx={6}
-      />
-      <text
-        className="es-machine-title"
-        x={box.title.x}
-        y={box.title.y}
-        aria-hidden="true"
+    <>
+      <g
+        ref={(element) => reveal(element as unknown as HTMLElement | null)}
+        className="es-machine-state"
+        data-state={box.state.id}
+        data-mark={box.id}
+        data-selected={selected || undefined}
+        data-final={box.state.final || undefined}
+        data-no-way-out={box.state.noWayOut || undefined}
+        data-refused={refused?.length ? '' : undefined}
+        role="button"
+        tabIndex={0}
+        aria-pressed={selected}
+        aria-label={boxName(box)}
+        aria-description={refusedText(refused).join(' ') || undefined}
+        {...choose}
       >
-        {box.title.text}
-      </text>
-      {box.pills.map((pill) => (
-        <g
-          key={pill.kind}
-          className="es-machine-pill"
-          data-pill={pill.kind}
-          aria-hidden="true"
-        >
-          <rect
-            x={pill.rect.x}
-            y={pill.rect.y}
-            width={pill.rect.w}
-            height={pill.rect.h}
-            rx={9}
-          />
-          <text x={pill.x} y={pill.y} textAnchor="middle">
-            {pill.text}
-          </text>
-        </g>
-      ))}
-      {box.lines.map((line, i) => (
+        <title>
+          {[
+            ...refusedText(refused),
+            ...box.statements.map((st) => st.sentence),
+            alsoText(box.also),
+          ]
+            .filter(Boolean)
+            .join('\n')}
+        </title>
+        <rect
+          className="es-machine-box"
+          x={rect.x}
+          y={rect.y}
+          width={rect.w}
+          height={rect.h}
+          rx={6}
+        />
         <text
-          key={i}
-          className="es-machine-line"
-          data-muted={line.muted || undefined}
-          x={line.x}
-          y={line.y}
+          className="es-machine-title"
+          x={box.title.x}
+          y={box.title.y}
           aria-hidden="true"
         >
-          {line.text}
+          {box.title.text}
         </text>
-      ))}
-    </g>
+        {box.pills.map((pill) => (
+          <g
+            key={pill.kind}
+            className="es-machine-pill"
+            data-pill={pill.kind}
+            aria-hidden="true"
+          >
+            <rect
+              x={pill.rect.x}
+              y={pill.rect.y}
+              width={pill.rect.w}
+              height={pill.rect.h}
+              rx={9}
+            />
+            <text x={pill.x} y={pill.y} textAnchor="middle">
+              {pill.text}
+            </text>
+          </g>
+        ))}
+        {box.lines
+          .filter((line) => line.statement.path !== fired)
+          .map((line, i) => (
+            <text
+              key={i}
+              className="es-machine-line"
+              data-muted={line.muted || undefined}
+              x={line.x}
+              y={line.y}
+              aria-hidden="true"
+            >
+              {line.text}
+            </text>
+          ))}
+      </g>
+      {fired && firedLines.length > 0 && (
+        <g
+          role="button"
+          tabIndex={0}
+          aria-label={`Fired this step: ${firedLines[0]!.full}. Show in Trace`}
+          {...chooseLine(fired)}
+        >
+          {firedLines.map((line) => (
+            <text
+              key={line.y}
+              className="es-machine-line"
+              data-fired="true"
+              x={line.x}
+              y={line.y}
+            >
+              {line.text}
+            </text>
+          ))}
+        </g>
+      )}
+    </>
   );
 }
 

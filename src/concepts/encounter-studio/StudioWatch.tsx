@@ -125,12 +125,18 @@ export function StudioWatch({
   );
   const stop = follow?.active;
   const transition = useMemo(() => {
-    if (stop || !selected) return stop?.edge ? stop : undefined;
+    if (stop?.edge || !selected) return stop?.edge ? stop : undefined;
     // Ordinary Back / Forward / Live: only this member's changes in the
     // displayed step, never the previous step's last known transition.
-    return stopsInStep(feed.rows, selected, at, run.from, upTo)
+    const stopRow = stop && feed.rows[stop.through - 1];
+    if (stop && stopRow?.beat !== 'speech') return undefined;
+    const act = stopRow?.act;
+    return stopsInStep(feed.rows, selected, at, run.from, upTo, true)
       .reverse()
-      .find((s) => s.edge);
+      .find(
+        (s) =>
+          s.edge && (!stop || (act && feed.rows[s.through - 1]?.act === act))
+      );
   }, [stop, selected, feed.rows, at, run.from, upTo]);
   const fired = firedMark(machines, transition?.edge);
   const [inspection, setInspection] = useState<{

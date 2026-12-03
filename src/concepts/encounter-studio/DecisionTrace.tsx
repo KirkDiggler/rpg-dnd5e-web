@@ -91,7 +91,14 @@ export function DecisionTrace({
         step++;
       if (row.beat !== 'behavior_decision' || row.fields?.member !== member)
         continue;
-      const change = stopsInStep(feed.rows, member, step, index, index + 1)[0];
+      const change = stopsInStep(
+        feed.rows,
+        member,
+        step,
+        index,
+        index + 1,
+        true
+      )[0];
       list.push({
         row,
         evidence: change ?? {

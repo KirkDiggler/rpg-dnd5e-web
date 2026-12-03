@@ -2134,6 +2134,12 @@
 .es-machine-line {
   fill: var(--wb-text);
 }
+.es-machine-line[data-fired] {
+  fill: var(--wb-accent);
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
 .es-machine-line[data-muted] {
   fill: var(--wb-muted);
 }
