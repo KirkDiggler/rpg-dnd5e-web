@@ -6545,6 +6545,78 @@ describe('the Leave button learns what the viewer carries (rpg-dnd5e-web#927)', 
     );
   });
 
+  describe('the inventory screen lists what is held (rpg-project#1512)', () => {
+    const prop = (id: string) => ({ kind: PartyKind.PROP, id });
+    const hold = (by: string, id: string, from?: string) =>
+      makeAct(Family.ACT, {
+        case: 'hold',
+        value: {
+          by: memberParty(by),
+          prop: prop(id),
+          ...(from ? { from: memberParty(from) } : {}),
+        },
+      } as Act['body']);
+    const heldLines = () =>
+      within(screen.getByTestId('held-things'))
+        .queryAllByRole('listitem')
+        .map((li) => li.textContent);
+    async function openPanel() {
+      readyScene();
+      const stream = liveActs();
+      renderView();
+      fireEvent.click(
+        await screen.findByTestId('session-combat-equipment-button')
+      );
+      await screen.findByTestId('equipment-popover');
+      return stream;
+    }
+
+    it('with nothing held the open panel says so', async () => {
+      await openPanel();
+      const section = screen.getByTestId('held-things');
+      expect(within(section).getByText('Holding')).toBeTruthy();
+      expect(within(section).getByText('Nothing held.')).toBeTruthy();
+    });
+
+    it('a pick-up, and a hand-over to the viewer, each list the thing at once', async () => {
+      const stream = await openPanel();
+      expect(screen.getByText('Nothing held.')).toBeTruthy();
+      stream.push(hold('char-1', 'heirloom'));
+      await waitFor(() => expect(heldLines()).toEqual(['heirloom']));
+      stream.push(hold('char-1', 'brass-key', 'gate-1'));
+      await waitFor(() =>
+        expect(heldLines()).toEqual(['heirloom', 'brass key'])
+      );
+    });
+
+    it('handing the thing over takes it off the list and the panel reads "Nothing held."', async () => {
+      const stream = await openPanel();
+      stream.push(hold('char-1', 'purse'));
+      await waitFor(() => expect(heldLines()).toEqual(['purse']));
+      stream.push(hold('gate-1', 'purse', 'char-1'));
+      await waitFor(() =>
+        expect(screen.getByText('Nothing held.')).toBeTruthy()
+      );
+      expect(heldLines()).toEqual([]);
+    });
+
+    it('another member’s holding is not in the viewer’s list, beside one that is', async () => {
+      const stream = await openPanel();
+      stream.push(hold('skeleton-1', 'crown'));
+      stream.push(hold('char-1', 'heirloom'));
+      await waitFor(() => expect(heldLines()).toEqual(['heirloom']));
+    });
+
+    it('the Leave button’s words are unchanged, from the same fold the list reads', async () => {
+      const stream = await openPanel();
+      stream.push(hold('char-1', 'heirloom'));
+      await waitFor(() => expect(heldLines()).toEqual(['heirloom']));
+      expect(
+        screen.getByTestId('session-combat-leave-button').textContent
+      ).toBe('🚪Leave (drops the heirloom)');
+    });
+  });
+
   it('says nothing about a holding that belongs to somebody else', async () => {
     // Somebody else's pickup first, then the viewer's own. The second
     // beat is what proves the first was DELIVERED and ignored rather than
