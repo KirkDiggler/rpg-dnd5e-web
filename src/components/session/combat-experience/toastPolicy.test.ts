@@ -8,6 +8,7 @@ import {
   Family,
   PartyKind,
   Sense,
+  ShowKind,
   StateKind,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import { describe, expect, it } from 'vitest';
@@ -295,6 +296,56 @@ describe('never toasts a walk or a table pick', () => {
       value: { observer: alice, sense: Sense.DISCOVERY },
     });
     expect(toastFor(discovery, 'alice', false)).toBeNull();
+  });
+});
+
+describe('a sentence shown to you toasts (rpg-project#1448)', () => {
+  const shown = (member: typeof alice, kind: ShowKind, words: string) =>
+    act(Family.ACT, {
+      case: 'show',
+      value: { member, show: kind, words, cause: 'site:gate:trade' },
+    });
+
+  it('a show with words toasts for the member it was shown to, under its own case', () => {
+    const words = shown(alice, ShowKind.WORDS, 'You receive: Brass key.');
+    expect(toastFor(words, 'alice', false)).toEqual({
+      case: 'shown-to-you',
+      hold: false,
+    });
+    expect(toastFor(words, 'alice', true)?.hold).toBe(true);
+  });
+
+  it('a show without words, and a fade, stay in the log', () => {
+    // The same member, the same screen: the words toast, the rest do not.
+    expect(
+      toastFor(shown(alice, ShowKind.WORDS, 'x'), 'alice', false)?.case
+    ).toBe('shown-to-you');
+    expect(
+      toastFor(shown(alice, ShowKind.WORDS, ''), 'alice', false)
+    ).toBeNull();
+    expect(
+      toastFor(shown(alice, ShowKind.FADE_OUT, ''), 'alice', false)
+    ).toBeNull();
+    expect(
+      toastFor(shown(alice, ShowKind.FADE_IN, ''), 'alice', false)
+    ).toBeNull();
+  });
+
+  it('a show of words to another member never toasts for this one', () => {
+    const words = shown(bob, ShowKind.WORDS, 'You receive: Brass key.');
+    expect(toastFor(words, 'bob', false)?.case).toBe('shown-to-you');
+    expect(toastFor(words, 'alice', false)).toBeNull();
+  });
+
+  it('a refused show does not toast', () => {
+    const body = {
+      case: 'show' as const,
+      value: { member: alice, show: ShowKind.WORDS, words: 'x' },
+    };
+    const make = (refused: boolean) =>
+      create(ActSchema, { id: 'id-1', family: Family.ACT, refused, body });
+    expect(toastFor(make(false), 'alice', false)?.case).toBe('shown-to-you');
+    expect(toastFor(make(true), 'alice', false)).toBeNull();
   });
 });
 

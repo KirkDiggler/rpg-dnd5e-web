@@ -7210,7 +7210,7 @@ describe('the act funnel (rpg-project#630)', () => {
         makeAct(Family.ACT, {
           case: 'door',
           value: {
-            by: memberParty('char-1'),
+            by: memberParty('bard-1'),
             door: 'crypt-door',
             state: 'open',
           },
@@ -7425,5 +7425,269 @@ describe('click a placed prop (rpg-project#959, the operator’s grate)', () => 
         }) ?? true;
     });
     expect(opened).toBe(false);
+  });
+});
+
+describe('a key opens the door (rpg-project#1448)', () => {
+  function readyLockedDoor() {
+    readyTurn();
+    hoisted.atlasResult.atlas = pointyAtlas({
+      boundaries: [
+        {
+          from: { x: 0, y: 0 },
+          to: { x: 1, y: 0 },
+          blocksMovement: true,
+          blocksLineOfSight: true,
+        },
+      ],
+      doorways: [
+        { connection: 'crypt-door', from: { x: 0, y: 0 }, to: { x: 1, y: 0 } },
+      ],
+    });
+    hoisted.getDoorsFn.mockResolvedValue({
+      doors: [{ door: 'crypt-door', state: DoorState.LOCKED, dc: 12 }],
+    });
+  }
+
+  async function clickTheLockedDoor() {
+    renderView();
+    await waitFor(() =>
+      expect(
+        hoisted.lastCanvasProps.current?.doors?.get('crypt-door')?.state
+      ).toBe(DoorState.LOCKED)
+    );
+    act(() => hoisted.lastCanvasProps.current?.onDoorClick?.('crypt-door'));
+  }
+
+  it('says the key opened it, by the key’s name', async () => {
+    readyLockedDoor();
+    hoisted.unlockFn.mockResolvedValue({
+      beaten: true,
+      total: 0,
+      dc: 0,
+      key: { item: 'dnd5e:items:crypt-key', name: 'crypt key' },
+    });
+
+    await clickTheLockedDoor();
+
+    await screen.findByText(
+      'You unlock it with the crypt key. The door swings open.'
+    );
+    expect(screen.queryByText(/Picked the lock/)).toBeNull();
+  });
+
+  it('names the key by its id when its name is empty', async () => {
+    readyLockedDoor();
+    hoisted.unlockFn.mockResolvedValue({
+      beaten: true,
+      total: 0,
+      dc: 0,
+      key: { item: 'dnd5e:items:crypt-key', name: '' },
+    });
+
+    await clickTheLockedDoor();
+
+    await screen.findByText(
+      'You unlock it with the dnd5e:items:crypt-key. The door swings open.'
+    );
+  });
+
+  it('reads a beaten roll as it always did', async () => {
+    readyLockedDoor();
+    hoisted.unlockFn.mockResolvedValue({ beaten: true, total: 17, dc: 12 });
+
+    await clickTheLockedDoor();
+
+    await screen.findByText(
+      'Picked the lock — 17 vs DC 12. The door swings open.'
+    );
+  });
+
+  it('reads a failed roll as it always did', async () => {
+    readyLockedDoor();
+    hoisted.unlockFn.mockResolvedValue({ beaten: false, total: 9, dc: 12 });
+
+    await clickTheLockedDoor();
+
+    await screen.findByText('The lock holds — 9 vs DC 12.');
+  });
+
+  it('shows the server’s refusal for a key-only lock, as it sent it', async () => {
+    readyLockedDoor();
+    const sentence = 'the lock on crypt-door opens only to its key';
+    hoisted.unlockFn.mockRejectedValue(
+      new ConnectError(sentence, Code.FailedPrecondition)
+    );
+
+    await clickTheLockedDoor();
+
+    await screen.findByText(new RegExp(sentence));
+    expect(screen.queryByText(/Picked the lock/)).toBeNull();
+  });
+});
+
+describe('a notice the member’s own door click made stays (rpg-project#1448)', () => {
+  const ownDoorAct = () =>
+    makeAct(Family.ACT, {
+      case: 'door',
+      value: {
+        by: memberParty('char-1'),
+        door: 'enc-1/crypt-door',
+        state: 'open',
+      },
+    } as Act['body']);
+
+  function readyDoorIn(state: DoorState) {
+    readyTurn();
+    hoisted.atlasResult.atlas = pointyAtlas({
+      boundaries: [
+        {
+          from: { x: 0, y: 0 },
+          to: { x: 1, y: 0 },
+          blocksMovement: true,
+          blocksLineOfSight: true,
+        },
+      ],
+      doorways: [
+        { connection: 'crypt-door', from: { x: 0, y: 0 }, to: { x: 1, y: 0 } },
+      ],
+    });
+    hoisted.getDoorsFn.mockResolvedValue({
+      doors: [{ door: 'crypt-door', state, dc: 12 }],
+    });
+  }
+
+  async function clickDoor(state: DoorState) {
+    renderView();
+    await waitFor(() =>
+      expect(
+        hoisted.lastCanvasProps.current?.doors?.get('crypt-door')?.state
+      ).toBe(state)
+    );
+    act(() => hoisted.lastCanvasProps.current?.onDoorClick?.('crypt-door'));
+  }
+
+  /** Push a door act and wait until the page has handled it: a door act
+   * schedules the view read, which is observable. */
+  async function deliver(acts: ReturnType<typeof liveActs>, door: Act) {
+    const before = hoisted.getViewFn.mock.calls.length;
+    act(() => acts.push(door));
+    await waitFor(() =>
+      expect(hoisted.getViewFn.mock.calls.length).toBeGreaterThan(before)
+    );
+  }
+
+  it('keeps the key sentence when the member’s own door act lands after the response', async () => {
+    readyDoorIn(DoorState.LOCKED);
+    hoisted.unlockFn.mockResolvedValue({
+      beaten: true,
+      total: 0,
+      dc: 0,
+      key: { item: 'dnd5e:items:crypt-key', name: 'crypt key' },
+    });
+    const acts = liveActs();
+    await clickDoor(DoorState.LOCKED);
+    await screen.findByText(
+      'You unlock it with the crypt key. The door swings open.'
+    );
+
+    await deliver(acts, ownDoorAct());
+
+    expect(
+      screen.getByText(
+        'You unlock it with the crypt key. The door swings open.'
+      )
+    ).toBeTruthy();
+  });
+
+  it('keeps the picked-lock line when the member’s own door act lands after the response', async () => {
+    readyDoorIn(DoorState.LOCKED);
+    hoisted.unlockFn.mockResolvedValue({ beaten: true, total: 17, dc: 12 });
+    const acts = liveActs();
+    await clickDoor(DoorState.LOCKED);
+    await screen.findByText(
+      'Picked the lock — 17 vs DC 12. The door swings open.'
+    );
+
+    await deliver(acts, ownDoorAct());
+
+    expect(
+      screen.getByText('Picked the lock — 17 vs DC 12. The door swings open.')
+    ).toBeTruthy();
+  });
+
+  it('keeps “The door opens.” when the member’s own door act lands after the response', async () => {
+    readyDoorIn(DoorState.CLOSED);
+    hoisted.openDoorFn.mockResolvedValue({});
+    const acts = liveActs();
+    await clickDoor(DoorState.CLOSED);
+    await screen.findByText('The door opens.');
+
+    await deliver(acts, ownDoorAct());
+
+    expect(screen.getByText('The door opens.')).toBeTruthy();
+  });
+
+  it('shows the sentence when the member’s own door act lands before the response', async () => {
+    readyDoorIn(DoorState.LOCKED);
+    let resolveUnlock!: (value: object) => void;
+    hoisted.unlockFn.mockReturnValue(
+      new Promise<object>((resolve) => {
+        resolveUnlock = resolve;
+      })
+    );
+    const acts = liveActs();
+    await clickDoor(DoorState.LOCKED);
+    await waitFor(() => expect(hoisted.unlockFn).toHaveBeenCalledTimes(1));
+
+    await deliver(acts, ownDoorAct());
+    await act(async () =>
+      resolveUnlock({
+        beaten: true,
+        total: 0,
+        dc: 0,
+        key: { item: 'dnd5e:items:crypt-key', name: 'crypt key' },
+      })
+    );
+
+    await screen.findByText(
+      'You unlock it with the crypt key. The door swings open.'
+    );
+  });
+
+  it('still clears the notice when another member’s door act lands', async () => {
+    readyDoorIn(DoorState.LOCKED);
+    hoisted.unlockFn.mockResolvedValue({
+      beaten: true,
+      total: 0,
+      dc: 0,
+      key: { item: 'dnd5e:items:crypt-key', name: 'crypt key' },
+    });
+    const acts = liveActs();
+    await clickDoor(DoorState.LOCKED);
+    await screen.findByText(
+      'You unlock it with the crypt key. The door swings open.'
+    );
+
+    act(() =>
+      acts.push(
+        makeAct(Family.ACT, {
+          case: 'door',
+          value: {
+            by: memberParty('bard-1'),
+            door: 'enc-1/crypt-door',
+            state: 'closed',
+          },
+        } as Act['body'])
+      )
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.queryByText(
+          'You unlock it with the crypt key. The door swings open.'
+        )
+      ).toBeNull()
+    );
   });
 });
