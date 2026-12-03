@@ -33,9 +33,11 @@ export interface TablePanelProps {
   /** My last Roll's answer, so the beat is measured from it. */
   rollAck?: RollAck;
   /** Sends my Show; the panel has no Show button, the client sends it. */
-  onShow?: () => Promise<void>;
+  onShow?: (options: { timeoutMs: number }) => Promise<void>;
   /** A Show that failed for a reason other than being early. */
   onShowFailed?: (error: unknown) => void;
+  /** A Show settled; its failure notice, if any, can go. */
+  onShowSettled?: () => void;
   /** A refused move, already in plain words. */
   notice?: string | null;
   onMove: (move: TableMove) => void;
@@ -122,6 +124,7 @@ export function TablePanel({
   rollAck = null,
   onShow,
   onShowFailed,
+  onShowSettled,
   notice,
   onMove,
 }: TablePanelProps) {
@@ -132,6 +135,7 @@ export function TablePanel({
     rollAck: onShow ? rollAck : 'pending',
     send: onShow ?? (async () => {}),
     onFail: onShowFailed ?? (() => {}),
+    onSettled: onShowSettled,
   });
   const hand = table.hand;
   const game = table.game;

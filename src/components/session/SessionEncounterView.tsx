@@ -172,6 +172,7 @@ import {
   sittableGuards,
   tableOfGuard,
 } from './tables/tableState';
+import { useAutoShowNotice } from './tables/useAutoShowNotice';
 import { type RollAck } from './tables/useCupShow';
 import {
   type SessionRefreshKey,
@@ -326,6 +327,8 @@ function SessionEncounterScope({
     },
     [tableMove, member, sessionId]
   );
+  const { onFailed: handleShowFailed, onSettled: handleShowSettled } =
+    useAutoShowNotice(setTableNotice);
   const handleTableSit = useCallback(
     (subject: string) => {
       const table = tableOfGuard(tables.tables, subject);
@@ -2627,17 +2630,19 @@ function SessionEncounterScope({
                 behind={tables.behind}
                 pastHands={pastHands}
                 rollAck={rollAck}
-                onShow={() =>
-                  tableMove({
-                    session: sessionId,
-                    member,
-                    tableId: seatedTable.id,
-                    move: { case: 'show', value: {} },
-                  }).then(() => undefined)
+                onShow={({ timeoutMs }) =>
+                  tableMove(
+                    {
+                      session: sessionId,
+                      member,
+                      tableId: seatedTable.id,
+                      move: { case: 'show', value: {} },
+                    },
+                    { timeoutMs }
+                  ).then(() => undefined)
                 }
-                onShowFailed={(error) =>
-                  setTableNotice(tableRefusalSentence(error))
-                }
+                onShowFailed={handleShowFailed}
+                onShowSettled={handleShowSettled}
                 notice={tableNotice}
                 onMove={(move) => handleTableMove(seatedTable.id, move)}
               />

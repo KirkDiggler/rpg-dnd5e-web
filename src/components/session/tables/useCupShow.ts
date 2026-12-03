@@ -30,8 +30,21 @@ export interface UseCupShowArgs {
   /** Steps are still queued; the table shown is not the latest. */
   behind: boolean;
   rollAck: RollAck;
-  send: () => Promise<void>;
+  /** Sends my Show; it is told how long it may take before it is given up on. */
+  send: (options: { timeoutMs: number }) => Promise<void>;
   onFail: (error: unknown) => void;
+  /** A Show settled (shown, or already shown elsewhere): drop its failure notice. */
+  onSettled?: () => void;
+}
+
+/** The least a Show may take before it is given up on and tried again. */
+export const SHOW_DEADLINE_MIN_MS = 5000;
+
+/** A send that did not answer in time. */
+export class ShowTimeout extends Error {
+  constructor() {
+    super('[deadline_exceeded] the Show did not answer in time');
+  }
 }
 
 /**
@@ -48,6 +61,7 @@ export interface UseCupShowArgs {
  * | exit from a send                  | what happens next                                  |
  * |-----------------------------------|----------------------------------------------------|
  * | success                           | settled: the Shown step clears the cup             |
+ * | never answers                     | given up on after max(beat, 5 s); handled as a network error |
  * | too early (beat not passed)       | no notice; try again a beat later                  |
  * | no roll under the cup             | settled (another tab showed it): no notice, no retry |
  * | any other refusal, network error  | notice once per attempt; try again a beat later    |
@@ -62,6 +76,7 @@ export function useCupShow({
   rollAck,
   send,
   onFail,
+  onSettled,
 }: UseCupShowArgs): void {
   const key = myCupKey(table, viewerMember);
   const beatMs = (table.game?.rollBeatSeconds ?? 0) * 1000;
@@ -71,8 +86,9 @@ export function useCupShow({
   const liveKey = useRef<string | null>(key);
   liveKey.current = key;
   const mounted = useRef(true);
-  const latest = useRef({ send, onFail });
-  latest.current = { send, onFail };
+  const latest = useRef({ send, onFail, onSettled });
+  latest.current = { send, onFail, onSettled };
+  const deadlineMs = Math.max(beatMs, SHOW_DEADLINE_MIN_MS);
   const [rearm, setRearm] = useState(0);
 
   const later = (fn: () => void, ms: number) => {
@@ -113,12 +129,29 @@ export function useCupShow({
       if (!stillMine()) return;
       sentFor.current = key;
       try {
-        await latest.current.send();
+        let deadline: ReturnType<typeof setTimeout> | undefined;
+        try {
+          await Promise.race([
+            latest.current.send({ timeoutMs: deadlineMs }),
+            new Promise<never>((_, reject) => {
+              deadline = setTimeout(
+                () => reject(new ShowTimeout()),
+                deadlineMs
+              );
+            }),
+          ]);
+        } finally {
+          clearTimeout(deadline);
+        }
+        if (stillMine()) latest.current.onSettled?.();
       } catch (error) {
         if (!stillMine()) return;
         const message = error instanceof Error ? error.message : String(error);
         // Another tab already showed it: the Shown step settles this one.
-        if (NO_CUP.test(message)) return;
+        if (NO_CUP.test(message)) {
+          latest.current.onSettled?.();
+          return;
+        }
         if (!TOO_EARLY.test(message)) latest.current.onFail(error);
         // Clear the mark and try again a beat later, whatever the failure.
         sentFor.current = null;

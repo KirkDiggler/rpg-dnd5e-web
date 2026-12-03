@@ -10,7 +10,12 @@ import {
   underCupOf,
   withBeat,
 } from './tables.test-fixtures';
-import { myCupKey, useCupShow, type UseCupShowArgs } from './useCupShow';
+import {
+  myCupKey,
+  ShowTimeout,
+  useCupShow,
+  type UseCupShowArgs,
+} from './useCupShow';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -299,5 +304,60 @@ describe('useCupShow', () => {
     });
     expect(onFail).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('a send that never answers is given up on after max(beat, 5 s) and tried again a beat later', async () => {
+    const send = vi.fn(() => new Promise<void>(() => {}));
+    const { onFail } = mount({ send });
+    await tick(3000);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith({ timeoutMs: 5000 });
+    await tick(4999);
+    expect(onFail).not.toHaveBeenCalled();
+    await tick(1);
+    expect(onFail).toHaveBeenCalledTimes(1);
+    expect(onFail.mock.calls[0]![0]).toBeInstanceOf(ShowTimeout);
+    await tick(2999);
+    expect(send).toHaveBeenCalledTimes(1);
+    await tick(1);
+    await tick(0);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('the deadline is the beat when the beat is longer than 5 s', async () => {
+    const send = vi.fn(() => new Promise<void>(() => {}));
+    mount({ send, table: withBeat(ANA_UNDER_CUP, 8) });
+    await tick(8000);
+    expect(send).toHaveBeenCalledWith({ timeoutMs: 8000 });
+  });
+
+  it('a Show that settles tells the host, and a failure does not', async () => {
+    const failing = vi
+      .fn()
+      .mockRejectedValue(new Error('[unavailable] fetch failed'));
+    const a = mount({ send: failing, onSettled: vi.fn() });
+    await tick(3000);
+    expect(a.base.onSettled).not.toHaveBeenCalled();
+    a.hook.unmount();
+    const onSettled = vi.fn();
+    mount({ onSettled });
+    await tick(3000);
+    expect(onSettled).toHaveBeenCalledTimes(1);
+  });
+
+  it('a no-cup refusal also settles it for the host', async () => {
+    const onSettled = vi.fn();
+    mount({
+      onSettled,
+      send: vi
+        .fn()
+        .mockRejectedValue(
+          new Error(
+            '[failed_precondition] no cup: You have no roll under the cup to show.'
+          )
+        ),
+    });
+    await tick(3000);
+    expect(onSettled).toHaveBeenCalledTimes(1);
   });
 });

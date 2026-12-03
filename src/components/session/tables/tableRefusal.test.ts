@@ -60,6 +60,26 @@ describe('tableRefusalSentence, the cup', () => {
   });
 });
 
+describe('tableRefusalSentence, a dropped connection', () => {
+  it('reads as a connection sentence, not as a refusal by the table', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    for (const text of [
+      '[unavailable] fetch failed',
+      '[deadline_exceeded] the Show did not answer in time',
+      'network error',
+    ]) {
+      expect(tableRefusalSentence(new Error(text))).toBe(
+        'The table could not be reached.'
+      );
+    }
+    expect(warn).not.toHaveBeenCalled();
+    // Positive control: an unknown refusal still reads the generic sentence.
+    expect(tableRefusalSentence(new Error('[internal] boom'))).toBe(
+      UNKNOWN_REFUSAL
+    );
+  });
+});
+
 describe('tableRefusalSentence, the older engine', () => {
   it('a sitting-out dealer reads plainly and never shows the id', () => {
     const s = tableRefusalSentence(
