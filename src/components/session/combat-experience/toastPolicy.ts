@@ -31,6 +31,10 @@
  * |                       | theirs nor said to them: a shout from |
  * |                       | the next room, a line across the hall |
  * |                       | (rpg-project#934), fight or no fight  |
+ * | `shown-to-you`        | a sentence the game shows this member |
+ * |                       | alone ("You receive: Brass key."): a  |
+ * |                       | show with words, on their own screen  |
+ * |                       | (rpg-project#1448)                    |
  *
  * Every spoken case is read off a `Speech` (rpg-project#934). `own-speech`
  * keeps the viewer's own line in view; `heard-sound` is a secondary cue for
@@ -45,6 +49,7 @@ import {
   ClockMark,
   Family,
   Sense,
+  ShowKind,
   type Act,
   type Party,
   type Speech,
@@ -63,7 +68,8 @@ export type ToastCase =
   | 'line-to-you'
   | 'own-speech'
   | 'heard-sound'
-  | 'heard-speech';
+  | 'heard-speech'
+  | 'shown-to-you';
 
 export interface ToastRule {
   /** The named, vetoable case this toast fired under. */
@@ -240,6 +246,15 @@ function toastCase(
     case Family.REACTION:
       if (act.body.case === 'speech')
         return speechCase(act, act.body.value, member, lineSpokenBy, bump);
+      // WORDS SHOWN ON THIS MEMBER'S OWN SCREEN (rpg-project#1448): the
+      // server tells them alone and never shares it, and the page still
+      // checks it is theirs. A fade, or a show with no words, stays in the log.
+      if (act.body.case === 'show')
+        return act.body.value.show === ShowKind.WORDS &&
+          act.body.value.words &&
+          act.body.value.member?.id === member
+          ? 'shown-to-you'
+          : null;
       if (actorOf(act)?.id === member && carriesOutcome(act))
         return 'own-outcome';
       if (doneTo(act, member)) return 'done-to-you';
