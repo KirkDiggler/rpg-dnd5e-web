@@ -1,6 +1,8 @@
+import { execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { format } from 'prettier';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildGeneratedPropCatalog } from './generate-prop-catalog.mjs';
@@ -23,6 +25,11 @@ async function fixture() {
     join(runtimeRoot, 'props/plushie--skeleton-dog.glb'),
     'promoted-glb'
   );
+  await writeFile(join(props, 'SM_Prop_Barrel_01.glb'), 'promoted-glb');
+  await writeFile(
+    join(runtimeRoot, 'props/SM_Prop_Barrel_01.glb'),
+    'promoted-glb'
+  );
   await writeFile(
     join(catalogs, 'synty-props-web.json'),
     `${JSON.stringify(
@@ -34,8 +41,9 @@ async function fixture() {
             familyRef: 'dnd5e:props:barrel',
             displayName: 'Barrel',
             file: 'props/SM_Prop_Barrel_01.glb',
-            sizeBytes: 100,
-            sha256: 'a'.repeat(64),
+            sizeBytes: 12,
+            sha256:
+              'dbc666adb19aa053ab772b04dba60248d8a75462b2a50595e345c2d837a4aad0',
             role: 'cover',
             footprintHexes: 1,
             blocksMovement: true,
@@ -98,6 +106,106 @@ describe('generate prop catalog', () => {
     expect(first).toContain('dnd5e:props:plushie');
     expect(first).toContain('Skele Dog Plushie');
     expect(first).not.toMatch(/"dnd5e:props:barrel"\s*:/);
+  });
+
+  it('projects verified generic model identities without changing exact-ref palette ownership', async () => {
+    const { providerRoot, outputPath, runtimeRoot } = await fixture();
+    await buildGeneratedPropCatalog({ providerRoot, outputPath, runtimeRoot });
+    const result = JSON.parse(
+      execFileSync(
+        process.execPath,
+        [
+          '--input-type=module',
+          '-e',
+          `const m = await import(${JSON.stringify(pathToFileURL(outputPath).href)}); console.log(JSON.stringify(m));`,
+        ],
+        { encoding: 'utf8' }
+      )
+    );
+    expect(
+      result.GENERATED_PROP_MODEL_IDENTITIES?.['dnd5e:props:barrel']
+    ).toEqual({
+      file: 'props/SM_Prop_Barrel_01.glb',
+      glbSha256:
+        'dbc666adb19aa053ab772b04dba60248d8a75462b2a50595e345c2d837a4aad0',
+      sizeBytes: 12,
+    });
+    expect(Object.keys(result.GENERATED_EXACT_PROP_REFS)).toEqual([
+      'dnd5e:props:plushie:skeleton-dog',
+    ]);
+    await writeFile(
+      join(runtimeRoot, 'props/SM_Prop_Barrel_01.glb'),
+      'changed'
+    );
+    await expect(
+      buildGeneratedPropCatalog({ providerRoot, outputPath, runtimeRoot })
+    ).rejects.toThrow(/synchronized.*mismatch/i);
+  });
+
+  it('binds the actually loaded legacy variant rather than replacing it with the provider default', async () => {
+    const { providerRoot, outputPath, runtimeRoot } = await fixture();
+    const path = join(providerRoot, 'harness/catalogs/synty-props-web.json');
+    const catalog = JSON.parse(await readFile(path, 'utf8'));
+    catalog.refs['dnd5e:props:candles'] = {
+      ...catalog.refs['dnd5e:props:barrel'],
+      familyRef: 'dnd5e:props:candles',
+      file: 'props/SM_Prop_Candle_01.glb',
+    };
+    await writeFile(path, JSON.stringify(catalog));
+    for (const file of [
+      'props/SM_Prop_Candle_01.glb',
+      'props/SM_Prop_Candles_01.glb',
+    ]) {
+      await writeFile(
+        join(providerRoot, 'harness/models/synty', file),
+        'promoted-glb'
+      );
+      await writeFile(join(runtimeRoot, file), 'promoted-glb');
+    }
+    await writeFile(
+      join(providerRoot, 'harness/models/synty/props/manifest.json'),
+      JSON.stringify({
+        keys: {
+          'dnd5e:props:candles': {
+            pieces: [
+              { file: 'props/SM_Prop_Candle_01.glb' },
+              { file: 'props/SM_Prop_Candles_01.glb' },
+            ],
+          },
+        },
+      })
+    );
+    await writeFile(
+      join(providerRoot, 'harness/catalogs/synty-complete-inventory.json'),
+      JSON.stringify({
+        files: [
+          {
+            path: 'props/SM_Prop_Candles_01.glb',
+            size: 12,
+            sha256: catalog.refs['dnd5e:props:barrel'].sha256,
+          },
+        ],
+      })
+    );
+    await buildGeneratedPropCatalog({ providerRoot, outputPath, runtimeRoot });
+    const result = JSON.parse(
+      execFileSync(
+        process.execPath,
+        [
+          '--input-type=module',
+          '-e',
+          `const m = await import(${JSON.stringify(pathToFileURL(outputPath).href)}); console.log(JSON.stringify(m));`,
+        ],
+        { encoding: 'utf8' }
+      )
+    );
+    expect(
+      result.GENERATED_PROP_MODEL_IDENTITIES['dnd5e:props:candles'].file
+    ).toBe('props/SM_Prop_Candles_01.glb');
+    await writeFile(join(runtimeRoot, 'props/SM_Prop_Candles_01.glb'), 'drift');
+    await expect(
+      buildGeneratedPropCatalog({ providerRoot, outputPath, runtimeRoot })
+    ).rejects.toThrow(/synchronized.*mismatch/);
   });
 
   it('rejects a provider GLB that does not match provider size and hash', async () => {

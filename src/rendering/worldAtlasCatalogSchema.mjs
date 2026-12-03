@@ -7,7 +7,7 @@ const SHA = /^[a-f0-9]{64}$/;
 const COLLECTION =
   /^dnd5e:material-collection:[a-z0-9]+(?:-[a-z0-9]+)*:[a-z0-9]+(?:_[a-z0-9]+)*$/;
 const ASSET =
-  /^dnd5e:(?:props|env):[a-z0-9]+(?:-[a-z0-9]+)*:[a-z0-9]+(?:_[a-z0-9]+)*$/;
+  /^dnd5e:(?:props:[a-z0-9]+(?:-[a-z0-9]+)*|(?:props|env):[a-z0-9]+(?:-[a-z0-9]+)*:[a-z0-9]+(?:[-_][a-z0-9]+)*)$/;
 function fail(message) {
   throw new Error(`World material catalog: ${message}`);
 }

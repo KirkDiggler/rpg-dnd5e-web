@@ -74,9 +74,7 @@ export function WorldPropModel({
       'Material channels require a provider-enrolled generated asset.'
     );
   if (
-    (surfaceSelections?.length ||
-      surfacePlans?.length ||
-      materialOverrides?.length) &&
+    (surfaceSelections?.length || surfacePlans?.length) &&
     entry.source !== 'generated'
   )
     throw new Error(
@@ -111,6 +109,8 @@ export function WorldPropModel({
   ) : (
     <PropModel
       variant={entry.variant}
+      assetRef={entry.ref}
+      materialOverrides={materialOverrides}
       remembered={remembered}
       visualLighting={visualLighting}
       position={position}

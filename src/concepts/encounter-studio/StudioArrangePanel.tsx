@@ -1,5 +1,6 @@
 import { paletteNameForRef } from '@/author/paletteData';
 import { FACING_NAMES } from '@/components/hex-grid/facingYaw';
+import { GENERATED_PROP_MODEL_IDENTITIES } from '@/components/hex-grid/generatedPropCatalog';
 import { GENERATED_WORLD_ASSETS } from '@/generated/worldAssetCatalog';
 import { NPC_APPEARANCE_FAMILIES } from '@/npc-appearances/npcAppearanceChoices';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -128,6 +129,7 @@ function SelectedArrange({
     scene: session.document.draft.scene,
     catalog: session.wallEditing.finishes?.catalog.catalog ?? null,
     assets: GENERATED_WORLD_ASSETS,
+    propModels: GENERATED_PROP_MODEL_IDENTITIES,
     npcFamilies: NPC_APPEARANCE_FAMILIES,
   };
   const appearanceSheet = buildAppearanceSheet(appearanceInput);

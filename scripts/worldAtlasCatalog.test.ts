@@ -300,6 +300,86 @@ describe('shared authored-UV material catalog', () => {
     }
   );
 
+  it.each([
+    'dnd5e:props:barrel',
+    'dnd5e:props:plushie:skeleton-dog',
+    'dnd5e:props:candles',
+  ])(
+    'stages existing prop geometry %s without pretending it is a normalized world asset',
+    (ref) => {
+      const f = fixture();
+      const bytes = Buffer.from('legacy calibrated model');
+      const sha = createHash('sha256').update(bytes).digest('hex');
+      const file = 'props/legacy.glb';
+      mkdirSync(join(f.modelRoot, 'props'));
+      writeFileSync(join(f.modelRoot, file), bytes);
+      f.binding.assetRef = ref;
+      f.binding.glbSha256 = sha;
+      f.save();
+      const worldCatalogPath = join(f.root, 'world.json');
+      const propCatalogPath = join(f.root, 'props.json');
+      writeFileSync(
+        worldCatalogPath,
+        JSON.stringify({ schemaVersion: 1, assets: [] })
+      );
+      writeFileSync(
+        propCatalogPath,
+        JSON.stringify({
+          schemaVersion: 1,
+          refs: {
+            [ref]: {
+              file: ref.endsWith(':candles') ? 'props/default.glb' : file,
+              sha256: sha,
+              sizeBytes: bytes.length,
+            },
+          },
+        })
+      );
+      writeFileSync(
+        join(f.modelRoot, 'props/manifest.json'),
+        JSON.stringify({ keys: { [ref]: { pieces: [{ file }] } } })
+      );
+      const input = {
+        ...f,
+        worldCatalogPath,
+        propCatalogPath,
+        runtimeRoot: f.modelRoot,
+        outputRoot: join(f.root, 'world-material-preview'),
+        assets: {},
+        propAssets: {
+          [ref]: { file, glbSha256: sha, sizeBytes: bytes.length },
+        },
+      };
+      stageWorldMaterialPreview(input);
+      const saved = readFileSync(
+        join(input.outputRoot, 'catalog.json'),
+        'utf8'
+      );
+      expect(JSON.parse(saved).atlas.bindings).toEqual([f.binding]);
+      if (ref.endsWith(':candles')) {
+        writeFileSync(
+          join(f.modelRoot, 'props/manifest.json'),
+          JSON.stringify({ keys: {} })
+        );
+        expect(() => stageWorldMaterialPreview(input)).toThrow(
+          /declared prop member/
+        );
+        writeFileSync(
+          join(f.modelRoot, 'props/manifest.json'),
+          JSON.stringify({ keys: { [ref]: { pieces: [{ file }] } } })
+        );
+      }
+      expect(() =>
+        stageWorldMaterialPreview({ ...input, propAssets: {} })
+      ).toThrow(/geometry/i);
+      writeFileSync(join(f.modelRoot, file), 'drift');
+      expect(() => stageWorldMaterialPreview(input)).toThrow(/GLB differs/i);
+      expect(readFileSync(join(input.outputRoot, 'catalog.json'), 'utf8')).toBe(
+        saved
+      );
+    }
+  );
+
   const malformed: [string, (f: Fixture) => void][] = [
     [
       'incomplete v3 envelope',

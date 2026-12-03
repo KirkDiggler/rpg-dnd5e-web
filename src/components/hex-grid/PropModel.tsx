@@ -68,9 +68,20 @@ import { planAssetHeight } from '@/rendering/assetHeightLayout';
 import { SYNTY_SCALE } from '@/rendering/calibrationConstants';
 import { DUNGEON_SURFACE_Y } from '@/rendering/dungeonSurface';
 import { propVisualScale } from '@/rendering/propVisualScale';
+import {
+  useWorldAtlasTreatment,
+  type WorldAtlasTreatment,
+} from '@/rendering/useWorldAtlasTreatment';
+import { useWorldMaterialCatalog } from '@/rendering/useWorldMaterialCatalog';
+import {
+  resolveWorldAtlasMaterials,
+  type ResolvedWorldAtlasMaterials,
+} from '@/rendering/worldAtlasCatalog';
+import type { MaterialOverride } from '@/rendering/worldMaterialTypes';
 import { useGLTF } from '@react-three/drei';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
+import { GENERATED_PROP_MODEL_IDENTITIES } from './generatedPropCatalog';
 import {
   PROPS_MODEL_BASE,
   type PropCompanion,
@@ -88,6 +99,9 @@ export interface PropModelBounds {
 
 export interface PropModelProps {
   variant: PropVariant;
+  /** Catalog identity of this legacy assembly; never inferred from a filename. */
+  assetRef?: string;
+  materialOverrides?: readonly MaterialOverride[];
   /** World position (already converted from hex/cube coords by the
    * caller — see HexEntity.tsx's cubeToWorld usage). Y is relative to the
    * shared dungeon surface. */
@@ -147,8 +161,57 @@ function PropCompanionModel({
   return <primitive object={cloned} />;
 }
 
-export function PropModel({
+const PROP_MODELS: Readonly<
+  Record<string, { file: string; glbSha256: string }>
+> = GENERATED_PROP_MODEL_IDENTITIES;
+
+export function PropModel(props: PropModelProps) {
+  return props.materialOverrides?.length ? (
+    <AtlasPropModel {...props} />
+  ) : (
+    <LoadedPropModel {...props} />
+  );
+}
+
+function AtlasPropModel(props: PropModelProps) {
+  const catalog = useWorldMaterialCatalog();
+  if (catalog.status === 'loading') return null;
+  const model = props.assetRef ? PROP_MODELS[props.assetRef] : undefined;
+  if (!props.assetRef || !model || model.file !== props.variant.file)
+    throw Error('Prop atlas binding model identity is unavailable.');
+  const resolved = resolveWorldAtlasMaterials({
+    assetRef: props.assetRef,
+    glbSha256: model.glbSha256,
+    overrides: props.materialOverrides,
+    atlas: catalog.catalog?.atlas,
+  });
+  return resolved ? (
+    <LoadedAtlasPropModel
+      {...props}
+      resolved={resolved}
+      glbSha256={model.glbSha256}
+    />
+  ) : (
+    <LoadedPropModel {...props} />
+  );
+}
+
+function LoadedAtlasPropModel({
+  resolved,
+  glbSha256,
+  ...props
+}: PropModelProps & {
+  resolved: ResolvedWorldAtlasMaterials;
+  glbSha256: string;
+}) {
+  const atlasTreatment = useWorldAtlasTreatment({ resolved, glbSha256 });
+  return <LoadedPropModel {...props} atlasTreatment={atlasTreatment} />;
+}
+
+function LoadedPropModel({
   variant,
+  assetRef,
+  atlasTreatment,
   position,
   rotationY = 0,
   anchor = 'source-origin',
@@ -157,7 +220,7 @@ export function PropModel({
   heightScale = 1,
   targetHeight,
   visualLighting,
-}: PropModelProps) {
+}: PropModelProps & { atlasTreatment?: WorldAtlasTreatment }) {
   const [companionBounds, setCompanionBounds] = useState<
     Record<string, THREE.Box3>
   >({});
@@ -171,7 +234,11 @@ export function PropModel({
   const heightReady =
     targetHeight === undefined ||
     (variant.companions ?? []).every((part) => companionBounds[part.file]);
-  const { scene } = useGLTF(PROPS_MODEL_BASE + variant.file);
+  const identity = assetRef ? PROP_MODELS[assetRef] : undefined;
+  const url = PROPS_MODEL_BASE + variant.file;
+  const { scene } = useGLTF(
+    identity?.file === variant.file ? `${url}?v=${identity.glbSha256}` : url
+  );
   const cloned = useMemo(() => scene.clone(true), [scene]);
   const localBounds = useMemo(() => {
     cloned.updateMatrixWorld(true);
@@ -226,7 +293,11 @@ export function PropModel({
     remembered,
     undefined,
     visualLighting,
-    PROPS_MODEL_BASE + variant.file
+    assetRef ?? PROPS_MODEL_BASE + variant.file,
+    'lit',
+    undefined,
+    undefined,
+    atlasTreatment
   );
 
   const modelContents = (

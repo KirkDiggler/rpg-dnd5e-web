@@ -26,6 +26,7 @@ import {
 } from '@/rendering/plainWallFit';
 import { propVisualScale } from '@/rendering/propVisualScale';
 import type { RegionLightingMaterialBinding } from '@/rendering/regionLightingMaterials';
+import { useWorldAtlasTreatment } from '@/rendering/useWorldAtlasTreatment';
 import { useWorldMaterialCatalog } from '@/rendering/useWorldMaterialCatalog';
 import {
   applyWallSurfaceCharts,
@@ -700,24 +701,10 @@ function LoadedAtlasWorldAssetModel({
 }: React.ComponentProps<typeof LoadedWorldAssetModel> & {
   resolved: ResolvedWorldAtlasMaterials;
 }): React.JSX.Element {
-  const textures = useLoader(
-    THREE.TextureLoader,
-    resolved.plans.map((plan) => plan.material.baseColor.url)
-  );
-  const planKey = JSON.stringify(resolved.plans),
-    textureKey = textures.map((texture) => texture.uuid).join(',');
-  const atlasTreatment = useMemo(
-    () => ({
-      glbSha256: props.glbSha256,
-      binding: resolved.binding,
-      selections: (JSON.parse(planKey) as typeof resolved.plans).map(
-        (plan, i) => ({ ...plan, texture: textures[i] })
-      ),
-    }),
-    // Texture UUIDs and plan values own this treatment, not pointer renders.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [props.glbSha256, resolved.binding, planKey, textureKey]
-  );
+  const atlasTreatment = useWorldAtlasTreatment({
+    resolved,
+    glbSha256: props.glbSha256,
+  });
   return <LoadedWorldAssetModel {...props} atlasTreatment={atlasTreatment} />;
 }
 

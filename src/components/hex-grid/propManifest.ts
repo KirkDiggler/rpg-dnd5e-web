@@ -29,7 +29,7 @@ import {
   GENERATED_EXACT_PROP_PALETTE_REFS,
   GENERATED_EXACT_PROP_REFS,
   GENERATED_PROP_FAMILY_DEFAULTS,
-} from './generatedPropCatalog';
+} from './generatedPropCatalog.ts';
 
 export type PropRole = 'obstacle' | 'cover' | 'decor';
 
