@@ -1,0 +1,135 @@
+.panel {
+  left: 8px;
+  right: auto;
+  width: min(560px, calc(100% - 16px));
+  transform-origin: bottom left;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.money,
+.legend,
+.status,
+.hint,
+.step {
+  font-size: 0.85em;
+}
+
+.status {
+  font-weight: 600;
+}
+
+.seats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.seat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.badge {
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  padding: 0 4px;
+  font-size: 0.75em;
+}
+
+.seatName {
+  font-weight: 600;
+}
+
+.seatRole,
+.coins,
+.total {
+  opacity: 0.85;
+  font-size: 0.85em;
+}
+
+.kept {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.dice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.diceHeading {
+  font-weight: 600;
+}
+
+.diceRow {
+  display: flex;
+  gap: 6px;
+}
+
+.die {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: inherit;
+  background: rgb(255 255 255 / 12%);
+  border: 1px solid currentColor;
+  border-radius: 6px;
+}
+
+.dieSmall {
+  width: 22px;
+  height: 22px;
+}
+
+.dieLarge {
+  width: 44px;
+  height: 44px;
+}
+
+.die svg {
+  width: 100%;
+  height: 100%;
+}
+
+.dieNumber {
+  font-weight: 700;
+}
+
+button.die {
+  cursor: pointer;
+}
+
+.dieSelected {
+  transform: translateY(-4px);
+  outline: 2px solid currentColor;
+  box-shadow: 0 4px 6px rgb(0 0 0 / 40%);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+@media (max-width: 480px) {
+  .seat {
+    row-gap: 2px;
+  }
+
+  .controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}

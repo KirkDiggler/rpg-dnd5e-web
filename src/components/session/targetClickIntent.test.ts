@@ -92,6 +92,7 @@ describe('click a creature to act (rpg-project#872)', () => {
     expect(click({ observed: hostile, verbs: [strike] })).toBe('strike');
     expect(click({ verbs: [{ verb: 'speak' }] })).toBe('speak');
     expect(click({ verbs: [{ verb: 'bump' }] })).toBe('bump');
+    expect(click({ verbs: [{ verb: 'sit' }] })).toBe('sit');
   });
 
   it('more than one shows the choices', () => {
