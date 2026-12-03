@@ -50,6 +50,7 @@ export function ActFamilyForm({
     case 'barred':
     case 'relocate':
     case 'show':
+    case 'tableStep':
       rolled = false;
       break;
     case 'tableAnswer':

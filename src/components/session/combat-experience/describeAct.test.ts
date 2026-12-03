@@ -15,6 +15,7 @@ import {
   Sense,
   ShowKind,
   StateKind,
+  TableStepKind,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import { describe, expect, it } from 'vitest';
 import {
@@ -282,7 +283,31 @@ const EVERY_BODY: Record<string, [ReturnType<typeof act>, string | null]> = {
     }),
     'The guards march you to the cells.',
   ],
+  tableStep: [
+    act(Family.ACT, {
+      case: 'tableStep',
+      value: {
+        tableId: 't1',
+        kind: TableStepKind.KEPT,
+        seatMemberId: 'alice',
+        faces: [3],
+        total: 0,
+      },
+    }),
+    'Alice keeps 3',
+  ],
 };
+
+describe('table steps', () => {
+  it('a table step reads as its step', () => {
+    const a = EVERY_BODY.tableStep[0];
+    expect(describeAct(a, context)).toMatchObject({
+      eyebrow: 'Table',
+      headline: 'Alice keeps 3',
+      detail: 'Total so far 0',
+    });
+  });
+});
 
 describe('describeAct', () => {
   it('describe every family', () => {
@@ -1049,5 +1074,60 @@ describe('a door named without its site (rpg-project#1448)', () => {
     expect(describeAct(barred, context)?.text).toBe(
       'Gate Guard bars the door — Alice at the gate wall door'
     );
+  });
+});
+
+describe('a thing handed over reads as handed over (rpg-project#1503)', () => {
+  const key = { kind: PartyKind.PROP, id: 'brass-key' };
+  const hold = (by: typeof alice, from?: typeof gate) =>
+    act(Family.ACT, { case: 'hold', value: { by, prop: key, from } });
+  const asViewer = (viewerMember: string) => ({
+    viewerMember,
+    memberNames: { alice: 'Alice', 'gate-1': 'Gate Guard', bram: 'Bram' },
+  });
+
+  it('to the one who now holds it: "You get the <thing> from <from>."', () => {
+    const line = describeAct(hold(alice, gate), asViewer('alice'))!;
+    expect(line.headline).toBe('You get the brass key from Gate Guard.');
+    expect(line.text).toBe('You get the brass key from Gate Guard.');
+  });
+
+  it('to the one it came from: "<by> gets the <thing> from you."', () => {
+    const line = describeAct(hold(gate, alice), asViewer('alice'))!;
+    expect(line.headline).toBe('Gate Guard gets the brass key from you.');
+  });
+
+  it('to anyone else who saw it: "<by> gets the <thing> from <from>."', () => {
+    const line = describeAct(hold(alice, gate), asViewer('bram'))!;
+    expect(line.headline).toBe('Alice gets the brass key from Gate Guard.');
+  });
+
+  it('a pick-up (no from) reads as it did, for the one who picked it up and for a watcher', () => {
+    const pickUp = hold(alice);
+    expect(describeAct(pickUp, asViewer('alice'))!.headline).toBe(
+      'Alice holds the brass key'
+    );
+    expect(describeAct(pickUp, asViewer('bram'))!.headline).toBe(
+      'Alice holds the brass key'
+    );
+    // The same viewers read the hand-over differently: the words follow `from`.
+    expect(describeAct(hold(alice, gate), asViewer('bram'))!.headline).not.toBe(
+      'Alice holds the brass key'
+    );
+  });
+});
+
+describe('a hand-over’s log label (rpg-project#1517)', () => {
+  const key = { kind: PartyKind.PROP, id: 'iron-key' };
+  const hold = (by: typeof alice, from?: typeof gate) =>
+    act(Family.ACT, { case: 'hold', value: { by, prop: key, from } });
+
+  it('a change of hands is labelled "Changed hands", the pick-up beside it stays "Hold"', () => {
+    const handed = describeAct(hold(alice, gate), context)!;
+    expect(handed.eyebrow).toBe('Changed hands');
+    expect(handed.headline).toBe('You get the iron key from Gate Guard.');
+    const pickUp = describeAct(hold(alice), context)!;
+    expect(pickUp.eyebrow).toBe('Hold');
+    expect(pickUp.headline).toBe('Alice holds the iron key');
   });
 });

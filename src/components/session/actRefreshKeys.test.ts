@@ -9,6 +9,7 @@ import {
   Sense,
   ShowKind,
   StateKind,
+  TableStepKind,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import { describe, expect, it } from 'vitest';
 import { refreshKeysForAct } from './actRefreshKeys';
@@ -369,6 +370,38 @@ const PAIRS: [string, ReturnType<typeof act>, string[]][] = [
     act(Family.CLOCK, {
       case: 'clock',
       value: { mark: ClockMark.SCENE_OPENED },
+    }),
+    [],
+  ],
+  [
+    'a deal re-reads the sheet',
+    act(Family.ACT, {
+      case: 'tableStep',
+      value: { tableId: 't', kind: TableStepKind.DEALT, seatMemberId: 'scout' },
+    }),
+    ['characterData'],
+  ],
+  [
+    'the viewer paid re-reads the sheet',
+    act(Family.ACT, {
+      case: 'tableStep',
+      value: { tableId: 't', kind: TableStepKind.PAID, seatMemberId: VIEWER },
+    }),
+    ['characterData'],
+  ],
+  [
+    'another paid refreshes nothing',
+    act(Family.ACT, {
+      case: 'tableStep',
+      value: { tableId: 't', kind: TableStepKind.PAID, seatMemberId: 'scout' },
+    }),
+    [],
+  ],
+  [
+    'a roll refreshes nothing',
+    act(Family.ACT, {
+      case: 'tableStep',
+      value: { tableId: 't', kind: TableStepKind.ROLLED, seatMemberId: VIEWER },
     }),
     [],
   ],

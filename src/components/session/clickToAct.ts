@@ -130,6 +130,7 @@ export function speakListedMembers(
 export type CreatureVerb =
   | { verb: 'attack'; reach: AttackReach['kind'] }
   | { verb: 'speak' }
+  | { verb: 'sit' }
   | { verb: 'bump' };
 
 export interface CreatureVerbsArgs {
@@ -142,6 +143,8 @@ export interface CreatureVerbsArgs {
    * and his lines appear on arrival, as armed Speak does (rpg-project#753
    * R4). Kirk: "for speaking we would just auto walk into range". */
   speakApproachable: boolean;
+  /** He holds a guard seat at a table the viewer can sit at. */
+  sittable: boolean;
   /** A click on him is the bump today (`targetClickIntent`'s own rule). */
   bumpable: boolean;
 }
@@ -161,12 +164,19 @@ export function creatureVerbs(args: CreatureVerbsArgs): CreatureVerb[] {
   if (args.speakListed || args.speakApproachable) {
     verbs.push({ verb: 'speak' });
   }
+  if (args.sittable) verbs.push({ verb: 'sit' });
   if (args.bumpable) verbs.push({ verb: 'bump' });
   return verbs;
 }
 
 /** What one click does with the verbs on offer. */
-export type CreatureClick = 'none' | 'menu' | 'strike' | 'speak' | 'bump';
+export type CreatureClick =
+  | 'none'
+  | 'menu'
+  | 'strike'
+  | 'speak'
+  | 'sit'
+  | 'bump';
 
 export function creatureClick(verbs: readonly CreatureVerb[]): CreatureClick {
   if (verbs.length === 0) return 'none';
@@ -184,6 +194,8 @@ export function verbLabel(verb: CreatureVerb, name: string): string {
       return verb.reach === 'out-of-reach' ? 'Out of reach' : `Attack ${name}`;
     case 'speak':
       return `Speak to ${name}`;
+    case 'sit':
+      return 'Sit down';
     case 'bump':
       return `Walk up to ${name}`;
   }
@@ -200,6 +212,8 @@ export interface ClickToActOffers {
   speakListed: ReadonlySet<string>;
   /** One Speak offer stands, so Speak can walk to anyone it does not list. */
   speakApproachable: boolean;
+  /** Guards the viewer can sit down with (tableState.sittableGuards). */
+  sitAt?: ReadonlySet<string>;
 }
 
 /** Every Attack candidate's answer and every Speak-listed member, once. */

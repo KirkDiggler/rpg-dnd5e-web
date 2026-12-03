@@ -349,6 +349,30 @@ describe('a sentence shown to you toasts (rpg-project#1448)', () => {
   });
 });
 
+describe('a thing handed to you toasts (rpg-project#1503)', () => {
+  const key = { kind: PartyKind.PROP, id: 'brass-key' };
+  const hold = (by: typeof alice, from?: typeof alice) =>
+    act(Family.ACT, { case: 'hold', value: { by, prop: key, from } });
+
+  it('a hand-over toasts for the one who received it, not for the giver or a watcher', () => {
+    const handed = hold(alice, captain);
+    expect(toastFor(handed, 'alice', false)).toEqual({
+      case: 'handed-to-you',
+      hold: false,
+    });
+    expect(toastFor(handed, 'captain', false)).toBeNull();
+    expect(toastFor(handed, 'bob', false)).toBeNull();
+  });
+
+  it('a pick-up stays in the log, beside the hand-over that toasts', () => {
+    expect(toastFor(hold(alice, captain), 'alice', false)?.case).toBe(
+      'handed-to-you'
+    );
+    expect(toastFor(hold(alice), 'alice', false)).toBeNull();
+    expect(toastFor(hold(alice), 'bob', false)).toBeNull();
+  });
+});
+
 describe('a combat toast holds', () => {
   it('holds when it fires while a fight is formed, not otherwise', () => {
     const miss = swing(captain, alice, AttackOutcome.MISS);

@@ -42,6 +42,7 @@ import {
   taggedThrough,
   type PerceptionVerb,
 } from '../sharedVia';
+import { tableStepLine } from '../tables/tableStepLine';
 import {
   isOwnRelocation,
   relocateEyebrow,
@@ -498,13 +499,36 @@ function describeWith(
         detail: '',
         tone: 'neutral',
       };
-    case 'hold':
+    case 'hold': {
+      const h = body.value;
+      // A THING CHANGED HANDS (rpg-project#1503, #1517): `from` is who it
+      // came from, absent for a pick-up. A gift and a loot write the same
+      // act, and the page never guesses which, so the words are true of both
+      // ("gets ... from"). The viewer is "you" as in the neighbours ("says
+      // to you", "You hear"); anyone else is a named party.
+      if (h.from?.id) {
+        const me = context.viewerMember;
+        const thing = name(h.prop);
+        const headline =
+          h.by?.id === me
+            ? `You get ${thing} from ${name(h.from)}.`
+            : h.from.id === me
+              ? `${name(h.by)} gets ${thing} from you.`
+              : `${name(h.by)} gets ${thing} from ${name(h.from)}.`;
+        return {
+          eyebrow: 'Changed hands',
+          headline,
+          detail: '',
+          tone: 'neutral',
+        };
+      }
       return {
         eyebrow: 'Hold',
-        headline: `${name(body.value.by)} holds ${name(body.value.prop)}`,
+        headline: `${name(h.by)} holds ${name(h.prop)}`,
         detail: '',
         tone: 'neutral',
       };
+    }
     case 'drop':
       return {
         eyebrow: 'Drop',
@@ -901,6 +925,9 @@ function describeWith(
             tone: 'neutral',
           }
         : null;
+    // A step at a game table (rpg-project#1458): the line is the step's own words.
+    case 'tableStep':
+      return tableStepLine(body.value, (id) => memberName(id, context));
     case 'interact':
       return describeInteract(
         body.value,

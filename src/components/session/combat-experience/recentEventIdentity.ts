@@ -11,6 +11,7 @@ import {
   Backpack,
   CircleHelp,
   Clock3,
+  Dices,
   DoorOpen,
   Eye,
   EyeOff,
@@ -85,7 +86,12 @@ export function recentEventIdentity(
     case 'loot':
       return result('Loot', PackageOpen);
     case 'hold':
-      return result('Pick up', Hand);
+      // A CHANGE OF HANDS (rpg-project#1517): with a `from`, the card is
+      // tagged for what happened and headed, as a pick-up is, by who holds
+      // the thing now.
+      return body.value.from?.id
+        ? result('Changed hands', Hand)
+        : result('Pick up', Hand);
     case 'drop':
       return result('Drop', ArrowDownToLine);
     case 'door':
@@ -175,6 +181,16 @@ export function recentEventIdentity(
     // Something shown on one member's own screen (rpg-project#989).
     case 'show':
       return result('Shown', Eye, 'You');
+    // A step at a game table (rpg-project#1458).
+    case 'tableStep':
+      return result(
+        'Table',
+        Dices,
+        (() => {
+          const id = body.value.seatMemberId || body.value.by?.id || '';
+          return id ? (context.memberNames?.[id] ?? id) : 'The table';
+        })()
+      );
     // A thing done to a prop (rpg-project#959): the doer is named, the thing
     // never (a witness not shown it has no name for it).
     case 'interact':

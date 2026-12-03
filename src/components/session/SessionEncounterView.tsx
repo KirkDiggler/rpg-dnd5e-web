@@ -30,6 +30,9 @@ import { useSessionUnpack } from '@/api/useSessionUnpack';
 import { useSessionWait } from '@/api/useSessionWait';
 import { useSetDiscoverySharing } from '@/api/useSetDiscoverySharing';
 import { useSetSneaking } from '@/api/useSetSneaking';
+import { useTableHands } from '@/api/useTableHands';
+import { type TableMove, useTableMove } from '@/api/useTableMove';
+import { useTables } from '@/api/useTables';
 import { useUnequipItem } from '@/api/useUnequipItem';
 import type { DicePresentationRequestedEvent } from '@/components/ui/dice/dicePresentationEvent';
 import {
@@ -160,6 +163,15 @@ import { SeatKnowledgeProbe } from './SeatKnowledgeProbe';
 import { SessionCanvas } from './SessionCanvas';
 import { isSightedDowned, sightingsToEntities } from './sightingEntities';
 import { SneakToggle } from './SneakToggle';
+import { sitOrInteract } from './tables/sitOrInteract';
+import { TableNotice } from './tables/TableNotice';
+import { TablePanel } from './tables/TablePanel';
+import { tableRefusalSentence } from './tables/tableRefusal';
+import {
+  seatedTableOf,
+  sittableGuards,
+  tableOfGuard,
+} from './tables/tableState';
 import {
   type SessionRefreshKey,
   useCoalescedSessionRefreshes,
@@ -278,6 +290,45 @@ function SessionEncounterScope({
   const [sneakDeclaring, setSneakDeclaring] = useState(false);
   const { loot, loading: looting } = useSessionLoot();
   const { wait, loading: waiting } = useSessionWait();
+  // GAME TABLES (rpg-project#1458). The tables are read once and then kept
+  // by `TableStepAct` acts; every number on the panel is the server's.
+  const tables = useTables(sessionId, member);
+  const { acceptActs: acceptTableActs, refetch: refetchTables } = tables;
+  const pastHands = useTableHands(sessionId, member);
+  const { tableMove, loading: tableMoving } = useTableMove();
+  const [tableNotice, setTableNotice] = useState<string | null>(null);
+  const seatedTable = useMemo(
+    () => seatedTableOf(tables.tables, member),
+    [tables.tables, member]
+  );
+  const sitGuards = useMemo(
+    () => sittableGuards(tables.tables, member),
+    [tables.tables, member]
+  );
+  // A move at a game table. The answer is not read: the table arrives as
+  // acts. A refusal is the server's words in the notice.
+  const handleTableMove = useCallback(
+    (tableId: string, move: TableMove) => {
+      if (!member) return;
+      setTableNotice(null);
+      void (async () => {
+        try {
+          await tableMove({ session: sessionId, member, tableId, move });
+        } catch (error) {
+          setTableNotice(tableRefusalSentence(error));
+        }
+      })();
+    },
+    [tableMove, member, sessionId]
+  );
+  const handleTableSit = useCallback(
+    (subject: string) => {
+      const table = tableOfGuard(tables.tables, subject);
+      if (!table) return;
+      handleTableMove(table.id, { case: 'sit', value: {} });
+    },
+    [tables.tables, handleTableMove]
+  );
   const { hold, loading: holding } = useSessionHold();
   const { leave, loading: leaving } = useSessionLeave();
   const {
@@ -859,8 +910,11 @@ function SessionEncounterScope({
   // reach the map and a creature click behaves exactly as before.
   const clickToActOn = useDialValues()[CLICK_TO_ACT_DIAL] === 'on';
   const creatureOffers = useMemo(
-    () => (clickToActOn ? clickToActOffers(coherentDeclarations) : undefined),
-    [clickToActOn, coherentDeclarations]
+    () =>
+      clickToActOn
+        ? { ...clickToActOffers(coherentDeclarations), sitAt: sitGuards }
+        : undefined,
+    [clickToActOn, coherentDeclarations, sitGuards]
   );
   // The same cursor hold protects a queued watcher's floor overlay before
   // its route starts, not just while the route is already interpolating.
@@ -1516,10 +1570,12 @@ function SessionEncounterScope({
       // The turn order, story log, toasts and dice read the same run (R14).
       acceptTurnOrderActs(run, metadata);
       acceptStreamActs(run, metadata);
+      acceptTableActs(run, metadata.source);
     },
     [
       acceptKnowledgeAct,
       acceptStreamActs,
+      acceptTableActs,
       acceptTurnOrderActs,
       invalidateAuthority,
       member,
@@ -1532,7 +1588,8 @@ function SessionEncounterScope({
     resetTurnOrder();
     scheduleRefresh(['characterData', 'turn', 'afford', 'atlas']);
     // A fresh coherent snapshot restores geometry, observations and carriage.
-  }, [invalidateAuthority, resetTurnOrder, scheduleRefresh]);
+    void refetchTables();
+  }, [invalidateAuthority, resetTurnOrder, scheduleRefresh, refetchTables]);
   const streamState = useSessionActStream(
     sessionId,
     member,
@@ -1620,23 +1677,36 @@ function SessionEncounterScope({
       // descriptor-less response for THIS click must never leave a
       // PREVIOUS vendor's stale popover on screen (Copilot review, PR #920).
       setActiveVendor(null);
+      // Whether the creature had something to interact about.
+      const tryInteract = async (): Promise<boolean> => {
+        const response = await interact({
+          session: sessionId,
+          actor: member,
+          target: subject,
+        });
+        if (!response.npcDescriptor) return false;
+        setEquipmentOpen(false);
+        setActiveVendor({ subject, descriptor: response.npcDescriptor });
+        return true;
+      };
       void (async () => {
-        try {
-          const response = await interact({
-            session: sessionId,
-            actor: member,
-            target: subject,
+        if (sitGuards.has(subject)) {
+          // A world creature that also holds a seat: Sit never takes his
+          // own verb away, so his interact is tried first.
+          await sitOrInteract({
+            interact: tryInteract,
+            sit: () => handleTableSit(subject),
           });
-          if (response.npcDescriptor) {
-            setEquipmentOpen(false);
-            setActiveVendor({ subject, descriptor: response.npcDescriptor });
-          }
+          return;
+        }
+        try {
+          await tryInteract();
         } catch (error) {
           setVendorNotice(errorMessage(error));
         }
       })();
     },
-    [interact, member, sessionId]
+    [interact, member, sessionId, sitGuards, handleTableSit]
   );
 
   // Vendor purchase (rpg-project#369/#370, SessionService.Trade). One
@@ -2187,6 +2257,7 @@ function SessionEncounterScope({
                 {sneakError && <span role="alert">{sneakError.message}</span>}
                 {holdingNotice && <span>{holdingNotice}</span>}
                 {vendorNotice && <span>{vendorNotice}</span>}
+                <TableNotice notice={tableNotice} seated={!!seatedTable} />
                 {unpackNotice && <span>{unpackNotice}</span>}
                 {equipNotice && <span role="alert">{equipNotice}</span>}
               </>
@@ -2321,6 +2392,7 @@ function SessionEncounterScope({
                     onInteractClick={
                       runEnded === null ? handleVendorInteract : undefined
                     }
+                    onSitClick={runEnded === null ? handleTableSit : undefined}
                     myPosition={displayPosition ?? lastGoodPositionRef.current!}
                     movements={moves.movements}
                     heldMovementMembers={combat.heldMovementMembers}
@@ -2519,6 +2591,7 @@ function SessionEncounterScope({
                 onIntent={(intent) => void handleEquipIntent(intent)}
                 busy={equipping || unequipping || unpacking}
                 walletCopper={visibleCharacterData.wallet?.copper}
+                held={viewerHolding}
               />
             )}
             {runEnded === null && activeVendor && (
@@ -2532,6 +2605,24 @@ function SessionEncounterScope({
                 onSell={(item) => handleVendorSell(item)}
                 busy={tradeLoading}
                 walletCopper={visibleCharacterData?.wallet?.copper}
+              />
+            )}
+            {runEnded === null && seatedTable && (
+              <TablePanel
+                table={seatedTable}
+                viewerMember={member}
+                memberNames={publicMemberNames}
+                walletCopper={visibleCharacterData?.wallet?.copper}
+                playing={
+                  tables.playing?.tableId === seatedTable.id
+                    ? tables.playing
+                    : null
+                }
+                busy={tableMoving}
+                behind={tables.behind}
+                pastHands={pastHands}
+                notice={tableNotice}
+                onMove={(move) => handleTableMove(seatedTable.id, move)}
               />
             )}
           </div>
