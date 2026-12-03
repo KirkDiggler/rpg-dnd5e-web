@@ -501,19 +501,26 @@ function describeWith(
       };
     case 'hold': {
       const h = body.value;
-      // A THING HANDED OVER (rpg-project#1503): `from` is who it came from,
-      // absent for a pick-up. The viewer is "you" as in the neighbours
-      // ("says to you", "You hear"); anyone else is a named party.
+      // A THING CHANGED HANDS (rpg-project#1503, #1517): `from` is who it
+      // came from, absent for a pick-up. A gift and a loot write the same
+      // act, and the page never guesses which, so the words are true of both
+      // ("gets ... from"). The viewer is "you" as in the neighbours ("says
+      // to you", "You hear"); anyone else is a named party.
       if (h.from?.id) {
         const me = context.viewerMember;
         const thing = name(h.prop);
         const headline =
           h.by?.id === me
-            ? `${name(h.from)} hands you ${thing}.`
+            ? `You get ${thing} from ${name(h.from)}.`
             : h.from.id === me
-              ? `You hand ${name(h.by)} ${thing}.`
-              : `${name(h.from)} hands ${name(h.by)} ${thing}.`;
-        return { eyebrow: 'Hold', headline, detail: '', tone: 'neutral' };
+              ? `${name(h.by)} gets ${thing} from you.`
+              : `${name(h.by)} gets ${thing} from ${name(h.from)}.`;
+        return {
+          eyebrow: 'Changed hands',
+          headline,
+          detail: '',
+          tone: 'neutral',
+        };
       }
       return {
         eyebrow: 'Hold',

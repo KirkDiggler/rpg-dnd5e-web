@@ -1086,20 +1086,20 @@ describe('a thing handed over reads as handed over (rpg-project#1503)', () => {
     memberNames: { alice: 'Alice', 'gate-1': 'Gate Guard', bram: 'Bram' },
   });
 
-  it('to the one who received it: "<from> hands you the <thing>."', () => {
+  it('to the one who now holds it: "You get the <thing> from <from>."', () => {
     const line = describeAct(hold(alice, gate), asViewer('alice'))!;
-    expect(line.headline).toBe('Gate Guard hands you the brass key.');
-    expect(line.text).toBe('Gate Guard hands you the brass key.');
+    expect(line.headline).toBe('You get the brass key from Gate Guard.');
+    expect(line.text).toBe('You get the brass key from Gate Guard.');
   });
 
-  it('to the one who handed it over: "You hand <by> the <thing>."', () => {
+  it('to the one it came from: "<by> gets the <thing> from you."', () => {
     const line = describeAct(hold(gate, alice), asViewer('alice'))!;
-    expect(line.headline).toBe('You hand Gate Guard the brass key.');
+    expect(line.headline).toBe('Gate Guard gets the brass key from you.');
   });
 
-  it('to anyone else who saw it: "<from> hands <by> the <thing>."', () => {
+  it('to anyone else who saw it: "<by> gets the <thing> from <from>."', () => {
     const line = describeAct(hold(alice, gate), asViewer('bram'))!;
-    expect(line.headline).toBe('Gate Guard hands Alice the brass key.');
+    expect(line.headline).toBe('Alice gets the brass key from Gate Guard.');
   });
 
   it('a pick-up (no from) reads as it did, for the one who picked it up and for a watcher', () => {
@@ -1114,5 +1114,20 @@ describe('a thing handed over reads as handed over (rpg-project#1503)', () => {
     expect(describeAct(hold(alice, gate), asViewer('bram'))!.headline).not.toBe(
       'Alice holds the brass key'
     );
+  });
+});
+
+describe('a hand-over’s log label (rpg-project#1517)', () => {
+  const key = { kind: PartyKind.PROP, id: 'iron-key' };
+  const hold = (by: typeof alice, from?: typeof gate) =>
+    act(Family.ACT, { case: 'hold', value: { by, prop: key, from } });
+
+  it('a change of hands is labelled "Changed hands", the pick-up beside it stays "Hold"', () => {
+    const handed = describeAct(hold(alice, gate), context)!;
+    expect(handed.eyebrow).toBe('Changed hands');
+    expect(handed.headline).toBe('You get the iron key from Gate Guard.');
+    const pickUp = describeAct(hold(alice), context)!;
+    expect(pickUp.eyebrow).toBe('Hold');
+    expect(pickUp.headline).toBe('Alice holds the iron key');
   });
 });
