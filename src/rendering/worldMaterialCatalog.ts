@@ -1,3 +1,4 @@
+import { GENERATED_PROP_MODEL_IDENTITIES } from '@/components/hex-grid/generatedPropCatalog';
 import {
   GENERATED_WORLD_ASSETS,
   resolveWorldAsset,
@@ -167,7 +168,12 @@ export function parseWorldMaterialPreview(
   return {
     ...input,
     ...(Object.hasOwn(input, 'atlas')
-      ? { atlas: parseWorldAtlasPreview(input.atlas, GENERATED_WORLD_ASSETS) }
+      ? {
+          atlas: parseWorldAtlasPreview(input.atlas, {
+            ...GENERATED_PROP_MODEL_IDENTITIES,
+            ...GENERATED_WORLD_ASSETS,
+          }),
+        }
       : {}),
     ...(Object.hasOwn(input, 'channelBindings')
       ? { channelBindings: parseMaterialChannelBindings(input.channelBindings) }

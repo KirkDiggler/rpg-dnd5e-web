@@ -1,3 +1,4 @@
+import { GENERATED_PROP_MODEL_IDENTITIES } from '@/components/hex-grid/generatedPropCatalog';
 import { GENERATED_WORLD_MATERIALS } from '@/generated/worldMaterialCatalog';
 import { describe, expect, it } from 'vitest';
 import { buildAppearanceSheet } from './appearanceSheet';
@@ -258,6 +259,47 @@ describe('shared appearance sheet from provider facts', () => {
       )
     ).toBe(true);
     expect(document).toEqual(before);
+  });
+
+  it('offers the same choices for a verified legacy prop, but refuses stale geometry', () => {
+    const { document, input } = fixture({
+      kind: 'scene',
+      ids: ['studio-decoration'],
+    });
+    const ref = 'dnd5e:props:plushie:skeleton-dog';
+    document.draft.scene.items.find(
+      (row) => row.id === 'studio-decoration'
+    )!.assetRef = ref;
+    const atlas = input.catalog.atlas!;
+    const binding = {
+      ...atlas.bindings[0],
+      assetRef: ref,
+      glbSha256: GENERATED_PROP_MODEL_IDENTITIES[ref].glbSha256 as string,
+    };
+    const propsInput = {
+      ...input,
+      propModels: GENERATED_PROP_MODEL_IDENTITIES,
+      catalog: { ...input.catalog, atlas: { ...atlas, bindings: [binding] } },
+    };
+    const field = buildAppearanceSheet(propsInput).fields.find(
+      (row) => row.kind === 'atlas-pack'
+    );
+    expect(field).not.toHaveProperty('unavailable');
+    expect(
+      field &&
+        'choices' in field &&
+        field.choices.some((row) => row.value === PACK)
+    ).toBe(true);
+    expect(
+      document.draft.scene.items.find((row) => row.id === 'studio-decoration')!
+        .materialOverrides
+    ).toBeUndefined();
+    binding.glbSha256 = '0'.repeat(64);
+    expect(
+      buildAppearanceSheet(propsInput).fields.find(
+        (row) => row.kind === 'atlas-pack'
+      )
+    ).toHaveProperty('unavailable');
   });
 
   it('does not collapse a multiple-root selection to one prop', () => {

@@ -163,7 +163,11 @@ function worldFields(input: AppearanceSheetInput): AppearanceField[] {
       : owner.assetRef;
   const asset = Object.hasOwn(input.assets, assetRef)
     ? input.assets[assetRef]
-    : undefined;
+    : selection.kind === 'scene' &&
+        input.propModels &&
+        Object.hasOwn(input.propModels, assetRef)
+      ? input.propModels[assetRef]
+      : undefined;
   const fields: AppearanceField[] = [];
   if (selection.kind === 'wall' && input.assetChoices) {
     fields.push({

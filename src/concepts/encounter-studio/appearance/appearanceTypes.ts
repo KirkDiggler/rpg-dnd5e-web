@@ -98,6 +98,10 @@ export interface AppearanceSheetInput {
   readonly scene: Readonly<WorldScene>;
   readonly catalog: WorldMaterialCatalog | null;
   readonly assets: Readonly<Record<string, GeneratedWorldAsset>>;
+  /** Existing prop-catalog geometry identities, not normalized world assets. */
+  readonly propModels?: Readonly<
+    Record<string, { readonly glbSha256: string }>
+  >;
   readonly npcFamilies: readonly NpcAppearanceFamily[];
   /** Existing owner-supplied replacement choices; not a new asset browser. */
   readonly assetChoices?: readonly AppearanceChoice[];

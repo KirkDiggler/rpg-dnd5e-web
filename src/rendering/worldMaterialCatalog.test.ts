@@ -1,5 +1,11 @@
 // @vitest-environment node
+import { GENERATED_PROP_MODEL_IDENTITIES } from '@/components/hex-grid/generatedPropCatalog';
 import { GENERATED_WORLD_ASSETS } from '@/generated/worldAssetCatalog';
+import {
+  GENERATED_WORLD_ATLAS_BINDINGS,
+  GENERATED_WORLD_ATLAS_MATERIALS,
+  GENERATED_WORLD_MATERIAL_COLLECTIONS,
+} from '@/generated/worldMaterialCatalog';
 import { describe, expect, it } from 'vitest';
 import {
   createPinnedWorldMaterialCatalog,
@@ -105,6 +111,37 @@ describe('independently pinned material/world registry', () => {
     expect(() =>
       parseWorldMaterialPreview({ ...preview, channelBindings: null })
     ).toThrow();
+  });
+
+  it('validates preview atlas bindings against the existing prop identities too', () => {
+    const propRef = 'dnd5e:props:plushie:skeleton-dog';
+    const binding = {
+      ...GENERATED_WORLD_ATLAS_BINDINGS[0],
+      assetRef: propRef,
+      glbSha256: GENERATED_PROP_MODEL_IDENTITIES[propRef].glbSha256 as string,
+    };
+    const input = {
+      kind: 'candidate',
+      catalogSha256: 'a'.repeat(64),
+      materials: [],
+      surfaces: [],
+      atlas: {
+        bindings: [binding],
+        collections: GENERATED_WORLD_MATERIAL_COLLECTIONS,
+        materials: GENERATED_WORLD_ATLAS_MATERIALS.map((row) => ({
+          ...row,
+          baseColor: {
+            ...row.baseColor,
+            url: `/world-material-preview/images/${row.baseColor.sha256}.png?v=${row.baseColor.sha256}`,
+          },
+        })),
+      },
+    };
+    expect(parseWorldMaterialPreview(input).atlas?.bindings[0].assetRef).toBe(
+      propRef
+    );
+    binding.glbSha256 = '0'.repeat(64);
+    expect(() => parseWorldMaterialPreview(input)).toThrow(/geometry differs/);
   });
 
   it('does not treat miter tags as enrollment or silently fill absent resources', () => {

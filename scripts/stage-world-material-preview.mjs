@@ -40,6 +40,8 @@ export function stageWorldMaterialPreview({
   outputRoot,
   assets,
   npcAssets = {},
+  propAssets = {},
+  propCatalogPath = undefined,
 }) {
   if (basename(outputRoot) !== 'world-material-preview')
     throw new Error(
@@ -56,8 +58,47 @@ export function stageWorldMaterialPreview({
   const source = JSON.parse(readFileSync(worldCatalogPath, 'utf8'));
   if (source.schemaVersion !== 1 || !Array.isArray(source.assets))
     throw new Error('Invalid candidate world catalog.');
-  const verifyGeometry = (row) => {
-    const expected = assets[row.ref];
+  const propRows = [];
+  const identities = { ...assets };
+  if (propCatalogPath !== undefined) {
+    const props = JSON.parse(readFileSync(propCatalogPath, 'utf8'));
+    if (
+      props.schemaVersion !== 1 ||
+      !props.refs ||
+      typeof props.refs !== 'object' ||
+      Array.isArray(props.refs)
+    )
+      throw Error('Invalid candidate prop catalog.');
+    for (const [ref, row] of Object.entries(props.refs)) {
+      const selected = propAssets[ref];
+      if (selected && selected.file !== row.file) {
+        const manifest = JSON.parse(
+          readFileSync(file(runtimeRoot, 'props/manifest.json'), 'utf8')
+        );
+        if (
+          !manifest.keys?.[ref]?.pieces?.some(
+            (piece) => piece.file === selected.file
+          )
+        )
+          throw Error(
+            `Selected geometry is not a declared prop member: ${ref}.`
+          );
+        propRows.push({
+          ref,
+          file: selected.file,
+          glbSha256: selected.glbSha256,
+        });
+      } else propRows.push({ ref, file: row.file, glbSha256: row.sha256 });
+    }
+  }
+  for (const [ref, row] of Object.entries(propAssets)) {
+    if (Object.hasOwn(identities, ref))
+      throw Error(`Ambiguous world/prop geometry: ${ref}.`);
+    identities[ref] = { ...row, url: `/models/synty/${row.file}` };
+  }
+  const atlasSources = [...source.assets, ...propRows];
+  const verifyGeometry = (row, includeProps = false) => {
+    const expected = (includeProps ? identities : assets)[row.ref];
     if (
       !expected ||
       row.glbSha256 !== expected.glbSha256 ||
@@ -86,14 +127,14 @@ export function stageWorldMaterialPreview({
     });
   if (parsed.schemaVersion >= 3) {
     for (const binding of parsed.bindings) {
-      const matches = source.assets.filter(
+      const matches = atlasSources.filter(
         (row) => row.ref === binding.assetRef
       );
       if (matches.length !== 1 || matches[0].glbSha256 !== binding.glbSha256)
         throw new Error(
           `Atlas binding geometry differs for ${binding.assetRef}.`
         );
-      verifyGeometry(matches[0]);
+      verifyGeometry(matches[0], true);
     }
   }
   if (parsed.schemaVersion === 4) {
@@ -239,6 +280,8 @@ if (
     await import('../src/generated/worldAssetCatalog.ts');
   const { GENERATED_NPC_APPEARANCES: npcAssets } =
     await import('../src/generated/npcAppearanceCatalog.ts');
+  const { GENERATED_PROP_MODEL_IDENTITIES: propAssets } =
+    await import('../src/components/hex-grid/generatedPropCatalog.ts');
   console.log(
     stageWorldMaterialPreview({
       catalogPath: argument('--catalog'),
@@ -248,6 +291,9 @@ if (
       outputRoot: resolve('.local/world-material-preview'),
       assets,
       npcAssets,
+      ...(process.argv.includes('--prop-catalog')
+        ? { propAssets, propCatalogPath: argument('--prop-catalog') }
+        : {}),
     })
   );
 }

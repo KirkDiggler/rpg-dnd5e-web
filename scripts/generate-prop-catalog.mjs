@@ -4,6 +4,7 @@ import { readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { format } from 'prettier';
+import { PROP_KEYS } from '../src/components/hex-grid/propManifest.ts';
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const WEB_ROOT = resolve(SCRIPT_DIR, '..');
@@ -63,8 +64,13 @@ async function sha256(path) {
     .digest('hex');
 }
 
-async function generatedBytes(exactRefs, familyDefaults, paletteRefs) {
-  const source = `/** GENERATED FILE — DO NOT EDIT.\n * Source: rpg-game-assets/${CATALOG_RELATIVE}\n */\n\nexport const GENERATED_EXACT_PROP_REFS = ${JSON.stringify(exactRefs, null, 2)} as const;\n\nexport const GENERATED_PROP_FAMILY_DEFAULTS = ${JSON.stringify(familyDefaults, null, 2)} as const;\n\nexport const GENERATED_EXACT_PROP_PALETTE_REFS = ${JSON.stringify(paletteRefs, null, 2)} as const;\n`;
+async function generatedBytes(
+  exactRefs,
+  familyDefaults,
+  paletteRefs,
+  modelIdentities
+) {
+  const source = `/** GENERATED FILE — DO NOT EDIT.\n * Source: rpg-game-assets/${CATALOG_RELATIVE}\n */\n\nexport const GENERATED_EXACT_PROP_REFS = ${JSON.stringify(exactRefs, null, 2)} as const;\n\nexport const GENERATED_PROP_FAMILY_DEFAULTS = ${JSON.stringify(familyDefaults, null, 2)} as const;\n\nexport const GENERATED_EXACT_PROP_PALETTE_REFS = ${JSON.stringify(paletteRefs, null, 2)} as const;\n\n/** Geometry identities only; legacy calibration and companions remain owned by PropModel. */\nexport const GENERATED_PROP_MODEL_IDENTITIES = ${JSON.stringify(modelIdentities, null, 2)} as const;\n`;
   return format(source, {
     parser: 'typescript',
     semi: true,
@@ -107,8 +113,12 @@ export async function buildGeneratedPropCatalog({
   );
 
   const exactRefs = {};
+  const modelIdentities = {};
   for (const ref of Object.keys(catalog.refs).sort()) {
-    if (!isExactPropRef(ref)) continue;
+    requireCondition(
+      /^dnd5e:props:[a-z0-9-]+(?::[a-z0-9_-]+)?$/.test(ref),
+      `${ref}: invalid prop reference`
+    );
     const row = catalog.refs[ref];
     exactKeys(row, REF_KEYS, `provider ref ${ref}`);
     requireCondition(
@@ -160,6 +170,64 @@ export async function buildGeneratedPropCatalog({
       (await sha256(synchronizedPath)) === row.sha256,
       `${ref}: synchronized runtime hash mismatch`
     );
+    modelIdentities[ref] = {
+      file: row.file,
+      glbSha256: row.sha256,
+      sizeBytes: row.sizeBytes,
+    };
+    // Generic refs select an existing curated variant in the client. Preserve
+    // that selection (including its companions), not the provider's first row.
+    const selected = !isExactPropRef(ref)
+      ? PROP_KEYS[ref]?.[0]?.file
+      : undefined;
+    if (selected && selected !== row.file) {
+      const manifest = JSON.parse(
+        await readFile(
+          join(providerRoot, 'harness/models/synty/props/manifest.json'),
+          'utf8'
+        )
+      );
+      requireCondition(
+        manifest.keys?.[ref]?.pieces?.some((piece) => piece.file === selected),
+        `${ref}: selected model is not a declared prop member`
+      );
+      const inventory = JSON.parse(
+        await readFile(
+          join(providerRoot, 'harness/catalogs/synty-complete-inventory.json'),
+          'utf8'
+        )
+      );
+      const matches = inventory.files.filter((file) => file.path === selected);
+      requireCondition(
+        matches.length === 1,
+        `${ref}: selected model inventory identity is unavailable`
+      );
+      const identity = matches[0];
+      requireCondition(
+        /^[a-f0-9]{64}$/.test(identity.sha256) &&
+          Number.isSafeInteger(identity.size) &&
+          identity.size > 0,
+        `${ref}: invalid selected model identity`
+      );
+      for (const [root, label] of [
+        [join(providerRoot, 'harness/models/synty'), 'provider'],
+        [runtimeRoot, 'synchronized'],
+      ]) {
+        const payload = await readFile(join(root, selected));
+        requireCondition(
+          payload.length === identity.size &&
+            createHash('sha256').update(payload).digest('hex') ===
+              identity.sha256,
+          `${ref}: ${label} selected model mismatch`
+        );
+      }
+      modelIdentities[ref] = {
+        file: selected,
+        glbSha256: identity.sha256,
+        sizeBytes: identity.size,
+      };
+    }
+    if (!isExactPropRef(ref)) continue;
     exactRefs[ref] = {
       name: row.displayName,
       displayName: row.displayName,
@@ -195,7 +263,12 @@ export async function buildGeneratedPropCatalog({
   for (const ref of paletteRefs)
     requireCondition(exactRefs[ref], `palette exact ref is absent: ${ref}`);
 
-  const bytes = await generatedBytes(exactRefs, familyDefaults, paletteRefs);
+  const bytes = await generatedBytes(
+    exactRefs,
+    familyDefaults,
+    paletteRefs,
+    modelIdentities
+  );
   if (check) {
     const current = await readFile(outputPath, 'utf8').catch(() => '');
     requireCondition(
@@ -208,6 +281,15 @@ export async function buildGeneratedPropCatalog({
   return {
     exactRefCount: Object.keys(exactRefs).length,
     familyDefaultCount: Object.keys(familyDefaults).length,
+    textureRoster: Object.fromEntries(
+      Object.keys(modelIdentities)
+        .filter(
+          (ref) =>
+            (!isExactPropRef(ref) && Object.hasOwn(PROP_KEYS, ref)) ||
+            paletteRefs.includes(ref)
+        )
+        .map((ref) => [ref, modelIdentities[ref].file])
+    ),
   };
 }
 
@@ -224,6 +306,18 @@ async function main() {
     outputPath: OUTPUT_PATH,
     check,
   });
+  const rosterIndex = process.argv.indexOf('--texture-roster');
+  if (rosterIndex >= 0) {
+    requireCondition(
+      !check && process.argv[rosterIndex + 1],
+      '--texture-roster needs an output path and cannot be combined with --check'
+    );
+    await writeFile(
+      resolve(process.argv[rosterIndex + 1]),
+      JSON.stringify(result.textureRoster, null, 2) + '\n',
+      { flag: 'wx' }
+    );
+  }
   console.log(
     `${check ? 'verified' : 'generated'} exact prop catalog (${result.exactRefCount} exact refs, ${result.familyDefaultCount} family defaults)`
   );
