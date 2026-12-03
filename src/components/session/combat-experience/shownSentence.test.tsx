@@ -168,3 +168,46 @@ describe('what did not pop up still does not', () => {
     expect(rows.map((r) => r.headline)).toEqual([HAND_OVER]);
   });
 });
+
+describe('a purchase lands on the member’s page (rpg-project#1503)', () => {
+  const handed = (by: string, from: string) =>
+    create(ActSchema, {
+      session: 's',
+      id: `hold-${by}`,
+      act: GIVING_TAG,
+      verb: 'hold',
+      family: Family.ACT,
+      runEnd: true,
+      body: {
+        case: 'hold',
+        value: {
+          by: memberParty(by),
+          from: memberParty(from),
+          prop: create(PartySchema, { kind: PartyKind.PROP, id: 'brass-key' }),
+        },
+      },
+    } as never);
+  const HANDED = 'Gate guard hands you the brass key.';
+
+  it('the reply, the shown sentence and the hand-over all stand, in the stack’s order, none dropped', () => {
+    const view = render(<Page acts={[]} />);
+    act(() =>
+      view.rerender(
+        <Page
+          acts={[guardReply(), wordsPiece(HAND_OVER), handed(VIEWER, 'guard')]}
+        />
+      )
+    );
+    expect(noticesNow()).toEqual([HANDED, HAND_OVER, REPLY]);
+  });
+
+  it('a hand-over between two other members pops up for nobody here, beside one that does', () => {
+    const view = render(<Page acts={[]} />);
+    act(() =>
+      view.rerender(
+        <Page acts={[wordsPiece(HAND_OVER), handed('rin', 'guard')]} />
+      )
+    );
+    expect(noticesNow()).toEqual([HAND_OVER]);
+  });
+});

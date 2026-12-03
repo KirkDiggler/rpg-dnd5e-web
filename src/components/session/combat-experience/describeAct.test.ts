@@ -1051,3 +1051,45 @@ describe('a door named without its site (rpg-project#1448)', () => {
     );
   });
 });
+
+describe('a thing handed over reads as handed over (rpg-project#1503)', () => {
+  const key = { kind: PartyKind.PROP, id: 'brass-key' };
+  const bram = { kind: PartyKind.MEMBER, id: 'bram' };
+  const hold = (by: typeof alice, from?: typeof gate) =>
+    act(Family.ACT, { case: 'hold', value: { by, prop: key, from } });
+  const asViewer = (viewerMember: string) => ({
+    viewerMember,
+    memberNames: { alice: 'Alice', 'gate-1': 'Gate Guard', bram: 'Bram' },
+  });
+
+  it('to the one who received it: "<from> hands you the <thing>."', () => {
+    const line = describeAct(hold(alice, gate), asViewer('alice'))!;
+    expect(line.headline).toBe('Gate Guard hands you the brass key.');
+    expect(line.text).toBe('Gate Guard hands you the brass key.');
+  });
+
+  it('to the one who handed it over: "You hand <by> the <thing>."', () => {
+    const line = describeAct(hold(gate, alice), asViewer('alice'))!;
+    expect(line.headline).toBe('You hand Gate Guard the brass key.');
+  });
+
+  it('to anyone else who saw it: "<from> hands <by> the <thing>."', () => {
+    const line = describeAct(hold(alice, gate), asViewer('bram'))!;
+    expect(line.headline).toBe('Gate Guard hands Alice the brass key.');
+  });
+
+  it('a pick-up (no from) reads as it did, for the one who picked it up and for a watcher', () => {
+    const pickUp = hold(alice);
+    expect(describeAct(pickUp, asViewer('alice'))!.headline).toBe(
+      'Alice holds the brass key'
+    );
+    expect(describeAct(pickUp, asViewer('bram'))!.headline).toBe(
+      'Alice holds the brass key'
+    );
+    // The same viewers read the hand-over differently: the words follow `from`.
+    expect(describeAct(hold(alice, gate), asViewer('bram'))!.headline).not.toBe(
+      'Alice holds the brass key'
+    );
+    expect(bram.id).toBe('bram');
+  });
+});
