@@ -289,7 +289,7 @@ export function useSavedRunReplay(input: {
     () => (header ? runDraftOfSnapshot(header.snapshot) : input.draft),
     [header, input.draft]
   );
-  const run = useRunFold(watch, draft, feed);
+  const run = useRunFold(watch, draft, feed, opened);
   const names = useMemo(
     () => (header ? namesOfSaved(header) : input.names),
     [header, input.names]
