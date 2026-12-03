@@ -7427,3 +7427,101 @@ describe('click a placed prop (rpg-project#959, the operator’s grate)', () => 
     expect(opened).toBe(false);
   });
 });
+
+describe('a key opens the door (rpg-project#1448)', () => {
+  function readyLockedDoor() {
+    readyTurn();
+    hoisted.atlasResult.atlas = pointyAtlas({
+      boundaries: [
+        {
+          from: { x: 0, y: 0 },
+          to: { x: 1, y: 0 },
+          blocksMovement: true,
+          blocksLineOfSight: true,
+        },
+      ],
+      doorways: [
+        { connection: 'crypt-door', from: { x: 0, y: 0 }, to: { x: 1, y: 0 } },
+      ],
+    });
+    hoisted.getDoorsFn.mockResolvedValue({
+      doors: [{ door: 'crypt-door', state: DoorState.LOCKED, dc: 12 }],
+    });
+  }
+
+  async function clickTheLockedDoor() {
+    renderView();
+    await waitFor(() =>
+      expect(
+        hoisted.lastCanvasProps.current?.doors?.get('crypt-door')?.state
+      ).toBe(DoorState.LOCKED)
+    );
+    act(() => hoisted.lastCanvasProps.current?.onDoorClick?.('crypt-door'));
+  }
+
+  it('says the key opened it, by the key’s name', async () => {
+    readyLockedDoor();
+    hoisted.unlockFn.mockResolvedValue({
+      beaten: true,
+      total: 0,
+      dc: 0,
+      key: { item: 'dnd5e:items:crypt-key', name: 'crypt key' },
+    });
+
+    await clickTheLockedDoor();
+
+    await screen.findByText(
+      'You unlock it with the crypt key. The door swings open.'
+    );
+    expect(screen.queryByText(/Picked the lock/)).toBeNull();
+  });
+
+  it('names the key by its id when its name is empty', async () => {
+    readyLockedDoor();
+    hoisted.unlockFn.mockResolvedValue({
+      beaten: true,
+      total: 0,
+      dc: 0,
+      key: { item: 'dnd5e:items:crypt-key', name: '' },
+    });
+
+    await clickTheLockedDoor();
+
+    await screen.findByText(
+      'You unlock it with the dnd5e:items:crypt-key. The door swings open.'
+    );
+  });
+
+  it('reads a beaten roll as it always did', async () => {
+    readyLockedDoor();
+    hoisted.unlockFn.mockResolvedValue({ beaten: true, total: 17, dc: 12 });
+
+    await clickTheLockedDoor();
+
+    await screen.findByText(
+      'Picked the lock — 17 vs DC 12. The door swings open.'
+    );
+  });
+
+  it('reads a failed roll as it always did', async () => {
+    readyLockedDoor();
+    hoisted.unlockFn.mockResolvedValue({ beaten: false, total: 9, dc: 12 });
+
+    await clickTheLockedDoor();
+
+    await screen.findByText('The lock holds — 9 vs DC 12.');
+  });
+
+  it('shows the server’s refusal for a key-only lock, as it sent it', async () => {
+    readyLockedDoor();
+    const sentence = 'the lock on crypt-door opens only to its key';
+    hoisted.unlockFn.mockRejectedValue(
+      new ConnectError(sentence, Code.FailedPrecondition)
+    );
+
+    await clickTheLockedDoor();
+
+    await screen.findByText(new RegExp(sentence));
+    expect(screen.queryByText(/Picked the lock/)).toBeNull();
+  });
+});
