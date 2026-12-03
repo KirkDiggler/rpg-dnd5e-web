@@ -35,6 +35,10 @@
  * |                       | alone ("You receive: Brass key."): a  |
  * |                       | show with words, on their own screen  |
  * |                       | (rpg-project#1448)                    |
+ * | `handed-to-you`       | a held thing handed to this member by |
+ * |                       | another party: a hold act with a      |
+ * |                       | `from`, for the one who received it   |
+ * |                       | (rpg-project#1503)                    |
  *
  * Every spoken case is read off a `Speech` (rpg-project#934). `own-speech`
  * keeps the viewer's own line in view; `heard-sound` is a secondary cue for
@@ -69,7 +73,8 @@ export type ToastCase =
   | 'own-speech'
   | 'heard-sound'
   | 'heard-speech'
-  | 'shown-to-you';
+  | 'shown-to-you'
+  | 'handed-to-you';
 
 export interface ToastRule {
   /** The named, vetoable case this toast fired under. */
@@ -255,6 +260,15 @@ function toastCase(
           act.body.value.member?.id === member
           ? 'shown-to-you'
           : null;
+      // A THING HANDED TO YOU (rpg-project#1503): a hold act with a `from`,
+      // for the one who received it. A pick-up (no `from`), the giver and a
+      // watcher stay in the log.
+      if (
+        act.body.case === 'hold' &&
+        act.body.value.from?.id &&
+        act.body.value.by?.id === member
+      )
+        return 'handed-to-you';
       if (actorOf(act)?.id === member && carriesOutcome(act))
         return 'own-outcome';
       if (doneTo(act, member)) return 'done-to-you';
