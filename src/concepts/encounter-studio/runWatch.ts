@@ -40,6 +40,8 @@ export interface RunWatch {
   step: number | null;
   /** Show this step (an index into `view.steps`), or live. */
   setStep(step: number | null): void;
+  /** Seek to just after this exact record, even within the last party step. */
+  seekRecord(id: string): void;
   /** The chosen step has aged out of the record (the feed keeps the newest
    * beats); the earliest step still held is shown instead. */
   agedOut: boolean;
@@ -83,18 +85,21 @@ export function useRunWatch(
 export function useRunFold(
   watch: WatchedRun | null,
   draft: Readonly<RunDraft>,
-  feed: RecordFeedSnapshot
+  feed: RecordFeedSnapshot,
+  source?: object | null
 ): RunWatch {
   /** The chosen step BY THE RECORD'S OWN ACT ID ('' is the start), never
    * by index: the feed drops its oldest rows, and an index would then name
    * a later step. Null is live. */
   const [chosen, setChosen] = useState<string | null>(null);
+  const [recordId, setRecordId] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const key = watch ? `${watch.session}\u0000${watch.member}` : '';
   useEffect(() => {
     setChosen(null);
+    setRecordId(null);
     setSelected(null);
-  }, [key]);
+  }, [key, source]);
   const start = useMemo(
     () => ({
       creatures: draft.room.monsterDeclarations.map((m) => ({
@@ -113,9 +118,27 @@ export function useRunFold(
   const found = chosen === null ? -1 : steps.findIndex((s) => s.act === chosen);
   const agedOut = chosen !== null && found < 0;
   const shown = chosen === null ? null : agedOut ? 0 : found;
-  const setStep = (index: number | null): void =>
+  const setStep = (index: number | null): void => {
+    setRecordId(null);
     setChosen(index === null ? null : (steps[index]?.act ?? null));
-  const upTo = shown === null ? feed.rows.length : steps[shown]!.through;
+  };
+  const seekRecord = (id: string): void => {
+    const index = feed.rows.findIndex((row) => row.id === id);
+    const target = index >= 0 && steps.find((s) => s.through > index);
+    if (!target) return;
+    setChosen(target.act);
+    setRecordId(id);
+  };
+  const exact =
+    recordId !== null && !agedOut
+      ? feed.rows.findIndex((row) => row.id === recordId)
+      : -1;
+  const upTo =
+    exact >= 0
+      ? exact + 1
+      : shown === null
+        ? feed.rows.length
+        : steps[shown]!.through;
   const view = useMemo(
     () => foldRun(start, feed.rows, upTo),
     [start, feed.rows, upTo]
@@ -126,6 +149,7 @@ export function useRunFold(
     view,
     step: shown,
     setStep,
+    seekRecord,
     agedOut,
     from,
     upTo,
