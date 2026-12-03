@@ -1493,7 +1493,14 @@ function SessionEncounterScope({
         // carrier — see `carrier`'s own comment.
         const carried = exitCarrierFromAct(act);
         if (carried) setCarrier(carried);
-        if (act.body.case === 'door') setDoorNotice(null);
+        // A door act clears the door notice, except the member's own: the
+        // notice their own click made (its response says what the click did)
+        // stays until their next door click, whichever of the response and
+        // their own door act lands first (rpg-project#1448). An act that
+        // names no actor clears as it always did.
+        if (act.body.case === 'door' && act.body.value.by?.id !== member) {
+          setDoorNotice(null);
+        }
         if (
           act.body.case === 'clock' &&
           act.body.value.mark === ClockMark.ENDED

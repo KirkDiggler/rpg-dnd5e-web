@@ -521,14 +521,14 @@ function describeWith(
       if (d.key) {
         return {
           eyebrow: 'Door',
-          headline: `${who} unlocks the ${authoredWords(d.door)} with a key`,
+          headline: `${who} unlocks the ${doorWords(d.door)} with a key`,
           detail: '',
           tone: 'neutral',
         };
       }
       return {
         eyebrow: 'Door',
-        headline: `${who}: the ${authoredWords(d.door)} is ${d.state}`,
+        headline: `${who}: the ${doorWords(d.door)} is ${d.state}`,
         detail: rw.withRoll('', d.roll),
         tone: 'neutral',
         roll: d.roll,
@@ -595,9 +595,7 @@ function describeWith(
       const b = body.value;
       const mover = name(b.mover);
       if (b.door) {
-        // The wire qualifies the door by its dungeon
-        // ("the-mad-king/gate-wall-door"); a reader wants its own name.
-        const door = authoredWords(b.door.slice(b.door.lastIndexOf('/') + 1));
+        const door = doorWords(b.door);
         return {
           eyebrow: 'Barred',
           headline: `${name(b.barrier)} bars the door`,
@@ -945,6 +943,15 @@ function influenceWords(roll: Roll): string {
 }
 
 /**
+ * A door as a reader names it. The wire qualifies a door by its site
+ * ("the-mad-king/gate-wall-door"); a reader wants its own name, for a bump, an
+ * open, a close, a key and a roll alike. An id with no `/` reads as it is.
+ */
+function doorWords(door: string): string {
+  return authoredWords(door.slice(door.lastIndexOf('/') + 1));
+}
+
+/**
  * One roll as a formula: its label, total, what it was against and the
  * verdict, then its influences. `Longsword 20 vs AC 13 — hit · advantage:
  * Bless`. A table roll reads `d100: 75`. The verdict is the caller's outcome
@@ -1071,7 +1078,7 @@ export function formatRollFormula(
     case 'deathSave':
       return rollFormula('Death save', body.value.roll, 'DC');
     case 'door':
-      return rollFormula(authoredWords(body.value.door), body.value.roll, 'DC');
+      return rollFormula(doorWords(body.value.door), body.value.roll, 'DC');
     case 'rest':
       return rollFormula('Hit dice', body.value.roll, 'DC');
     case 'tableAnswer':
