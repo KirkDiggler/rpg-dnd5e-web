@@ -14,7 +14,6 @@ import {
   PartyKind,
   PartySchema,
   Sense,
-  ShowKind,
   type Act,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import { act, cleanup, render, screen } from '@testing-library/react';
@@ -23,6 +22,7 @@ import { buildActStory } from './actStory';
 import {
   GIVING_TAG,
   VIEWER,
+  fadeInPiece,
   fadeOutPiece,
   memberParty,
   relocatePiece,
@@ -135,10 +135,17 @@ describe('a member’s page shows what a trade tells them', () => {
 
   it('words shown to another member pop up for nobody here', () => {
     const view = render(<Page acts={[]} />);
+    act(() => view.rerender(<Page acts={[wordsPiece(HAND_OVER)]} />));
+    // The list holds what this member is shown first.
+    expect(noticesNow()).toEqual([HAND_OVER]);
     act(() =>
-      view.rerender(<Page acts={[wordsPiece(RECEIVE, { who: 'rin' })]} />)
+      view.rerender(
+        <Page
+          acts={[wordsPiece(HAND_OVER), wordsPiece(RECEIVE, { who: 'rin' })]}
+        />
+      )
     );
-    expect(noticesNow()).toEqual([]);
+    expect(noticesNow()).toEqual([HAND_OVER]);
   });
 });
 
@@ -153,7 +160,11 @@ describe('what did not pop up still does not', () => {
   });
 
   it('a show of no words has no row and no notice', () => {
-    expect(buildActStory(facts([fadeOutPiece()]), context)).toHaveLength(0);
-    expect(ShowKind.FADE_OUT).toBe(1);
+    const rows = buildActStory(
+      facts([fadeOutPiece(), wordsPiece(HAND_OVER), fadeInPiece()]),
+      context
+    );
+    // The list holds the words first; the fades add nothing to it.
+    expect(rows.map((r) => r.headline)).toEqual([HAND_OVER]);
   });
 });

@@ -316,6 +316,10 @@ describe('a sentence shown to you toasts (rpg-project#1448)', () => {
   });
 
   it('a show without words, and a fade, stay in the log', () => {
+    // The same member, the same screen: the words toast, the rest do not.
+    expect(
+      toastFor(shown(alice, ShowKind.WORDS, 'x'), 'alice', false)?.case
+    ).toBe('shown-to-you');
     expect(
       toastFor(shown(alice, ShowKind.WORDS, ''), 'alice', false)
     ).toBeNull();
@@ -329,20 +333,19 @@ describe('a sentence shown to you toasts (rpg-project#1448)', () => {
 
   it('a show of words to another member never toasts for this one', () => {
     const words = shown(bob, ShowKind.WORDS, 'You receive: Brass key.');
+    expect(toastFor(words, 'bob', false)?.case).toBe('shown-to-you');
     expect(toastFor(words, 'alice', false)).toBeNull();
   });
 
   it('a refused show does not toast', () => {
-    const refused = create(ActSchema, {
-      id: 'id-1',
-      family: Family.ACT,
-      refused: true,
-      body: {
-        case: 'show',
-        value: { member: alice, show: ShowKind.WORDS, words: 'x' },
-      },
-    });
-    expect(toastFor(refused, 'alice', false)).toBeNull();
+    const body = {
+      case: 'show' as const,
+      value: { member: alice, show: ShowKind.WORDS, words: 'x' },
+    };
+    const make = (refused: boolean) =>
+      create(ActSchema, { id: 'id-1', family: Family.ACT, refused, body });
+    expect(toastFor(make(false), 'alice', false)?.case).toBe('shown-to-you');
+    expect(toastFor(make(true), 'alice', false)).toBeNull();
   });
 });
 
