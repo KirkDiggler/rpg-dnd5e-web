@@ -101,3 +101,43 @@ describe('nextViewerHoldingsFromAct — what the local member is carrying', () =
     expect(holdings).toEqual(['crown']);
   });
 });
+
+describe('a thing has one holder (rpg-project#1503)', () => {
+  const handed = (by: string, from: string, id: string) =>
+    create(ActSchema, {
+      family: Family.ACT,
+      body: {
+        case: 'hold',
+        value: { by: member(by), from: member(from), prop: prop(id) },
+      },
+    });
+
+  it('handing the purse to the guard ends the viewer holding it, beside a thing they still hold', () => {
+    const mine = nextViewerHoldings([], held(ME, 'purse'), ME);
+    const both = nextViewerHoldings(mine, held(ME, 'heirloom'), ME);
+    expect(both).toEqual(['purse', 'heirloom']);
+    expect(nextViewerHoldings(both, handed('guard', ME, 'purse'), ME)).toEqual([
+      'heirloom',
+    ]);
+  });
+
+  it('any hold naming another holder for a thing the viewer held removes it', () => {
+    expect(
+      nextViewerHoldings(['purse', 'heirloom'], held('guard', 'purse'), ME)
+    ).toEqual(['heirloom']);
+  });
+
+  it('receiving the key by a hand-over is holding it, as before', () => {
+    expect(
+      nextViewerHoldings([], handed(ME, 'guard', 'brass-key'), ME)
+    ).toEqual(['brass-key']);
+  });
+
+  it('a hand-over between two other parties changes nothing, beside a thing the viewer holds', () => {
+    const mine = nextViewerHoldings([], held(ME, 'heirloom'), ME);
+    expect(mine).toEqual(['heirloom']);
+    expect(nextViewerHoldings(mine, handed('rin', 'guard', 'purse'), ME)).toBe(
+      mine
+    );
+  });
+});

@@ -45,7 +45,14 @@ export function nextViewerHoldingsFromAct(
   switch (body.case) {
     case 'hold': {
       const prop = body.value.prop?.id;
-      if (body.value.by?.id !== member || !prop) return current;
+      if (!prop) return current;
+      // A THING HAS ONE HOLDER (rpg-project#1503): a hold naming anyone
+      // else, a hand-over from the viewer or any other new holder, ends the
+      // viewer's holding of it.
+      if (body.value.by?.id !== member)
+        return current.includes(prop)
+          ? current.filter((held) => held !== prop)
+          : current;
       if (current.includes(prop)) return current;
       return [...current, prop];
     }
