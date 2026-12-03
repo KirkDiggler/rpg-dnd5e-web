@@ -98,6 +98,28 @@ describe('tableStepLine', () => {
     expect(line?.headline).toBe('The button passes to Ana');
   });
 
+  it('a step with no seat and no mover never starts with a space', () => {
+    const line = tableStepLine(
+      step({ kind: TableStepKind.SAT, seatMemberId: '' }),
+      name
+    );
+    expect(line?.headline).toBe('Someone sits down at the table');
+    const button = tableStepLine(
+      step({ kind: TableStepKind.BUTTON, seatMemberId: '' }),
+      name
+    );
+    expect(button?.headline).toBe('The button passes to the next seat');
+  });
+
+  it('a KEPT step with no faces still reads as a sentence', () => {
+    const line = tableStepLine(
+      step({ kind: TableStepKind.KEPT, faces: [], total: 4 }),
+      name
+    );
+    expect(line?.headline).toBe('Ana keeps no dice');
+    expect(line?.detail).toBe('Total so far 4');
+  });
+
   it('UNSPECIFIED is null', () => {
     expect(
       tableStepLine(step({ kind: TableStepKind.UNSPECIFIED }), name)
