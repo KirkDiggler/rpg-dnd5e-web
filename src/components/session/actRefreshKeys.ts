@@ -18,6 +18,7 @@ import {
   ClockMark,
   Sense,
   StateKind,
+  TableStepKind,
   type Act,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import { cameThroughFriend, isOwnKnowledge } from './sharedVia';
@@ -77,6 +78,14 @@ export function refreshKeysForAct(
     // changes nothing in the world, so there is nothing to re-read.
     case 'show':
       return [];
+    // A step at a game table (rpg-project#1458): the act carries the whole
+    // table; only a coin that moved for this viewer needs the sheet re-read.
+    case 'tableStep':
+      return body.value.kind === TableStepKind.DEALT ||
+        (body.value.kind === TableStepKind.PAID &&
+          body.value.seatMemberId === member)
+        ? ['characterData']
+        : [];
     // A spoken thing (rpg-project#934): the speaker re-reads their own sheet
     // and offers; anyone else re-reads what a creature's answer may have
     // changed.

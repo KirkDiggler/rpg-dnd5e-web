@@ -42,6 +42,7 @@ import {
   taggedThrough,
   type PerceptionVerb,
 } from '../sharedVia';
+import { tableStepLine } from '../tables/tableStepLine';
 import {
   isOwnRelocation,
   relocateEyebrow,
@@ -901,6 +902,9 @@ function describeWith(
             tone: 'neutral',
           }
         : null;
+    // A step at a game table (rpg-project#1458): the line is the step's own words.
+    case 'tableStep':
+      return tableStepLine(body.value, (id) => memberName(id, context));
     case 'interact':
       return describeInteract(
         body.value,
