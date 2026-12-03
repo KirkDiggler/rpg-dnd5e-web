@@ -6,6 +6,7 @@ import {
   Family,
   PartyKind,
   StateKind,
+  TableStepKind,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import { describe, expect, it } from 'vitest';
 import { recentEventIdentity } from './recentEventIdentity';
@@ -93,6 +94,27 @@ describe('recent event what/who', () => {
         context
       )
     ).toMatchObject({ what: 'State', who: 'Mira' });
+  });
+  it('names a table step for its seat, its mover, or the table', () => {
+    const step = (value: object) =>
+      recentEventIdentity(
+        create(ActSchema, {
+          family: Family.ACT,
+          body: {
+            case: 'tableStep',
+            value: { tableId: 't', kind: TableStepKind.ROLLED, ...value },
+          },
+        }),
+        context
+      );
+    expect(step({ seatMemberId: 'player' })).toMatchObject({
+      what: 'Table',
+      who: 'Aldric',
+    });
+    expect(step({ seatMemberId: '', by: member('mira') })).toMatchObject({
+      who: 'Mira',
+    });
+    expect(step({})).toMatchObject({ who: 'The table' });
   });
   it('does not invent an initiator for encounter events or an absent actor', () => {
     expect(
