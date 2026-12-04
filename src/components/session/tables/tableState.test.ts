@@ -238,3 +238,28 @@ describe('tableControls, watch and turn', () => {
     expect(tableControls(flagged, ANA, []).turn).not.toBeNull();
   });
 });
+
+describe('a table that leaves my list (the sight ruling)', () => {
+  it('the table panel opens only for a seated player, never for an onlooker', () => {
+    // Positive first: a seated player has a table to show.
+    expect(seatedTableOf([ANA_ACTIVE], ANA)?.id).toBe(ANA_ACTIVE.id);
+    // An onlooker who can see the table has it listed but no seat: no panel.
+    expect(seatedTableOf([ANA_ACTIVE], 'pc-onlooker')).toBeUndefined();
+  });
+
+  it('the Sit offer follows the list: it goes when the table leaves, and returns when it is listed again', () => {
+    const listed = sittableGuards([BETWEEN_HANDS], 'pc-onlooker');
+    expect(listed.size).toBeGreaterThan(0); // positive first
+    expect(sittableGuards([], 'pc-onlooker').size).toBe(0); // walked out of sight
+    expect(sittableGuards([BETWEEN_HANDS], 'pc-onlooker').size).toBe(
+      listed.size
+    ); // back in sight
+  });
+
+  it('a seated player is unaffected: the table stays theirs while it is listed', () => {
+    expect(seatedTableOf([BETWEEN_HANDS, ANA_ACTIVE], ANA)?.id).toBe(
+      ANA_ACTIVE.id
+    );
+    expect(sittableGuards([ANA_ACTIVE], ANA).size).toBe(0);
+  });
+});

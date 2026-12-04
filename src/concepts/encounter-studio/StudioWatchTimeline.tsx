@@ -33,6 +33,8 @@ export const TIMELINE_CELL = 72;
  * (rpg-project#1016). */
 const ROW_HEIGHT = 34;
 const ROLE_BAND = 12;
+/** A game table's row holds three short lines: who, what, and how much more. */
+const TABLE_ROW_HEIGHT = 50;
 
 export function StudioWatchTimeline({
   watch,
@@ -70,8 +72,8 @@ export function StudioWatchTimeline({
     [draft.room.monsterDeclarations, draft.room.partyStart, watch.member]
   );
   const timeline = useMemo(
-    () => timelineOf(start, feed.rows),
-    [start, feed.rows]
+    () => timelineOf(start, feed.rows, names),
+    [start, feed.rows, names]
   );
   const creatures = timeline.rows.filter((r) => !r.party).length;
   const [onlyChanged, setOnlyChanged] = useState<boolean | null>(null);
@@ -117,6 +119,9 @@ export function StudioWatchTimeline({
         cell.focus();
   });
   const name = (id: string): string => names?.get(id) ?? id;
+  // A game table's row reads "Table: <name>"; a creature's is its name.
+  const rowName = (row: { id: string; table?: { name: string } }): string =>
+    row.table ? `Table: ${row.table.name}` : name(row.id);
   const width = timeline.steps.length * TIMELINE_CELL;
   return (
     <section
@@ -139,7 +144,10 @@ export function StudioWatchTimeline({
           Band: machine state (a thin band under it for each other role) · mark:
           what it did, “sees” when its sight changed · solid edge: state changed
           · dashed edge: what it did changed · a changed role or sight counts as
-          a change
+          a change · table row: who did what in that step, “+N” more table steps
+          behind it, and an amber edge with “private” when a step in the column
+          was told to fewer than the table or to no one (a mixed column is
+          marked as a whole)
         </span>
         <WatchStopBanner
           refusal={step === null ? refusal : null}
@@ -186,25 +194,27 @@ export function StudioWatchTimeline({
               data-testid="timeline-row"
               data-member={row.id}
               style={
-                row.roles.length > 0
-                  ? { height: ROW_HEIGHT + ROLE_BAND * row.roles.length }
-                  : undefined
+                row.table
+                  ? { height: TABLE_ROW_HEIGHT }
+                  : row.roles.length > 0
+                    ? { height: ROW_HEIGHT + ROLE_BAND * row.roles.length }
+                    : undefined
               }
             >
               <div className="es-timeline-name" role="rowheader" title={row.id}>
                 {onOpenMachine ? (
                   <button
                     type="button"
-                    aria-label={`Open machine for ${name(row.id)}`}
+                    aria-label={`Open ${row.table ? 'the' : 'machine for'} ${rowName(row)}`}
                     onClick={() => {
                       setSelected(row.id);
                       onOpenMachine();
                     }}
                   >
-                    {name(row.id)}
+                    {rowName(row)}
                   </button>
                 ) : (
-                  name(row.id)
+                  rowName(row)
                 )}
               </div>
               <div className="es-timeline-track" style={{ width }}>
@@ -254,7 +264,8 @@ export function StudioWatchTimeline({
                     key={cell.step}
                     cell={cell}
                     id={row.id}
-                    name={name(row.id)}
+                    name={rowName(row)}
+                    isTable={!!row.table}
                     names={names}
                     roleCount={row.roles.length}
                     current={cell.step === at}
@@ -265,7 +276,11 @@ export function StudioWatchTimeline({
                           : 'the start'
                         : `step ${cell.step}`
                     }
-                    onPick={() => pick(cell.step, row.id)}
+                    onPick={() => {
+                      pick(cell.step, row.id);
+                      // A game table is drawn where the machine is drawn.
+                      if (row.table) onOpenMachine?.();
+                    }}
                     onArrow={(by) => {
                       const next = cell.step + by;
                       if (next < 0 || next > last) return;
@@ -287,6 +302,7 @@ function TimelineCellButton({
   cell,
   id,
   name,
+  isTable,
   names,
   roleCount,
   current,
@@ -297,6 +313,8 @@ function TimelineCellButton({
   cell: TimelineCell;
   id: string;
   name: string;
+  /** A game table's cell: it has no state, only table steps. */
+  isTable: boolean;
   names?: ReadonlyMap<string, string>;
   roleCount: number;
   current: boolean;
@@ -304,20 +322,30 @@ function TimelineCellButton({
   onPick(): void;
   onArrow(by: number): void;
 }): React.JSX.Element {
-  const label = [
-    `${name}, ${stepLabel}`,
-    cell.state
-      ? `state ${cell.state}${cell.stateChanged ? ' (changed)' : ''}`
-      : 'no state recorded',
-    ...Object.entries(cell.roles ?? {}).map(
-      ([role, state]) =>
-        `role ${role}: ${state}${cell.rolesChanged?.includes(role) ? ' (changed)' : ''}`
-    ),
-    cell.did
-      ? `did: ${cell.did.text}${cell.didChanged ? ' (changed)' : ''}`
-      : 'did nothing recorded',
-    ...(cell.sight ? [`sight: ${sightTextOf(cell.sight, names)}`] : []),
-  ].join('; ');
+  const label = isTable
+    ? [
+        `${name}, ${stepLabel}`,
+        cell.did?.table
+          ? `${cell.did.table.actorFull} ${cell.did.table.act}${cell.did.table.more > 0 ? `, and ${cell.did.table.more} more` : ''}${cell.did.table.private ? ', private' : ''}`
+          : '',
+        cell.did ? `table: ${cell.did.text}` : 'no table step recorded',
+      ]
+        .filter(Boolean)
+        .join('; ')
+    : [
+        `${name}, ${stepLabel}`,
+        cell.state
+          ? `state ${cell.state}${cell.stateChanged ? ' (changed)' : ''}`
+          : 'no state recorded',
+        ...Object.entries(cell.roles ?? {}).map(
+          ([role, state]) =>
+            `role ${role}: ${state}${cell.rolesChanged?.includes(role) ? ' (changed)' : ''}`
+        ),
+        cell.did
+          ? `did: ${cell.did.text}${cell.didChanged ? ' (changed)' : ''}`
+          : 'did nothing recorded',
+        ...(cell.sight ? [`sight: ${sightTextOf(cell.sight, names)}`] : []),
+      ].join('; ');
   const mark = [cell.did?.mark, cell.sight ? 'sees' : '']
     .filter(Boolean)
     .join(' ');
@@ -325,6 +353,9 @@ function TimelineCellButton({
   if (cell.stateChanged) classes.push('es-timeline-cell-state-edge');
   if (cell.didChanged) classes.push('es-timeline-cell-did-edge');
   if (current) classes.push('es-timeline-cell-current');
+  const words = isTable ? cell.did?.table : undefined;
+  if (words) classes.push('es-timeline-cell-table');
+  if (words?.private) classes.push('es-timeline-cell-private');
   return (
     <button
       type="button"
@@ -351,7 +382,24 @@ function TimelineCellButton({
         onArrow(by);
       }}
     >
-      {mark}
+      {words ? (
+        <>
+          <span className="es-timeline-table-actor">{words.actor}</span>
+          <span className="es-timeline-table-act">{words.act}</span>
+          {(words.more > 0 || words.private) && (
+            <span className="es-timeline-table-more">
+              {[
+                words.more > 0 ? `+${words.more}` : '',
+                words.private ? 'private' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+            </span>
+          )}
+        </>
+      ) : (
+        mark
+      )}
     </button>
   );
 }

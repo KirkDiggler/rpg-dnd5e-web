@@ -60,7 +60,13 @@ export function useTables(session: string, member: string): UseTablesResult {
   const keyRef = useRef(key);
   keyRef.current = key;
 
-  const [tables, setTables] = useState<readonly GameTable[]>([]);
+  const [tables, setTablesState] = useState<readonly GameTable[]>([]);
+  // The tables as last put, readable at once (a state updater runs later).
+  const tablesRef = useRef<readonly GameTable[]>([]);
+  const setTables = useCallback((next: readonly GameTable[]) => {
+    tablesRef.current = next;
+    setTablesState(next);
+  }, []);
   const [playing, setPlaying] = useState<TableStepAct | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
@@ -69,6 +75,11 @@ export function useTables(session: string, member: string): UseTablesResult {
   // drop the steps older than the table it read and keep the newer ones.
   const queueRef = useRef<{ order: number; step: TableStepAct }[]>([]);
   const orderRef = useRef(0);
+  // The arrival order of the last step applied to each table: a read sent
+  // before it is older than that table's stepped state and must not undo it.
+  const appliedRef = useRef(new Map<string, number>());
+  const againRef = useRef(false);
+  const convergingRef = useRef(false);
   const [behind, setBehind] = useState(false);
   const [caughtUp, setCaughtUp] = useState<readonly TableStepAct[]>([]);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -80,13 +91,17 @@ export function useTables(session: string, member: string): UseTablesResult {
     }
   }, []);
 
-  const applyStep = useCallback((step: TableStepAct) => {
-    if (step.table) {
-      const table = step.table;
-      setTables((previous) => replaceTable(previous, table));
-    }
-    setPlaying(step);
-  }, []);
+  const applyStep = useCallback(
+    (step: TableStepAct, order: number) => {
+      if (step.table) {
+        const table = step.table;
+        appliedRef.current.set(table.id, order);
+        setTables(replaceTable(tablesRef.current, table));
+      }
+      setPlaying(step);
+    },
+    [setTables]
+  );
 
   // Applies the next queued step and arms the pace timer, or goes idle.
   const advance = useCallback(() => {
@@ -94,7 +109,7 @@ export function useTables(session: string, member: string): UseTablesResult {
     const next = queueRef.current.shift();
     setBehind(queueRef.current.length > 0);
     if (!next) return;
-    applyStep(next.step);
+    applyStep(next.step, next.order);
     timerRef.current = setTimeout(advance, TABLE_STEP_PACE_MS);
   }, [applyStep]);
 
@@ -103,11 +118,38 @@ export function useTables(session: string, member: string): UseTablesResult {
     const requested = `${session}\u0000${member}`;
     // Steps that arrived before this read was sent are older than its answer.
     const sentAfter = orderRef.current;
+    againRef.current = false;
     setLoading(true);
     try {
       const response = await sessionClient.listTables({ session, member });
       if (keyRef.current !== requested) return;
-      setTables(response.tables);
+      // A table whose last applied step arrived after this read was sent keeps
+      // its stepped state (the read is older); the rest take the read. Arrival
+      // order decides, never a clock.
+      const newer = (id: string): boolean =>
+        (appliedRef.current.get(id) ?? 0) > sentAfter;
+      const previous = tablesRef.current;
+      let kept = false;
+      const next: GameTable[] = [];
+      for (const read of response.tables) {
+        const mine = newer(read.id)
+          ? previous.find((t) => t.id === read.id)
+          : undefined;
+        if (mine) kept = true;
+        next.push(mine ?? read);
+      }
+      // A table the read does not list is dropped unless a step added or
+      // changed it after the read was sent.
+      for (const had of previous) {
+        if (!response.tables.some((t) => t.id === had.id) && newer(had.id)) {
+          next.push(had);
+          kept = true;
+        }
+      }
+      setTables(next);
+      // The read was older than a step: read once more so the list converges.
+      // That read is sent after the step, so it cannot be held back again.
+      againRef.current = kept && !convergingRef.current;
       queueRef.current = queueRef.current.filter((q) => q.order > sentAfter);
       setBehind(queueRef.current.length > 0);
       setError(null);
@@ -117,10 +159,23 @@ export function useTables(session: string, member: string): UseTablesResult {
     } finally {
       if (keyRef.current === requested) setLoading(false);
     }
-  }, [session, member]);
+    if (againRef.current) {
+      againRef.current = false;
+      // One follow-up only: it is sent after the step, and never chains.
+      convergingRef.current = true;
+      try {
+        await refetchRef.current();
+      } finally {
+        convergingRef.current = false;
+      }
+    }
+  }, [session, member, setTables]);
+  const refetchRef = useRef<() => Promise<void>>(async () => {});
+  refetchRef.current = refetch;
 
   useEffect(() => {
     queueRef.current = [];
+    appliedRef.current.clear();
     setBehind(false);
     setCaughtUp([]);
     stopTimer();
@@ -138,14 +193,22 @@ export function useTables(session: string, member: string): UseTablesResult {
       if (steps.length === 0) return;
       if (source === 'catchup') {
         stopTimer();
-        const all = [...queueRef.current.map((q) => q.step), ...steps];
+        const fresh = steps.map((step) => ({
+          order: ++orderRef.current,
+          step,
+        }));
+        const everything = [...queueRef.current, ...fresh];
+        const all = everything.map((q) => q.step);
+        for (const q of everything) {
+          if (q.step.table) appliedRef.current.set(q.step.table.id, q.order);
+        }
         queueRef.current = [];
         setBehind(false);
         setCaughtUp(all);
-        setTables((previous) =>
+        setTables(
           all.reduce(
             (acc, step) => (step.table ? replaceTable(acc, step.table) : acc),
-            previous
+            tablesRef.current
           )
         );
         setPlaying(null);
@@ -157,7 +220,7 @@ export function useTables(session: string, member: string): UseTablesResult {
       setBehind(true);
       if (timerRef.current === null) advance();
     },
-    [advance, stopTimer]
+    [advance, setTables, stopTimer]
   );
 
   return {

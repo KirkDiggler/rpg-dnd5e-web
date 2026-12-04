@@ -11,6 +11,10 @@ import {
   type RecordFeedSnapshot,
 } from '@/components/session/recordFeed';
 import { create } from '@bufbuild/protobuf';
+import {
+  TableStepActSchema,
+  TableStepKind,
+} from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import { RecordEventSchema } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/record_pb';
 import {
   GetRecordResponseSchema,
@@ -439,5 +443,87 @@ describe('an incomplete save (rpg-project#1013)', () => {
     const opened = openSavedRun('run.jsonl', file.text);
     expect(opened.header?.incomplete).toBe(file.incomplete);
     expect(opened.capture.feed.notice).toContain('Capture incomplete');
+  });
+});
+
+describe('a saved table step (rpg-project#1529)', () => {
+  const typed = create(TableStepActSchema, {
+    tableId: 'mess-hall-table',
+    kind: TableStepKind.TURNED,
+    seatMemberId: 'alice',
+    fromFace: 6,
+    toFace: 1,
+    die: 1,
+  });
+  const tableEvent = (audience: string[], tableStep = typed) =>
+    create(RecordEventSchema, {
+      id: '000005',
+      at: 5n,
+      act: 'table_move:2',
+      beat: 'table_step',
+      audience,
+      tableStep,
+      fieldsJson: encoder.encode(
+        JSON.stringify({
+          beat: 'table_step',
+          table: 'mess-hall-table',
+          step: 'turned',
+        })
+      ),
+    });
+
+  it('a saved line keeps the audience and the typed step, and reads them back', () => {
+    const file = savedRunFile(header(), {
+      events: [event(1), tableEvent(['alice'])],
+      complete: true,
+    });
+    // Positive first: the line carries both.
+    expect(file.text).toContain('"audience":["alice"]');
+    expect(file.text).toContain('"table_step"');
+    const rows = openSavedRun('run.jsonl', file.text).capture.feed.rows;
+    const back = rows.find((r) => r.beat === 'table_step')!;
+    expect(back.audience).toEqual(['alice']);
+    expect(back.tableStep?.kind).toBe(TableStepKind.TURNED);
+    expect(back.tableStep?.fromFace).toBe(6);
+    expect(back.tableStep?.toFace).toBe(1);
+    expect(rows.find((r) => r.beat === 'moved')?.audience).toBeUndefined();
+  });
+
+  it('a record-only entry is saved with an empty audience, not with none', () => {
+    const noStep = create(RecordEventSchema, {
+      ...tableEvent([]),
+      tableStep: undefined,
+    });
+    const file = savedRunFile(header(), { events: [noStep], complete: true });
+    expect(file.text).toContain('"audience":[]');
+    const back = openSavedRun('run.jsonl', file.text).capture.feed.rows[0]!;
+    expect(back.audience).toEqual([]);
+    expect(back.tableStep).toBeUndefined();
+  });
+
+  it('a file saved before them reads with neither, and says nothing was made up', () => {
+    const old = savedRunText(header(), {
+      events: [event(1), event(2)],
+      complete: true,
+    });
+    const rows = openSavedRun('run.jsonl', old).capture.feed.rows;
+    for (const r of rows) {
+      expect(r.audience).toBeUndefined();
+      expect(r.tableStep).toBeUndefined();
+    }
+  });
+
+  it('a typed step that cannot be read is dropped and the row stays', () => {
+    const file = savedRunFile(header(), {
+      events: [tableEvent(['alice'])],
+      complete: true,
+    });
+    const broken = file.text.replace(
+      /"table_step":\{[^}]*\}/,
+      '"table_step":{"kind":"not-a-kind"}'
+    );
+    const back = openSavedRun('run.jsonl', broken).capture.feed.rows[0]!;
+    expect(back.tableStep).toBeUndefined();
+    expect(back.audience).toEqual(['alice']);
   });
 });
