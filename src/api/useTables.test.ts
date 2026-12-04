@@ -151,11 +151,15 @@ describe('useTables', () => {
     vi.useFakeTimers();
     const fresh = create(GameTableSchema, { ...ANA_ACTIVE, handsPlayed: 7 });
     const newer = create(GameTableSchema, { ...ANA_ACTIVE, handsPlayed: 8 });
+    // The follow-up read answers a table that is neither the step's nor the
+    // first read's, so what is on screen says which one won. It is held, so
+    // the step must play before the follow-up lands.
+    const later = create(GameTableSchema, { ...ANA_ACTIVE, handsPlayed: 9 });
     let release: (v: { tables: GameTable[] }) => void = () => {};
-    // The first read is the one in flight; the read it triggers afterwards
-    // (the list converging) already knows the newest table.
-    hoisted.listTables.mockReturnValueOnce(new Promise((r) => (release = r)));
-    hoisted.listTables.mockResolvedValue({ tables: [newer] });
+    let releaseFollow: (v: { tables: GameTable[] }) => void = () => {};
+    hoisted.listTables
+      .mockReturnValueOnce(new Promise((r) => (release = r)))
+      .mockReturnValueOnce(new Promise((r) => (releaseFollow = r)));
     let pending: Promise<void> = Promise.resolve();
     act(() => {
       pending = result.current.refetch();
@@ -165,12 +169,127 @@ describe('useTables', () => {
     });
     await act(async () => {
       release({ tables: [fresh] });
+      await Promise.resolve();
+    });
+    // The first read was sent before the step: it neither replaces the table
+    // the step set nor drops the step still queued behind it.
+    expect(result.current.tables[0]).not.toBe(fresh);
+    expect(result.current.behind).toBe(true);
+    act(() => {
+      vi.advanceTimersByTime(TABLE_STEP_PACE_MS);
+    });
+    expect(result.current.behind).toBe(false);
+    expect(result.current.tables[0]).toBe(newer);
+    await act(async () => {
+      releaseFollow({ tables: [later] });
       await pending;
+    });
+    expect(result.current.tables[0]).toBe(later);
+  });
+
+  it('the follow-up read never chains, even when a step arrives during it', async () => {
+    const { result } = await mounted();
+    vi.useFakeTimers();
+    const fresh = create(GameTableSchema, { ...ANA_ACTIVE, handsPlayed: 7 });
+    const first = create(GameTableSchema, { ...ANA_ACTIVE, handsPlayed: 8 });
+    const second = create(GameTableSchema, { ...ANA_ACTIVE, handsPlayed: 9 });
+    let releaseFirst: (v: { tables: GameTable[] }) => void = () => {};
+    let releaseFollow: (v: { tables: GameTable[] }) => void = () => {};
+    hoisted.listTables.mockClear();
+    hoisted.listTables
+      .mockReturnValueOnce(new Promise((r) => (releaseFirst = r)))
+      .mockReturnValueOnce(new Promise((r) => (releaseFollow = r)))
+      .mockResolvedValue({ tables: [second] });
+    let pending: Promise<void> = Promise.resolve();
+    act(() => {
+      pending = result.current.refetch();
+    });
+    act(() => {
+      result.current.acceptActs([stepAct(ANA_ACTIVE), stepAct(first)], 'live');
+    });
+    // The read lands older than the step: one follow-up goes out.
+    await act(async () => {
+      releaseFirst({ tables: [fresh] });
+      await Promise.resolve();
+    });
+    expect(hoisted.listTables).toHaveBeenCalledTimes(2);
+    // A step arrives while the follow-up is out, so its answer is older too.
+    act(() => {
+      result.current.acceptActs([stepAct(second)], 'live');
+    });
+    // The steps play while the follow-up is out, past the point it was sent.
+    act(() => {
+      vi.advanceTimersByTime(TABLE_STEP_PACE_MS);
     });
     act(() => {
       vi.advanceTimersByTime(TABLE_STEP_PACE_MS);
     });
-    expect(result.current.tables[0]).toBe(newer);
+    expect(result.current.tables[0]).toBe(second);
+    await act(async () => {
+      releaseFollow({ tables: [fresh] });
+      await pending;
+    });
+    // Positive: the follow-up did run and its older answer left the step
+    // standing; and it asked for nothing more.
+    expect(result.current.tables[0]).toBe(second);
+    expect(hoisted.listTables).toHaveBeenCalledTimes(2);
+  });
+
+  it('a second read landing during a follow-up gets a follow-up of its own', async () => {
+    const { result } = await mounted();
+    vi.useFakeTimers();
+    const fresh = create(GameTableSchema, { ...ANA_ACTIVE, handsPlayed: 7 });
+    const one = create(GameTableSchema, { ...ANA_ACTIVE, handsPlayed: 8 });
+    const two = create(GameTableSchema, { ...ANA_ACTIVE, handsPlayed: 9 });
+    const releases: Array<(v: { tables: GameTable[] }) => void> = [];
+    hoisted.listTables.mockClear();
+    hoisted.listTables.mockImplementation(
+      () =>
+        new Promise<{ tables: GameTable[] }>((r) => {
+          releases.push(r);
+        })
+    );
+    let firstDone: Promise<void> = Promise.resolve();
+    let secondDone: Promise<void> = Promise.resolve();
+    act(() => {
+      firstDone = result.current.refetch(); // read A, sent first
+    });
+    act(() => {
+      result.current.acceptActs([stepAct(ANA_ACTIVE), stepAct(one)], 'live');
+    });
+    act(() => {
+      secondDone = result.current.refetch(); // read B, sent after step one
+    });
+    // A lands older than the steps and asks for its follow-up (read C).
+    await act(async () => {
+      releases[0]!({ tables: [fresh] });
+      await Promise.resolve();
+    });
+    expect(hoisted.listTables).toHaveBeenCalledTimes(3);
+    // While C is out, steps play past the point B was sent: B is older too.
+    act(() => {
+      result.current.acceptActs([stepAct(two)], 'live');
+    });
+    act(() => {
+      vi.advanceTimersByTime(TABLE_STEP_PACE_MS);
+    });
+    act(() => {
+      vi.advanceTimersByTime(TABLE_STEP_PACE_MS);
+    });
+    expect(result.current.tables[0]).toBe(two);
+    // B lands while C is still out. It is its own read, so it asks for a
+    // follow-up of its own (read D).
+    await act(async () => {
+      releases[1]!({ tables: [fresh] });
+      await Promise.resolve();
+    });
+    expect(hoisted.listTables).toHaveBeenCalledTimes(4);
+    await act(async () => {
+      for (const release of releases) release({ tables: [two] });
+      await Promise.all([firstDone, secondDone]);
+    });
+    // Nothing chained beyond that: A, B, C and D.
+    expect(hoisted.listTables).toHaveBeenCalledTimes(4);
   });
 
   it('is behind while steps are queued and level once the last has played', async () => {
