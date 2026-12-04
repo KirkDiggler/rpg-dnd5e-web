@@ -22,6 +22,14 @@
  */
 import type { RecordRow } from '@/components/session/recordFeed';
 import {
+  authorStepLine,
+  tableStepMark,
+} from '@/components/session/tables/tableAuthorLine';
+import {
+  tableIdOfRow,
+  tableStepsIn,
+} from '@/components/session/tables/tableReplay';
+import {
   foldRun,
   speechOf,
   stepSightOf,
@@ -64,6 +72,9 @@ export interface TimelineCell {
 
 export interface TimelineRow {
   id: string;
+  /** Set on a game table's row (`table:<id>`): it is no creature, and the
+   * label reads "Table: <name>". */
+  table?: { id: string; name: string };
   party: boolean;
   cells: readonly TimelineCell[];
   /** Its other roles (`role_state`), in the order the record first names
@@ -286,7 +297,8 @@ function didIn(
  * names, one cell per step, oldest first; party rows first. */
 export function timelineOf(
   start: RunStart,
-  rows: readonly RecordRow[]
+  rows: readonly RecordRow[],
+  names?: ReadonlyMap<string, string>
 ): RunTimeline {
   const steps = foldRun(start, rows, 0).steps;
   const order: string[] = [];
@@ -403,7 +415,81 @@ export function timelineOf(
     };
   });
   timelineRows.sort((a, b) => Number(b.party) - Number(a.party));
-  return { steps, rows: timelineRows };
+  return {
+    steps,
+    rows: [...timelineRows, ...tableRowsOf(rows, steps, names)],
+  };
+}
+
+/** The row id a selection of a game table carries. */
+export const TABLE_ROW_PREFIX = 'table:';
+
+/** The table a row id names, or null when it is a creature's. */
+export function tableOfRowId(id: string | null): string | null {
+  return id !== null && id.startsWith(TABLE_ROW_PREFIX)
+    ? id.slice(TABLE_ROW_PREFIX.length)
+    : null;
+}
+
+/**
+ * One row per game table the record names, below the creatures. A table's
+ * cell in a step is that step's table steps in words, from the typed steps
+ * the server hands the studio; a step the record holds untyped (a file saved
+ * before the typed step) says so in the cell and is never left blank.
+ */
+function tableRowsOf(
+  rows: readonly RecordRow[],
+  steps: readonly RunStep[],
+  names?: ReadonlyMap<string, string>
+): TimelineRow[] {
+  const name = (id: string): string => names?.get(id) ?? id;
+  const order: string[] = [];
+  const labels = new Map<string, string>();
+  for (const row of rows) {
+    if (row.beat !== 'table_step') continue;
+    const id = tableIdOfRow(row);
+    if (!order.includes(id)) order.push(id);
+    const named = row.tableStep?.table?.name;
+    if (named && !labels.has(id)) labels.set(id, named);
+  }
+  return order.map((id) => {
+    const cells: TimelineCell[] = steps.map((_, index) => {
+      const from = stepStartOf(steps, index);
+      const column = tableStepsIn(rows, from, steps[index]!.through, id);
+      const marks: string[] = [];
+      const sentences = column.map((entry) => {
+        if (!entry.step) {
+          if (!marks.includes('·')) marks.push('·');
+          const word = str(entry.row.fields?.step);
+          return `a table step${word ? ` (${word})` : ''} saved before table replay: save the run again`;
+        }
+        const mark = tableStepMark(entry.step.kind);
+        if (!marks.includes(mark)) marks.push(mark);
+        const said = authorStepLine(entry.step, name);
+        return said.detail
+          ? `${said.headline} (${said.detail})`
+          : said.headline;
+      });
+      const did: TimelineDid | undefined =
+        column.length > 0
+          ? { kind: 'table', mark: marks.join(''), text: sentences.join('; ') }
+          : undefined;
+      return {
+        step: index,
+        did,
+        stateChanged: false,
+        didChanged: false,
+      };
+    });
+    return {
+      id: `${TABLE_ROW_PREFIX}${id}`,
+      table: { id, name: labels.get(id) ?? (id || 'unnamed table') },
+      party: false,
+      cells,
+      roles: [],
+      changed: true,
+    };
+  });
 }
 
 /** The rows shown: every party row, and the others (only those that changed

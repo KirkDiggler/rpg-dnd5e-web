@@ -8,10 +8,11 @@ import type {
   RecordRow,
 } from '@/components/session/recordFeed';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRoomDraft } from '../world-building/roomDraft';
 import { useRunFold, type WatchedRun } from './runWatch';
 import { StudioWatchTimeline } from './StudioWatchTimeline';
+import { NAMES as TABLE_NAMES, tableRunRows } from './tableRun.test-fixtures';
 
 afterEach(cleanup);
 
@@ -160,5 +161,70 @@ describe('StudioWatchTimeline: why you stopped (rpg-project#1011)', () => {
     expect(
       screen.getByTestId('timeline-stop-banner').textContent
     ).not.toContain('blocks the way');
+  });
+});
+
+describe('StudioWatchTimeline, a game table (rpg-project#1529)', () => {
+  const TWATCH: WatchedRun = { session: 'run-1', member: 'alice' };
+  const tfeed: RecordFeedSnapshot = { rows: tableRunRows(), notice: undefined };
+  let tseen: { step: number | null; selected: string | null } = {
+    step: null,
+    selected: null,
+  };
+  function THarness(): React.JSX.Element {
+    const run = useRunFold(TWATCH, draft, tfeed);
+    tseen = { step: run.step, selected: run.selected };
+    return (
+      <StudioWatchTimeline
+        watch={TWATCH}
+        run={run}
+        draft={draft}
+        names={TABLE_NAMES}
+      />
+    );
+  }
+
+  it('a table gets a row below the creatures, labelled with its name', () => {
+    render(<THarness />);
+    const rows = screen.getAllByTestId('timeline-row');
+    // Positive first: the party's rows are drawn.
+    expect(rows.some((r) => r.dataset.member === 'alice')).toBe(true);
+    const table = rows.find(
+      (r) => r.dataset.member === 'table:mess-hall-table'
+    )!;
+    expect(table.textContent).toContain('Table: The mess hall table');
+    expect(rows[rows.length - 1]).toBe(table);
+  });
+
+  it('a table cell carries its steps in words and a click selects the table', () => {
+    const open = vi.fn();
+    function Open(): React.JSX.Element {
+      const run = useRunFold(TWATCH, draft, tfeed);
+      tseen = { step: run.step, selected: run.selected };
+      return (
+        <StudioWatchTimeline
+          watch={TWATCH}
+          run={run}
+          draft={draft}
+          names={TABLE_NAMES}
+          onOpenMachine={open}
+        />
+      );
+    }
+    render(<Open />);
+    const cells = screen
+      .getAllByTestId('timeline-cell')
+      .filter((c) => c.dataset.member === 'table:mess-hall-table');
+    const turn = cells.find((c) =>
+      c.getAttribute('aria-label')?.includes('Alice turns a 6 to a 1')
+    )!;
+    expect(turn.getAttribute('aria-label')).toContain('table:');
+    expect(turn.getAttribute('aria-label')).not.toContain('no state recorded');
+    expect(turn.textContent).toContain('⚄');
+    fireEvent.click(turn);
+    expect(tseen.selected).toBe('table:mess-hall-table');
+    expect(tseen.step).toBe(Number(turn.dataset.step));
+    // The table is drawn where the machine is drawn: the panel is opened.
+    expect(open).toHaveBeenCalled();
   });
 });

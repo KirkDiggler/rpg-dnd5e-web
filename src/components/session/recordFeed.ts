@@ -14,6 +14,7 @@
  * Pure of React so the reconnect rules are tested without a component.
  */
 import { Code, ConnectError } from '@connectrpc/connect';
+import type { TableStepAct } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import type { RecordEvent } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/record_pb';
 import type {
   GetRecordResponse,
@@ -41,6 +42,17 @@ export interface RecordRow {
   readonly fields: Readonly<Record<string, unknown>> | undefined;
   /** Missing/malformed raw evidence is explicit; Struct is never a fallback. */
   readonly fieldsUnavailable?: string;
+  /**
+   * Who the entry was told to, as encounter member ids (the author's record,
+   * read in development only). Absent when the source carries none (a file
+   * saved before the audience was kept, or a record read from an older
+   * server); an empty list is the record only, told to no one.
+   */
+  readonly audience?: readonly string[];
+  /** The typed table step of a `table_step` beat: the table as that entry's
+   * audience saw it. Absent on every other beat, and on a row from a file or
+   * a server that predates it. */
+  readonly tableStep?: TableStepAct;
 }
 
 export interface RecordFeedSnapshot {
@@ -80,12 +92,30 @@ export interface RecordFeed {
   snapshot: () => RecordFeedSnapshot;
 }
 
+/**
+ * What the server said of who an entry was told to and its typed table step.
+ * An audience is kept on a table step (an empty one is "the record only") and
+ * wherever it names someone; the typed step only when the server sent one.
+ * Nothing is made up for a server that sent neither.
+ */
+function audienceOf(
+  event: RecordEvent
+): Pick<RecordRow, 'audience' | 'tableStep'> {
+  const out: { audience?: readonly string[]; tableStep?: TableStepAct } = {};
+  if (event.beat === 'table_step' || event.audience.length > 0) {
+    out.audience = [...event.audience];
+  }
+  if (event.tableStep) out.tableStep = event.tableStep;
+  return out;
+}
+
 export function toRecordRow(event: RecordEvent): RecordRow {
   const identity = {
     id: event.id,
     at: event.at,
     act: event.act,
     beat: event.beat,
+    ...audienceOf(event),
   };
   try {
     if (!event.fieldsJson.length)

@@ -41,6 +41,7 @@ import {
   type ReadBack,
   type ReadBackStatement,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/authoring/v1alpha1/service_pb';
+import { TableStepActSchema } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import type { RecordEvent } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/record_pb';
 import type { GetRecordResponse } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/record_service_pb';
 import type { RoomDraft } from '../world-building/roomDraft';
@@ -291,6 +292,24 @@ export function savedRunText(
   return savedRunFile(header, record).text;
 }
 
+/**
+ * The audience and the typed table step of one record event, as JSON object
+ * members for its saved line (with a trailing comma), or nothing. An audience
+ * is saved on a table step (empty is "the record only") and wherever it names
+ * someone; the typed step as the wire's own JSON, so a replay needs no
+ * decoder of the toolkit's step.
+ */
+function tableEvidence(event: RecordEvent): string {
+  let out = '';
+  if (event.beat === 'table_step' || event.audience.length > 0) {
+    out += `"audience":${JSON.stringify(event.audience)},`;
+  }
+  if (event.tableStep) {
+    out += `"table_step":${JSON.stringify(toJson(TableStepActSchema, event.tableStep))},`;
+  }
+  return out;
+}
+
 /** The saved file, and why it does not hold the whole run (absent when it
  * does): the header says so too, so a replay can say it. */
 export function savedRunFile(
@@ -321,6 +340,7 @@ export function savedRunFile(
         `"session":${JSON.stringify(header.session)},` +
         `"id":${JSON.stringify(event.id)},"at":${event.at.toString()},` +
         `"act":${JSON.stringify(event.act)},"beat":${JSON.stringify(event.beat)},` +
+        tableEvidence(event) +
         `"fields":${fields.replace(/\r?\n/g, ' ')}}`
     );
   }

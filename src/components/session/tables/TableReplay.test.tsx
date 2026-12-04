@@ -1,0 +1,168 @@
+import {
+  ALICE,
+  BOB,
+  GUARD,
+  NAMES,
+  STEPS,
+  TABLE,
+  tableRow,
+  tableRunRows,
+} from '@/concepts/encounter-studio/tableRun.test-fixtures';
+import { create } from '@bufbuild/protobuf';
+import {
+  TableStepActSchema,
+  TableStepKind,
+} from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TableReplay } from './TableReplay';
+
+afterEach(cleanup);
+
+/** Rows [0, upTo) are in; the column is the table move that holds row `last`. */
+function show(
+  rows = tableRunRows(),
+  upTo = rows.length,
+  from = 0,
+  through = rows.length,
+  onSeekRecord = vi.fn()
+) {
+  render(
+    <TableReplay
+      rows={rows}
+      from={from}
+      upTo={upTo}
+      through={through}
+      tableId={TABLE}
+      memberNames={NAMES}
+      onSeekRecord={onSeekRecord}
+    />
+  );
+  return onSeekRecord;
+}
+
+const dice = () =>
+  within(screen.getByTestId('table-replay-view'))
+    .queryAllByRole('img')
+    .filter((el) => /^Die showing/.test(el.getAttribute('aria-label') ?? ''));
+
+describe('TableReplay', () => {
+  it('the table is drawn as the chosen step’s audience saw it', () => {
+    show(tableRunRows(), 6); // through the turned step, told to Alice
+    expect(screen.getByTestId('table-replay-as').textContent).toBe(
+      'The table as Alice saw it'
+    );
+    expect(screen.getByTestId('table-step').textContent).toContain(
+      'Alice turns a 6 to a 1 (die 1). Sleight of Hand 12.'
+    );
+  });
+
+  it('the dice under a cup are drawn for the author: the roller’s step shows them, the others’ shows the cup down', () => {
+    // The roller's own step (told to Alice alone): her five sixes.
+    show(tableRunRows(), 4);
+    expect(dice()).toHaveLength(5);
+    expect(screen.queryByTestId(`table-cup-${ALICE}`)).toBeNull();
+    cleanup();
+    // The same roll as the others were told: the cup is down, no dice.
+    show(tableRunRows(), 5);
+    expect(screen.getByTestId('table-replay-as').textContent).toBe(
+      'The table as Bob and Guard saw it'
+    );
+    expect(dice()).toHaveLength(0);
+    expect(screen.getByTestId(`table-cup-${ALICE}`).textContent).toBe(
+      'Under the cup'
+    );
+  });
+
+  it('the compare is drawn with every score and who beat it, told to no one', () => {
+    show(tableRunRows({ compared: 'typed' }), 7);
+    expect(screen.getByTestId('table-replay-as').textContent).toBe(
+      'The table as no one saw it (in the record only)'
+    );
+    const line = screen.getByTestId('table-step').textContent ?? '';
+    expect(line).toContain('is compared with the table');
+    expect(line).toContain('scores Bob 21 (watch), Guard 11 (passive)');
+    expect(line).toContain('beaten by Bob');
+    const steps = screen.getByTestId('table-replay-steps').textContent ?? '';
+    expect(steps).toContain('in the record only, told to no one');
+  });
+
+  it('an untyped compare says so in words and shows the raw row, never blank', () => {
+    show(tableRunRows({ compared: 'untyped' }), 7);
+    expect(screen.getByTestId('table-replay-untyped').textContent).toContain(
+      'The compare is in the record only, and this server has not typed it yet.'
+    );
+    expect(
+      screen
+        .getAllByTestId('table-raw-row')
+        .map((e) => e.textContent)
+        .join('')
+    ).toContain('"compared"');
+  });
+
+  it('a step from an older file says to save again and shows the raw row', () => {
+    show(tableRunRows({ typed: false }), 4);
+    const untyped = screen.getByTestId('table-replay-untyped');
+    expect(untyped.textContent).toContain(
+      'This step was saved before table replay; save the run again to see the table.'
+    );
+    expect(screen.getAllByTestId('table-raw-row')[0]!.textContent).toContain(
+      '"rolled"'
+    );
+    // The list names it too, and an absent audience says so.
+    const steps = screen.getByTestId('table-replay-steps').textContent ?? '';
+    expect(steps).toContain('save the run again');
+    expect(steps).toContain('who this was told to is not in this file');
+  });
+
+  it('an unknown kind draws the table and names the kind', () => {
+    const unknown = create(TableStepActSchema, {
+      tableId: TABLE,
+      kind: 99 as TableStepKind,
+      seatMemberId: ALICE,
+      table: STEPS.rolled.table,
+    });
+    const rows = [
+      ...tableRunRows().slice(0, 3),
+      tableRow(
+        '0010',
+        'table_move:9',
+        ALICE,
+        'mystery',
+        [ALICE, BOB, GUARD],
+        unknown
+      ),
+    ];
+    show(rows, rows.length);
+    expect(screen.getByTestId('table-step').textContent).toBe(
+      'A table step the studio cannot name yet: 99'
+    );
+    expect(screen.getByTestId('table-replay-view')).toBeTruthy(); // still drawn
+  });
+
+  it('the column lists its steps with who each was told to, and a click seeks to just after it', () => {
+    const rows = tableRunRows({ compared: 'typed' });
+    const seek = show(rows, 8, 5, 8);
+    const list = screen.getByTestId('table-replay-steps');
+    const items = within(list).getAllByRole('button');
+    expect(items.map((b) => b.textContent)).toEqual([
+      'Alice turns a 6 to a 1 (die 1). Sleight of Hand 12. · 1d20+1 · dice 11 — told to Alice',
+      "Alice's turn (cheat 12) is compared with the table · scores Bob 21 (watch), Guard 11 (passive) · beaten by Bob — in the record only, told to no one",
+      'Bob saw Alice turn a die. — told to Bob, and whoever shares with Bob',
+    ]);
+    expect(items[2]!.getAttribute('aria-current')).toBe('step');
+    fireEvent.click(items[0]!);
+    expect(seek).toHaveBeenCalledWith('0006');
+  });
+
+  it('says so when no step of the table is in the record yet', () => {
+    show(tableRunRows(), 2); // before the first table step
+    expect(screen.getByTestId('table-replay-none')).toBeTruthy();
+  });
+});

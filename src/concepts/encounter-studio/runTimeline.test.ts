@@ -19,6 +19,12 @@ import {
   timelineOf,
 } from './runTimeline';
 import type { RunStart } from './runView';
+import {
+  ALICE,
+  BOB,
+  NAMES as TABLE_NAMES,
+  tableRunRows,
+} from './tableRun.test-fixtures';
 
 let next = 0;
 const row = (
@@ -332,5 +338,74 @@ describe('helpers', () => {
   });
   it('gives one state one colour', () => {
     expect(stateColour('alert')).toBe(stateColour('alert'));
+  });
+});
+
+describe('timelineOf, a game table (rpg-project#1529)', () => {
+  const tableStart: RunStart = {
+    creatures: [],
+    partyStart: { q: 0, r: 0 },
+    self: ALICE,
+  };
+
+  it('a table gets its own row with a cell where it changed', () => {
+    const timeline = timelineOf(tableStart, tableRunRows(), TABLE_NAMES);
+    // Positive first: the party's rows are there as before.
+    expect(
+      timeline.rows
+        .filter((r) => r.party)
+        .map((r) => r.id)
+        .sort()
+    ).toEqual([ALICE, BOB]);
+    const table = timeline.rows.find((r) => r.id === 'table:mess-hall-table')!;
+    expect(table.table).toEqual({
+      id: 'mess-hall-table',
+      name: 'The mess hall table',
+    });
+    expect(table.party).toBe(false);
+    // One cell per step; a table step lands in the step whose act holds it.
+    expect(table.cells).toHaveLength(timeline.steps.length);
+    expect(table.cells[0]!.did).toBeUndefined(); // the start: no table step yet
+    expect(table.cells.filter((c) => c.did).length).toBe(
+      timeline.steps.length - 1
+    );
+  });
+
+  it('a table cell’s text is its steps’ sentences, and its mark says dice or coins', () => {
+    const timeline = timelineOf(tableStart, tableRunRows(), TABLE_NAMES);
+    const table = timeline.rows.find((r) => r.table)!;
+    const turn = table.cells.find((c) =>
+      c.did?.text.includes('Alice turns a 6 to a 1')
+    )!;
+    expect(turn.did!.text).toContain('Sleight of Hand 12');
+    expect(turn.did!.mark).toContain('⚄');
+    // The compare is untyped in this file: the cell still says something.
+    expect(turn.did!.text).toContain('saved before table replay');
+    const watched = table.cells.find((c) =>
+      c.did?.text.includes('Bob watches the table')
+    )!;
+    expect(watched.did!.text).toContain('Perception 21');
+  });
+
+  it('a file with no typed steps says to save again in every cell, never blank', () => {
+    const timeline = timelineOf(
+      tableStart,
+      tableRunRows({ typed: false }),
+      TABLE_NAMES
+    );
+    const table = timeline.rows.find((r) => r.table)!;
+    const said = table.cells.filter((c) => c.did);
+    expect(said.length).toBeGreaterThan(0);
+    for (const cell of said) {
+      expect(cell.did!.text).toContain('save the run again');
+      expect(cell.did!.text).not.toBe('');
+    }
+    // The row is named from the raw row's own table id.
+    expect(table.id).toBe('table:mess-hall-table');
+  });
+
+  it('a run with no table has no table row', () => {
+    const timeline = timelineOf(start, []);
+    expect(timeline.rows.some((r) => r.table)).toBe(false);
   });
 });

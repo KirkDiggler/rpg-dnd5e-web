@@ -1,0 +1,72 @@
+import {
+  ALICE,
+  BOB,
+  GUARD,
+  NAMES,
+  SEATS,
+  TABLE,
+  tableRunRows,
+} from '@/concepts/encounter-studio/tableRun.test-fixtures';
+import { describe, expect, it } from 'vitest';
+import { seatedOf, tableStepsIn, toldToWords } from './tableReplay';
+
+const name = (id: string) => NAMES.get(id) ?? id;
+
+describe('tableStepsIn', () => {
+  it("the column's steps come in record order with their audience", () => {
+    const rows = tableRunRows();
+    // Table move 3 is rows 5..7 (0006 turned, 0007 compared, 0008 spotted).
+    const column = tableStepsIn(rows, 5, 8, TABLE);
+    expect(column.map((c) => c.id)).toEqual(['0006', '0007', '0008']);
+    expect(column.map((c) => c.audience)).toEqual([[ALICE], [], [BOB]]);
+    // Positive first: the typed steps are there; the compare is untyped.
+    expect(column[0]!.step).toBeDefined();
+    expect(column[1]!.step).toBeUndefined();
+    expect(column[1]!.row.fields?.step).toBe('compared');
+  });
+
+  it('another table’s steps and other beats are not in it', () => {
+    const rows = tableRunRows();
+    expect(tableStepsIn(rows, 0, rows.length, TABLE)).toHaveLength(7);
+    expect(tableStepsIn(rows, 0, rows.length, 'some-other-table')).toHaveLength(
+      0
+    );
+  });
+});
+
+describe('toldToWords', () => {
+  it('told to one seat, to everyone, and to nobody read in words', () => {
+    const seated = seatedOf(tableRunRows()[8]!.tableStep);
+    expect(seated).toEqual(SEATS);
+    expect(toldToWords([BOB], seated, name)).toBe('told to Bob');
+    expect(toldToWords([ALICE, BOB], seated, name)).toBe(
+      'told to Alice and Bob'
+    );
+    expect(toldToWords(SEATS, seated, name)).toBe(
+      'told to everyone at the table'
+    );
+    expect(toldToWords([], seated, name)).toBe(
+      'in the record only, told to no one'
+    );
+    expect(toldToWords(undefined, seated, name)).toBe(
+      'who this was told to is not in this file'
+    );
+  });
+
+  it('"everyone" is that step’s own seats, not a list that merely happens to be long', () => {
+    // A roster of the run (a creature not seated) is not the table.
+    expect(toldToWords([ALICE, BOB, GUARD, 'someone-away'], SEATS, name)).toBe(
+      'told to Alice, Bob, Guard and someone-away'
+    );
+    // Two of three seats is not everyone.
+    expect(toldToWords([ALICE, BOB], SEATS, name)).toBe(
+      'told to Alice and Bob'
+    );
+  });
+
+  it('a catch that may be shared names who was told and never who was not', () => {
+    const words = toldToWords([BOB], SEATS, name, true);
+    expect(words).toBe('told to Bob, and whoever shares with Bob');
+    expect(words).not.toMatch(/not|never/i);
+  });
+});

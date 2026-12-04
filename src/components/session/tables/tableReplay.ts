@@ -1,0 +1,87 @@
+import type { RecordRow } from '@/components/session/recordFeed';
+import type { TableStepAct } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
+
+/** One `table_step` record entry of a column, with what the record says of it. */
+export interface ColumnTableStep {
+  /** The record entry's id: where the cursor goes to show the table just after it. */
+  id: string;
+  /** Its index in the record's rows. */
+  index: number;
+  /** The typed step; absent on a row from a file or a server that predates it. */
+  step?: TableStepAct;
+  /** Who it was told to; absent when the source carries none. */
+  audience?: readonly string[];
+  /** The raw row, always kept, so nothing is ever blank. */
+  row: RecordRow;
+}
+
+/** The table a record entry is about: its typed step's, else the raw row's. */
+export function tableIdOfRow(row: RecordRow): string {
+  if (row.tableStep?.tableId) return row.tableStep.tableId;
+  const raw = row.fields?.table;
+  return typeof raw === 'string' ? raw : '';
+}
+
+/**
+ * The table steps of rows [from, to) for one table (every table when no id is
+ * given), in record order. A `table_step` entry that is not typed is kept: the
+ * studio says so and shows it raw.
+ */
+export function tableStepsIn(
+  rows: readonly RecordRow[],
+  from: number,
+  to: number,
+  tableId?: string
+): ColumnTableStep[] {
+  const out: ColumnTableStep[] = [];
+  for (let i = from; i < Math.min(to, rows.length); i++) {
+    const row = rows[i]!;
+    if (row.beat !== 'table_step') continue;
+    if (tableId !== undefined && tableIdOfRow(row) !== tableId) continue;
+    out.push({
+      id: row.id,
+      index: i,
+      step: row.tableStep,
+      audience: row.audience,
+      row,
+    });
+  }
+  return out;
+}
+
+/**
+ * Who an entry was told to, in words. The record holds only who it was told
+ * to directly: "everyone at the table" is exactly that step's own seats, and
+ * a catch that may be shared says so without naming anyone who did not see it.
+ */
+export function toldToWords(
+  audience: readonly string[] | undefined,
+  seated: readonly string[],
+  name: (memberId: string) => string,
+  shareable = false
+): string {
+  if (audience === undefined) return 'who this was told to is not in this file';
+  if (audience.length === 0) return 'in the record only, told to no one';
+  const told = new Set(audience);
+  const seats = new Set(seated);
+  if (
+    seats.size > 0 &&
+    told.size === seats.size &&
+    [...seats].every((member) => told.has(member))
+  ) {
+    return 'told to everyone at the table';
+  }
+  const names = audience.map(name);
+  const list =
+    names.length <= 1
+      ? names.join('')
+      : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  return shareable
+    ? `told to ${list}, and whoever shares with ${names.length === 1 ? list : 'them'}`
+    : `told to ${list}`;
+}
+
+/** The seats of a step's own table: who "everyone at the table" is for it. */
+export function seatedOf(step: TableStepAct | undefined): string[] {
+  return step?.table?.seats.map((s) => s.memberId) ?? [];
+}

@@ -1,0 +1,125 @@
+import { formatMoney } from '@/utils/money';
+import type { GameTable } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
+import type { ReactNode } from 'react';
+import { resolveName } from '../participantNames';
+import styles from './TablePanel.module.css';
+import { TableResult } from './TableResult';
+import { TableSeats } from './TableSeats';
+
+/** One step's words as the table shows them. */
+export interface TableViewLine {
+  headline: string;
+  detail: string;
+}
+
+export interface TableViewProps {
+  table: GameTable;
+  /** Whose eyes this is. With "" nobody is "You". */
+  viewerMember: string;
+  memberNames: ReadonlyMap<string, string>;
+  /** The viewer's own coins. Informational. */
+  walletCopper?: number;
+  /** The result moment shows only when this is true (the play panel waits for
+   * the last queued step to play). */
+  showResult?: boolean;
+  /** The step being shown, for its one line. */
+  line?: TableViewLine | null;
+  /** What goes under the step line: the play panel's controls and notices, or
+   * the studio's read-only dice. */
+  children?: ReactNode;
+  testId?: string;
+}
+
+function statusLine(
+  table: GameTable,
+  viewerMember: string,
+  memberNames: ReadonlyMap<string, string>,
+  showResult: boolean
+): string {
+  const hand = table.hand;
+  if (!hand) {
+    return showResult && table.lastHand
+      ? `Hand ${table.lastHand.handNumber} is over`
+      : 'Between hands: any seated player can deal';
+  }
+  if (!hand.activeMemberId) return 'The hand is settling';
+  if (hand.activeMemberId === viewerMember) return 'Your turn';
+  return `${resolveName(memberNames as Map<string, string>, hand.activeMemberId, viewerMember)}'s turn`;
+}
+
+/**
+ * The table as it stands: header, money, legend, status, the result, the
+ * seats and the step line. It holds no state and offers no move; the play
+ * panel adds its controls under it and the studio its replay. Every number is
+ * the server's.
+ */
+export function TableView({
+  table,
+  viewerMember,
+  memberNames,
+  walletCopper,
+  showResult = true,
+  line = null,
+  children,
+  testId = 'table-panel',
+}: TableViewProps) {
+  const hand = table.hand;
+  const game = table.game;
+  const headline = game ? `${table.name} · ${game.name}` : table.name;
+  const money = [
+    `Stake ${formatMoney(table.stakeCopper)} a hand`,
+    hand
+      ? `Pot ${formatMoney(hand.potCopper)}`
+      : table.carryCopper > 0
+        ? `Carried to the next pot ${formatMoney(table.carryCopper)}`
+        : null,
+    `Hands played ${table.handsPlayed}`,
+  ].filter((part): part is string => part !== null);
+  const legend = game
+    ? `Scores ${game.faceScores.map((score, i) => `${i + 1}→${score}`).join(' ')} · ${game.lowWins ? 'lowest total wins' : 'highest total wins'}`
+    : null;
+  const result = showResult && !hand ? table.lastHand : undefined;
+
+  return (
+    <section
+      className={`equip-popover hud-skin ${styles.panel}`}
+      role="region"
+      aria-label={`Table: ${table.name}`}
+      data-testid={testId}
+    >
+      <div className="equip-popover-header">{headline}</div>
+      <div className={`equip-popover-body ${styles.body}`}>
+        <div className={styles.money}>{money.join(' · ')}</div>
+        {legend && <div className={styles.legend}>{legend}</div>}
+        <div className={styles.status} data-testid="table-status">
+          {statusLine(table, viewerMember, memberNames, showResult)}
+        </div>
+        {result && (
+          <TableResult
+            result={result}
+            viewerMember={viewerMember}
+            memberNames={memberNames}
+            sides={game?.sides ?? 0}
+          />
+        )}
+        <TableSeats
+          table={table}
+          viewerMember={viewerMember}
+          memberNames={memberNames}
+          walletCopper={walletCopper}
+        />
+        {line && (
+          <div
+            className={styles.step}
+            data-testid="table-step"
+            aria-live="polite"
+          >
+            {line.headline}
+            {line.detail ? ` · ${line.detail}` : ''}
+          </div>
+        )}
+        {children}
+      </div>
+    </section>
+  );
+}

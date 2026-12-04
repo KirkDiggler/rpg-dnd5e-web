@@ -70,8 +70,8 @@ export function StudioWatchTimeline({
     [draft.room.monsterDeclarations, draft.room.partyStart, watch.member]
   );
   const timeline = useMemo(
-    () => timelineOf(start, feed.rows),
-    [start, feed.rows]
+    () => timelineOf(start, feed.rows, names),
+    [start, feed.rows, names]
   );
   const creatures = timeline.rows.filter((r) => !r.party).length;
   const [onlyChanged, setOnlyChanged] = useState<boolean | null>(null);
@@ -117,6 +117,9 @@ export function StudioWatchTimeline({
         cell.focus();
   });
   const name = (id: string): string => names?.get(id) ?? id;
+  // A game table's row reads "Table: <name>"; a creature's is its name.
+  const rowName = (row: { id: string; table?: { name: string } }): string =>
+    row.table ? `Table: ${row.table.name}` : name(row.id);
   const width = timeline.steps.length * TIMELINE_CELL;
   return (
     <section
@@ -195,16 +198,16 @@ export function StudioWatchTimeline({
                 {onOpenMachine ? (
                   <button
                     type="button"
-                    aria-label={`Open machine for ${name(row.id)}`}
+                    aria-label={`Open ${row.table ? 'the' : 'machine for'} ${rowName(row)}`}
                     onClick={() => {
                       setSelected(row.id);
                       onOpenMachine();
                     }}
                   >
-                    {name(row.id)}
+                    {rowName(row)}
                   </button>
                 ) : (
-                  name(row.id)
+                  rowName(row)
                 )}
               </div>
               <div className="es-timeline-track" style={{ width }}>
@@ -254,7 +257,8 @@ export function StudioWatchTimeline({
                     key={cell.step}
                     cell={cell}
                     id={row.id}
-                    name={name(row.id)}
+                    name={rowName(row)}
+                    isTable={!!row.table}
                     names={names}
                     roleCount={row.roles.length}
                     current={cell.step === at}
@@ -265,7 +269,11 @@ export function StudioWatchTimeline({
                           : 'the start'
                         : `step ${cell.step}`
                     }
-                    onPick={() => pick(cell.step, row.id)}
+                    onPick={() => {
+                      pick(cell.step, row.id);
+                      // A game table is drawn where the machine is drawn.
+                      if (row.table) onOpenMachine?.();
+                    }}
                     onArrow={(by) => {
                       const next = cell.step + by;
                       if (next < 0 || next > last) return;
@@ -287,6 +295,7 @@ function TimelineCellButton({
   cell,
   id,
   name,
+  isTable,
   names,
   roleCount,
   current,
@@ -297,6 +306,8 @@ function TimelineCellButton({
   cell: TimelineCell;
   id: string;
   name: string;
+  /** A game table's cell: it has no state, only table steps. */
+  isTable: boolean;
   names?: ReadonlyMap<string, string>;
   roleCount: number;
   current: boolean;
@@ -304,20 +315,25 @@ function TimelineCellButton({
   onPick(): void;
   onArrow(by: number): void;
 }): React.JSX.Element {
-  const label = [
-    `${name}, ${stepLabel}`,
-    cell.state
-      ? `state ${cell.state}${cell.stateChanged ? ' (changed)' : ''}`
-      : 'no state recorded',
-    ...Object.entries(cell.roles ?? {}).map(
-      ([role, state]) =>
-        `role ${role}: ${state}${cell.rolesChanged?.includes(role) ? ' (changed)' : ''}`
-    ),
-    cell.did
-      ? `did: ${cell.did.text}${cell.didChanged ? ' (changed)' : ''}`
-      : 'did nothing recorded',
-    ...(cell.sight ? [`sight: ${sightTextOf(cell.sight, names)}`] : []),
-  ].join('; ');
+  const label = isTable
+    ? [
+        `${name}, ${stepLabel}`,
+        cell.did ? `table: ${cell.did.text}` : 'no table step recorded',
+      ].join('; ')
+    : [
+        `${name}, ${stepLabel}`,
+        cell.state
+          ? `state ${cell.state}${cell.stateChanged ? ' (changed)' : ''}`
+          : 'no state recorded',
+        ...Object.entries(cell.roles ?? {}).map(
+          ([role, state]) =>
+            `role ${role}: ${state}${cell.rolesChanged?.includes(role) ? ' (changed)' : ''}`
+        ),
+        cell.did
+          ? `did: ${cell.did.text}${cell.didChanged ? ' (changed)' : ''}`
+          : 'did nothing recorded',
+        ...(cell.sight ? [`sight: ${sightTextOf(cell.sight, names)}`] : []),
+      ].join('; ');
   const mark = [cell.did?.mark, cell.sight ? 'sees' : '']
     .filter(Boolean)
     .join(' ');
