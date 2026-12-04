@@ -26,6 +26,7 @@ function callbacksWith(
     roster: resolved,
     doors: resolved,
     atlas: resolved,
+    tables: resolved,
     ...overrides,
   };
 }

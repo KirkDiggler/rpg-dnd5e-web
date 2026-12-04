@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { tableRefusalSentence, UNKNOWN_REFUSAL } from './tableRefusal';
+import {
+  isNoSuchTable,
+  refusalMeansStaleList,
+  tableRefusalSentence,
+  UNKNOWN_REFUSAL,
+} from './tableRefusal';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -162,5 +167,43 @@ describe('tableRefusalSentence, the older engine', () => {
       'table move refused:',
       '[internal] boom char_abc'
     );
+  });
+});
+
+describe('tableRefusalSentence, a table out of sight', () => {
+  it('reads plainly, and is told from other refusals', () => {
+    const err = new Error('[not_found] table move: no such table');
+    expect(isNoSuchTable(err)).toBe(true);
+    expect(tableRefusalSentence(err)).toBe(
+      'You cannot see that table from here.'
+    );
+    // Positive control: another refusal is not "no such table".
+    expect(
+      isNoSuchTable(new Error('[failed_precondition] not your turn'))
+    ).toBe(false);
+  });
+});
+
+describe('refusalMeansStaleList', () => {
+  it('an unseen table and a seat my screen disagrees with ask for the list again', () => {
+    // Positive control: an ordinary refusal does not.
+    expect(
+      refusalMeansStaleList(new Error('[failed_precondition] not your turn'))
+    ).toBe(false);
+    expect(refusalMeansStaleList(new Error('[not_found] no such table'))).toBe(
+      true
+    );
+    expect(
+      refusalMeansStaleList(
+        new Error(
+          '[failed_precondition] table move: already seated: You are already at that table.'
+        )
+      )
+    ).toBe(true);
+    expect(
+      refusalMeansStaleList(
+        new Error('[failed_precondition] dnd5e tableplay: not seated: pc')
+      )
+    ).toBe(true);
   });
 });

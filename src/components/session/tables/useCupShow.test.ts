@@ -475,3 +475,18 @@ describe('useCupShow', () => {
     expect(send).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('useCupShow, a table out of sight', () => {
+  it('a Show answered "no such table" is reported once and never tried again', async () => {
+    const send = vi
+      .fn()
+      .mockRejectedValue(new Error('[not_found] table move: no such table'));
+    const { onFail } = mount({ send });
+    await tick(3000);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(onFail).toHaveBeenCalledTimes(1);
+    for (let i = 0; i < 20; i++) await tick(3001); // beat after beat
+    expect(send).toHaveBeenCalledTimes(1); // nothing loops
+    expect(onFail).toHaveBeenCalledTimes(1);
+  });
+});
