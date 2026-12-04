@@ -421,6 +421,25 @@ describe('timelineOf, a game table (rpg-project#1529)', () => {
     expect(oldFile).not.toContain('has not typed it yet');
   });
 
+  it('twins in a step are told apart by id in the cell, and a unique name stays plain', () => {
+    const twinNames = new Map([
+      [ALICE, 'Alice'],
+      [BOB, 'Gambler'],
+      ['guard-1', 'Gambler'],
+    ]);
+    const cell = (names: ReadonlyMap<string, string>) =>
+      timelineOf(tableStart, tableRunRows({ compared: 'typed' }), names)
+        .rows.find((r) => r.table)!
+        .cells.map((c) => c.did?.text ?? '')
+        .join(' | ');
+    // Positive first: with distinct names nothing is added.
+    expect(cell(TABLE_NAMES)).not.toContain('(bob)');
+    const twins = cell(twinNames);
+    expect(twins).toContain('Gambler (bob)');
+    expect(twins).toContain('Gambler (guard-1)');
+    expect(twins).not.toContain('Alice (');
+  });
+
   it('a run with no table has no table row', () => {
     const timeline = timelineOf(start, []);
     expect(timeline.rows.some((r) => r.table)).toBe(false);

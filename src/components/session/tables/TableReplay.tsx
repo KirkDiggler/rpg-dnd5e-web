@@ -3,8 +3,10 @@ import { authorStepLine } from './tableAuthorLine';
 import { TableDice } from './TableDice';
 import {
   listNames,
+  namesInContext,
   runHasTypedSteps,
   seatedOf,
+  stepMemberIds,
   tableStepsIn,
   toldToWords,
   untypedWords,
@@ -76,7 +78,6 @@ export function TableReplay({
   memberNames,
   onSeekRecord,
 }: TableReplayProps) {
-  const name = (id: string): string => memberNames.get(id) ?? id;
   const typedRun = runHasTypedSteps(rows);
   const column = tableStepsIn(rows, from, through, tableId);
   // The table as the cursor has it: the last table step at or before it.
@@ -100,6 +101,8 @@ export function TableReplay({
         </div>
       ) : (
         (() => {
+          const shownNames = namesInContext(memberNames, stepMemberIds(shown));
+          const name = (id: string): string => shownNames.get(id) ?? id;
           const as = seenAs(shown, name);
           const table = shown.step.table;
           return (
@@ -111,7 +114,7 @@ export function TableReplay({
                 <TableView
                   table={table}
                   viewerMember={as.viewer}
-                  memberNames={memberNames}
+                  memberNames={shownNames}
                   line={authorStepLine(shown.step, name)}
                   testId="table-replay-view"
                   inline
@@ -122,7 +125,7 @@ export function TableReplay({
                     viewerMember=""
                     seenBy={as.viewer}
                     readOnly
-                    memberNames={memberNames}
+                    memberNames={shownNames}
                     selected={[]}
                     onToggle={noToggle}
                   />
@@ -142,6 +145,11 @@ export function TableReplay({
       {column.length > 0 && (
         <ol data-testid="table-replay-steps">
           {column.map((entry) => {
+            const entryNames = namesInContext(
+              memberNames,
+              stepMemberIds(entry)
+            );
+            const name = (id: string): string => entryNames.get(id) ?? id;
             const said = entry.step ? authorStepLine(entry.step, name) : null;
             const told = toldToWords(
               entry.audience,

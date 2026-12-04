@@ -13,6 +13,7 @@ import {
   TableStepActSchema,
   TableStepKind,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
+import { GameTableSchema } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
 import {
   cleanup,
   fireEvent,
@@ -316,5 +317,145 @@ describe('TableReplay', () => {
     expect(screen.getByTestId('table-dice').textContent).toContain(
       "Alice's roll"
     );
+  });
+
+  describe('two members with one display name', () => {
+    const G1 = 'off-duty-gambler-1';
+    const G2 = 'off-duty-gambler-2';
+    const twinNames = new Map([
+      [ALICE, 'Alice'],
+      [G1, 'Off-duty gambler'],
+      [G2, 'Off-duty gambler'],
+    ]);
+    const twinTable = create(GameTableSchema, {
+      id: TABLE,
+      name: 'The mess hall table',
+      game: STEPS.cupped.table!.game,
+      stakeCopper: 20,
+      seats: [
+        { memberId: ALICE, guard: false, purseCopper: 0, sittingOut: false },
+        { memberId: G1, guard: true, purseCopper: 300, sittingOut: false },
+        { memberId: G2, guard: true, purseCopper: 300, sittingOut: false },
+      ],
+      hand: {
+        potCopper: 60,
+        activeMemberId: ALICE,
+        seats: [
+          {
+            memberId: ALICE,
+            kept: [],
+            rolled: [],
+            underCup: true,
+            done: false,
+            total: 0,
+          },
+          {
+            memberId: G1,
+            kept: [1],
+            rolled: [],
+            underCup: false,
+            done: false,
+            total: 1,
+          },
+          {
+            memberId: G2,
+            kept: [2],
+            rolled: [],
+            underCup: false,
+            done: false,
+            total: 2,
+          },
+        ],
+      },
+    });
+    const twinRows = () => {
+      const cupped = create(TableStepActSchema, {
+        tableId: TABLE,
+        kind: TableStepKind.CUPPED,
+        seatMemberId: ALICE,
+        table: twinTable,
+      });
+      const compared = create(TableStepActSchema, {
+        tableId: TABLE,
+        kind: TableStepKind.COMPARED,
+        seatMemberId: ALICE,
+        total: 12,
+        scores: [
+          { memberId: G1, score: 12, source: 'passive' },
+          { memberId: G2, score: 13, source: 'passive' },
+        ],
+        beatenMemberIds: [G1, G2],
+        table: twinTable,
+      });
+      return [
+        tableRow('0003', 'table_move:1', ALICE, 'cupped', [G1, G2], cupped),
+        tableRow('0004', 'table_move:1', ALICE, 'compared', [], compared),
+      ];
+    };
+    const showTwins = (upTo: number) => {
+      const rows = twinRows();
+      render(
+        <TableReplay
+          rows={rows}
+          from={0}
+          upTo={upTo}
+          through={rows.length}
+          tableId={TABLE}
+          memberNames={twinNames}
+          onSeekRecord={vi.fn()}
+        />
+      );
+    };
+
+    it('twins are told apart by id in the told-to line, the beaten-by list, the seat rows and the label', () => {
+      showTwins(1);
+      const label = screen.getByTestId('table-replay-as').textContent ?? '';
+      expect(label).toBe(
+        'The table as Off-duty gambler (off-duty-gambler-1) and Off-duty gambler (off-duty-gambler-2) saw it'
+      );
+      const lines = screen.getByTestId('table-replay-steps').textContent ?? '';
+      expect(lines).toContain(
+        'told to Off-duty gambler (off-duty-gambler-1) and Off-duty gambler (off-duty-gambler-2)'
+      );
+      expect(lines).toContain(
+        'beaten by Off-duty gambler (off-duty-gambler-1), Off-duty gambler (off-duty-gambler-2)'
+      );
+      expect(screen.getByTestId(`table-seat-${G1}`).textContent).toContain(
+        'Off-duty gambler (off-duty-gambler-1)'
+      );
+      expect(screen.getByTestId(`table-seat-${G2}`).textContent).toContain(
+        'Off-duty gambler (off-duty-gambler-2)'
+      );
+      // A name that is unique in the context stays plain.
+      expect(screen.getByTestId(`table-seat-${ALICE}`).textContent).toContain(
+        'Alice'
+      );
+      expect(
+        screen.getByTestId(`table-seat-${ALICE}`).textContent
+      ).not.toContain('Alice (');
+    });
+
+    it('unique names stay plain in the same drawing', () => {
+      show(tableRunRows(), 6);
+      expect(screen.getByTestId('table-replay-view').textContent).not.toMatch(
+        /\(guard-1\)|\(alice\)|\(bob\)/
+      );
+    });
+
+    it('the play panel keeps plain names', () => {
+      render(
+        <TablePanel
+          table={twinTable}
+          viewerMember={ALICE}
+          memberNames={twinNames}
+          playing={null}
+          busy={false}
+          onMove={vi.fn()}
+        />
+      );
+      const seat = screen.getByTestId(`table-seat-${G1}`).textContent ?? '';
+      expect(seat).toContain('Off-duty gambler');
+      expect(seat).not.toContain('(off-duty-gambler-1)');
+    });
   });
 });

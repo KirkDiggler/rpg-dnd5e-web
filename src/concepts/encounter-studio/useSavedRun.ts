@@ -96,7 +96,8 @@ const serverMemberNames = async (
 };
 
 /** Save this run: the whole record read from the server, written with the
- * draft's snapshot, downloaded as one file. */
+ * draft's snapshot and the roster's member names (so a saved run shows
+ * people, not ids), downloaded as one file. */
 export function useWatchSave(input: WatchSaveInput): WatchSave | undefined {
   const { watch, lastBeat } = input;
   const [saving, setSaving] = useState(false);

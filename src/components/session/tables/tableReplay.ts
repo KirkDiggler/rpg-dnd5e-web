@@ -107,3 +107,48 @@ export function toldToWords(
 export function seatedOf(step: TableStepAct | undefined): string[] {
   return step?.table?.seats.map((s) => s.memberId) ?? [];
 }
+
+/** Every member a step's words and drawing can name: its seats, its audience,
+ * and who it is about. */
+export function stepMemberIds(
+  entry: Pick<ColumnTableStep, 'step' | 'audience'>
+): string[] {
+  const step = entry.step;
+  const ids = new Set<string>(entry.audience ?? []);
+  if (step) {
+    for (const seat of step.table?.seats ?? []) ids.add(seat.memberId);
+    for (const seat of step.table?.hand?.seats ?? []) ids.add(seat.memberId);
+    for (const id of [
+      step.seatMemberId,
+      step.by?.id ?? '',
+      step.spotterMemberId,
+      step.payee === 'pot' ? '' : step.payee,
+      ...step.beatenMemberIds,
+      ...step.scores.map((s) => s.memberId),
+    ])
+      if (id) ids.add(id);
+  }
+  return [...ids];
+}
+
+/**
+ * The names to use for one step: a name that two of its members share gets the
+ * member's id after it ("Off-duty gambler (off-duty-gambler-1)"), so a line
+ * can say which of them was told; a name that is unique stays plain. The
+ * studio only: the play panel keeps plain names.
+ */
+export function namesInContext(
+  names: ReadonlyMap<string, string>,
+  ids: readonly string[]
+): ReadonlyMap<string, string> {
+  const display = (id: string): string => names.get(id) ?? id;
+  const counts = new Map<string, number>();
+  for (const id of ids)
+    counts.set(display(id), (counts.get(display(id)) ?? 0) + 1);
+  const out = new Map(names);
+  for (const id of ids) {
+    if ((counts.get(display(id)) ?? 0) > 1)
+      out.set(id, `${display(id)} (${id})`);
+  }
+  return out;
+}

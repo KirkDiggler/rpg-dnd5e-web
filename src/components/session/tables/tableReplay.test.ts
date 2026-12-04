@@ -9,6 +9,7 @@ import {
 } from '@/concepts/encounter-studio/tableRun.test-fixtures';
 import { describe, expect, it } from 'vitest';
 import {
+  namesInContext,
   seatedOf,
   tableIdOfRow,
   tableStepsIn,
@@ -90,5 +91,28 @@ describe('tableIdOfRow and a repeated audience', () => {
     expect(
       toldToWords([ALICE, ALICE, BOB], SEATS, (id) => NAMES.get(id) ?? id)
     ).toBe('told to Alice and Bob');
+  });
+});
+
+describe('namesInContext', () => {
+  const names = new Map([
+    ['a', 'Alice'],
+    ['g1', 'Off-duty gambler'],
+    ['g2', 'Off-duty gambler'],
+  ]);
+
+  it('a unique name stays plain, and twins get their ids', () => {
+    // Positive first: no collision, nothing changes.
+    expect(namesInContext(names, ['a', 'g1']).get('g1')).toBe(
+      'Off-duty gambler'
+    );
+    const twins = namesInContext(names, ['a', 'g1', 'g2']);
+    expect(twins.get('a')).toBe('Alice');
+    expect(twins.get('g1')).toBe('Off-duty gambler (g1)');
+    expect(twins.get('g2')).toBe('Off-duty gambler (g2)');
+  });
+
+  it('twins that are not in the same context are not told apart', () => {
+    expect(namesInContext(names, ['g2']).get('g2')).toBe('Off-duty gambler');
   });
 });

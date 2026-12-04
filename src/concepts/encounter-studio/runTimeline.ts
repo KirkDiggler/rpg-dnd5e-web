@@ -26,7 +26,9 @@ import {
   tableStepMark,
 } from '@/components/session/tables/tableAuthorLine';
 import {
+  namesInContext,
   runHasTypedSteps,
+  stepMemberIds,
   tableIdOfRow,
   tableStepsIn,
   untypedWords,
@@ -444,7 +446,6 @@ function tableRowsOf(
   steps: readonly RunStep[],
   names?: ReadonlyMap<string, string>
 ): TimelineRow[] {
-  const name = (id: string): string => names?.get(id) ?? id;
   const typedRun = runHasTypedSteps(rows);
   const order: string[] = [];
   const labels = new Map<string, string>();
@@ -467,7 +468,14 @@ function tableRowsOf(
         }
         const mark = tableStepMark(entry.step.kind);
         if (!marks.includes(mark)) marks.push(mark);
-        const said = authorStepLine(entry.step, name);
+        const entryNames = namesInContext(
+          names ?? new Map(),
+          stepMemberIds(entry)
+        );
+        const said = authorStepLine(
+          entry.step,
+          (id) => entryNames.get(id) ?? id
+        );
         return said.detail
           ? `${said.headline} (${said.detail})`
           : said.headline;
