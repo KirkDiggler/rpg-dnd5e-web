@@ -60,13 +60,13 @@ export class ShowTimeout extends Error {
  *
  * | exit from a send                  | what happens next                                  |
  * |-----------------------------------|----------------------------------------------------|
- * | success                           | settled: the Shown step clears the cup             |
+ * | success                           | settled: the Shown step clears the cup and the failure notice |
  * | never answers                     | given up on after max(beat, 5 s); handled as a network error |
  * | too early (beat not passed)       | no notice; try again a beat later                  |
  * | no roll under the cup             | settled (another tab showed it): no notice, no retry |
  * | any other refusal, network error  | notice once per attempt; try again a beat later    |
  * | unmounted mid-flight              | nothing: no notice, no timer                       |
- * | cup cleared mid-flight            | nothing: no notice, no timer                       |
+ * | cup cleared mid-flight (or at any time) | nothing sent or retried; the failure notice goes |
  * | steps queued when a retry is due  | the retry waits until the queue has played         |
  */
 export function useCupShow({
@@ -110,10 +110,19 @@ export function useCupShow({
       clearAll();
     };
   }, []);
+  const hadKey = useRef(false);
   useEffect(() => {
-    if (!key) {
-      sentFor.current = null;
-      clearAll();
+    if (key) {
+      hadKey.current = true;
+      return;
+    }
+    sentFor.current = null;
+    clearAll();
+    // A cup I was showing has cleared: whatever the Show's failure notice said,
+    // nothing is trying any more.
+    if (hadKey.current) {
+      hadKey.current = false;
+      latest.current.onSettled?.();
     }
   }, [key]);
 

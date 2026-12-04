@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ANA,
@@ -10,6 +11,7 @@ import {
   underCupOf,
   withBeat,
 } from './tables.test-fixtures';
+import { SHOW_RETRY_NOTICE, useAutoShowNotice } from './useAutoShowNotice';
 import {
   myCupKey,
   ShowTimeout,
@@ -359,5 +361,75 @@ describe('useCupShow', () => {
     });
     await tick(3000);
     expect(onSettled).toHaveBeenCalledTimes(1);
+  });
+
+  it('the Shown step clearing my cup drops the failure notice, and only its own', async () => {
+    const send = vi.fn(() => new Promise<void>(() => {}));
+    const view = renderHook(
+      (props: UseCupShowArgs) => {
+        const [notice, setNotice] = useState<string | null>(null);
+        const auto = useAutoShowNotice(setNotice);
+        useCupShow({
+          ...props,
+          onFail: auto.onFailed,
+          onSettled: auto.onSettled,
+        });
+        return { notice, setNotice };
+      },
+      {
+        initialProps: {
+          table: ANA_UNDER_CUP,
+          viewerMember: ANA,
+          behind: false,
+          rollAck: { at: Date.now() },
+          send,
+          onFail: () => {},
+        } as UseCupShowArgs,
+      }
+    );
+    await tick(3000 + 5000); // the attempt, then its deadline
+    expect(view.result.current.notice).toBe(SHOW_RETRY_NOTICE); // positive first
+    view.rerender({
+      table: BETWEEN_HANDS,
+      viewerMember: ANA,
+      behind: false,
+      rollAck: null,
+      send,
+      onFail: () => {},
+    });
+    expect(view.result.current.notice).toBeNull();
+  });
+
+  it("leaves another move's notice alone when the cup clears", async () => {
+    const send = vi.fn(() => new Promise<void>(() => {}));
+    const props = (table: typeof ANA_UNDER_CUP): UseCupShowArgs => ({
+      table,
+      viewerMember: ANA,
+      behind: false,
+      rollAck: { at: Date.now() },
+      send,
+      onFail: () => {},
+    });
+    const view = renderHook(
+      (p: UseCupShowArgs) => {
+        const [notice, setNotice] = useState<string | null>(null);
+        const auto = useAutoShowNotice(setNotice);
+        useCupShow({ ...p, onFail: auto.onFailed, onSettled: auto.onSettled });
+        return { notice, setNotice };
+      },
+      { initialProps: props(ANA_UNDER_CUP) }
+    );
+    await tick(8000);
+    expect(view.result.current.notice).toBe(SHOW_RETRY_NOTICE);
+    act(() => view.result.current.setNotice('It is not your turn.'));
+    view.rerender(props(BETWEEN_HANDS));
+    expect(view.result.current.notice).toBe('It is not your turn.');
+  });
+
+  it('a table that never had my cup tells the host nothing', async () => {
+    const onSettled = vi.fn();
+    mount({ table: BETWEEN_HANDS, onSettled });
+    await tick(60000);
+    expect(onSettled).not.toHaveBeenCalled();
   });
 });
