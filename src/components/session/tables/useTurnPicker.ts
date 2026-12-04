@@ -36,9 +36,9 @@ export interface UseTurnPickerArgs {
  *
  * | exit from a Turn           | what happens next                                           |
  * |----------------------------|-------------------------------------------------------------|
- * | success                    | the picker closes; the hold stays while I may turn another die, until I am done or the cup clears; no notice |
+ * | success                    | the picker closes; the beat restarts (the Show goes one beat later unless I open the picker again); no notice |
+ * | cancel                     | the picker closes; once a turn has landed the beat restarts |
  * | refusal                    | the picker closes (hold released), Turn is offered again; the sentence is reported |
- * | done turning               | the hold is released; the Show goes at once or at the beat |
  * | network error              | same as a refusal, reported as a connection error           |
  * | never answers              | given up on after `deadlineMs`, handled as a network error  |
  * | cup cleared mid-flight     | the picker closes at once; the late answer reports nothing  |
@@ -55,9 +55,10 @@ export function useTurnPicker({
 }: UseTurnPickerArgs) {
   const [turning, setTurning] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
-  // After a turn I may turn another die while the cup is down: the Show waits
-  // until I say I am done (or the cup clears, or no turn is left).
-  const [holding, setHolding] = useState(false);
+  // When the beat last restarted: a turn landed, or the picker was cancelled
+  // after one. The Show goes one beat after it, unless the picker opens again.
+  const [restartAt, setRestartAt] = useState<number | null>(null);
+  const landed = useRef(0);
   const call = useRef(0); // identifies the Turn whose answer still counts
   const latest = useRef({ turn, onFail, deadlineMs });
   latest.current = { turn, onFail, deadlineMs };
@@ -67,7 +68,8 @@ export function useTurnPicker({
       call.current += 1; // a late answer no longer counts
       setTurning(null);
       setBusy(false);
-      setHolding(false);
+      landed.current = 0;
+      setRestartAt(null);
     }
   }, [cupKey]);
   useEffect(
@@ -78,9 +80,10 @@ export function useTurnPicker({
   );
 
   const start = useCallback((index: number) => setTurning(index), []);
-  const done = useCallback(() => setHolding(false), []);
   const cancel = useCallback(() => {
-    if (!busy) setTurning(null);
+    if (busy) return;
+    setTurning(null);
+    if (landed.current > 0) setRestartAt(Date.now());
   }, [busy]);
 
   const choose = useCallback(
@@ -102,14 +105,14 @@ export function useTurnPicker({
           if (call.current !== mine) return;
           setBusy(false);
           setTurning(null);
-          setHolding(true);
+          landed.current += 1;
+          setRestartAt(Date.now());
         },
         (error) => {
           clearTimeout(timer);
           if (call.current !== mine) return;
           setBusy(false);
           setTurning(null);
-          setHolding(false);
           latest.current.onFail(error);
         }
       );
@@ -117,5 +120,5 @@ export function useTurnPicker({
     [turning]
   );
 
-  return { turning, busy, holding, start, cancel, choose, done };
+  return { turning, busy, restartAt, start, cancel, choose };
 }

@@ -148,31 +148,37 @@ describe('useTurnPicker', () => {
     expect(m.onFail).not.toHaveBeenCalled();
   });
 
-  it('after a success the hold stays until I am done', async () => {
+  it('a landed turn restarts the beat; cancelling restarts it only after one', async () => {
     const m = mount();
-    expect(m.hook.result.current.holding).toBe(false); // positive first
+    expect(m.hook.result.current.restartAt).toBeNull(); // positive first
+    open(m);
+    act(() => m.hook.result.current.cancel());
+    expect(m.hook.result.current.restartAt).toBeNull(); // no turn has landed yet
     open(m);
     act(() => m.hook.result.current.choose(3));
     await flush();
-    expect(m.hook.result.current.holding).toBe(true);
-    act(() => m.hook.result.current.done());
-    expect(m.hook.result.current.holding).toBe(false);
+    const landed = m.hook.result.current.restartAt;
+    expect(landed).not.toBeNull();
+    await flush(1000);
+    open(m);
+    act(() => m.hook.result.current.cancel());
+    expect(m.hook.result.current.restartAt).toBeGreaterThan(landed!); // restarted again
   });
 
-  it('a refusal, or the cup clearing, ends the hold', async () => {
+  it('a refusal does not restart the beat, and the cup clearing resets it', async () => {
     const refused = mount({
       turn: vi.fn().mockRejectedValue(new Error('[failed_precondition] nope')),
     });
     open(refused);
     act(() => refused.hook.result.current.choose(3));
     await flush();
-    expect(refused.hook.result.current.holding).toBe(false);
+    expect(refused.hook.result.current.restartAt).toBeNull();
     const ok = mount();
     open(ok);
     act(() => ok.hook.result.current.choose(3));
     await flush();
-    expect(ok.hook.result.current.holding).toBe(true);
+    expect(ok.hook.result.current.restartAt).not.toBeNull();
     ok.hook.rerender({ ...ok.base, cupKey: null });
-    expect(ok.hook.result.current.holding).toBe(false);
+    expect(ok.hook.result.current.restartAt).toBeNull();
   });
 });

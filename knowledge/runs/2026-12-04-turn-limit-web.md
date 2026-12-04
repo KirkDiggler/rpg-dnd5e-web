@@ -8,7 +8,7 @@ Slice of [rpg-project#1530](https://github.com/KirkDiggler/rpg-project/issues/15
 
 ## Decided
 
-- After a turn the cup stays down for another and the auto-Show waits until I press "Done turning" (or no turn is left, or the cup clears), so a seat can turn a second die after the beat; each exit of a Turn keeps its row in the picker's exit table — [rpg-project#1530](https://github.com/KirkDiggler/rpg-project/issues/1530).
+- The beat restarts after each turn (one beat, at least 600 ms, later), unless the picker opens again; at a limit reached the Show goes as after a single turn; there is no button to end a turn, because a cheater must not be able to dawdle into looking slow by another name — [rpg-project#1530](https://github.com/KirkDiggler/rpg-project/issues/1530).
 
 ## Found
 

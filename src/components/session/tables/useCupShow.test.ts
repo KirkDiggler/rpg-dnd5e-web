@@ -474,4 +474,24 @@ describe('useCupShow', () => {
     await tick(0);
     expect(send).toHaveBeenCalledTimes(2);
   });
+
+  it('a restart sends the Show one beat from it, whatever the roll’s own beat did', async () => {
+    const { send, hook, base } = mount({ rollAck: { at: Date.now() - 60000 } });
+    hook.rerender({ ...base, restartAt: Date.now() });
+    await tick(2999);
+    expect(send).not.toHaveBeenCalled();
+    await tick(1);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('a restart waits at least 600 ms when the beat is 0', async () => {
+    const { send } = mount({
+      table: withBeat(ANA_UNDER_CUP, 0),
+      restartAt: Date.now(),
+    });
+    await tick(599);
+    expect(send).not.toHaveBeenCalled();
+    await tick(1);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
 });

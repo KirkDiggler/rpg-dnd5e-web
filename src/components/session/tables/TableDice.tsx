@@ -17,9 +17,6 @@ export interface TableDiceProps {
   onTurnStart?: (index: number) => void;
   onTurnCancel?: () => void;
   onTurnChoose?: (face: number) => void;
-  /** I have turned a die and may turn another: the Show waits until I am done. */
-  holding?: boolean;
-  onTurnDone?: () => void;
 }
 
 /** The dice showing for the active seat. Only the viewer's own can be picked. */
@@ -35,8 +32,6 @@ export function TableDice({
   onTurnStart,
   onTurnCancel,
   onTurnChoose,
-  holding = false,
-  onTurnDone,
 }: TableDiceProps) {
   const hand = table.hand;
   if (!hand || !hand.activeMemberId) return null;
@@ -127,18 +122,6 @@ export function TableDice({
             </button>
           </div>
         )}
-      {mine && underCup && canTurn && holding && turning === null && (
-        <div className={styles.hint} data-testid="turn-more">
-          <div>Turn another die, or finish.</div>
-          <button
-            type="button"
-            className="verb-btn"
-            onClick={() => onTurnDone?.()}
-          >
-            Done turning
-          </button>
-        </div>
-      )}
       {mine && showing && !underCup && (
         <div className={styles.hint}>
           Pick the dice you keep (at least {table.game?.keepAtLeast})
