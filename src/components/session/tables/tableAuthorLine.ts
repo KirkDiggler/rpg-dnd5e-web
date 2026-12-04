@@ -115,3 +115,61 @@ export function tableStepMark(kind: TableStepKind): '⚄' | '¤' | '·' {
       return '·';
   }
 }
+
+/** The one short word a timeline cell says a table step did. */
+export function tableStepWord(kind: TableStepKind): string {
+  switch (kind) {
+    case TableStepKind.SAT:
+      return 'sits';
+    case TableStepKind.LEFT:
+      return 'leaves';
+    case TableStepKind.SAT_OUT:
+      return 'sits out';
+    case TableStepKind.SAT_IN:
+      return 'sits in';
+    case TableStepKind.DEALT:
+      return 'deals';
+    case TableStepKind.TURN:
+      return 'turn';
+    case TableStepKind.ROLLED:
+      return 'rolls';
+    case TableStepKind.KEPT:
+      return 'keeps';
+    case TableStepKind.FOLDED:
+      return 'folds';
+    case TableStepKind.PAID:
+      return 'paid';
+    case TableStepKind.SETTLED:
+      return 'settled';
+    case TableStepKind.VOIDED:
+      return 'voided';
+    case TableStepKind.BUTTON:
+      return 'button';
+    case TableStepKind.CUPPED:
+      return 'cup';
+    case TableStepKind.SHOWN:
+      return 'shows';
+    case TableStepKind.WATCHED:
+      return 'watches';
+    case TableStepKind.TURNED:
+      return 'turns a die';
+    case TableStepKind.SPOTTED:
+      return 'spotted';
+    case TableStepKind.COMPARED:
+      return 'compared';
+    case TableStepKind.BARRED:
+      return 'barred';
+    case TableStepKind.UNBARRED:
+      return 'unbarred';
+    case TableStepKind.FINED:
+      return 'fined';
+    case TableStepKind.CALLED_OFF:
+      return 'called off';
+    case TableStepKind.CLOSED:
+      return 'closes';
+    case TableStepKind.REOPENED:
+      return 'reopens';
+    default:
+      return TableStepKind[kind]?.toLowerCase() ?? `step ${kind}`;
+  }
+}

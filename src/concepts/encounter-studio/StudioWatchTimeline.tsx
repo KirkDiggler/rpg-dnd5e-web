@@ -33,6 +33,8 @@ export const TIMELINE_CELL = 72;
  * (rpg-project#1016). */
 const ROW_HEIGHT = 34;
 const ROLE_BAND = 12;
+/** A game table's row holds three short lines: who, what, and how much more. */
+const TABLE_ROW_HEIGHT = 50;
 
 export function StudioWatchTimeline({
   watch,
@@ -189,9 +191,11 @@ export function StudioWatchTimeline({
               data-testid="timeline-row"
               data-member={row.id}
               style={
-                row.roles.length > 0
-                  ? { height: ROW_HEIGHT + ROLE_BAND * row.roles.length }
-                  : undefined
+                row.table
+                  ? { height: TABLE_ROW_HEIGHT }
+                  : row.roles.length > 0
+                    ? { height: ROW_HEIGHT + ROLE_BAND * row.roles.length }
+                    : undefined
               }
             >
               <div className="es-timeline-name" role="rowheader" title={row.id}>
@@ -318,8 +322,13 @@ function TimelineCellButton({
   const label = isTable
     ? [
         `${name}, ${stepLabel}`,
+        cell.did?.table
+          ? `${cell.did.table.actorFull} ${cell.did.table.act}${cell.did.table.more > 0 ? `, and ${cell.did.table.more} more` : ''}${cell.did.table.private ? ', private' : ''}`
+          : '',
         cell.did ? `table: ${cell.did.text}` : 'no table step recorded',
-      ].join('; ')
+      ]
+        .filter(Boolean)
+        .join('; ')
     : [
         `${name}, ${stepLabel}`,
         cell.state
@@ -341,6 +350,9 @@ function TimelineCellButton({
   if (cell.stateChanged) classes.push('es-timeline-cell-state-edge');
   if (cell.didChanged) classes.push('es-timeline-cell-did-edge');
   if (current) classes.push('es-timeline-cell-current');
+  const words = isTable ? cell.did?.table : undefined;
+  if (words) classes.push('es-timeline-cell-table');
+  if (words?.private) classes.push('es-timeline-cell-private');
   return (
     <button
       type="button"
@@ -367,7 +379,24 @@ function TimelineCellButton({
         onArrow(by);
       }}
     >
-      {mark}
+      {words ? (
+        <>
+          <span className="es-timeline-table-actor">{words.actor}</span>
+          <span className="es-timeline-table-act">{words.act}</span>
+          {(words.more > 0 || words.private) && (
+            <span className="es-timeline-table-more">
+              {[
+                words.more > 0 ? `+${words.more}` : '',
+                words.private ? 'private' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+            </span>
+          )}
+        </>
+      ) : (
+        mark
+      )}
     </button>
   );
 }

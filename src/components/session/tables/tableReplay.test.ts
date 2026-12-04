@@ -13,6 +13,7 @@ import {
   seatedOf,
   tableIdOfRow,
   tableStepsIn,
+  toldIsPrivate,
   toldToWords,
 } from './tableReplay';
 
@@ -114,5 +115,17 @@ describe('namesInContext', () => {
 
   it('twins that are not in the same context are not told apart', () => {
     expect(namesInContext(names, ['g2']).get('g2')).toBe('Off-duty gambler');
+  });
+});
+
+describe('toldIsPrivate', () => {
+  it('to one seat, to some, or to no one is private; to every seat is not', () => {
+    expect(toldIsPrivate(SEATS, SEATS)).toBe(false); // positive first
+    expect(toldIsPrivate([...SEATS, 'away'], SEATS)).toBe(false);
+    expect(toldIsPrivate([ALICE], SEATS)).toBe(true);
+    expect(toldIsPrivate([ALICE, BOB], SEATS)).toBe(true);
+    expect(toldIsPrivate([], SEATS)).toBe(true);
+    // A file that holds no audience does not call the step private.
+    expect(toldIsPrivate(undefined, SEATS)).toBe(false);
   });
 });

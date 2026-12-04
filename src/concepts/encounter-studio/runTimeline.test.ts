@@ -440,6 +440,64 @@ describe('timelineOf, a game table (rpg-project#1529)', () => {
     expect(twins).not.toContain('Alice (');
   });
 
+  it('a table cell says who did what at cell width: actor, act, more, private', () => {
+    const timeline = timelineOf(
+      tableStart,
+      tableRunRows({ compared: 'typed' }),
+      TABLE_NAMES
+    );
+    const table = timeline.rows.find((r) => r.table)!;
+    const words = table.cells.map((c) => c.did?.table);
+    expect(words[0]).toBeUndefined(); // the table did not change: no words
+    expect(words[1]).toMatchObject({
+      actor: 'Bob',
+      act: 'watches',
+      more: 0,
+      private: true,
+    });
+    expect(words[2]).toMatchObject({
+      actor: 'Alice',
+      act: 'rolls',
+      more: 1,
+      private: true,
+    });
+    expect(words[3]).toMatchObject({
+      actor: 'Alice',
+      act: 'turns a die',
+      more: 2,
+      private: true,
+    });
+    expect(words[4]).toMatchObject({
+      actor: 'Alice',
+      act: 'shows',
+      more: 0,
+      private: false,
+    });
+    expect(words[4]!.actorFull).toBe('Alice');
+  });
+
+  it('a long name is shortened to its first word', () => {
+    const names = new Map([
+      [ALICE, 'Toolkit Sandbox Fighter'],
+      [BOB, 'Bob'],
+    ]);
+    const timeline = timelineOf(tableStart, tableRunRows(), names);
+    const rolls = timeline.rows.find((r) => r.table)!.cells[2]!.did!.table!;
+    expect(rolls.actor).toBe('Toolkit');
+    expect(rolls.actorFull).toBe('Toolkit Sandbox Fighter');
+  });
+
+  it('an untyped step is never an empty cell: it says to save again', () => {
+    const timeline = timelineOf(
+      tableStart,
+      tableRunRows({ typed: false }),
+      TABLE_NAMES
+    );
+    const said = timeline.rows.find((r) => r.table)!.cells.filter((c) => c.did);
+    expect(said.length).toBeGreaterThan(0);
+    for (const cell of said) expect(cell.did!.table!.act).toBe('save again');
+  });
+
   it('a run with no table has no table row', () => {
     const timeline = timelineOf(start, []);
     expect(timeline.rows.some((r) => r.table)).toBe(false);

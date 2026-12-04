@@ -24,13 +24,16 @@ import type { RecordRow } from '@/components/session/recordFeed';
 import {
   authorStepLine,
   tableStepMark,
+  tableStepWord,
 } from '@/components/session/tables/tableAuthorLine';
 import {
   namesInContext,
   runHasTypedSteps,
+  seatedOf,
   stepMemberIds,
   tableIdOfRow,
   tableStepsIn,
+  toldIsPrivate,
   untypedWords,
 } from '@/components/session/tables/tableReplay';
 import {
@@ -52,6 +55,22 @@ export interface TimelineDid {
   mark: string;
   /** Every recorded thing, in full, for the title and the aria label. */
   text: string;
+  /** A game table's cell, said at cell width: who did what in this step, and
+   * how much more sits behind it. */
+  table?: TableCellWords;
+}
+
+/** What a table's cell shows: its headline step as an actor and an act. */
+export interface TableCellWords {
+  /** The actor, shortened to fit; the full name is `actorFull`. */
+  actor: string;
+  actorFull: string;
+  /** The headline act in one or two short words ("rolls", "turns a die"). */
+  act: string;
+  /** Table steps in the column beyond the headline. */
+  more: number;
+  /** Some step in the column was told to fewer than every seat, or to no one. */
+  private: boolean;
 }
 
 export interface TimelineCell {
@@ -425,6 +444,49 @@ export function timelineOf(
   };
 }
 
+/** `Fighter` for `Fighter Smith`: the first word, kept to what fits a 72 px cell. */
+function shortName(full: string): string {
+  const first = full.split(/[\s_-]+/)[0] ?? full;
+  return first.length > 9 ? `${first.slice(0, 8)}…` : first;
+}
+
+/**
+ * A table cell at cell width: the column's headline step (the one the party
+ * actor made when the column holds it, else the first) as an actor and an act,
+ * with the number of steps behind it and whether any was told to fewer than
+ * every seat. Nothing here is worked out: the actor is the step's own seat.
+ */
+function cellWordsOf(
+  column: ReturnType<typeof tableStepsIn>,
+  partyActor: string,
+  name: (id: string) => string,
+  typedRun: boolean
+): TableCellWords {
+  const owner = (entry: (typeof column)[number]): string =>
+    entry.step?.seatMemberId ||
+    entry.step?.by?.id ||
+    (typeof entry.row.fields?.actor === 'string' ? entry.row.fields.actor : '');
+  const headline =
+    column.find((entry) => !!partyActor && owner(entry) === partyActor) ??
+    column[0]!;
+  const actorId = owner(headline);
+  const full = actorId ? name(actorId) : 'Table';
+  const act = headline.step
+    ? tableStepWord(headline.step.kind)
+    : typedRun && headline.row.fields?.step === 'compared'
+      ? 'compared (untyped)'
+      : 'save again';
+  return {
+    actor: shortName(full),
+    actorFull: full,
+    act,
+    more: column.length - 1,
+    private: column.some((entry) =>
+      toldIsPrivate(entry.audience, seatedOf(entry.step))
+    ),
+  };
+}
+
 /** The row id a selection of a game table carries. */
 export const TABLE_ROW_PREFIX = 'table:';
 
@@ -482,7 +544,17 @@ function tableRowsOf(
       });
       const did: TimelineDid | undefined =
         column.length > 0
-          ? { kind: 'table', mark: marks.join(''), text: sentences.join('; ') }
+          ? {
+              kind: 'table',
+              mark: marks.join(''),
+              text: sentences.join('; '),
+              table: cellWordsOf(
+                column,
+                steps[index]!.actor,
+                (id) => names?.get(id) ?? id,
+                typedRun
+              ),
+            }
           : undefined;
       return {
         step: index,

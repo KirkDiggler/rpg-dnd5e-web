@@ -152,3 +152,18 @@ export function namesInContext(
   }
   return out;
 }
+
+/**
+ * Whether an entry was told to fewer than every seat of its own table: to one
+ * seat, to some, or to no one. An audience the file does not hold is not
+ * called private.
+ */
+export function toldIsPrivate(
+  audience: readonly string[] | undefined,
+  seated: readonly string[]
+): boolean {
+  if (audience === undefined) return false;
+  if (audience.length === 0) return true;
+  const told = new Set(audience);
+  return seated.length > 0 && !seated.every((member) => told.has(member));
+}
