@@ -88,4 +88,28 @@ describe('rollReadout', () => {
       )
     ).toContain('1d4 [2]');
   });
+  it('shows the pool a term was kept from', () => {
+    const roll = create(RollSchema, {
+      expression: '1d20 + 3',
+      total: 14,
+      terms: [
+        {
+          count: 1,
+          dieSize: 20,
+          faces: [11],
+          rolled: [11, 4],
+          keptIndices: [0],
+        },
+      ],
+    });
+    expect(rollReadout(roll)).toBe('1d20 (11 of 11, 4) + 3 = 14');
+  });
+  it('a one-die term reads as today', () => {
+    const roll = create(RollSchema, {
+      expression: '1d20 + 3',
+      total: 9,
+      terms: [{ count: 1, dieSize: 20, faces: [6], rolled: [6] }],
+    });
+    expect(rollReadout(roll)).toBe('1d20 (6) + 3 = 9');
+  });
 });

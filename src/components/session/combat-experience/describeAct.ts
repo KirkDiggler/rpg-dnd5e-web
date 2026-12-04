@@ -126,6 +126,23 @@ export function formatRollShort(roll: Roll | undefined): string {
   return `${head}${roll.total}${against}`;
 }
 
+/**
+ * ONE term's dice text, the part inside the brackets (rpg-project#1566): its
+ * kept faces, and when the term rolled more dice than it kept, those faces
+ * OF the pool as rolled, in the order rolled: `11 of 11, 4`. A term whose
+ * pool is no larger than its faces (a plain die, a reroll that kept every
+ * die, an older server's empty `rolled`) reads its faces alone.
+ */
+export function termDiceText(term: {
+  readonly faces: readonly number[];
+  readonly rolled: readonly number[];
+}): string {
+  const kept = term.faces.join(', ');
+  return term.rolled.length > term.faces.length
+    ? `${kept} of ${term.rolled.join(', ')}`
+    : kept;
+}
+
 interface RollPart {
   readonly negative: boolean;
   readonly text: string;
@@ -147,7 +164,7 @@ function rollParts(roll: Roll): string[] {
     for (const t of roll.terms) {
       all.push({
         negative: t.subtract,
-        text: `${t.count}d${t.dieSize} [${t.faces.join(', ')}]`,
+        text: `${t.count}d${t.dieSize} [${termDiceText(t)}]`,
         source: t.sourceName,
       });
     }
