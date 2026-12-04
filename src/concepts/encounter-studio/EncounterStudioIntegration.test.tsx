@@ -1199,12 +1199,21 @@ describe('building walls from the 3D overview', () => {
       expect(within(palette).getByRole('button', { name: group })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Props' })).toBeNull();
     chooseAppearance(castleWallRef, 'castle_wall_01');
-    const n = storage.document().draft.room.walls!.length;
+    const prior = storage.document().draft.room.walls!;
+    const n = prior.length;
+    const joinedHeight = prior[0].appearance.height;
+    expect(joinedHeight).not.toBe(
+      viewport().roomAuthoring!.wallDraw!.body!.height
+    );
     act(() =>
-      viewport().roomAuthoring!.onWallGesture!({
-        start: { x: 0, z: 0 },
-        end: { x: 8, z: 0 },
-      })
+      viewport().roomAuthoring!.onWallGesture!(
+        {
+          start: prior[0].line.end,
+          end: { x: 8, z: 0 },
+        },
+        undefined,
+        joinedHeight
+      )
     );
     act(() =>
       viewport().roomAuthoring!.onWallGesture!({
@@ -1214,6 +1223,11 @@ describe('building walls from the 3D overview', () => {
     );
     const drawn = storage.document();
     expect(drawn.draft.room.walls).toHaveLength(n + 2);
+    expect(drawn.draft.room.walls!.slice(0, n)).toEqual(prior);
+    expect(drawn.draft.room.walls![n].appearance.height).toBe(joinedHeight);
+    expect(drawn.draft.room.walls![n + 1].appearance.height).toBe(
+      viewport().roomAuthoring!.wallDraw!.body!.height
+    );
     expect(viewport().roomAuthoring?.tool).toBe('wall');
     fireEvent.click(
       within(palette).getByRole('button', { name: 'Windows & sections' })

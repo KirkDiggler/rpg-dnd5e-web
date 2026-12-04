@@ -44,6 +44,7 @@ export function snapEndpoint(
     return {
       ...endpoint,
       joined: true,
+      joinedWallId: endpoint.target?.wallId,
       feedback: constrained
         ? `Joined endpoint · ${constrained.feedback}`
         : undefined,
@@ -53,6 +54,7 @@ export function snapEndpoint(
   return {
     ...(allowed ? grid : { point: desired, snapped: false }),
     joined: false,
+    joinedWallId: undefined,
     feedback: constrained
       ? `${constrained.feedback}${grid.snapped && allowed ? ' · hex snapped' : ''}`
       : undefined,

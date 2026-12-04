@@ -2349,56 +2349,68 @@ describe('structural wall visual hit ownership', () => {
     showCompositionBounds: false,
   };
 
-  it('shows the final height, thickness and constrained axis before committing the displayed line', async () => {
-    const create = vi.fn();
-    const view = await ReactThreeTestRenderer.create(
-      <WorldSceneContents
-        {...baseProps}
-        roomAuthoring={{
-          tool: 'wall',
-          workspace: { hexRadius: 8, horizontalLimit: 16 },
-          floorCells: [],
-          propDeclarations: {},
-          onWalkableGesture: vi.fn(),
-          onWallGesture: create,
-          wallDraw: {
-            body: { height: 3.5, thickness: 0.45 },
-            editing: {
-              snapEnabled: false,
-              endpointSnapEnabled: true,
-              rightAngleEnabled: true,
-              reportRefusal: vi.fn(),
+  it.each([
+    [true, 3],
+    [false, 3.5],
+  ] as const)(
+    'previews the joined height only when corner snapping is enabled (%s)',
+    async (corners, height) => {
+      const create = vi.fn();
+      const view = await ReactThreeTestRenderer.create(
+        <WorldSceneContents
+          {...baseProps}
+          roomAuthoring={{
+            tool: 'wall',
+            workspace: { hexRadius: 8, horizontalLimit: 16 },
+            floorCells: [],
+            propDeclarations: {},
+            onWalkableGesture: vi.fn(),
+            onWallGesture: create,
+            walls,
+            wallDraw: {
+              body: { height: 3.5, thickness: 0.45 },
+              editing: {
+                snapEnabled: false,
+                endpointSnapEnabled: corners,
+                rightAngleEnabled: true,
+                reportRefusal: vi.fn(),
+              },
             },
-          },
-        }}
-      />
-    );
-    const floor = view.scene.findByProps({
-      name: 'world-building-finite-ground',
-    });
-    const event = (x: number, z: number) => ({
-      point: new THREE.Vector3(x, 0, z),
-      pointerId: 12,
-      button: 0,
-      buttons: 1,
-      target: {},
-      stopPropagation: vi.fn(),
-    });
-    await view.fireEvent(floor, 'pointerDown', event(0, 0));
-    await view.fireEvent(floor, 'pointerMove', event(7, 1));
-    const ghost = view.scene.findByProps({
-      name: 'structural-wall-draw-preview',
-    });
-    expect(ghost.props.position).toEqual([3.5, DUNGEON_SURFACE_Y + 1.75, 0]);
-    expect(
-      (ghost.instance as THREE.Mesh<THREE.BoxGeometry>).geometry.parameters
-    ).toMatchObject({ width: 7, height: 3.5, depth: 0.45 });
-    await view.fireEvent(floor, 'pointerUp', event(7, 2));
-    expect(create.mock.calls[0][0]).toEqual({
-      start: { x: 0, z: 0 },
-      end: { x: 7, z: 0 },
-    });
-  });
+          }}
+        />
+      );
+      const floor = view.scene.findByProps({
+        name: 'world-building-finite-ground',
+      });
+      const event = (x: number, z: number) => ({
+        point: new THREE.Vector3(x, 0, z),
+        pointerId: 12,
+        button: 0,
+        buttons: 1,
+        target: {},
+        stopPropagation: vi.fn(),
+      });
+      await view.fireEvent(floor, 'pointerDown', event(0, 0));
+      await view.fireEvent(floor, 'pointerMove', event(7, 1));
+      const ghost = view.scene.findByProps({
+        name: 'structural-wall-draw-preview',
+      });
+      expect(ghost.props.position).toEqual([
+        3.5,
+        DUNGEON_SURFACE_Y + height / 2,
+        0,
+      ]);
+      expect(
+        (ghost.instance as THREE.Mesh<THREE.BoxGeometry>).geometry.parameters
+      ).toMatchObject({ width: 7, height, depth: 0.45 });
+      await view.fireEvent(floor, 'pointerUp', event(7, 2));
+      expect(create.mock.calls[0][2]).toBe(corners ? 3 : undefined);
+      expect(create.mock.calls[0][0]).toEqual({
+        start: { x: 0, z: 0 },
+        end: { x: 7, z: 0 },
+      });
+    }
+  );
   it('fits the hovered static window without an opening and rejects an end overhang without a write', async () => {
     const wall = wallFixture({ openings: [] });
     const edit = vi.fn(() => true),

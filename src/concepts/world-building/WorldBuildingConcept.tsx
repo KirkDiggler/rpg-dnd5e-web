@@ -1879,7 +1879,7 @@ export function WorldBuildingConcept({
     return commit(scene, selectedIds, room);
   };
   const createStudioWall = useCallback(
-    (line: WallLine, join?: WallCornerJoin): boolean => {
+    (line: WallLine, join?: WallCornerJoin, joinedHeight?: number): boolean => {
       if (refuseWhilePublishing()) return false;
       const entry = wallAssetRef
         ? WORLD_BUILDING_CATALOG_BY_REF.get(wallAssetRef)
@@ -1913,8 +1913,8 @@ export function WorldBuildingConcept({
           start: line.start,
           end: line.end,
           assetRef: entry.ref,
-          // Provider catalog dimensions are already at shared runtime scale.
-          height: entry.asset.boundsMeters[1],
+          // A start snapped to another wall continues at its authored height.
+          height: joinedHeight ?? entry.asset.boundsMeters[1],
           thickness: entry.asset.boundsMeters[2],
           elevation: 0,
         });

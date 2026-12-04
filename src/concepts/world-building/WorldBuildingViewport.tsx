@@ -232,7 +232,8 @@ export interface WorldBuildingViewportProps {
     sectionPlacement?: SectionPlacement;
     onWallGesture?: (
       line: { start: WorldPoint; end: WorldPoint },
-      join?: WallCornerJoin
+      join?: WallCornerJoin,
+      joinedHeight?: number
     ) => void;
     onSelectWall?: (id: string | null) => void;
   };
@@ -803,6 +804,7 @@ export function WorldSceneContents(
       } & CapturedFloorPointer)
     | ({
         kind: 'wall';
+        joinedHeight?: number;
         constraint?: WallConstraint;
         corner?: ReturnType<typeof snapPerpendicularCorner>;
         start: WorldPoint;
@@ -812,6 +814,7 @@ export function WorldSceneContents(
   >(null);
   const [rectanglePreview, setRectanglePreview] = useState<RoomHexCell[]>([]);
   const [wallPreview, setWallPreview] = useState<{
+    joinedHeight?: number;
     corner?: ReturnType<typeof snapPerpendicularCorner>;
     start: WorldPoint;
     end: WorldPoint;
@@ -989,10 +992,12 @@ export function WorldSceneContents(
           const dz = wallPreview.end.z - wallPreview.start.z;
           const length = Math.hypot(dx, dz);
           const rotationY = length === 0 ? 0 : Math.atan2(-dz, dx);
-          const { height, thickness } = props.roomAuthoring?.wallDraw?.body ?? {
+          const { height: bodyHeight, thickness } = props.roomAuthoring
+            ?.wallDraw?.body ?? {
             height: 0.02,
             thickness: 0.1,
           };
+          const height = wallPreview.joinedHeight ?? bodyHeight;
           return (
             <mesh
               name="structural-wall-draw-preview"
@@ -1226,12 +1231,19 @@ export function WorldSceneContents(
             }
             const point = { x: event.point.x, z: event.point.z };
             const walls = authoring?.walls ?? [];
-            const start = draw
-              ? snapEndpoint(point, draw.editing, walls, wallScale(point)).point
-              : snapWallPoint({
-                  point,
-                  enabled: authoring?.wallSnapEnabled ?? false,
-                }).point;
+            const snapped = draw
+              ? snapEndpoint(point, draw.editing, walls, wallScale(point))
+              : undefined;
+            const joinedHeight = snapped?.joinedWallId
+              ? walls.find((w) => w.id === snapped.joinedWallId)?.appearance
+                  .height
+              : undefined;
+            const start =
+              snapped?.point ??
+              snapWallPoint({
+                point,
+                enabled: authoring?.wallSnapEnabled ?? false,
+              }).point;
             let constraint: WallConstraint | undefined;
             try {
               if (draw?.editing.rightAngleEnabled) {
@@ -1252,13 +1264,14 @@ export function WorldSceneContents(
             target.setPointerCapture?.(event.pointerId);
             floorGesture.current = {
               kind: 'wall',
+              joinedHeight,
               constraint,
               start,
               end: start,
               pointerId: event.pointerId,
               target,
             };
-            setWallPreview({ start, end: start });
+            setWallPreview({ start, end: start, joinedHeight });
             return;
           }
           // Shift extends the scene pick (it feeds Group selection) and
@@ -1354,7 +1367,12 @@ export function WorldSceneContents(
               if (rectangular && !pickGroundCell(end)) return;
               gesture.end = end;
               gesture.corner = corner;
-              setWallPreview({ start: gesture.start, end, corner });
+              setWallPreview({
+                start: gesture.start,
+                end,
+                corner,
+                joinedHeight: gesture.joinedHeight,
+              });
             } catch (e) {
               cancelFloorGesture();
               draw?.editing.reportRefusal(
@@ -1402,7 +1420,8 @@ export function WorldSceneContents(
                   start: { ...gesture.start },
                   end: { ...gesture.end },
                 },
-                gesture.corner?.join
+                gesture.corner?.join,
+                gesture.joinedHeight
               );
             }
           } else {
