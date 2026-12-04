@@ -17,11 +17,16 @@ export const SHOW_RETRY_MIN_MS = 600;
 /**
  * A key for my roll while it is under the cup and I can see my faces, or
  * null. Only my own seat counts: another seat's cup is never mine to show.
+ *
+ * The key is what identifies the roll (the hand, the dice already kept, how
+ * many dice were rolled), not its faces: turning a die changes a face but not
+ * the roll, so a landed turn neither looks like a new roll nor sends a second
+ * Show.
  */
 export function myCupKey(table: GameTable, member: string): string | null {
   const seat = table.hand?.seats.find((s) => s.memberId === member);
   if (!seat?.underCup || seat.rolled.length === 0) return null;
-  return `${table.handsPlayed}|${seat.kept.join(',')}|${seat.rolled.join(',')}`;
+  return `${table.handsPlayed}|${seat.kept.join(',')}|${seat.rolled.length}`;
 }
 
 export interface UseCupShowArgs {
