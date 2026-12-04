@@ -24,6 +24,14 @@ export function isNoSuchTable(err: unknown): boolean {
   return /no such table/i.test(raw);
 }
 
+// The session's own sentinel words, ahead of the sentence: "no such table: ...",
+// "already seated at this table: ...", "not seated at this table: ..." (the
+// toolkit's rulebooks/dnd5e/session errors). The older tableplay wording
+// ("dnd5e tableplay: already seated" / "not seated") carries the same words.
+// "not seated" is also the sentinel of a guard's seat and of "not dealt in",
+// which read the list once more for nothing: harmless.
+const STALE_LIST_SENTINELS = /\b(?:already seated|not seated)\b/i;
+
 /**
  * A refusal that says my list of tables is wrong: the table is not one I can
  * see, or I am told I am already at a table my screen has me unseated at (or
@@ -31,12 +39,7 @@ export function isNoSuchTable(err: unknown): boolean {
  */
 export function refusalMeansStaleList(err: unknown): boolean {
   const raw = err instanceof Error ? err.message : String(err);
-  return (
-    isNoSuchTable(err) ||
-    /already (at that table|seated)|not seated at that table|tableplay: not seated/i.test(
-      raw
-    )
-  );
+  return isNoSuchTable(err) || STALE_LIST_SENTINELS.test(raw);
 }
 
 const KNOWN_REFUSALS: ReadonlyArray<readonly [RegExp, string]> = [
