@@ -1103,6 +1103,14 @@
   gap: 0.35rem;
   min-width: 0;
 }
+/* Long appearance names need the inspector width, not the precision-value column. */
+.es-arrange .es-appearance-picker {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem;
+}
+.es-arrange .es-appearance-picker > span {
+  overflow-wrap: anywhere;
+}
 .es-appearance-choice > button {
   align-self: flex-start;
 }
