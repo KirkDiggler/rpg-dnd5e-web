@@ -49,6 +49,24 @@ export function tableStepsIn(
   return out;
 }
 
+/** Whether the run's record holds any typed table step: a file saved before
+ * the typed steps holds none, and only saving it again can help. */
+export function runHasTypedSteps(rows: readonly RecordRow[]): boolean {
+  return rows.some((row) => row.beat === 'table_step' && !!row.tableStep);
+}
+
+/**
+ * What an untyped table step says for itself. The record-only compare is not
+ * typed by every server yet, and saving the run again cannot help that; a
+ * file that predates typed steps altogether can be saved again.
+ */
+export function untypedWords(row: RecordRow, typedRun: boolean): string {
+  if (typedRun && row.fields?.step === 'compared')
+    return 'The compare is in the record only, and this server has not typed it yet.';
+  const word = typeof row.fields?.step === 'string' ? row.fields.step : '';
+  return `A table step${word ? ` (${word})` : ''} saved before table replay: save the run again.`;
+}
+
 /** Names as a sentence's list: "A", "A and B", "A, B and C". */
 export function listNames(names: readonly string[]): string {
   return names.length <= 1
@@ -78,7 +96,7 @@ export function toldToWords(
   ) {
     return 'told to everyone at the table';
   }
-  const names = audience.map(name);
+  const names = [...new Set(audience)].map(name);
   const list = listNames(names);
   return shareable
     ? `told to ${list}, and whoever shares with ${names.length === 1 ? list : 'them'}`

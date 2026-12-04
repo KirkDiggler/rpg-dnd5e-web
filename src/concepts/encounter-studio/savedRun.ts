@@ -87,6 +87,9 @@ export interface SavedRunHeader {
   session: string;
   member: string;
   memberName?: string;
+  /** The run's members' names as the play view knows them (the roster),
+   * by member id; absent in a file saved before they were kept. */
+  memberNames?: Readonly<Record<string, string>>;
   dungeon: { key: string; name: string };
   snapshot: SavedRunSnapshot;
   /** Why the file does not hold the whole run; absent when it does. */
@@ -270,6 +273,9 @@ function headerJson(header: SavedRunHeader): Record<string, unknown> {
     session: header.session,
     member: header.member,
     ...(header.memberName ? { member_name: header.memberName } : {}),
+    ...(header.memberNames && Object.keys(header.memberNames).length > 0
+      ? { member_names: header.memberNames }
+      : {}),
     dungeon: header.dungeon,
     ...(header.incomplete ? { incomplete: header.incomplete } : {}),
     snapshot: {
@@ -413,6 +419,15 @@ const cellOf = (v: unknown): RoomHexCell | undefined =>
 
 /** The header the capture reader returned, read; throws on a format this
  * studio does not know. */
+/** The names a saved header lists: the strings among them, by member id. */
+function namesRecordOf(raw: Record<string, unknown>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [id, name] of Object.entries(raw)) {
+    if (typeof name === 'string' && name) out[id] = name;
+  }
+  return out;
+}
+
 export function headerOf(raw: Record<string, unknown>): SavedRunHeader {
   if (raw.format !== SAVED_RUN_FORMAT)
     throw new Error(
@@ -428,6 +443,9 @@ export function headerOf(raw: Record<string, unknown>): SavedRunHeader {
     session: str(raw.session),
     member: str(raw.member),
     ...(str(raw.member_name) ? { memberName: str(raw.member_name) } : {}),
+    ...(isRecordObject(raw.member_names)
+      ? { memberNames: namesRecordOf(raw.member_names) }
+      : {}),
     dungeon: { key: str(dungeon.key), name: str(dungeon.name) },
     ...(str(raw.incomplete) ? { incomplete: str(raw.incomplete) } : {}),
     ...(isRecordObject(raw.scene_content)
@@ -487,7 +505,10 @@ export function runDraftOfSnapshot(snapshot: SavedRunSnapshot): RunDraft {
 
 /** The names a saved run says: its creatures' and its seat's. */
 export function namesOfSaved(header: SavedRunHeader): Map<string, string> {
-  const names = new Map(header.snapshot.creatures.map((c) => [c.id, c.name]));
+  // The roster's names first, then the snapshot's creatures (the author's own
+  // display names) over them, then the saver's own seat.
+  const names = new Map(Object.entries(header.memberNames ?? {}));
+  for (const c of header.snapshot.creatures) names.set(c.id, c.name);
   if (header.memberName) names.set(header.member, header.memberName);
   return names;
 }

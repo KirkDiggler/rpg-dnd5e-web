@@ -216,4 +216,105 @@ describe('TableReplay', () => {
     show(tableRunRows(), 2); // before the first table step
     expect(screen.getByTestId('table-replay-none')).toBeTruthy();
   });
+
+  it('an untyped compare reads the same true thing in the pane and the step list; an old file says to save again', () => {
+    show(tableRunRows({ compared: 'untyped' }), 7, 5, 8);
+    const pane = screen.getByTestId('table-replay-untyped').textContent ?? '';
+    const list = screen.getByTestId('table-replay-steps').textContent ?? '';
+    const said =
+      'The compare is in the record only, and this server has not typed it yet.';
+    expect(pane).toContain(said);
+    expect(list).toContain(said);
+    expect(pane + list).not.toContain('save the run again');
+    cleanup();
+    show(tableRunRows({ typed: false }), 7, 5, 8);
+    expect(screen.getByTestId('table-replay-untyped').textContent).toContain(
+      'save the run again'
+    );
+    expect(screen.getByTestId('table-replay-steps').textContent).toContain(
+      'save the run again'
+    );
+    expect(screen.getByTestId('table-replay-steps').textContent).not.toContain(
+      'has not typed it yet'
+    );
+  });
+
+  it('nobody is "You" or "Your" and nothing can be pressed in the author’s drawing, for any step', () => {
+    // Positive first: the play panel says "Your roll" and its dice toggle
+    // (a roll shown, not under the cup).
+    cleanup();
+    render(
+      <TablePanel
+        table={STEPS.shown.table!}
+        viewerMember={ALICE}
+        memberNames={NAMES}
+        playing={null}
+        busy={false}
+        onMove={vi.fn()}
+      />
+    );
+    expect(screen.getByTestId('table-dice').textContent).toContain('Your roll');
+    expect(
+      screen.queryAllByRole('button', { name: /^Die showing/ }).length
+    ).toBeGreaterThan(0);
+    cleanup();
+    for (let upTo = 3; upTo <= 9; upTo++) {
+      show(tableRunRows({ compared: 'typed' }), upTo);
+      const view = screen.getByTestId('table-replay-view');
+      expect(view.textContent).not.toMatch(/\bYou\b|\bYour\b/);
+      expect(within(view).queryAllByRole('button')).toHaveLength(0);
+      cleanup();
+    }
+  });
+
+  it('the roller’s own step names her roll in the third person', () => {
+    show(tableRunRows(), 4);
+    expect(screen.getByTestId('table-replay-as').textContent).toBe(
+      'The table as Alice saw it'
+    );
+    expect(screen.getByTestId('table-dice').textContent).toContain(
+      "Alice's roll is under the cup. The table has not seen it yet."
+    );
+    expect(dice()).toHaveLength(5);
+  });
+
+  it('an audience equal to the step’s seats is labelled as everyone, never by names', () => {
+    show(tableRunRows(), 9); // the show, told to every seat
+    expect(screen.getByTestId('table-replay-as').textContent).toBe(
+      'The table as everyone at the table saw it'
+    );
+  });
+
+  it('a repeated audience member reads once', () => {
+    const rows = tableRunRows();
+    rows[3] = tableRow(
+      '0004',
+      'table_move:2',
+      ALICE,
+      'rolled',
+      [ALICE, ALICE, BOB],
+      STEPS.rolled
+    );
+    show(rows, 4);
+    expect(screen.getByTestId('table-replay-as').textContent).toBe(
+      'The table as Alice and Bob saw it'
+    );
+  });
+
+  it('a roll shown to one seat is no toggle and no hint in the author’s drawing', () => {
+    // Told to Alice alone, with her dice showing and not under the cup: in play
+    // these are toggles under "Pick the dice you keep".
+    const rows = [
+      ...tableRunRows().slice(0, 3),
+      tableRow('0010', 'table_move:5', ALICE, 'rolled', [ALICE], STEPS.shown),
+    ];
+    show(rows, rows.length);
+    const view = screen.getByTestId('table-replay-view');
+    expect(within(view).queryAllByRole('img').length).toBeGreaterThan(0); // dice are drawn
+    expect(within(view).queryAllByRole('button')).toHaveLength(0);
+    expect(view.textContent).not.toContain('Pick the dice you keep');
+    expect(screen.getByTestId('table-dice').textContent).toContain(
+      "Alice's roll"
+    );
+  });
 });

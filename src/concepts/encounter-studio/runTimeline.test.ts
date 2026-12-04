@@ -379,8 +379,9 @@ describe('timelineOf, a game table (rpg-project#1529)', () => {
     )!;
     expect(turn.did!.text).toContain('Sleight of Hand 12');
     expect(turn.did!.mark).toContain('⚄');
-    // The compare is untyped in this file: the cell still says something.
-    expect(turn.did!.text).toContain('saved before table replay');
+    // The compare is untyped by this server: the cell says that, not "save again".
+    expect(turn.did!.text).toContain('this server has not typed it yet');
+    expect(turn.did!.text).not.toContain('save the run again');
     const watched = table.cells.find((c) =>
       c.did?.text.includes('Bob watches the table')
     )!;
@@ -402,6 +403,22 @@ describe('timelineOf, a game table (rpg-project#1529)', () => {
     }
     // The row is named from the raw row's own table id.
     expect(table.id).toBe('table:mess-hall-table');
+  });
+
+  it('a compare the server did not type says so, a file that predates typed steps says to save again', () => {
+    const cellsOf = (rows: ReturnType<typeof tableRunRows>) =>
+      timelineOf(tableStart, rows, TABLE_NAMES)
+        .rows.find((r) => r.table)!
+        .cells.map((c) => c.did?.text ?? '')
+        .join(' | ');
+    const typedRun = cellsOf(tableRunRows({ compared: 'untyped' }));
+    expect(typedRun).toContain(
+      'The compare is in the record only, and this server has not typed it yet.'
+    );
+    expect(typedRun).not.toContain('save the run again');
+    const oldFile = cellsOf(tableRunRows({ typed: false }));
+    expect(oldFile).toContain('save the run again');
+    expect(oldFile).not.toContain('has not typed it yet');
   });
 
   it('a run with no table has no table row', () => {

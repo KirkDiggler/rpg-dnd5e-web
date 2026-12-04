@@ -22,6 +22,7 @@ import { createRoomDraft, type RoomDraft } from '../world-building/roomDraft';
 import { castleMachinesReadBack } from './fixtures/engineReadBack';
 import { machinesRunBy, useRunFold, type WatchedRun } from './runWatch';
 import {
+  namesOfSaved,
   openSavedRun,
   SAVED_RUN_FORMAT,
   savedRunText,
@@ -254,6 +255,79 @@ describe('Save this run (rpg-project#1013)', () => {
     });
     expect(result.current?.error).toContain('not seated');
     expect(download).not.toHaveBeenCalled();
+  });
+});
+
+describe('Save this run keeps the run’s member names (rpg-project#1529)', () => {
+  const saveWith = async (
+    getMemberNames?: (run: WatchedRun) => Promise<ReadonlyMap<string, string>>
+  ) => {
+    const download = vi.fn();
+    const { result } = renderHook(() =>
+      useWatchSave({
+        watch: WATCH,
+        lastBeat: EVENTS[1]!.id,
+        seatName: 'Ana',
+        draft: SAVED_DRAFT,
+        names: NAMES,
+        readBack: null,
+        dungeonKey: 'k',
+        getPage: async () =>
+          create(GetRecordResponseSchema, { events: [...EVENTS], more: false }),
+        ...(getMemberNames ? { getMemberNames } : {}),
+        download,
+        now: () => new Date('2026-11-19T14:05:09Z'),
+      })
+    );
+    await act(async () => {
+      await result.current!.onSave();
+    });
+    const [name, text] = download.mock.calls[0] as [string, string];
+    return openSavedRun(name, text);
+  };
+
+  it('the roster’s names are written to the header and read back as the names', async () => {
+    const opened = await saveWith(
+      async () =>
+        new Map([
+          ['char-bob', 'Bob'],
+          ['guard-1', 'Off-duty gambler'],
+        ])
+    );
+    expect(opened.header?.memberNames).toEqual({
+      'char-bob': 'Bob',
+      'guard-1': 'Off-duty gambler',
+    });
+    const names = namesOfSaved(opened.header!);
+    expect(names.get('char-bob')).toBe('Bob');
+    expect(names.get('guard-1')).toBe('Off-duty gambler');
+    // The saver's own seat name still wins for the seat.
+    expect(names.get(WATCH.member)).toBe('Ana');
+  });
+
+  it('a roster that cannot be read saves the run without names', async () => {
+    const opened = await saveWith(async () => {
+      throw new Error('not seated');
+    });
+    expect(opened.header?.memberNames).toBeUndefined();
+    expect(opened.header?.memberName).toBe('Ana');
+  });
+
+  it('a file saved before the names were kept reads with ids, as before', () => {
+    const old = savedRunText(
+      {
+        format: SAVED_RUN_FORMAT,
+        savedAt: '2026-11-19T14:00:00.000Z',
+        session: WATCH.session,
+        member: WATCH.member,
+        dungeon: { key: 'k', name: 'K' },
+        snapshot: { creatures: [], layoutHash: '', readBack: null },
+      },
+      { events: [...EVENTS], complete: true }
+    );
+    const header = openSavedRun('old.jsonl', old).header!;
+    expect(header.memberNames).toBeUndefined();
+    expect(namesOfSaved(header).get('char-bob')).toBeUndefined();
   });
 });
 

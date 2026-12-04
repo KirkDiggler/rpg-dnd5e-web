@@ -3,9 +3,11 @@ import { authorStepLine } from './tableAuthorLine';
 import { TableDice } from './TableDice';
 import {
   listNames,
+  runHasTypedSteps,
   seatedOf,
   tableStepsIn,
   toldToWords,
+  untypedWords,
   type ColumnTableStep,
 } from './tableReplay';
 import { TableView } from './TableView';
@@ -41,8 +43,8 @@ function seenAs(
       return { viewer: '', words: 'as everyone at the table saw it' };
   }
   return {
-    viewer: audience.length === 1 ? audience[0]! : '',
-    words: `as ${listNames(audience.map(name))} saw it`,
+    viewer: new Set(audience).size === 1 ? audience[0]! : '',
+    words: `as ${listNames([...new Set(audience)].map(name))} saw it`,
   };
 }
 
@@ -75,6 +77,7 @@ export function TableReplay({
   onSeekRecord,
 }: TableReplayProps) {
   const name = (id: string): string => memberNames.get(id) ?? id;
+  const typedRun = runHasTypedSteps(rows);
   const column = tableStepsIn(rows, from, through, tableId);
   // The table as the cursor has it: the last table step at or before it.
   const upToCursor = tableStepsIn(rows, 0, upTo, tableId);
@@ -89,8 +92,8 @@ export function TableReplay({
       ) : !shown.step ? (
         <div data-testid="table-replay-untyped">
           <p className="es-help">
-            {shown.row.fields?.step === 'compared'
-              ? 'The compare is in the record only, and this server has not typed it yet.'
+            {typedRun && shown.row.fields?.step === 'compared'
+              ? untypedWords(shown.row, typedRun)
               : 'This step was saved before table replay; save the run again to see the table.'}
           </p>
           <Raw row={shown.row} />
@@ -116,7 +119,9 @@ export function TableReplay({
                 >
                   <TableDice
                     table={table}
-                    viewerMember={as.viewer}
+                    viewerMember=""
+                    seenBy={as.viewer}
+                    readOnly
                     memberNames={memberNames}
                     selected={[]}
                     onToggle={noToggle}
@@ -153,7 +158,7 @@ export function TableReplay({
                 >
                   {said
                     ? `${said.headline}${said.detail ? ` · ${said.detail}` : ''}`
-                    : 'A table step saved before table replay: save the run again'}
+                    : untypedWords(entry.row, typedRun)}
                   {' — '}
                   {told}
                 </button>

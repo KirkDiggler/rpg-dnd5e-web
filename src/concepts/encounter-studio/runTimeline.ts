@@ -26,8 +26,10 @@ import {
   tableStepMark,
 } from '@/components/session/tables/tableAuthorLine';
 import {
+  runHasTypedSteps,
   tableIdOfRow,
   tableStepsIn,
+  untypedWords,
 } from '@/components/session/tables/tableReplay';
 import {
   foldRun,
@@ -443,6 +445,7 @@ function tableRowsOf(
   names?: ReadonlyMap<string, string>
 ): TimelineRow[] {
   const name = (id: string): string => names?.get(id) ?? id;
+  const typedRun = runHasTypedSteps(rows);
   const order: string[] = [];
   const labels = new Map<string, string>();
   for (const row of rows) {
@@ -460,8 +463,7 @@ function tableRowsOf(
       const sentences = column.map((entry) => {
         if (!entry.step) {
           if (!marks.includes('·')) marks.push('·');
-          const word = str(entry.row.fields?.step);
-          return `a table step${word ? ` (${word})` : ''} saved before table replay: save the run again`;
+          return untypedWords(entry.row, typedRun);
         }
         const mark = tableStepMark(entry.step.kind);
         if (!marks.includes(mark)) marks.push(mark);

@@ -8,7 +8,12 @@ import {
   tableRunRows,
 } from '@/concepts/encounter-studio/tableRun.test-fixtures';
 import { describe, expect, it } from 'vitest';
-import { seatedOf, tableStepsIn, toldToWords } from './tableReplay';
+import {
+  seatedOf,
+  tableIdOfRow,
+  tableStepsIn,
+  toldToWords,
+} from './tableReplay';
 
 const name = (id: string) => NAMES.get(id) ?? id;
 
@@ -68,5 +73,22 @@ describe('toldToWords', () => {
     const words = toldToWords([BOB], SEATS, name, true);
     expect(words).toBe('told to Bob, and whoever shares with Bob');
     expect(words).not.toMatch(/not|never/i);
+  });
+});
+
+describe('tableIdOfRow and a repeated audience', () => {
+  it('the typed step’s table id is the table, even when the raw row names none', () => {
+    const row = tableRunRows()[3]!;
+    const bare = { ...row, fields: { beat: 'table_step' } };
+    expect(tableIdOfRow(row)).toBe(TABLE);
+    expect(tableIdOfRow(bare)).toBe(TABLE); // from the typed step
+    expect(tableIdOfRow({ ...bare, tableStep: undefined })).toBe('');
+    expect(tableStepsIn([bare], 0, 1, TABLE)).toHaveLength(1);
+  });
+
+  it('a repeated member is named once', () => {
+    expect(
+      toldToWords([ALICE, ALICE, BOB], SEATS, (id) => NAMES.get(id) ?? id)
+    ).toBe('told to Alice and Bob');
   });
 });
