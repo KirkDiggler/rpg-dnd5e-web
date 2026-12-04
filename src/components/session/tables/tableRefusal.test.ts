@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   isNoSuchTable,
+  refusalMeansStaleList,
   tableRefusalSentence,
   UNKNOWN_REFUSAL,
 } from './tableRefusal';
@@ -180,5 +181,29 @@ describe('tableRefusalSentence, a table out of sight', () => {
     expect(
       isNoSuchTable(new Error('[failed_precondition] not your turn'))
     ).toBe(false);
+  });
+});
+
+describe('refusalMeansStaleList', () => {
+  it('an unseen table and a seat my screen disagrees with ask for the list again', () => {
+    // Positive control: an ordinary refusal does not.
+    expect(
+      refusalMeansStaleList(new Error('[failed_precondition] not your turn'))
+    ).toBe(false);
+    expect(refusalMeansStaleList(new Error('[not_found] no such table'))).toBe(
+      true
+    );
+    expect(
+      refusalMeansStaleList(
+        new Error(
+          '[failed_precondition] table move: already seated: You are already at that table.'
+        )
+      )
+    ).toBe(true);
+    expect(
+      refusalMeansStaleList(
+        new Error('[failed_precondition] dnd5e tableplay: not seated: pc')
+      )
+    ).toBe(true);
   });
 });

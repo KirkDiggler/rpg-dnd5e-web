@@ -152,7 +152,10 @@ describe('useTables', () => {
     const fresh = create(GameTableSchema, { ...ANA_ACTIVE, handsPlayed: 7 });
     const newer = create(GameTableSchema, { ...ANA_ACTIVE, handsPlayed: 8 });
     let release: (v: { tables: GameTable[] }) => void = () => {};
-    hoisted.listTables.mockReturnValue(new Promise((r) => (release = r)));
+    // The first read is the one in flight; the read it triggers afterwards
+    // (the list converging) already knows the newest table.
+    hoisted.listTables.mockReturnValueOnce(new Promise((r) => (release = r)));
+    hoisted.listTables.mockResolvedValue({ tables: [newer] });
     let pending: Promise<void> = Promise.resolve();
     act(() => {
       pending = result.current.refetch();
@@ -293,5 +296,132 @@ describe('useTables, a table that leaves my list (the sight ruling)', () => {
     });
     expect(result.current.tables).toEqual([]);
     expect(result.current.behind).toBe(false);
+  });
+});
+
+describe('useTables, a read that is older than a step (the sight ruling)', () => {
+  const unseated = create(GameTableSchema, {
+    ...BETWEEN_HANDS,
+    seats: BETWEEN_HANDS.seats.filter((s) => s.memberId !== 'pc-ana'),
+  });
+  const seated = BETWEEN_HANDS; // pc-ana holds a seat
+  const sit = (table: GameTable) => stepAct(table);
+  const seatedAt = (tables: readonly GameTable[]) =>
+    tables.some((t) =>
+      t.seats.some((s) => !s.guard && s.memberId === 'pc-ana')
+    );
+  const deferred = () => {
+    let resolve: (v: { tables: GameTable[] }) => void = () => {};
+    const promise = new Promise<{ tables: GameTable[] }>((r) => (resolve = r));
+    return { promise, resolve };
+  };
+
+  it('a step applied while a read is in flight is not undone by the older read, and one more read converges', async () => {
+    hoisted.listTables.mockResolvedValue({ tables: [unseated] });
+    const { result } = await mounted();
+    expect(seatedAt(result.current.tables)).toBe(false); // positive first
+    const slow = deferred();
+    hoisted.listTables.mockReturnValueOnce(slow.promise);
+    hoisted.listTables.mockResolvedValue({ tables: [seated] }); // the read after
+    let pending: Promise<void> = Promise.resolve();
+    act(() => {
+      pending = result.current.refetch(); // sent: I am not seated
+    });
+    act(() => {
+      result.current.acceptActs([sit(seated)], 'live'); // my SAT, applied at once
+    });
+    expect(seatedAt(result.current.tables)).toBe(true);
+    await act(async () => {
+      slow.resolve({ tables: [unseated] }); // the older read lands
+      await pending;
+    });
+    expect(seatedAt(result.current.tables)).toBe(true); // not unseated
+    expect(hoisted.listTables).toHaveBeenCalledTimes(3); // open, the read, one more
+    expect(result.current.tables[0]).toBe(seated); // converged on the later read
+  });
+
+  it('a read sent after the step does win, so a stale stepped table is corrected', async () => {
+    const { result } = await mounted();
+    act(() => {
+      result.current.acceptActs([sit(unseated)], 'live');
+    });
+    const corrected = create(GameTableSchema, {
+      ...BETWEEN_HANDS,
+      handsPlayed: 9,
+    });
+    hoisted.listTables.mockResolvedValue({ tables: [corrected] });
+    await act(async () => {
+      await result.current.refetch(); // sent after the step
+    });
+    expect(result.current.tables[0]).toBe(corrected);
+    expect(hoisted.listTables).toHaveBeenCalledTimes(2); // no extra read
+  });
+
+  it('a table the read drops, with no step since the read was sent, is dropped', async () => {
+    const { result } = await mounted();
+    act(() => {
+      result.current.acceptActs([sit(seated)], 'live'); // an old step
+    });
+    hoisted.listTables.mockResolvedValue({ tables: [] });
+    await act(async () => {
+      await result.current.refetch(); // sent after it
+    });
+    expect(result.current.tables).toEqual([]);
+  });
+
+  it('a table a step added after the read was sent survives a read that does not list it', async () => {
+    hoisted.listTables.mockResolvedValue({ tables: [] });
+    const { result } = await mounted();
+    const slow = deferred();
+    hoisted.listTables.mockReturnValueOnce(slow.promise);
+    hoisted.listTables.mockResolvedValue({ tables: [seated] });
+    let pending: Promise<void> = Promise.resolve();
+    act(() => {
+      pending = result.current.refetch();
+    });
+    act(() => {
+      result.current.acceptActs([sit(seated)], 'live');
+    });
+    await act(async () => {
+      slow.resolve({ tables: [] });
+      await pending;
+    });
+    expect(result.current.tables.map((t) => t.id)).toEqual([seated.id]);
+  });
+
+  it('two reads in flight: the one sent after the step wins whichever lands last', async () => {
+    hoisted.listTables.mockResolvedValue({ tables: [unseated] });
+    const { result } = await mounted();
+    const first = deferred();
+    const second = deferred();
+    hoisted.listTables.mockReturnValueOnce(first.promise);
+    hoisted.listTables.mockReturnValueOnce(second.promise);
+    const corrected = create(GameTableSchema, {
+      ...BETWEEN_HANDS,
+      handsPlayed: 5,
+    });
+    hoisted.listTables.mockResolvedValue({ tables: [corrected] }); // the server's latest
+    let p1: Promise<void> = Promise.resolve();
+    let p2: Promise<void> = Promise.resolve();
+    act(() => {
+      p1 = result.current.refetch(); // before the step
+    });
+    act(() => {
+      result.current.acceptActs([sit(seated)], 'live');
+    });
+    act(() => {
+      p2 = result.current.refetch(); // after the step
+    });
+    await act(async () => {
+      second.resolve({ tables: [corrected] });
+      await p2;
+    });
+    expect(result.current.tables[0]).toBe(corrected);
+    await act(async () => {
+      first.resolve({ tables: [unseated] }); // the older read lands last
+      await p1;
+    });
+    expect(seatedAt(result.current.tables)).toBe(true);
+    expect(result.current.tables[0]).toBe(corrected); // not overwritten
   });
 });

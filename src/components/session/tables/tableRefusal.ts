@@ -24,6 +24,21 @@ export function isNoSuchTable(err: unknown): boolean {
   return /no such table/i.test(raw);
 }
 
+/**
+ * A refusal that says my list of tables is wrong: the table is not one I can
+ * see, or I am told I am already at a table my screen has me unseated at (or
+ * not at one it has me seated at). The screen reads the list again, once.
+ */
+export function refusalMeansStaleList(err: unknown): boolean {
+  const raw = err instanceof Error ? err.message : String(err);
+  return (
+    isNoSuchTable(err) ||
+    /already (at that table|seated)|not seated at that table|tableplay: not seated/i.test(
+      raw
+    )
+  );
+}
+
 const KNOWN_REFUSALS: ReadonlyArray<readonly [RegExp, string]> = [
   [/no such table/i, 'You cannot see that table from here.'],
   [/not dealt in/i, 'You are sitting out. Deal yourself in first.'],

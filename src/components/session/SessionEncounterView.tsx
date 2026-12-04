@@ -167,7 +167,10 @@ import { sitOrInteract } from './tables/sitOrInteract';
 import { sightKey, useTableListRefresh } from './tables/tableListRefresh';
 import { TableNotice } from './tables/TableNotice';
 import { TablePanel } from './tables/TablePanel';
-import { isNoSuchTable, tableRefusalSentence } from './tables/tableRefusal';
+import {
+  refusalMeansStaleList,
+  tableRefusalSentence,
+} from './tables/tableRefusal';
 import {
   seatedTableOf,
   sittableGuards,
@@ -324,9 +327,9 @@ function SessionEncounterScope({
         } catch (error) {
           if (move.case === 'roll') setRollAck(null);
           setTableNotice(tableRefusalSentence(error));
-          // A table that answers as unknown has left my list: read it again
-          // once, so the Sit that offered it goes.
-          if (isNoSuchTable(error)) void refetchTables();
+          // A refusal that says my list is wrong (an unseen table, already at a
+          // table I show as not sitting at): read the list again once.
+          if (refusalMeansStaleList(error)) void refetchTables();
         }
       })();
     },

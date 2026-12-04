@@ -8,7 +8,7 @@ import type { SessionRefreshKey } from '../useCoalescedSessionRefreshes';
  * player can see, so the table list is read again. The server's list is the
  * truth (sight is never worked out here); this only says when to ask.
  *
- * - My own walk: my position changed, so what I can see may have.
+ * - My own walk or relocation: my position changed, so what I can see may have.
  * - A door act: a door opening or closing changes what everyone can see.
  * - A step for a table that is not in my list: it is shown as it arrives, and
  *   one read confirms what the list holds.
@@ -26,6 +26,8 @@ export function actsChangeTableSight(
     const body = act.body;
     switch (body.case) {
       case 'walk':
+      case 'relocate':
+        // Any act that moves me: what I can see may have changed.
         if (body.value.mover?.id === member) return true;
         break;
       case 'door':

@@ -30,6 +30,10 @@ const walk = (mover: string): Act =>
   create(ActSchema, {
     body: { case: 'walk', value: { mover: { id: mover } } },
   });
+const relocate = (mover: string): Act =>
+  create(ActSchema, {
+    body: { case: 'relocate', value: { mover: { id: mover } } },
+  });
 const door = (): Act =>
   create(ActSchema, { body: { case: 'door', value: {} } });
 const step = (tableId: string): Act =>
@@ -58,6 +62,13 @@ describe('actsChangeTableSight', () => {
     );
     expect(actsChangeTableSight([walk(ME)], ME, listed)).toBe(true);
     expect(actsChangeTableSight([door()], ME, listed)).toBe(true);
+    expect(actsChangeTableSight([relocate(ME)], ME, listed)).toBe(true);
+  });
+
+  it('another creature’s relocation asks for nothing', () => {
+    expect(actsChangeTableSight([relocate('guard-1')], ME, new Set())).toBe(
+      false
+    );
   });
 
   it('another creature’s walk and a refused act ask for nothing', () => {
