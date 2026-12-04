@@ -42,10 +42,19 @@ function serverSentence(raw: string): string | null {
   return /^[A-Z]/.test(last) && /[.!?]$/.test(last) ? last : null;
 }
 
+/** A dropped connection or a timeout, not a refusal by the table. */
+export function isConnectionError(err: unknown): boolean {
+  const raw = err instanceof Error ? err.message : String(err);
+  return /\[(unavailable|deadline_exceeded|canceled|aborted)\]|fetch failed|network|timed out|timeout|failed to fetch/i.test(
+    raw
+  );
+}
+
 export function tableRefusalSentence(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err);
   const sentence = serverSentence(raw);
   if (sentence) return sentence;
+  if (isConnectionError(err)) return 'The table could not be reached.';
   for (const [pattern, sentence] of KNOWN_REFUSALS) {
     if (pattern.test(raw)) return sentence;
   }

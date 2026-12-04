@@ -518,9 +518,9 @@ export function WorldBuildingConcept({
   /** Wall drawing arms a repeatable asset; the authored asset stays explicit
    * and drawing is refused until one is chosen. Snap is optional. */
   const [wallAssetRef, setWallAssetRef] = useState<string | null>(null);
-  const [wallSnapEnabled, setWallSnapEnabled] = useState(false);
+  const [wallSnapEnabled, setWallSnapEnabled] = useState(true);
   const [wallEndpointSnapEnabled, setWallEndpointSnapEnabled] = useState(true);
-  const [wallRightAngleEnabled, setWallRightAngleEnabled] = useState(false);
+  const [wallRightAngleEnabled, setWallRightAngleEnabled] = useState(true);
   /** The selected authored wall — its own selection, never a scene prop id. */
   const [selectedWallId, setSelectedWallId] = useState<string | null>(null);
   /** Room-only actor authoring state. Distinct from the scene's selectedIds:
@@ -1879,7 +1879,7 @@ export function WorldBuildingConcept({
     return commit(scene, selectedIds, room);
   };
   const createStudioWall = useCallback(
-    (line: WallLine, join?: WallCornerJoin): boolean => {
+    (line: WallLine, join?: WallCornerJoin, joinedHeight?: number): boolean => {
       if (refuseWhilePublishing()) return false;
       const entry = wallAssetRef
         ? WORLD_BUILDING_CATALOG_BY_REF.get(wallAssetRef)
@@ -1913,8 +1913,8 @@ export function WorldBuildingConcept({
           start: line.start,
           end: line.end,
           assetRef: entry.ref,
-          // Provider catalog dimensions are already at shared runtime scale.
-          height: entry.asset.boundsMeters[1],
+          // A start snapped to another wall continues at its authored height.
+          height: joinedHeight ?? entry.asset.boundsMeters[1],
           thickness: entry.asset.boundsMeters[2],
           elevation: 0,
         });
@@ -4483,7 +4483,7 @@ export function WorldBuildingConcept({
     previewPlacement: showDoorPlacement,
     previewMove: showDoorMove,
     cancelPreview: cancelDoorPreview,
-    create: (wallId, point): boolean => {
+    create: (wallId, point, stayArmed = false): boolean => {
       if (
         !doorContextCurrent() ||
         !doorPlacementCurrent() ||
@@ -4508,7 +4508,7 @@ export function WorldBuildingConcept({
         setPreviewDoor(null);
         activateStudioTarget({ kind: 'door', wallId, openingId, doorId });
         setTool('select');
-        setRoomTool('select');
+        if (!stayArmed) setRoomTool('select');
         return true;
       } catch (error) {
         return rejectEdit(error);

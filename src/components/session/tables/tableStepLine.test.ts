@@ -1,11 +1,13 @@
 import { create } from '@bufbuild/protobuf';
 import {
+  RollSchema,
   TableStepActSchema,
   TableStepKind,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
+import { GameTableSchema } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
 import { describe, expect, it } from 'vitest';
 import { tableStepLine } from './tableStepLine';
-import { ANA, NAMES } from './tables.test-fixtures';
+import { ANA, BO, DOV, NAMES } from './tables.test-fixtures';
 
 const name = (id: string) => NAMES.get(id) ?? id;
 const step = (init: Parameters<typeof create<typeof TableStepActSchema>>[1]) =>
@@ -68,6 +70,33 @@ const ROWS: [string, TableStepKind, object, string, string, string][] = [
   ],
 ];
 
+describe('tableStepLine, the cup', () => {
+  it('a cupped roll says it was rolled under the cup, with no faces', () => {
+    expect(
+      tableStepLine(step({ kind: TableStepKind.CUPPED, faces: [] }), name)
+        ?.headline
+    ).toBe('Ana rolls under the cup');
+  });
+
+  it('a shown roll says the faces and nothing about time', () => {
+    const line = tableStepLine(
+      step({ kind: TableStepKind.SHOWN, faces: [6, 5, 6] }),
+      name
+    );
+    expect(line?.headline).toBe('Ana shows 6, 5, 6');
+    expect(line?.detail).toBe('');
+  });
+
+  it('a slow shown roll adds that they took a while to lift the cup', () => {
+    const line = tableStepLine(
+      step({ kind: TableStepKind.SHOWN, faces: [6, 5, 6], slow: true }),
+      name
+    );
+    expect(line?.headline).toBe('Ana shows 6, 5, 6');
+    expect(line?.detail).toBe('Ana took a while to lift the cup');
+  });
+});
+
 describe('tableStepLine', () => {
   it.each(ROWS)('%s', (_n, kind, extra, headline, detail, tone) => {
     expect(tableStepLine(step({ kind, ...extra }), name)).toEqual({
@@ -123,6 +152,142 @@ describe('tableStepLine', () => {
   it('UNSPECIFIED is null', () => {
     expect(
       tableStepLine(step({ kind: TableStepKind.UNSPECIFIED }), name)
+    ).toBeNull();
+  });
+});
+
+describe('tableStepLine, watch, turn and spot', () => {
+  const roll = (total: number) =>
+    create(RollSchema, { expression: '1d20+5', dice: [total - 5], total });
+  const cheatTable = create(GameTableSchema, {
+    id: 'mess-hall-table',
+    cheats: [
+      { name: 'Palm', kind: 'turn', skill: 'dnd5e:skill:sleight-of-hand' },
+    ],
+  });
+
+  it('watched, turned and spotted read as my own lines', () => {
+    const watched = tableStepLine(
+      step({ kind: TableStepKind.WATCHED, roll: roll(21), total: 21 }),
+      name,
+      { viewer: ANA }
+    );
+    expect(watched?.headline).toBe(
+      'You are watching the table. Perception 21.'
+    );
+    expect(watched?.detail).toBe('1d20+5 · dice 16');
+    const turned = tableStepLine(
+      step({
+        kind: TableStepKind.TURNED,
+        fromFace: 6,
+        toFace: 1,
+        die: 3,
+        roll: roll(12),
+        table: cheatTable,
+      }),
+      name,
+      { viewer: ANA }
+    );
+    expect(turned?.headline).toBe('You turn a 6 to a 1. Sleight of Hand 12.');
+    expect(turned?.detail).toBe('1d20+5 · dice 7');
+    expect(
+      tableStepLine(
+        step({
+          kind: TableStepKind.SPOTTED,
+          seatMemberId: BO,
+          spotterMemberId: ANA,
+        }),
+        name,
+        { viewer: ANA }
+      )?.headline
+    ).toBe('You saw Bo turn a die.');
+  });
+
+  it('a spot that reached me through a friend names the friend', () => {
+    expect(
+      tableStepLine(
+        step({
+          kind: TableStepKind.SPOTTED,
+          seatMemberId: BO,
+          spotterMemberId: DOV,
+        }),
+        name,
+        { viewer: ANA }
+      )?.headline
+    ).toBe('Dov saw Bo turn a die.');
+  });
+
+  it('a turn with no cheat to name still reads, without inventing a skill', () => {
+    expect(
+      tableStepLine(
+        step({
+          kind: TableStepKind.TURNED,
+          fromFace: 6,
+          toFace: 1,
+          roll: roll(12),
+        }),
+        name,
+        { viewer: ANA }
+      )?.headline
+    ).toBe('You turn a 6 to a 1. Roll 12.');
+  });
+
+  it('the Shown line for a turned roll reads exactly as for an honest one', () => {
+    const faces = [1, 5, 5, 3, 2];
+    expect(
+      tableStepLine(step({ kind: TableStepKind.SHOWN, faces }), name)
+    ).toEqual(tableStepLine(step({ kind: TableStepKind.SHOWN, faces }), name));
+    expect(
+      tableStepLine(step({ kind: TableStepKind.SHOWN, faces }), name)?.headline
+    ).toBe('Ana shows 1, 5, 5, 3, 2');
+  });
+
+  it('an unknown kind still draws nothing invented', () => {
+    expect(tableStepLine(step({ kind: 99 as TableStepKind }), name)).toBeNull();
+  });
+
+  it("another seat's watched or turned step draws nothing, where mine draws a line", () => {
+    const watched = (seat: string) =>
+      step({
+        kind: TableStepKind.WATCHED,
+        seatMemberId: seat,
+        roll: roll(17),
+        total: 17,
+      });
+    const turned = (seat: string) =>
+      step({
+        kind: TableStepKind.TURNED,
+        seatMemberId: seat,
+        fromFace: 6,
+        toFace: 1,
+        roll: roll(12),
+        table: cheatTable,
+      });
+    // Positive first: mine reads as mine.
+    expect(tableStepLine(watched(ANA), name, { viewer: ANA })).not.toBeNull();
+    expect(tableStepLine(turned(ANA), name, { viewer: ANA })).not.toBeNull();
+    // Bo's, with the same fields, is not drawn for Ana.
+    expect(tableStepLine(watched(BO), name, { viewer: ANA })).toBeNull();
+    expect(tableStepLine(turned(BO), name, { viewer: ANA })).toBeNull();
+    // With no viewer to compare against, nothing is claimed as mine.
+    expect(tableStepLine(watched(ANA), name)).toBeNull();
+  });
+
+  it('a spot names who saw it, and with no spotter or about my own turn it draws nothing', () => {
+    const spot = (init: object) =>
+      step({ kind: TableStepKind.SPOTTED, seatMemberId: BO, ...init });
+    expect(
+      tableStepLine(spot({ spotterMemberId: ANA }), name, { viewer: ANA })
+        ?.headline
+    ).toBe('You saw Bo turn a die.'); // positive first
+    expect(
+      tableStepLine(spot({ spotterMemberId: '' }), name, { viewer: ANA })
+    ).toBeNull();
+    // A spot about my own turn is never told to me.
+    expect(
+      tableStepLine(spot({ seatMemberId: ANA, spotterMemberId: BO }), name, {
+        viewer: ANA,
+      })
     ).toBeNull();
   });
 });

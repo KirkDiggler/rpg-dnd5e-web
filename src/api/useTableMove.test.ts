@@ -34,7 +34,17 @@ describe('useTableMove', () => {
       await result.current.tableMove(PARAMS);
     });
     expect(hoisted.tableMoveFn).toHaveBeenCalledOnce();
-    expect(hoisted.tableMoveFn).toHaveBeenCalledWith(PARAMS);
+    expect(hoisted.tableMoveFn).toHaveBeenCalledWith(PARAMS, undefined);
+  });
+
+  it('passes a call timeout on to the transport', async () => {
+    const { result } = renderHook(() => useTableMove());
+    await act(async () => {
+      await result.current.tableMove(PARAMS, { timeoutMs: 5000 });
+    });
+    expect(hoisted.tableMoveFn).toHaveBeenCalledWith(PARAMS, {
+      timeoutMs: 5000,
+    });
   });
 
   it('sets loading while in flight and clears it after', async () => {

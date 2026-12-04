@@ -1,5 +1,8 @@
 import { create } from '@bufbuild/protobuf';
-import { GameTableSchema } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
+import {
+  GameTableSchema,
+  TableCheatSchema,
+} from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
 import { describe, expect, it } from 'vitest';
 import {
   replaceTable,
@@ -11,11 +14,15 @@ import {
 import {
   ANA,
   ANA_ACTIVE,
+  ANA_UNDER_CUP,
   BETWEEN_HANDS,
   BETWEEN_HANDS_WITH_RESULT,
   BO,
+  BO_UNDER_CUP,
   DOV,
   GUARD_ACTIVE,
+  withSeatFlags,
+  withTurnCheat,
 } from './tables.test-fixtures';
 
 function withKeepAtLeast(table: typeof ANA_ACTIVE, keepAtLeast: number) {
@@ -59,6 +66,8 @@ describe('tableState', () => {
       expect(c).toEqual({
         deal: true,
         dealLabel: 'Deal',
+        watch: false,
+        turn: null,
         dealNote: null,
         roll: false,
         keep: false,
@@ -85,6 +94,13 @@ describe('tableState', () => {
       expect(
         tableControls(BETWEEN_HANDS_WITH_RESULT, ANA, [], false).dealLabel
       ).toBe('Deal the next hand');
+    });
+
+    it('Keep is live on a shown roll with a die picked, and off under the cup', () => {
+      expect(tableControls(ANA_ACTIVE, ANA, [0]).keep).toBe(true);
+      const cupped = tableControls(ANA_UNDER_CUP, ANA, [0]);
+      expect(cupped.keep).toBe(false);
+      expect(cupped.roll).toBe(false);
     });
 
     it('your turn, nothing picked', () => {
@@ -139,5 +155,63 @@ describe('tableState', () => {
         out: false,
       });
     });
+  });
+});
+
+describe('tableControls, watch and turn', () => {
+  it('offers Watch once per hand while dealt in', () => {
+    expect(tableControls(ANA_ACTIVE, ANA, []).watch).toBe(true);
+    // Not between hands, and not once my seat says I am watching.
+    expect(tableControls(BETWEEN_HANDS, ANA, []).watch).toBe(false);
+    expect(
+      tableControls(withSeatFlags(ANA_ACTIVE, ANA, { watching: true }), ANA, [])
+        .watch
+    ).toBe(false);
+    // Not dealt in: a viewer with no seat in the hand.
+    expect(tableControls(ANA_ACTIVE, 'pc-stranger', []).watch).toBe(false);
+  });
+
+  it("reads only my own seat's flags: another seat watching or turned changes nothing for me", () => {
+    const flagged = withSeatFlags(ANA_ACTIVE, BO, {
+      watching: true,
+      turned: true,
+    });
+    expect(tableControls(flagged, ANA, []).watch).toBe(true);
+    const cupped = withSeatFlags(withTurnCheat(ANA_UNDER_CUP), BO, {
+      turned: true,
+    });
+    expect(tableControls(cupped, ANA, []).turn).toEqual({
+      skill: 'dnd5e:skill:sleight-of-hand',
+    });
+  });
+
+  it('turn is offered only under my own cup, when the table allows a turn, and once', () => {
+    const offer = tableControls(withTurnCheat(ANA_UNDER_CUP), ANA, []).turn;
+    expect(offer).toEqual({ skill: 'dnd5e:skill:sleight-of-hand' });
+    // The table allows no cheat.
+    expect(tableControls(ANA_UNDER_CUP, ANA, []).turn).toBeNull();
+    // A cheat of another kind is not a turn.
+    expect(
+      tableControls(
+        create(GameTableSchema, {
+          ...ANA_UNDER_CUP,
+          cheats: [create(TableCheatSchema, { name: 'Mark', kind: 'mark' })],
+        }),
+        ANA,
+        []
+      ).turn
+    ).toBeNull();
+    // Outside my cup.
+    expect(tableControls(withTurnCheat(ANA_ACTIVE), ANA, []).turn).toBeNull();
+    // Another seat's cup is not mine.
+    expect(tableControls(withTurnCheat(BO_UNDER_CUP), ANA, []).turn).toBeNull();
+    // Already turned this hand.
+    expect(
+      tableControls(
+        withSeatFlags(withTurnCheat(ANA_UNDER_CUP), ANA, { turned: true }),
+        ANA,
+        []
+      ).turn
+    ).toBeNull();
   });
 });

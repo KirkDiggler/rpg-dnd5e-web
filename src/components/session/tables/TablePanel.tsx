@@ -3,8 +3,9 @@ import type { TableMove } from '@/api/useTableMove';
 import { formatMoney } from '@/utils/money';
 import type { TableStepAct } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import type { GameTable } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { resolveName } from '../participantNames';
+import { useOwnSeatFlags, usePrivateLines } from './ownSeat';
 import { TableControls } from './TableControls';
 import { TableDice } from './TableDice';
 import { TableHands } from './TableHands';
@@ -13,6 +14,8 @@ import { TableResult } from './TableResult';
 import { TableSeats } from './TableSeats';
 import { tableControls } from './tableState';
 import { tableStepLine } from './tableStepLine';
+import { myCupKey, type RollAck, useCupShow } from './useCupShow';
+import { turnDeadlineMs, useTurnPicker } from './useTurnPicker';
 
 export interface TablePanelProps {
   table: GameTable;
@@ -29,6 +32,26 @@ export interface TablePanelProps {
   pastHands?: Pick<UseTableHandsResult, 'hands' | 'read' | 'error'> & {
     loading?: boolean;
   };
+  /** My last Roll's answer, so the beat is measured from it. */
+  rollAck?: RollAck;
+  /** Sends my Show; the panel has no Show button, the client sends it. */
+  onShow?: (options: { timeoutMs: number }) => Promise<void>;
+  /** A Show that failed for a reason other than being early. */
+  onShowFailed?: (error: unknown) => void;
+  /** A Show settled; its failure notice, if any, can go. */
+  onShowSettled?: () => void;
+  /** Turns a die under my cup; it reports its own refusal and never rejects. */
+  onTurn?: (
+    index: number,
+    face: number,
+    options: { timeoutMs: number }
+  ) => Promise<void>;
+  /** A Turn that was refused or failed. */
+  onTurnFailed?: (error: unknown) => void;
+  /** My TURNED step for this hand arrived: the turn went through. */
+  onTurnSettled?: () => void;
+  /** Steps the catch-up applied at once, for my own lines of this hand. */
+  caughtUp?: readonly TableStepAct[];
   /** A refused move, already in plain words. */
   notice?: string | null;
   onMove: (move: TableMove) => void;
@@ -59,10 +82,23 @@ function Picker({
   busy,
   behind = false,
   onMove,
+  turning,
+  turnBusy,
+  onTurnStart,
+  onTurnCancel,
+  onTurnChoose,
+  turnAllowed,
 }: Pick<
   TablePanelProps,
   'table' | 'viewerMember' | 'memberNames' | 'busy' | 'behind' | 'onMove'
->) {
+> & {
+  turning: number | null;
+  turnBusy: boolean;
+  onTurnStart: (index: number) => void;
+  onTurnCancel: () => void;
+  onTurnChoose: (face: number) => void;
+  turnAllowed: boolean;
+}) {
   const [selected, setSelected] = useState<number[]>([]);
   const controls = tableControls(table, viewerMember, selected, behind);
   const toggle = (index: number) =>
@@ -77,6 +113,12 @@ function Picker({
         memberNames={memberNames}
         selected={selected}
         onToggle={toggle}
+        canTurn={turnAllowed && controls.turn !== null}
+        turning={turning}
+        turnBusy={turnBusy}
+        onTurnStart={onTurnStart}
+        onTurnCancel={onTurnCancel}
+        onTurnChoose={onTurnChoose}
       />
       <TableControls
         controls={controls}
@@ -84,6 +126,7 @@ function Picker({
         selectedCount={selected.length}
         onDeal={() => onMove({ case: 'deal', value: {} })}
         onRoll={() => onMove({ case: 'roll', value: {} })}
+        onWatch={() => onMove({ case: 'watch', value: {} })}
         onKeep={() =>
           onMove({
             case: 'keep',
@@ -104,7 +147,7 @@ function Picker({
  * and offers the moves it will accept; it computes nothing.
  */
 export function TablePanel({
-  table,
+  table: rawTable,
   viewerMember,
   memberNames,
   walletCopper,
@@ -112,9 +155,55 @@ export function TablePanel({
   busy,
   behind = false,
   pastHands,
+  rollAck = null,
+  onShow,
+  onShowFailed,
+  onShowSettled,
+  onTurn,
+  onTurnFailed,
+  onTurnSettled,
+  caughtUp,
   notice,
   onMove,
 }: TablePanelProps) {
+  // My own watching and turned flags stay for the hand: a public step's table
+  // carries them for no one.
+  const table = useOwnSeatFlags(rawTable, viewerMember);
+  const privateLines = usePrivateLines(
+    playing,
+    rawTable,
+    viewerMember,
+    (id) => memberNames.get(id) ?? id,
+    caughtUp
+  );
+  // A face picker open on one of my dice holds the auto-Show.
+  // My seat says turned once my TURNED step has arrived, even when the Turn's
+  // own answer timed out: its failure notice no longer holds.
+  const turnedNow = !!table.hand?.seats.find((s) => s.memberId === viewerMember)
+    ?.turned;
+  useEffect(() => {
+    if (turnedNow) onTurnSettled?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [turnedNow]);
+  const cupKey = myCupKey(table, viewerMember);
+  const picker = useTurnPicker({
+    cupKey,
+    deadlineMs: turnDeadlineMs(table.game?.rollBeatSeconds ?? 0),
+    turn: onTurn ?? (async () => {}),
+    onFail: onTurnFailed ?? (() => {}),
+  });
+  const turning = picker.turning;
+  const turnAllowed = !!onTurn;
+  useCupShow({
+    table,
+    viewerMember,
+    behind,
+    hold: picker.turning !== null,
+    rollAck: onShow ? rollAck : 'pending',
+    send: onShow ?? (async () => {}),
+    onFail: onShowFailed ?? (() => {}),
+    onSettled: onShowSettled,
+  });
   const hand = table.hand;
   const game = table.game;
   const rolled =
@@ -138,7 +227,9 @@ export function TablePanel({
   // The result waits for the last queued step to play.
   const showResult = !hand && !!table.lastHand && !behind;
   const line = playing
-    ? tableStepLine(playing, (id) => memberNames.get(id) ?? id)
+    ? tableStepLine(playing, (id) => memberNames.get(id) ?? id, {
+        viewer: viewerMember,
+      })
     : null;
 
   return (
@@ -192,7 +283,26 @@ export function TablePanel({
           busy={busy || behind}
           behind={behind}
           onMove={onMove}
+          turning={turning}
+          turnBusy={picker.busy}
+          turnAllowed={turnAllowed}
+          onTurnStart={picker.start}
+          onTurnCancel={picker.cancel}
+          onTurnChoose={picker.choose}
         />
+        {privateLines.length > 0 && (
+          <div className={styles.hint} data-testid="table-private">
+            <div className={styles.diceHeading}>Yours alone this hand</div>
+            <ul>
+              {privateLines.map((l, i) => (
+                <li key={i}>
+                  {l.headline}
+                  {l.detail ? ` · ${l.detail}` : ''}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {pastHands && (
           <TableHands
             tableId={table.id}

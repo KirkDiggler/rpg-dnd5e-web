@@ -24,7 +24,7 @@ vi.mock('./client', () => ({
   sessionClient: { listTables: hoisted.listTables },
 }));
 
-import { TABLE_STEP_PACE_MS, useTables } from './useTables';
+import { stepActId, TABLE_STEP_PACE_MS, useTables } from './useTables';
 
 function stepAct(table: GameTable, refused = false): Act {
   return create(ActSchema, {
@@ -200,6 +200,39 @@ describe('useTables', () => {
       vi.advanceTimersByTime(TABLE_STEP_PACE_MS - 100);
     });
     expect(result.current.tables[0]).toBe(second);
+  });
+
+  it('a catch-up run keeps its steps for the lines of mine they carry, and a live run does not', async () => {
+    const { result } = await mounted();
+    expect(result.current.caughtUp).toEqual([]); // positive first
+    act(() => {
+      result.current.acceptActs([stepAct(ANA_ACTIVE)], 'catchup');
+    });
+    expect(result.current.caughtUp).toHaveLength(1);
+    expect(result.current.caughtUp[0]!.table).toBe(ANA_ACTIVE);
+    vi.useFakeTimers();
+    act(() => {
+      result.current.acceptActs([stepAct(BETWEEN_HANDS)], 'live');
+    });
+    expect(result.current.caughtUp).toHaveLength(1);
+  });
+
+  it('a step carries the id of the act that told it, live and by catch-up', async () => {
+    const { result } = await mounted();
+    const withId = (id: string, table = ANA_ACTIVE) => {
+      const a = stepAct(table);
+      a.id = id;
+      return a;
+    };
+    act(() => {
+      result.current.acceptActs([withId('act-1')], 'catchup');
+    });
+    expect(stepActId(result.current.caughtUp[0]!)).toBe('act-1');
+    vi.useFakeTimers();
+    act(() => {
+      result.current.acceptActs([withId('act-2', BETWEEN_HANDS)], 'live');
+    });
+    expect(stepActId(result.current.playing!)).toBe('act-2');
   });
 
   it('refused acts and other bodies change nothing', async () => {

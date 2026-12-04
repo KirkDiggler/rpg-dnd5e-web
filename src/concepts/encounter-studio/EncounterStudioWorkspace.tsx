@@ -16,6 +16,7 @@ import {
 import type { AnswerWaypointShape } from '../world-building/answerTableShape';
 import { BundlesPanel } from '../world-building/BundlesPanel';
 import { castMemberOf } from '../world-building/cast';
+import { WORLD_BUILDING_CATALOG_BY_REF as wallCatalog } from '../world-building/catalog';
 import { documentPlacementNames } from '../world-building/placementNames';
 import { regionLabelPoint } from '../world-building/regionLabel';
 import { cellOwners } from '../world-building/roomDraft';
@@ -35,6 +36,7 @@ import {
   useRoomPublishing,
   type RoomPublishingCapability,
 } from '../world-building/useRoomPublishing';
+import { staticWallFit } from '../world-building/wallSectionAssets';
 import type { WorkspaceBounds } from '../world-building/workspaceGeometry';
 import { WorldBuildingConcept } from '../world-building/WorldBuildingConcept';
 import { WorldBuildingViewport } from '../world-building/WorldBuildingViewport';
@@ -135,6 +137,7 @@ import { StudioStatuses } from './StudioStatuses';
 import { StudioTabBar } from './StudioTabBar';
 import { StudioThreads } from './StudioThreads';
 import { StudioWallControls } from './StudioWallControls';
+import { StudioWallPieces, type WallPieceGroup } from './StudioWallPieces';
 import { StudioWatch } from './StudioWatch';
 import { StudioWatchTimeline } from './StudioWatchTimeline';
 import type { ThreadHub } from './threadHubs';
@@ -424,8 +427,25 @@ function StudioSurface({
     labels.activate();
     setSidebarOpen(true);
   };
-  /** Wall and Note are Layout tools; Door uses the same owner in both views.
-   * Their options show at the top of the inspector while armed. */
+  /** Both surfaces edit the same walls. Only the overview replaces the prop palette. */
+  const overviewWall =
+    home === 'build' && view === '3d' && layoutTool === 'wall';
+  const [pieceGroup, setPieceGroup] = useState<WallPieceGroup>('Walls');
+  const [sectionRef, setSectionRef] = useState<string | null>(null);
+  const choosePieceGroup = (group: WallPieceGroup) => {
+    if (group === 'Doors') session.doorEditing.setActive(true);
+    else if (session.doorEditing.active) session.doorEditing.setActive(false);
+    else session.cancelTransients();
+    setPieceGroup(group);
+  };
+  const wallEntry = session.wallEditing.assetRef
+    ? wallCatalog.get(session.wallEditing.assetRef)
+    : undefined;
+  const body =
+    wallEntry?.source === 'generated' &&
+    staticWallFit(wallEntry)?.kind === 'body'
+      ? wallEntry.asset
+      : null;
   const armTool = (next: 'wall' | 'door' | 'label'): void => {
     if (next === 'label') {
       startLabel();
@@ -434,6 +454,8 @@ function StudioSurface({
     labels.editing.onCancel();
     if (next === 'wall') {
       if (session.doorEditing.active) session.doorEditing.setActive(false);
+      if (view === '3d') session.setPropTool('select');
+      setPieceGroup('Walls');
       changeTool('wall');
     } else if (session.doorEditing.setActive(true)) onLayoutToolChange('door');
     setSidebarOpen(true);
@@ -517,8 +539,21 @@ function StudioSurface({
     onLayoutToolChange('select');
   };
   const exitWall = (): void => {
+    if (session.doorEditing.active) session.doorEditing.setActive(false);
     changeTool('select');
   };
+  useEffect(() => {
+    if (!overviewWall) return;
+    const cancel = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        if (session.doorEditing.active) session.doorEditing.setActive(false);
+        session.cancelTransients();
+        onLayoutToolChange('select');
+      }
+    };
+    window.addEventListener('keydown', cancel);
+    return () => window.removeEventListener('keydown', cancel);
+  }, [overviewWall, session, onLayoutToolChange]);
   const changeHome = (next: StudioHome): void => {
     if (next === home) return;
     // Explicit navigation retires map gestures, not document or selection.
@@ -1945,15 +1980,28 @@ function StudioSurface({
                     type="button"
                     key={tool}
                     aria-pressed={
+                      !overviewWall &&
                       session.viewportProps.roomAuthoring?.tool === tool
                     }
-                    onClick={() => session.setPropTool(tool)}
+                    onClick={() => {
+                      if (overviewWall) changeTool('select');
+                      session.setPropTool(tool);
+                    }}
                   >
                     {tool[0].toUpperCase() + tool.slice(1)}
                   </button>
                 ))}
               </div>
             ))}
+          {home === 'build' && view === '3d' && (
+            <button
+              type="button"
+              aria-pressed={overviewWall}
+              onClick={() => (overviewWall ? exitWall() : armTool('wall'))}
+            >
+              Wall
+            </button>
+          )}
           {home === 'build' && view === '3d' && (
             <button
               type="button"
@@ -2065,9 +2113,11 @@ function StudioSurface({
           )}
           {home === 'build' && view === '3d' && (
             <p className="es-help">
-              {session.viewportProps.roomAuthoring?.tool === 'repeat'
-                ? 'Repeat active · Drag on floor to repeat pieces · Esc / right-click cancels'
-                : 'Drag assets onto ground or tabletop · Middle drag orbits · Shift-middle pans · Wheel zooms'}
+              {overviewWall
+                ? 'Wall pieces · Drag a wall or fit a piece to an existing wall · Esc exits · Middle drag orbits · Shift-middle pans · Wheel zooms'
+                : session.viewportProps.roomAuthoring?.tool === 'repeat'
+                  ? 'Repeat active · Drag on floor to repeat pieces · Esc / right-click cancels'
+                  : 'Drag assets onto ground or tabletop · Middle drag orbits · Shift-middle pans · Wheel zooms'}
             </p>
           )}
         </div>
@@ -2332,58 +2382,115 @@ function StudioSurface({
                     className="es-props es-palette wb-panel"
                     aria-label="Placement palettes"
                   >
-                    <nav className="es-buttons" aria-label="Placement palette">
-                      <button
-                        type="button"
-                        aria-pressed={mapPalette === 'props'}
-                        onClick={() => {
-                          if (mapPalette !== 'props')
-                            session.cancelTransients();
-                          setMapPalette('props');
-                        }}
-                      >
-                        Props
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={mapPalette === 'creatures'}
-                        onClick={() => {
-                          if (mapPalette !== 'creatures')
-                            session.cancelTransients();
-                          setMapPalette('creatures');
-                        }}
-                      >
-                        Monsters &amp; NPCs
-                      </button>
-                    </nav>
-                    <div
-                      hidden={mapPalette !== 'props'}
-                      aria-label="Prop palette"
-                    >
-                      {session.propControls.palette}
-                    </div>
-                    {home === 'build' && mapPalette === 'creatures' && (
-                      <StudioCreaturePalette
+                    {overviewWall && (
+                      <StudioWallPieces
                         session={session}
-                        onConfigure={() => {
-                          changeHome('encounter');
-                          setEncounterSection('cast');
-                        }}
-                        onPlace={(id, appearanceRef) => {
-                          const accepted = session.creatures.armPlacement(
-                            id,
-                            appearanceRef
-                          );
-                          if (accepted) setSidebarOpen(true);
-                          return accepted;
-                        }}
+                        group={pieceGroup}
+                        chooseGroup={choosePieceGroup}
+                        section={sectionRef}
+                        chooseSection={setSectionRef}
+                        exit={exitWall}
                       />
                     )}
+                    <div hidden={overviewWall}>
+                      <nav
+                        className="es-buttons"
+                        aria-label="Placement palette"
+                      >
+                        <button
+                          type="button"
+                          aria-pressed={mapPalette === 'props'}
+                          onClick={() => {
+                            if (mapPalette !== 'props')
+                              session.cancelTransients();
+                            setMapPalette('props');
+                          }}
+                        >
+                          Props
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={mapPalette === 'creatures'}
+                          onClick={() => {
+                            if (mapPalette !== 'creatures')
+                              session.cancelTransients();
+                            setMapPalette('creatures');
+                          }}
+                        >
+                          Monsters &amp; NPCs
+                        </button>
+                      </nav>
+                      <div
+                        hidden={mapPalette !== 'props'}
+                        aria-label="Prop palette"
+                      >
+                        {session.propControls.palette}
+                      </div>
+                      {home === 'build' && mapPalette === 'creatures' && (
+                        <StudioCreaturePalette
+                          session={session}
+                          onConfigure={() => {
+                            changeHome('encounter');
+                            setEncounterSection('cast');
+                          }}
+                          onPlace={(id, appearanceRef) => {
+                            const accepted = session.creatures.armPlacement(
+                              id,
+                              appearanceRef
+                            );
+                            if (accepted) setSidebarOpen(true);
+                            return accepted;
+                          }}
+                        />
+                      )}
+                    </div>
                   </aside>
                 )}
                 <div className="es-canvas">
                   <WorldBuildingViewport
                     {...session.viewportProps}
+                    {...(overviewWall && session.viewportProps.roomAuthoring
+                      ? {
+                          brushRef: null,
+                          roomAuthoring: {
+                            ...session.viewportProps.roomAuthoring,
+                            tool:
+                              pieceGroup === 'Doors'
+                                ? ('door' as const)
+                                : ('wall' as const),
+                            wallDraw: {
+                              body:
+                                pieceGroup === 'Walls' && body
+                                  ? {
+                                      height: body.boundsMeters[1],
+                                      thickness: body.boundsMeters[2],
+                                    }
+                                  : null,
+                              editing: session.wallEditing,
+                            },
+                            onWallGesture: session.wallEditing.create,
+                            doorEditing:
+                              pieceGroup === 'Doors'
+                                ? {
+                                    ...session.doorEditing,
+                                    create: (id, point) =>
+                                      session.doorEditing.create(
+                                        id,
+                                        point,
+                                        true
+                                      ),
+                                  }
+                                : undefined,
+                            sectionPlacement:
+                              pieceGroup === 'Windows & sections' && sectionRef
+                                ? {
+                                    ref: sectionRef,
+                                    editing: session.wallEditing,
+                                  }
+                                : undefined,
+                          },
+                        }
+                      : {})}
                     regionLabels={regionLabels}
                     active={view === '3d' && spatial}
                     studioCanvas

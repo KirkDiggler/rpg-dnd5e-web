@@ -55,9 +55,27 @@ export interface TableControlState {
   /** Why Deal is not offered while the viewer sits out, in the panel's words. */
   dealNote: string | null;
   roll: boolean;
+  /** Watch is offered once a hand, to a seat that is dealt in. */
+  watch: boolean;
+  /** A die of mine under the cup can be turned: the skill the cheat is made with. */
+  turn: { skill: string } | null;
   keep: boolean;
   sitOut: { label: 'Sit out' | 'Deal me in'; out: boolean };
   leave: boolean;
+}
+
+/** A turn is offered only under my own cup, while the table allows one and I have not turned. */
+function turnOffer(
+  table: GameTable,
+  mine: GameTable['hand'] extends infer H
+    ? H extends { seats: Array<infer S> }
+      ? S | undefined
+      : undefined
+    : undefined
+): { skill: string } | null {
+  if (!mine?.underCup || mine.rolled.length === 0 || mine.turned) return null;
+  const cheat = table.cheats.find((c) => c.kind === 'turn');
+  return cheat ? { skill: cheat.skill } : null;
 }
 
 /** Which moves to offer, read from the table and nothing else. The server decides. */
@@ -73,6 +91,8 @@ export function tableControls(
     hand !== undefined && hand.activeMemberId === member && mine !== undefined;
   const viewerSeat = table.seats.find((s) => !s.guard && s.memberId === member);
   const rolled = mine?.rolled.length ?? 0;
+  // A roll under the cup is shown by the client on its own; Roll and Keep wait.
+  const underCup = mine?.underCup ?? false;
   return {
     deal: hand === undefined && !viewerSeat?.sittingOut,
     dealLabel:
@@ -83,9 +103,13 @@ export function tableControls(
       hand === undefined && viewerSeat?.sittingOut
         ? 'You are sitting out. Another seated player deals, or deal yourself in.'
         : null,
-    roll: active && rolled === 0,
+    roll: active && rolled === 0 && !underCup,
+    // Only my own seat's flags are read, never another's.
+    watch: hand !== undefined && mine !== undefined && !mine.watching,
+    turn: turnOffer(table, mine),
     keep:
       active &&
+      !underCup &&
       rolled > 0 &&
       selected.length > 0 &&
       (selected.length >= (table.game?.keepAtLeast ?? 0) ||

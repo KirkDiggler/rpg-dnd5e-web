@@ -3,6 +3,7 @@ import {
   TableStepKind,
   type TableStepAct,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
+import { speakSkillName } from '../combat-experience/speakOptions';
 
 export interface TableStepLine {
   eyebrow: string;
@@ -11,17 +12,37 @@ export interface TableStepLine {
   tone: 'neutral' | 'success' | 'turn';
 }
 
+/** The roll's own breakdown, as the roll states it; its total is already in the line. */
+function rollWords(roll: TableStepAct['roll']): string {
+  if (!roll) return '';
+  return [
+    roll.expression,
+    roll.dice.length > 0 ? `dice ${roll.dice.join(', ')}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/** The skill the turn is made with, from the cheat the table lists. */
+function turnSkill(step: TableStepAct): string {
+  const cheat = step.table?.cheats.find((c) => c.kind === 'turn');
+  return cheat?.skill ? speakSkillName(cheat.skill) : '';
+}
+
 /**
  * The words for one table step. Every number is the server's: faces,
  * total and amount print as sent.
  */
 export function tableStepLine(
   step: TableStepAct,
-  name: (memberId: string) => string
+  name: (memberId: string) => string,
+  options: { viewer?: string } = {}
 ): TableStepLine | null {
   // A step may name no seat and no mover; the line still reads as a sentence.
   const id = step.seatMemberId || step.by?.id || '';
   const who = id ? name(id) : 'Someone';
+  // A watch or a turn is drawn only when the step is about me.
+  const isMine = !!id && id === options.viewer;
   const faces = step.faces.length > 0 ? step.faces.join(', ') : 'no dice';
   const coins = formatMoney(step.amountCopper);
   const line = (
@@ -45,6 +66,41 @@ export function tableStepLine(
       return line(`${who}'s turn`, '', 'turn');
     case TableStepKind.ROLLED:
       return line(`${who} rolls ${faces}`);
+    case TableStepKind.CUPPED:
+      return line(`${who} rolls under the cup`);
+    case TableStepKind.SHOWN:
+      return line(
+        `${who} shows ${faces}`,
+        step.slow ? `${who} took a while to lift the cup` : ''
+      );
+    // The next three reach only the seat they are about (a watch, a turn), or
+    // the seat that saw a turn; they are never drawn for anyone else.
+    case TableStepKind.WATCHED: {
+      // Only my own watch is drawn; another seat's step draws nothing.
+      if (!isMine) return null;
+      const total = step.roll?.total ?? step.total;
+      return line(
+        `You are watching the table. Perception ${total}.`,
+        rollWords(step.roll)
+      );
+    }
+    case TableStepKind.TURNED: {
+      if (!isMine) return null;
+      const total = step.roll?.total ?? step.total;
+      const skill = turnSkill(step);
+      return line(
+        `You turn a ${step.fromFace} to a ${step.toFace}. ${skill ? `${skill} ${total}` : `Roll ${total}`}.`,
+        rollWords(step.roll)
+      );
+    }
+    case TableStepKind.SPOTTED: {
+      // I am told who saw it: myself, or a friend whose sight reached me. A
+      // spot with no spotter named, or one about my own turn, draws nothing.
+      const spotter = step.spotterMemberId;
+      if (!spotter || (id && id === options.viewer)) return null;
+      const saw = spotter === options.viewer ? 'You' : name(spotter);
+      return line(`${saw} saw ${who} turn a die.`);
+    }
     case TableStepKind.KEPT:
       return line(
         `${who} keeps ${faces}`,

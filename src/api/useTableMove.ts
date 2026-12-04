@@ -8,6 +8,9 @@ export type TableMove =
   | { case: 'sitOut'; value: { out: boolean } }
   | { case: 'deal'; value: Record<string, never> }
   | { case: 'roll'; value: Record<string, never> }
+  | { case: 'show'; value: Record<string, never> }
+  | { case: 'watch'; value: Record<string, never> }
+  | { case: 'turn'; value: { index: number; face: number } }
   | { case: 'keep'; value: { picks: number[] } };
 
 export interface TableMoveParams {
@@ -19,7 +22,10 @@ export interface TableMoveParams {
 }
 
 export interface UseTableMoveResult {
-  tableMove: (params: TableMoveParams) => Promise<TableMoveResponse>;
+  tableMove: (
+    params: TableMoveParams,
+    options?: { timeoutMs?: number }
+  ) => Promise<TableMoveResponse>;
   loading: boolean;
   error: Error | null;
 }
@@ -34,11 +40,14 @@ export function useTableMove(): UseTableMoveResult {
   const [error, setError] = useState<Error | null>(null);
 
   const tableMove = useCallback(
-    async (params: TableMoveParams): Promise<TableMoveResponse> => {
+    async (
+      params: TableMoveParams,
+      options?: { timeoutMs?: number }
+    ): Promise<TableMoveResponse> => {
       setLoading(true);
       setError(null);
       try {
-        return await sessionClient.tableMove(params);
+        return await sessionClient.tableMove(params, options);
       } catch (err) {
         const wrapped =
           err instanceof Error ? err : new Error('TableMove RPC failed');

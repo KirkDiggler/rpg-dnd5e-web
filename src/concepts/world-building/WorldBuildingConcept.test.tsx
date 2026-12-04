@@ -5669,7 +5669,7 @@ describe('Studio owner facade', () => {
       true
     );
     expect(owner.session.wallEditing.assetRef).toBeNull();
-    expect(owner.session.wallEditing.snapEnabled).toBe(false);
+    expect(owner.session.wallEditing.snapEnabled).toBe(true);
     const before = owner.session.document;
     act(() =>
       expect(
@@ -5702,7 +5702,7 @@ describe('Studio owner facade', () => {
     act(() => {
       expect(live.select(null)).toBe(true);
       expect(live.setAsset(null)).toBe(true);
-      expect(live.setSnap(false)).toBe(true);
+      expect(live.setSnap(live.snapEnabled)).toBe(true);
     });
     expect(owner.session.intentEpoch).toBe(epoch);
     act(() => expect(live.select('studio-wall')).toBe(true));
