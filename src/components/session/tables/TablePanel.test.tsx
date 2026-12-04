@@ -1,9 +1,13 @@
 import { create } from '@bufbuild/protobuf';
 import {
+  RollSchema,
   TableStepActSchema,
   TableStepKind,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
-import { GameTableSchema } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
+import {
+  GameTableSchema,
+  type GameTable,
+} from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
 import {
   act,
   cleanup,
@@ -625,5 +629,193 @@ describe('TablePanel, watch and turn', () => {
     });
     expect(onShow).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
+  });
+});
+
+describe('TablePanel, my own flags and lines for the hand', () => {
+  const nextHand = (t: GameTable) =>
+    create(GameTableSchema, { ...t, handsPlayed: t.handsPlayed + 1 });
+  const harness = (
+    first: GameTable,
+    playing: TablePanelProps['playing'] = null
+  ) => {
+    const onMove = vi.fn();
+    const props = (
+      table: GameTable,
+      step: TablePanelProps['playing'] = null
+    ) => (
+      <TablePanel
+        table={table}
+        viewerMember={ANA}
+        memberNames={NAMES}
+        playing={step}
+        busy={false}
+        onTurn={vi.fn().mockResolvedValue(undefined)}
+        onMove={onMove}
+      />
+    );
+    const view = render(props(first, playing));
+    return {
+      show: (table: GameTable, step: TablePanelProps['playing'] = null) =>
+        view.rerender(props(table, step)),
+    };
+  };
+  const watchOffered = () =>
+    screen.queryByRole('button', { name: 'Watch' }) !== null;
+  const turnOffered = () =>
+    screen.queryAllByRole('button', { name: /^Turn die \d$/ }).length > 0;
+  const step = (
+    init: Parameters<typeof create<typeof TableStepActSchema>>[1]
+  ) => create(TableStepActSchema, init);
+  const rollOf = (total: number) =>
+    create(RollSchema, { expression: '1d20+1', dice: [total - 1], total });
+
+  it('Watch stays gone when a public step with no flags arrives, and comes back with the next hand', () => {
+    const { show } = harness(ANA_ACTIVE);
+    expect(watchOffered()).toBe(true); // positive first
+    show(withSeatFlags(ANA_ACTIVE, ANA, { watching: true }));
+    expect(watchOffered()).toBe(false);
+    show(ANA_ACTIVE); // a public step's table: no flags for anyone
+    expect(watchOffered()).toBe(false);
+    show(withSeatFlags(ANA_ACTIVE, BO, {})); // another public step
+    expect(watchOffered()).toBe(false);
+    // A later table that says only `turned` does not undo that I am watching.
+    show(withSeatFlags(ANA_ACTIVE, ANA, { turned: true }));
+    expect(watchOffered()).toBe(false);
+    show(nextHand(ANA_ACTIVE)); // the next hand is dealt
+    expect(watchOffered()).toBe(true);
+  });
+
+  it('Turn stays gone after a turn, across a show and a second roll in the same hand', () => {
+    const cupped = withTurnCheat(ANA_UNDER_CUP);
+    const { show } = harness(cupped);
+    expect(turnOffered()).toBe(true); // positive first
+    show(withSeatFlags(cupped, ANA, { turned: true }));
+    expect(turnOffered()).toBe(false);
+    show(withTurnCheat(ANA_ACTIVE)); // the show: a public table, no flags
+    expect(turnOffered()).toBe(false);
+    // A second roll under the cup in the same hand, from a public step.
+    show(withTurnCheat(underCupOf(ANA_UNDER_CUP, ANA, [2, 2, 3, 4])));
+    expect(turnOffered()).toBe(false);
+    // The next hand: offered again.
+    show(nextHand(withTurnCheat(ANA_UNDER_CUP)));
+    expect(turnOffered()).toBe(true);
+  });
+
+  it('a reload mid-hand reads the flag from the table read', () => {
+    harness(withSeatFlags(ANA_ACTIVE, ANA, { watching: true }));
+    expect(watchOffered()).toBe(false);
+    cleanup();
+    harness(ANA_ACTIVE);
+    expect(watchOffered()).toBe(true); // no read says watching, so it is offered
+  });
+
+  it('my watch line stays after the next step line replaces it', () => {
+    const watching = withSeatFlags(ANA_ACTIVE, ANA, { watching: true });
+    const { show } = harness(ANA_ACTIVE);
+    expect(screen.queryByTestId('table-private')).toBeNull(); // positive after
+    show(
+      watching,
+      step({
+        kind: TableStepKind.WATCHED,
+        seatMemberId: ANA,
+        roll: rollOf(19),
+        total: 19,
+      })
+    );
+    expect(screen.getByTestId('table-private').textContent).toContain(
+      'Yours alone this hand'
+    );
+    expect(screen.getByTestId('table-private').textContent).toContain(
+      'You are watching the table. Perception 19.'
+    );
+    show(watching, step({ kind: TableStepKind.CUPPED, seatMemberId: BO }));
+    expect(screen.getByTestId('table-step').textContent).toContain(
+      'Bo rolls under the cup'
+    );
+    expect(screen.getByTestId('table-private').textContent).toContain(
+      'You are watching the table. Perception 19.'
+    );
+  });
+
+  it('my turn line stays after the show, with the skill and the total, and the lines keep their order', () => {
+    const cupped = withTurnCheat(ANA_UNDER_CUP);
+    const { show } = harness(cupped);
+    show(
+      cupped,
+      step({
+        kind: TableStepKind.WATCHED,
+        seatMemberId: ANA,
+        roll: rollOf(19),
+        total: 19,
+      })
+    );
+    show(
+      withSeatFlags(cupped, ANA, { turned: true }),
+      step({
+        kind: TableStepKind.TURNED,
+        seatMemberId: ANA,
+        fromFace: 6,
+        toFace: 1,
+        roll: rollOf(12),
+        table: cupped,
+      })
+    );
+    show(
+      withTurnCheat(ANA_ACTIVE),
+      step({
+        kind: TableStepKind.SHOWN,
+        seatMemberId: ANA,
+        faces: [5, 1, 1, 2],
+      })
+    );
+    show(
+      withTurnCheat(ANA_ACTIVE),
+      step({
+        kind: TableStepKind.SPOTTED,
+        seatMemberId: BO,
+        spotterMemberId: ANA,
+      })
+    );
+    const items = within(screen.getByTestId('table-private'))
+      .getAllByRole('listitem')
+      .map((li) => li.textContent);
+    expect(items).toEqual([
+      'You are watching the table. Perception 19. · 1d20+1 · dice 18',
+      'You turn a 6 to a 1. Sleight of Hand 12. · 1d20+1 · dice 11',
+      'You saw Bo turn a die.',
+    ]);
+  });
+
+  it('the next hand clears my lines', () => {
+    const watching = withSeatFlags(ANA_ACTIVE, ANA, { watching: true });
+    const { show } = harness(ANA_ACTIVE);
+    show(
+      watching,
+      step({
+        kind: TableStepKind.WATCHED,
+        seatMemberId: ANA,
+        roll: rollOf(19),
+        total: 19,
+      })
+    );
+    expect(screen.getByTestId('table-private')).toBeTruthy(); // positive first
+    show(nextHand(ANA_ACTIVE));
+    expect(screen.queryByTestId('table-private')).toBeNull();
+  });
+
+  it('a panel that holds no private line has no such area at all', () => {
+    const { show } = harness(ANA_ACTIVE);
+    show(ANA_ACTIVE, step({ kind: TableStepKind.CUPPED, seatMemberId: BO }));
+    // Positive first: the public line shows.
+    expect(screen.getByTestId('table-step').textContent).toContain(
+      'Bo rolls under the cup'
+    );
+    expect(screen.queryByTestId('table-private')).toBeNull();
+    show(
+      ANA_ACTIVE,
+      step({ kind: TableStepKind.SHOWN, seatMemberId: BO, faces: [3, 3] })
+    );
+    expect(screen.queryByTestId('table-private')).toBeNull();
   });
 });

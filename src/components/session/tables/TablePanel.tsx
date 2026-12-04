@@ -5,6 +5,7 @@ import type { TableStepAct } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/
 import type { GameTable } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
 import { useEffect, useState } from 'react';
 import { resolveName } from '../participantNames';
+import { useOwnSeatFlags, usePrivateLines } from './ownSeat';
 import { TableControls } from './TableControls';
 import { TableDice } from './TableDice';
 import { TableHands } from './TableHands';
@@ -135,7 +136,7 @@ function Picker({
  * and offers the moves it will accept; it computes nothing.
  */
 export function TablePanel({
-  table,
+  table: rawTable,
   viewerMember,
   memberNames,
   walletCopper,
@@ -151,6 +152,15 @@ export function TablePanel({
   notice,
   onMove,
 }: TablePanelProps) {
+  // My own watching and turned flags stay for the hand: a public step's table
+  // carries them for no one.
+  const table = useOwnSeatFlags(rawTable, viewerMember);
+  const privateLines = usePrivateLines(
+    playing,
+    rawTable,
+    viewerMember,
+    (id) => memberNames.get(id) ?? id
+  );
   // A face picker open on one of my dice holds the auto-Show.
   const [turning, setTurning] = useState<number | null>(null);
   const [turnBusy, setTurnBusy] = useState(false);
@@ -261,6 +271,19 @@ export function TablePanel({
             });
           }}
         />
+        {privateLines.length > 0 && (
+          <div className={styles.hint} data-testid="table-private">
+            <div className={styles.diceHeading}>Yours alone this hand</div>
+            <ul>
+              {privateLines.map((l, i) => (
+                <li key={i}>
+                  {l.headline}
+                  {l.detail ? ` · ${l.detail}` : ''}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {pastHands && (
           <TableHands
             tableId={table.id}
