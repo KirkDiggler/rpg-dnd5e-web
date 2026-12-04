@@ -26,6 +26,7 @@ import {
   type WatchedRun,
 } from './runWatch';
 import { StudioWatch } from './StudioWatch';
+import { NAMES as TABLE_NAMES, tableRunRows } from './tableRun.test-fixtures';
 
 afterEach(cleanup);
 
@@ -524,5 +525,75 @@ describe('StudioWatch: the trace has room (rpg-project#1011)', () => {
     expect(screen.getByTestId('watch-expanded-step').textContent).not.toContain(
       'Live'
     );
+  });
+});
+
+describe('StudioWatch, a game table selected on the timeline (rpg-project#1529)', () => {
+  const TWATCH: WatchedRun = { session: 'run-1', member: 'alice' };
+  const tfeed: RecordFeedSnapshot = {
+    rows: tableRunRows({ compared: 'typed' }),
+    notice: undefined,
+  };
+  function TableHarness({ selected }: { selected: string }): React.JSX.Element {
+    const run = useRunFold(TWATCH, draft, tfeed);
+    if (run.selected !== selected) run.setSelected(selected);
+    return (
+      <StudioWatch
+        watch={TWATCH}
+        run={run}
+        readBack={castleMachinesReadBack()}
+        names={TABLE_NAMES}
+        onStop={vi.fn()}
+      />
+    );
+  }
+
+  it('selecting a table cell draws the table where the machine is drawn', () => {
+    // Positive first: a creature selected draws the machine as before.
+    render(<Harness selected="gate-1" />);
+    expect(screen.queryByTestId('table-replay')).toBeNull();
+    cleanup();
+    render(<TableHarness selected="table:mess-hall-table" />);
+    expect(screen.getByTestId('table-replay')).toBeTruthy();
+    expect(screen.getByTestId('table-replay-view')).toBeTruthy();
+    expect(screen.queryByText(/Select a creature on the map/)).toBeNull();
+    // Under it, the step lines with who each was told to.
+    const steps = screen.getByTestId('table-replay-steps').textContent ?? '';
+    expect(steps).toContain('told to');
+  });
+
+  it('a click on a step line moves the cursor to just after that record', () => {
+    function Seek(): React.JSX.Element {
+      const run = useRunFold(TWATCH, draft, tfeed);
+      if (run.selected !== 'table:mess-hall-table')
+        run.setSelected('table:mess-hall-table');
+      if (run.step === null && run.feed.rows.length > 0) run.setStep(3); // the turn's column
+      return (
+        <StudioWatch
+          watch={TWATCH}
+          run={run}
+          readBack={castleMachinesReadBack()}
+          names={TABLE_NAMES}
+          onStop={vi.fn()}
+        />
+      );
+    }
+    render(<Seek />);
+    // The column ends on the spot, told to Bob: that is the table shown.
+    expect(screen.getByTestId('table-replay-as').textContent).toBe(
+      'The table as Bob saw it'
+    );
+    const buttons = within(
+      screen.getByTestId('table-replay-steps')
+    ).getAllByRole('button');
+    fireEvent.click(buttons[0]!); // the turn, told to Alice
+    expect(screen.getByTestId('table-replay-as').textContent).toBe(
+      'The table as Alice saw it'
+    );
+    expect(
+      within(screen.getByTestId('table-replay-steps'))
+        .getAllByRole('button')[0]!
+        .getAttribute('aria-current')
+    ).toBe('step');
   });
 });

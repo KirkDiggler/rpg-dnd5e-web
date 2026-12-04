@@ -36,6 +36,7 @@
  */
 import { RecordPanel } from '@/components/session/combat-experience/RecordPanel';
 import { type RecordFeedSnapshot } from '@/components/session/recordFeed';
+import { TableReplay } from '@/components/session/tables/TableReplay';
 import type { ReadBack } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/authoring/v1alpha1/service_pb';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DecisionTrace, type TraceView } from './DecisionTrace';
@@ -45,6 +46,7 @@ import { MachineDrawing } from './MachineDrawing';
 import { ReplayPanels } from './ReplayPanels';
 import { shortHash, type RunIdentity } from './runIdentity';
 import { runSpeechLine } from './runSpeech';
+import { tableOfRowId } from './runTimeline';
 import { rowsAbout, runStateLabel, speechOf, stepSightOf } from './runView';
 import { machinesRunBy, type RunWatch, type WatchedRun } from './runWatch';
 import type { FollowControls } from './useFollowGuard';
@@ -59,6 +61,8 @@ import {
 } from './watchPanel';
 import { SIGHT_LINES_SHOWN, sightLinesOf, sightTextOf } from './watchSight';
 import { stopLinesOf } from './watchStop';
+
+const NO_NAMES: ReadonlyMap<string, string> = new Map();
 
 export function StudioWatch({
   watch,
@@ -115,6 +119,9 @@ export function StudioWatch({
   const steps = view.steps;
   const last = steps.length - 1;
   const at = step ?? last;
+  // A game table is selected on the timeline (`table:<id>`): it is no member,
+  // and the machine's place draws the table instead.
+  const tableId = tableOfRowId(selected);
   const member = selected ? view.members[selected] : undefined;
   // The engine's machine words, the same answer the Behaviours drawing has
   // (rpg-project#1015): the drawings re-lay when it arrives.
@@ -497,7 +504,17 @@ export function StudioWatch({
             id: 'machine',
             label: 'Machine',
             content: (open) =>
-              !member ? (
+              tableId !== null ? (
+                <TableReplay
+                  rows={feed.rows}
+                  from={run.from}
+                  upTo={upTo}
+                  through={shownStep?.through ?? feed.rows.length}
+                  tableId={tableId}
+                  memberNames={names ?? NO_NAMES}
+                  onSeekRecord={run.seekRecord}
+                />
+              ) : !member ? (
                 <p className="es-help">
                   {feed.rows.length === 0
                     ? replay

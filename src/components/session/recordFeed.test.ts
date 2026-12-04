@@ -1,6 +1,10 @@
 import { create } from '@bufbuild/protobuf';
 import { Code, ConnectError } from '@connectrpc/connect';
 import {
+  TableStepActSchema,
+  TableStepKind,
+} from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
+import {
   RecordEventSchema,
   type RecordEvent,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/record_pb';
@@ -98,6 +102,37 @@ function harness(
     snapshots,
   };
 }
+
+describe("recordFeed, a table step's audience and typed step (rpg-project#1529)", () => {
+  const typed = create(TableStepActSchema, {
+    tableId: 'mess-hall-table',
+    kind: TableStepKind.TURNED,
+  });
+  const tableBeat = (audience: string[], tableStep?: typeof typed) => {
+    const record = beat('T1', 'table_step');
+    record.audience = audience;
+    record.tableStep = tableStep;
+    return record;
+  };
+
+  it('a table step keeps who it was told to and its typed step', () => {
+    const row = toRecordRow(tableBeat(['alice'], typed));
+    expect(row.audience).toEqual(['alice']);
+    expect(row.tableStep?.kind).toBe(TableStepKind.TURNED);
+  });
+
+  it('a record-only table step keeps its empty audience, and no typed step is made up', () => {
+    const row = toRecordRow(tableBeat([]));
+    expect(row.audience).toEqual([]);
+    expect(row.tableStep).toBeUndefined();
+  });
+
+  it('another beat carries neither unless the server named an audience', () => {
+    const plain = toRecordRow(beat('M1', 'moved'));
+    expect(plain.audience).toBeUndefined();
+    expect(plain.tableStep).toBeUndefined();
+  });
+});
 
 describe('recordFeed', () => {
   it('reads exact raw JSON, never the approximate Struct projection', () => {

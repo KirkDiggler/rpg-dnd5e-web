@@ -9,6 +9,8 @@ export interface TableSeatsProps {
   viewerMember: string;
   memberNames: ReadonlyMap<string, string>;
   walletCopper?: number;
+  /** Names only: nobody is "You" (the studio draws the table for the author). */
+  plainNames?: boolean;
 }
 
 /** The seats around the table, in table order. Every number is the server's. */
@@ -17,6 +19,7 @@ export function TableSeats({
   viewerMember,
   memberNames,
   walletCopper,
+  plainNames = false,
 }: TableSeatsProps) {
   const hand = table.hand;
   const sides = table.game?.sides ?? 0;
@@ -51,7 +54,7 @@ export function TableSeats({
               {resolveName(
                 memberNames as Map<string, string>,
                 seat.memberId,
-                viewerMember
+                plainNames ? '' : viewerMember
               )}
             </span>
             <span className={styles.seatRole}>
