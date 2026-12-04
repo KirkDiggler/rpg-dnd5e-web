@@ -1,7 +1,9 @@
 import { create } from '@bufbuild/protobuf';
 import {
   GameTableSchema,
+  TableHandResultSchema,
   type GameTable,
+  type TableHandResult,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
 
 export const ANA = 'pc-ana';
@@ -88,3 +90,107 @@ export const GUARD_ACTIVE: GameTable = create(GameTableSchema, {
     ],
   },
 });
+
+const result = (
+  init: Parameters<typeof create<typeof TableHandResultSchema>>[1]
+) => create(TableHandResultSchema, init);
+
+/** Hand 3 closed: Ana kept five threes (total 0) and takes the 6 sp pot. */
+export const RESULT_ANA_WINS: TableHandResult = result({
+  handNumber: 3,
+  potCopper: 60,
+  seats: [
+    { memberId: DOV, kept: [1, 2, 4, 5, 6], done: true, total: 18 },
+    { memberId: ANA, kept: [3, 3, 3, 3, 3], done: true, total: 0 },
+    { memberId: BO, kept: [2, 2, 1, 4, 5], done: true, total: 14 },
+  ],
+  winnerMemberIds: [ANA],
+  paid: [{ memberId: ANA, amountCopper: 60 }],
+  carryCopper: 0,
+});
+
+/** Hand 2 closed: Bo wins with a total of 3. */
+export const RESULT_BO_WINS: TableHandResult = result({
+  handNumber: 2,
+  potCopper: 60,
+  seats: [
+    { memberId: DOV, kept: [1, 2, 4, 5, 6], done: true, total: 18 },
+    { memberId: BO, kept: [3, 3, 1, 2, 3], done: true, total: 3 },
+  ],
+  winnerMemberIds: [BO],
+  paid: [{ memberId: BO, amountCopper: 60 }],
+  carryCopper: 0,
+});
+
+/** A tie as the engine splits it: an even split, the odd coin carried (61 copper, 30 each, 1 carried). */
+export const RESULT_TIE: TableHandResult = result({
+  handNumber: 4,
+  potCopper: 61,
+  seats: [
+    { memberId: DOV, kept: [3, 3, 1, 2, 3], done: true, total: 3 },
+    { memberId: ANA, kept: [3, 3, 3, 1, 2], done: true, total: 3 },
+    { memberId: BO, kept: [5, 5, 5, 5, 5], done: true, total: 25 },
+  ],
+  winnerMemberIds: [DOV, ANA],
+  paid: [
+    { memberId: DOV, amountCopper: 30 },
+    { memberId: ANA, amountCopper: 30 },
+  ],
+  carryCopper: 1,
+});
+
+/** Everyone left: no seats, no winners, the pot carries. */
+export const RESULT_VOIDED: TableHandResult = result({
+  handNumber: 5,
+  potCopper: 60,
+  seats: [],
+  winnerMemberIds: [],
+  paid: [],
+  carryCopper: 60,
+  voided: true,
+});
+
+/** Between hands with hand 3's result showing. */
+export const BETWEEN_HANDS_WITH_RESULT: GameTable = create(GameTableSchema, {
+  ...BASE,
+  lastHand: RESULT_ANA_WINS,
+});
+
+/** The game with a beat of `seconds`, on any table. */
+export function withBeat(table: GameTable, seconds: number): GameTable {
+  return create(GameTableSchema, {
+    ...table,
+    game: { ...table.game!, rollBeatSeconds: seconds },
+  });
+}
+
+/** `member`'s seat marked under the cup. The server sends `rolled` only to the roller. */
+export function underCupOf(
+  table: GameTable,
+  member: string,
+  rolled: number[]
+): GameTable {
+  return create(GameTableSchema, {
+    ...table,
+    hand: {
+      ...table.hand!,
+      activeMemberId: member,
+      seats: table.hand!.seats.map((s) =>
+        s.memberId === member ? { ...s, underCup: true, rolled } : s
+      ),
+    },
+  });
+}
+
+/** Ana rolled under a cup with a 3 s beat; she sees her own faces. */
+export const ANA_UNDER_CUP: GameTable = underCupOf(
+  withBeat(ANA_ACTIVE, 3),
+  ANA,
+  [5, 1, 6, 2]
+);
+/** Bo (a guard) rolled under the cup; Ana is told only that, with no faces. */
+export const BO_UNDER_CUP: GameTable = underCupOf(
+  withBeat(GUARD_ACTIVE, 3),
+  BO,
+  []
+);

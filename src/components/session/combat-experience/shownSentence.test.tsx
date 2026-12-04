@@ -187,7 +187,7 @@ describe('a purchase lands on the member’s page (rpg-project#1503)', () => {
         },
       },
     } as never);
-  const HANDED = 'Gate guard hands you the brass key.';
+  const HANDED = 'You get the brass key from Gate guard.';
 
   it('the reply, the shown sentence and the hand-over all stand, in the stack’s order, none dropped', () => {
     const view = render(<Page acts={[]} />);

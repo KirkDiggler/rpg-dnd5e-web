@@ -68,6 +68,33 @@ const ROWS: [string, TableStepKind, object, string, string, string][] = [
   ],
 ];
 
+describe('tableStepLine, the cup', () => {
+  it('a cupped roll says it was rolled under the cup, with no faces', () => {
+    expect(
+      tableStepLine(step({ kind: TableStepKind.CUPPED, faces: [] }), name)
+        ?.headline
+    ).toBe('Ana rolls under the cup');
+  });
+
+  it('a shown roll says the faces and nothing about time', () => {
+    const line = tableStepLine(
+      step({ kind: TableStepKind.SHOWN, faces: [6, 5, 6] }),
+      name
+    );
+    expect(line?.headline).toBe('Ana shows 6, 5, 6');
+    expect(line?.detail).toBe('');
+  });
+
+  it('a slow shown roll adds that they took a while to lift the cup', () => {
+    const line = tableStepLine(
+      step({ kind: TableStepKind.SHOWN, faces: [6, 5, 6], slow: true }),
+      name
+    );
+    expect(line?.headline).toBe('Ana shows 6, 5, 6');
+    expect(line?.detail).toBe('Ana took a while to lift the cup');
+  });
+});
+
 describe('tableStepLine', () => {
   it.each(ROWS)('%s', (_n, kind, extra, headline, detail, tone) => {
     expect(tableStepLine(step({ kind, ...extra }), name)).toEqual({
@@ -96,6 +123,28 @@ describe('tableStepLine', () => {
       name
     );
     expect(line?.headline).toBe('The button passes to Ana');
+  });
+
+  it('a step with no seat and no mover never starts with a space', () => {
+    const line = tableStepLine(
+      step({ kind: TableStepKind.SAT, seatMemberId: '' }),
+      name
+    );
+    expect(line?.headline).toBe('Someone sits down at the table');
+    const button = tableStepLine(
+      step({ kind: TableStepKind.BUTTON, seatMemberId: '' }),
+      name
+    );
+    expect(button?.headline).toBe('The button passes to the next seat');
+  });
+
+  it('a KEPT step with no faces still reads as a sentence', () => {
+    const line = tableStepLine(
+      step({ kind: TableStepKind.KEPT, faces: [], total: 4 }),
+      name
+    );
+    expect(line?.headline).toBe('Ana keeps no dice');
+    expect(line?.detail).toBe('Total so far 4');
   });
 
   it('UNSPECIFIED is null', () => {

@@ -86,7 +86,12 @@ export function recentEventIdentity(
     case 'loot':
       return result('Loot', PackageOpen);
     case 'hold':
-      return result('Pick up', Hand);
+      // A CHANGE OF HANDS (rpg-project#1517): with a `from`, the card is
+      // tagged for what happened and headed, as a pick-up is, by who holds
+      // the thing now.
+      return body.value.from?.id
+        ? result('Changed hands', Hand)
+        : result('Pick up', Hand);
     case 'drop':
       return result('Drop', ArrowDownToLine);
     case 'door':

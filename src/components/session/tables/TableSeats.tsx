@@ -1,0 +1,86 @@
+import { formatMoney } from '@/utils/money';
+import type { GameTable } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
+import { resolveName } from '../participantNames';
+import { DieFace } from './DieFace';
+import styles from './TablePanel.module.css';
+
+export interface TableSeatsProps {
+  table: GameTable;
+  viewerMember: string;
+  memberNames: ReadonlyMap<string, string>;
+  walletCopper?: number;
+}
+
+/** The seats around the table, in table order. Every number is the server's. */
+export function TableSeats({
+  table,
+  viewerMember,
+  memberNames,
+  walletCopper,
+}: TableSeatsProps) {
+  const hand = table.hand;
+  const sides = table.game?.sides ?? 0;
+  return (
+    <ul className={styles.seats}>
+      {table.seats.map((seat) => {
+        const entry = hand?.seats.find((s) => s.memberId === seat.memberId);
+        const cupped = !!entry?.underCup && seat.memberId !== viewerMember;
+        const badges: string[] = [];
+        if (seat.memberId === table.buttonMemberId) badges.push('Button');
+        if (hand && seat.memberId === hand.activeMemberId) badges.push('Turn');
+        if (seat.sittingOut) badges.push('Sitting out');
+        if (hand && !entry) badges.push('Not in this hand');
+        if (entry?.done) badges.push('Done');
+        const coins = seat.guard
+          ? formatMoney(seat.purseCopper)
+          : seat.memberId === viewerMember && walletCopper !== undefined
+            ? formatMoney(walletCopper)
+            : null;
+        return (
+          <li
+            key={seat.memberId}
+            className={styles.seat}
+            data-testid={`table-seat-${seat.memberId}`}
+          >
+            {badges.map((b) => (
+              <span key={b} className={styles.badge}>
+                {b}
+              </span>
+            ))}
+            <span className={styles.seatName}>
+              {resolveName(
+                memberNames as Map<string, string>,
+                seat.memberId,
+                viewerMember
+              )}
+            </span>
+            <span className={styles.seatRole}>
+              {seat.guard ? 'Guard' : 'Player'}
+            </span>
+            {coins !== null && <span className={styles.coins}>{coins}</span>}
+            {entry && (
+              <>
+                <span className={styles.kept}>
+                  {entry.kept.map((face, i) => (
+                    <DieFace key={i} face={face} sides={sides} size="small" />
+                  ))}
+                </span>
+                {cupped && (
+                  <span
+                    className={styles.badge}
+                    role="img"
+                    aria-label="A roll under the cup"
+                    data-testid={`table-cup-${seat.memberId}`}
+                  >
+                    Under the cup
+                  </span>
+                )}
+                <span className={styles.total}>Total {entry.total}</span>
+              </>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

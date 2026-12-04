@@ -19,8 +19,10 @@ export function tableStepLine(
   step: TableStepAct,
   name: (memberId: string) => string
 ): TableStepLine | null {
-  const who = name(step.seatMemberId || step.by?.id || '');
-  const faces = step.faces.join(', ');
+  // A step may name no seat and no mover; the line still reads as a sentence.
+  const id = step.seatMemberId || step.by?.id || '';
+  const who = id ? name(id) : 'Someone';
+  const faces = step.faces.length > 0 ? step.faces.join(', ') : 'no dice';
   const coins = formatMoney(step.amountCopper);
   const line = (
     headline: string,
@@ -43,6 +45,13 @@ export function tableStepLine(
       return line(`${who}'s turn`, '', 'turn');
     case TableStepKind.ROLLED:
       return line(`${who} rolls ${faces}`);
+    case TableStepKind.CUPPED:
+      return line(`${who} rolls under the cup`);
+    case TableStepKind.SHOWN:
+      return line(
+        `${who} shows ${faces}`,
+        step.slow ? `${who} took a while to lift the cup` : ''
+      );
     case TableStepKind.KEPT:
       return line(
         `${who} keeps ${faces}`,
@@ -57,7 +66,7 @@ export function tableStepLine(
     case TableStepKind.VOIDED:
       return line('No one takes the pot', `${coins} carries to the next hand`);
     case TableStepKind.BUTTON:
-      return line(`The button passes to ${who}`);
+      return line(`The button passes to ${id ? who : 'the next seat'}`);
     default:
       return null;
   }

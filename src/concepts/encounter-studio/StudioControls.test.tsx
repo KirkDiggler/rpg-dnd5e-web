@@ -550,7 +550,14 @@ describe('compact Studio wall UI through the actual owner and Layout', () => {
     ).toBe('true');
     expect(storage.document().draft.room.walls).toEqual(walls);
   });
-  it('Select opens precision without fencing captured movement; numeric/edit/appearance/remove and root Delete share real history', async () => {
+  // Split from one chained test that took 16-17 s on CI against the 15 s limit
+  // (rpg-project#1515). Each test now draws its own wall and starts from the
+  // state the old chain had reached at that point.
+  const drawAndSelect = async (
+    from: { x: number; z: number },
+    to: { x: number; z: number },
+    at: { x: number; z: number }
+  ) => {
     const storage = new MemoryStorage();
     mount(storage);
     await ready();
@@ -560,15 +567,23 @@ describe('compact Studio wall UI through the actual owner and Layout', () => {
       screen.getByLabelText('Snap to hex centres, corners and side midpoints')
     );
     click('Dismiss wall controls');
-    drawWall(storage, { x: -3, z: -2 }, { x: -1, z: -2 });
+    drawWall(storage, from, to);
     const original = storage.document().draft.room.walls![0];
     click('Select');
     const hit = surface().querySelector(`line[data-wall-id="${original.id}"]`)!;
     fireEvent.pointerDown(hit, {
-      ...point(storage, { x: -2, z: -2 }),
+      ...point(storage, at),
       pointerId: 7,
       button: 0,
     });
+    return { storage, original };
+  };
+  it('Select opens precision without fencing captured movement', async () => {
+    const { storage } = await drawAndSelect(
+      { x: -3, z: -2 },
+      { x: -1, z: -2 },
+      { x: -2, z: -2 }
+    );
     expect(screen.getByLabelText('Wall length')).toBeTruthy(); // selection/demand rerender while drag is captured
     change('Wall length', '2.25');
     click('Change wall appearance');
@@ -588,6 +603,19 @@ describe('compact Studio wall UI through the actual owner and Layout', () => {
     const moved = storage.document().draft.room.walls![0].line;
     expectNear(moved.start, { x: -2, z: -1 });
     expectNear(moved.end, { x: 0, z: -1 });
+  });
+  it('numeric length, midpoint, refusal and rotation edit the selected wall in place', async () => {
+    // The wall as the old chain had left it after the move: (-2,-1) to (0,-1).
+    const { storage, original } = await drawAndSelect(
+      { x: -2, z: -1 },
+      { x: 0, z: -1 },
+      { x: -1, z: -1 }
+    );
+    fireEvent.pointerUp(surface(), {
+      ...point(storage, { x: -1, z: -1 }),
+      pointerId: 7,
+      button: 0,
+    });
     change('Wall length', '3');
     fireEvent.keyDown(screen.getByLabelText('Wall length'), { key: 'Delete' });
     expect(storage.document().draft.room.walls).toHaveLength(1);
@@ -622,6 +650,21 @@ describe('compact Studio wall UI through the actual owner and Layout', () => {
     expect(rotated.blocker.blocksMovement).toBe(
       original.blocker.blocksMovement
     );
+  });
+  it('appearance, remove, undo and root Delete share real history', async () => {
+    // A wall whose midpoint is (0.5,-1), where the old chain's wall stood.
+    const { storage, original } = await drawAndSelect(
+      { x: -0.5, z: -1 },
+      { x: 1.5, z: -1 },
+      { x: 0.5, z: -1 }
+    );
+    fireEvent.pointerUp(surface(), {
+      ...point(storage, { x: 0.5, z: -1 }),
+      pointerId: 7,
+      button: 0,
+    });
+    const selected = storage.document().draft.room.walls![0];
+    click('Change wall appearance'); // the chooser the old chain had opened
     // Configured features now belong to the once-placed section chooser.
     change('Search wall appearances', 'castle_wall_02');
     expect(
@@ -638,9 +681,9 @@ describe('compact Studio wall UI through the actual owner and Layout', () => {
     submit('Arrange selected noun');
     const appearanceChanged = storage.document().draft.room.walls![0];
     expect(appearanceChanged).toEqual({
-      ...rotated,
+      ...selected,
       appearance: {
-        ...rotated.appearance,
+        ...selected.appearance,
         assetRef: 'dnd5e:env:fantasy-kingdom:castle_wall_fit_01',
       },
     });
