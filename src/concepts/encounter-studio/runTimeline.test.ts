@@ -600,6 +600,67 @@ describe('timelineOf, a game table (rpg-project#1529)', () => {
       expect(alice.actorFull).toBe('Alice');
     });
 
+    it('when a twin’s step does not seat the other twin, cell and hover still agree', () => {
+      const soloTable = (guard: string) =>
+        create(GameTableSchema, {
+          id: 'mess-hall-table',
+          name: 'The mess hall table',
+          stakeCopper: 20,
+          seats: [
+            {
+              memberId: ALICE,
+              guard: false,
+              purseCopper: 0,
+              sittingOut: false,
+            },
+            {
+              memberId: guard,
+              guard: true,
+              purseCopper: 300,
+              sittingOut: false,
+            },
+          ],
+        });
+      const solo = (guard: string) =>
+        create(TableStepActSchema, {
+          tableId: 'mess-hall-table',
+          kind: TableStepKind.ROLLED,
+          seatMemberId: guard,
+          faces: [3],
+          table: soloTable(guard),
+        });
+      const act = (n: number, id: string) => ({
+        id,
+        at: 1n,
+        act: `table_move:${n}`,
+        beat: 'moved',
+        fields: { beat: 'moved', member: ALICE, position: { x: 0, y: 0 } },
+      });
+      const rows: RecordRow[] = [
+        ...tableRunRows().slice(0, 2),
+        act(7, '0100'),
+        tableRow('0101', 'table_move:7', G1, 'rolled', [ALICE, G1], solo(G1)),
+        act(8, '0102'),
+        tableRow('0103', 'table_move:8', G2, 'rolled', [ALICE, G2], solo(G2)),
+      ];
+      const shown = timelineOf(tableStart, rows, twins)
+        .rows.find((r) => r.table)!
+        .cells.filter(
+          (c) => c.did?.table?.actorId === G1 || c.did?.table?.actorId === G2
+        )
+        .map((c) => c.did!.table!);
+      expect(shown.map((w) => w.actor)).toEqual(['Off-duty 1', 'Off-duty 2']);
+      expect(shown.map((w) => w.actorFull)).toEqual([
+        'Off-duty gambler (off-duty-gambler-1)',
+        'Off-duty gambler (off-duty-gambler-2)',
+      ]);
+      // A unique name's hover stays plain.
+      const alice = timelineOf(tableStart, tableRunRows(), TABLE_NAMES)
+        .rows.find((r) => r.table)!
+        .cells.find((c) => c.did?.table?.actorId === ALICE)!.did!.table!;
+      expect(alice.actorFull).toBe('Alice');
+    });
+
     it('a member with no name shows a short readable tail of its id, not its prefix', () => {
       const shown = cellsOf(new Map([[ALICE, 'Alice']]));
       expect(shown.map((w) => w.actor)).toEqual(['…bler1', '…bler2']); // tails of the ids
