@@ -749,6 +749,57 @@ describe('TablePanel, my own flags and lines for the hand', () => {
     expect(screen.queryByTestId('table-turns-left')).toBeNull();
   });
 
+  describe('the turns-left line is about the cup I hold', () => {
+    const hint = () => screen.queryByTestId('table-turns-left');
+
+    it('shows the count under my own cup, and nothing once I have shown', () => {
+      const cupped = withTurnCheat(ANA_UNDER_CUP);
+      const { show } = harness(withSeatFlags(cupped, ANA, { turnsLeft: 2 }));
+      expect(hint()?.textContent).toBe('Turns left this hand: 2'); // positive first
+      show(withSeatFlags(withTurnCheat(ANA_ACTIVE), ANA, { turnsLeft: 2 })); // my Show: not under a cup
+      expect(hint()).toBeNull();
+      expect(screen.queryByText(/Turns left/)).toBeNull();
+    });
+
+    it('is gone on another seat’s turn', () => {
+      // Positive first: under my own cup the line is there.
+      const mine = withSeatFlags(withTurnCheat(ANA_UNDER_CUP), ANA, {
+        turnsLeft: 2,
+      });
+      const { show } = harness(mine);
+      expect(screen.getByText('Turns left this hand: 2')).toBeTruthy();
+      // The next hand is Bo's roll, under Bo's cup; I hold nothing.
+      show(
+        withSeatFlags(
+          withSeatFlags(
+            withTurnCheat(underCupOf(BO_UNDER_CUP, BO, [4, 4, 2, 6])),
+            BO,
+            { turnsLeft: 2 } // the roller's own count, never drawn as mine
+          ),
+          ANA,
+          { turnsLeft: 2 }
+        )
+      );
+      expect(screen.queryByText(/Turns left/)).toBeNull();
+      expect(screen.queryByText(/No turns left/)).toBeNull();
+    });
+
+    it('with none left it says so in words, and offers no Turn', () => {
+      const cupped = withTurnCheat(ANA_UNDER_CUP);
+      const { show } = harness(withSeatFlags(cupped, ANA, { turnsLeft: 1 }));
+      expect(screen.getByText('Turns left this hand: 1')).toBeTruthy(); // counted at 1
+      expect(
+        screen.queryAllByRole('button', { name: /^Turn die/ }).length
+      ).toBeGreaterThan(0);
+      show(withSeatFlags(cupped, ANA, { turned: true, turnsLeft: 0 }));
+      expect(screen.getByText('No turns left this hand')).toBeTruthy();
+      expect(screen.queryByText(/Turns left this hand: 0/)).toBeNull();
+      expect(
+        screen.queryAllByRole('button', { name: /^Turn die/ })
+      ).toHaveLength(0);
+    });
+  });
+
   it('the count only goes down within a hand', () => {
     const cupped = withTurnCheat(ANA_UNDER_CUP);
     const { show } = harness(withSeatFlags(cupped, ANA, { turnsLeft: 2 }));

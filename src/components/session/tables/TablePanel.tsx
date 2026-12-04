@@ -178,9 +178,16 @@ export function TablePanel({
   // limit reached the Show goes as it does after a single turn.
   const mayTurnMore =
     tableControls(table, viewerMember, [], behind).turn !== null;
-  const turnsLeft = table.hand?.seats.find(
-    (s) => s.memberId === viewerMember
-  )?.turnsLeft;
+  // The count is about the cup I am holding: shown only while my own roll is
+  // under it and a turn cheat is written (the conditions Turn is offered
+  // under, less the count). After my Show, or on another seat's turn, none.
+  const mySeat = table.hand?.seats.find((s) => s.memberId === viewerMember);
+  const turnsLeft =
+    mySeat?.underCup &&
+    mySeat.rolled.length > 0 &&
+    table.cheats.some((c) => c.kind === 'turn')
+      ? mySeat.turnsLeft
+      : undefined;
   useCupShow({
     table,
     viewerMember,
@@ -222,7 +229,10 @@ export function TablePanel({
       )}
       {turnsLeft !== undefined && (
         <div className={styles.hint} data-testid="table-turns-left">
-          Turns left this hand: {turnsLeft}
+          {/* Placeholder wording (the lead's): "No turns left this hand". */}
+          {turnsLeft <= 0
+            ? 'No turns left this hand'
+            : `Turns left this hand: ${turnsLeft}`}
         </div>
       )}
       <Picker
