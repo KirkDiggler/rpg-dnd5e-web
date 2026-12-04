@@ -78,8 +78,6 @@ export function useTables(session: string, member: string): UseTablesResult {
   // The arrival order of the last step applied to each table: a read sent
   // before it is older than that table's stepped state and must not undo it.
   const appliedRef = useRef(new Map<string, number>());
-  const againRef = useRef(false);
-  const convergingRef = useRef(false);
   const [behind, setBehind] = useState(false);
   const [caughtUp, setCaughtUp] = useState<readonly TableStepAct[]>([]);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -113,65 +111,66 @@ export function useTables(session: string, member: string): UseTablesResult {
     timerRef.current = setTimeout(advance, TABLE_STEP_PACE_MS);
   }, [applyStep]);
 
-  const refetch = useCallback(async () => {
-    if (!session || !member) return;
-    const requested = `${session}\u0000${member}`;
-    // Steps that arrived before this read was sent are older than its answer.
-    const sentAfter = orderRef.current;
-    againRef.current = false;
-    setLoading(true);
-    try {
-      const response = await sessionClient.listTables({ session, member });
-      if (keyRef.current !== requested) return;
-      // A table whose last applied step arrived after this read was sent keeps
-      // its stepped state (the read is older); the rest take the read. Arrival
-      // order decides, never a clock.
-      const newer = (id: string): boolean =>
-        (appliedRef.current.get(id) ?? 0) > sentAfter;
-      const previous = tablesRef.current;
-      let kept = false;
-      const next: GameTable[] = [];
-      for (const read of response.tables) {
-        const mine = newer(read.id)
-          ? previous.find((t) => t.id === read.id)
-          : undefined;
-        if (mine) kept = true;
-        next.push(mine ?? read);
-      }
-      // A table the read does not list is dropped unless a step added or
-      // changed it after the read was sent.
-      for (const had of previous) {
-        if (!response.tables.some((t) => t.id === had.id) && newer(had.id)) {
-          next.push(had);
-          kept = true;
-        }
-      }
-      setTables(next);
-      // The read was older than a step: read once more so the list converges.
-      // That read is sent after the step, so it cannot be held back again.
-      againRef.current = kept && !convergingRef.current;
-      queueRef.current = queueRef.current.filter((q) => q.order > sentAfter);
-      setBehind(queueRef.current.length > 0);
-      setError(null);
-    } catch (err) {
-      if (keyRef.current !== requested) return;
-      setError(err instanceof Error ? err : new Error('ListTables RPC failed'));
-    } finally {
-      if (keyRef.current === requested) setLoading(false);
-    }
-    if (againRef.current) {
-      againRef.current = false;
-      // One follow-up only: it is sent after the step, and never chains.
-      convergingRef.current = true;
+  // `followUp` is true only for the one read a stale read asks for; it never
+  // asks for another. It belongs to this call, so a second read that lands
+  // while a follow-up is out still gets its own.
+  const read = useCallback(
+    async (followUp: boolean): Promise<void> => {
+      if (!session || !member) return;
+      const requested = `${session}\u0000${member}`;
+      // Steps that arrived before this read was sent are older than its answer.
+      const sentAfter = orderRef.current;
+      let again = false;
+      setLoading(true);
       try {
-        await refetchRef.current();
+        const response = await sessionClient.listTables({ session, member });
+        if (keyRef.current !== requested) return;
+        // A table whose last applied step arrived after this read was sent keeps
+        // its stepped state (the read is older); the rest take the read. Arrival
+        // order decides, never a clock.
+        const newer = (id: string): boolean =>
+          (appliedRef.current.get(id) ?? 0) > sentAfter;
+        const previous = tablesRef.current;
+        let kept = false;
+        const next: GameTable[] = [];
+        for (const read of response.tables) {
+          const mine = newer(read.id)
+            ? previous.find((t) => t.id === read.id)
+            : undefined;
+          if (mine) kept = true;
+          next.push(mine ?? read);
+        }
+        // A table the read does not list is dropped unless a step added or
+        // changed it after the read was sent.
+        for (const had of previous) {
+          if (!response.tables.some((t) => t.id === had.id) && newer(had.id)) {
+            next.push(had);
+            kept = true;
+          }
+        }
+        setTables(next);
+        // The read was older than a step: read once more so the list converges.
+        // That read is sent after the step, so it cannot be held back again.
+        again = kept && !followUp;
+        queueRef.current = queueRef.current.filter((q) => q.order > sentAfter);
+        setBehind(queueRef.current.length > 0);
+        setError(null);
+      } catch (err) {
+        if (keyRef.current !== requested) return;
+        setError(
+          err instanceof Error ? err : new Error('ListTables RPC failed')
+        );
       } finally {
-        convergingRef.current = false;
+        if (keyRef.current === requested) setLoading(false);
       }
-    }
-  }, [session, member, setTables]);
-  const refetchRef = useRef<() => Promise<void>>(async () => {});
-  refetchRef.current = refetch;
+      // One follow-up only: it is sent after the step, and never chains.
+      if (again) await readRef.current(true);
+    },
+    [session, member, setTables]
+  );
+  const readRef = useRef<(followUp: boolean) => Promise<void>>(async () => {});
+  readRef.current = read;
+  const refetch = useCallback(() => read(false), [read]);
 
   useEffect(() => {
     queueRef.current = [];

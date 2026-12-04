@@ -479,8 +479,12 @@ function tellActorsApart(cells: readonly TimelineCell[]): void {
     const ids = byShort.get(words.actor)!;
     if (ids.length > 1) {
       words.actor = `${words.actor} ${ids.indexOf(words.actorId) + 1}`;
-      // The hover agrees with the cell: it carries the id whenever the cell is numbered.
-      if (!words.actorFull.includes(`(${words.actorId})`))
+      // The hover agrees with the cell: it carries the id whenever the cell is
+      // numbered. An unnamed member's hover already is the id: said once.
+      if (
+        words.actorFull !== words.actorId &&
+        !words.actorFull.includes(`(${words.actorId})`)
+      )
         words.actorFull = `${words.actorFull} (${words.actorId})`;
     }
   }

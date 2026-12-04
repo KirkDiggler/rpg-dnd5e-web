@@ -508,68 +508,72 @@ describe('timelineOf, a game table (rpg-project#1529)', () => {
   describe('two actors that shorten to the same word', () => {
     const G1 = 'off-duty-gambler-1';
     const G2 = 'off-duty-gambler-2';
-    const twinTable = create(GameTableSchema, {
-      id: 'mess-hall-table',
-      name: 'The mess hall table',
-      stakeCopper: 20,
-      seats: [
-        { memberId: ALICE, guard: false, purseCopper: 0, sittingOut: false },
-        { memberId: G1, guard: true, purseCopper: 300, sittingOut: false },
-        { memberId: G2, guard: true, purseCopper: 300, sittingOut: false },
-      ],
-    });
-    const guardStep = (seat: string) =>
-      create(TableStepActSchema, {
-        tableId: 'mess-hall-table',
-        kind: TableStepKind.ROLLED,
-        seatMemberId: seat,
-        faces: [3],
-        table: twinTable,
+    const twinTableOf = (g1: string, g2: string) =>
+      create(GameTableSchema, {
+        id: 'mess-hall-table',
+        name: 'The mess hall table',
+        stakeCopper: 20,
+        seats: [
+          { memberId: ALICE, guard: false, purseCopper: 0, sittingOut: false },
+          { memberId: g1, guard: true, purseCopper: 300, sittingOut: false },
+          { memberId: g2, guard: true, purseCopper: 300, sittingOut: false },
+        ],
       });
     // Each column opens on a row naming the party member, then a guard steps.
-    const rowsFor = (): RecordRow[] => [
-      ...tableRunRows().slice(0, 2),
-      {
-        id: '0100',
-        at: 1n,
-        act: 'table_move:7',
-        beat: 'moved',
-        fields: { beat: 'moved', member: ALICE, position: { x: 0, y: 0 } },
-      },
-      tableRow(
-        '0101',
-        'table_move:7',
-        G1,
-        'rolled',
-        [ALICE, G1, G2],
-        guardStep(G1)
-      ),
-      {
-        id: '0102',
-        at: 1n,
-        act: 'table_move:8',
-        beat: 'moved',
-        fields: { beat: 'moved', member: ALICE, position: { x: 0, y: 0 } },
-      },
-      tableRow(
-        '0103',
-        'table_move:8',
-        G2,
-        'rolled',
-        [ALICE, G1, G2],
-        guardStep(G2)
-      ),
-    ];
+    const rowsFor = (g1 = G1, g2 = G2): RecordRow[] => {
+      const twinTable = twinTableOf(g1, g2);
+      const guardStep = (seat: string) =>
+        create(TableStepActSchema, {
+          tableId: 'mess-hall-table',
+          kind: TableStepKind.ROLLED,
+          seatMemberId: seat,
+          faces: [3],
+          table: twinTable,
+        });
+      return [
+        ...tableRunRows().slice(0, 2),
+        {
+          id: '0100',
+          at: 1n,
+          act: 'table_move:7',
+          beat: 'moved',
+          fields: { beat: 'moved', member: ALICE, position: { x: 0, y: 0 } },
+        },
+        tableRow(
+          '0101',
+          'table_move:7',
+          g1,
+          'rolled',
+          [ALICE, g1, g2],
+          guardStep(g1)
+        ),
+        {
+          id: '0102',
+          at: 1n,
+          act: 'table_move:8',
+          beat: 'moved',
+          fields: { beat: 'moved', member: ALICE, position: { x: 0, y: 0 } },
+        },
+        tableRow(
+          '0103',
+          'table_move:8',
+          g2,
+          'rolled',
+          [ALICE, g1, g2],
+          guardStep(g2)
+        ),
+      ];
+    };
     const twins = new Map([
       [ALICE, 'Alice'],
       [G1, 'Off-duty gambler'],
       [G2, 'Off-duty gambler'],
     ]);
-    const cellsOf = (names: ReadonlyMap<string, string>) =>
-      timelineOf(tableStart, rowsFor(), names)
+    const cellsOf = (names: ReadonlyMap<string, string>, g1 = G1, g2 = G2) =>
+      timelineOf(tableStart, rowsFor(g1, g2), names)
         .rows.find((r) => r.table)!
         .cells.filter(
-          (c) => c.did?.table?.actorId === G1 || c.did?.table?.actorId === G2
+          (c) => c.did?.table?.actorId === g1 || c.did?.table?.actorId === g2
         )
         .map((c) => c.did!.table!);
 
@@ -598,6 +602,20 @@ describe('timelineOf, a game table (rpg-project#1529)', () => {
         .cells.find((c) => c.did?.table?.actorId === ALICE)!.did!.table!;
       expect(alice.actor).toBe('Alice');
       expect(alice.actorFull).toBe('Alice');
+    });
+
+    it('an unnamed member shows its id once on the hover, numbered or not', () => {
+      // Positive first: named twins carry the name and the id.
+      expect(cellsOf(twins)[0].actorFull).toBe(
+        'Off-duty gambler (off-duty-gambler-1)'
+      );
+      // Two unnamed members whose ids end alike: the cell is numbered, and
+      // the hover (the id is its name) does not say the id twice.
+      const a = 'char_a1-guard1';
+      const b = 'char_b2-guard1';
+      const unnamed = cellsOf(new Map([[ALICE, 'Alice']]), a, b);
+      expect(unnamed.map((w) => w.actor)).toEqual(['…uard1 1', '…uard1 2']);
+      expect(unnamed.map((w) => w.actorFull)).toEqual([a, b]);
     });
 
     it('when a twin’s step does not seat the other twin, cell and hover still agree', () => {

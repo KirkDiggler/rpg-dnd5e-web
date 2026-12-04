@@ -202,25 +202,61 @@ describe('tableRefusalSentence, a table out of sight', () => {
 });
 
 describe('refusalMeansStaleList', () => {
-  it('an unseen table and a seat my screen disagrees with ask for the list again', () => {
-    // Positive control: an ordinary refusal does not.
-    expect(
-      refusalMeansStaleList(new Error('[failed_precondition] not your turn'))
-    ).toBe(false);
-    expect(refusalMeansStaleList(new Error('[not_found] no such table'))).toBe(
-      true
-    );
+  // The session's own sentences, as the engine words them today
+  // (rpg-toolkit rulebooks/dnd5e/session: ErrNoTable, ErrAlreadyAtTable,
+  // ErrNotAtTable, then the sentence a player reads).
+  const refused = (words: string) =>
+    new Error(`[failed_precondition] table move: ${words}`);
+
+  it('an ordinary refusal does not ask for the list again', () => {
     expect(
       refusalMeansStaleList(
-        new Error(
-          '[failed_precondition] table move: already seated: You are already at that table.'
+        refused(
+          "not your turn: You have turned 1 die this hand, the most this table's game allows."
+        )
+      )
+    ).toBe(false);
+    expect(
+      refusalMeansStaleList(
+        refused('table is full: Every seat at this table is taken.')
+      )
+    ).toBe(false);
+  });
+
+  it('no such table asks for the list again', () => {
+    expect(
+      refusalMeansStaleList(
+        refused('no such table: There is no such table in this run.')
+      )
+    ).toBe(true);
+  });
+
+  it('already at this table asks for the list again', () => {
+    expect(
+      refusalMeansStaleList(
+        refused(
+          'already seated at this table: You are already sitting at this table.'
         )
       )
     ).toBe(true);
+  });
+
+  it('not seated at this table asks for the list again', () => {
     expect(
       refusalMeansStaleList(
-        new Error('[failed_precondition] dnd5e tableplay: not seated: pc')
+        refused(
+          'not seated at this table: You are not sitting at this table. Sit down first.'
+        )
       )
+    ).toBe(true);
+  });
+
+  it('the older tableplay wording still does', () => {
+    expect(
+      refusalMeansStaleList(new Error('dnd5e tableplay: already seated'))
+    ).toBe(true);
+    expect(
+      refusalMeansStaleList(new Error('dnd5e tableplay: not seated'))
     ).toBe(true);
   });
 });
