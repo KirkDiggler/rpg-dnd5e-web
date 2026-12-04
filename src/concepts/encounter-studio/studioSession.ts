@@ -180,7 +180,7 @@ export interface StudioWallEditing {
   setEndpointSnap(enabled: boolean): boolean;
   setRightAngle(enabled: boolean): boolean;
   /** Accepted no-ops do not add history. Create stays in caller drawing mode. */
-  create(line: WallLine, join?: WallCornerJoin): boolean;
+  create(line: WallLine, join?: WallCornerJoin, joinedHeight?: number): boolean;
   edit(next: StructuralWall, join?: WallCornerJoin): boolean;
   remove(id: string): boolean;
   reportRefusal(message: string): void;

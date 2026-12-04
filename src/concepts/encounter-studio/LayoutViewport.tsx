@@ -40,16 +40,13 @@ import { hasGroundAppearance } from '../world-building/regionGroundTiles';
 import { cellsInWorldRectangle, floorCells } from '../world-building/roomDraft';
 import {
   reshapeWallEndpoint,
-  snapWallEndpoint,
   snapWallPoint,
   translateWall,
 } from '../world-building/structuralWallEditing';
 import { useContentWorkspace } from '../world-building/usePresentationWorkspace';
 import {
   constrainWallPoint,
-  pointOnWallAxis,
   wallAngleReference,
-  type WallAngleReference,
 } from '../world-building/wallAngleConstraint';
 import { snapPerpendicularCorner } from '../world-building/wallCornerJoins';
 import {
@@ -158,7 +155,10 @@ function LayoutRouteOverlay({
   );
 }
 
-type WallConstraint = { anchor: WorldPoint; reference: WallAngleReference };
+import {
+  snapEndpoint,
+  type WallConstraint,
+} from '../world-building/wallDrawConstraint';
 
 // World-space polygons stay stable through pan/zoom and preview-only renders.
 const LayoutGrid = memo(function LayoutGrid({
@@ -237,53 +237,6 @@ const pointerPoint = (
 
 /** Controlled schematic only: the owner decides whether a completed floor or
  * wall or label gesture is accepted. Previews and pointer capture are transient. */
-function snapEndpoint(
-  point: WorldPoint,
-  editing: StudioWallEditing,
-  walls: readonly StructuralWall[],
-  scale: number,
-  excludedWallId?: string,
-  constraint?: WallConstraint
-): { point: WorldPoint; snapped: boolean; joined: boolean; feedback?: string } {
-  const constrained = constraint
-    ? constrainWallPoint({ ...constraint, point })
-    : undefined;
-  const desired = constrained?.point ?? point;
-  const accept =
-    constraint && constrained
-      ? (candidate: WorldPoint): boolean =>
-          pointOnWallAxis({
-            anchor: constraint.anchor,
-            point: candidate,
-            direction: constrained.direction,
-          })
-      : undefined;
-  const endpoint = snapWallEndpoint({
-    point: desired,
-    enabled: editing.endpointSnapEnabled,
-    walls,
-    excludedWallId,
-    radius: 12 / scale,
-    accept,
-  });
-  if (endpoint.snapped)
-    return {
-      ...endpoint,
-      joined: true,
-      feedback: constrained
-        ? `Joined endpoint · ${constrained.feedback}`
-        : undefined,
-    };
-  const grid = snapWallPoint({ point: desired, enabled: editing.snapEnabled });
-  const allowed = !accept || accept(grid.point);
-  return {
-    ...(allowed ? grid : { point: desired, snapped: false }),
-    joined: false,
-    feedback: constrained
-      ? `${constrained.feedback}${grid.snapped && allowed ? ' · hex snapped' : ''}`
-      : undefined,
-  };
-}
 
 export function LayoutViewport({
   draft,
