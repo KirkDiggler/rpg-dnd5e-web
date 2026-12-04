@@ -432,4 +432,46 @@ describe('useCupShow', () => {
     await tick(60000);
     expect(onSettled).not.toHaveBeenCalled();
   });
+
+  it('hold delays the Show past the beat and sends it on release, at once when the beat has passed', async () => {
+    const { send, hook, base } = mount({ hold: true });
+    await tick(60000); // far past the beat
+    expect(send).not.toHaveBeenCalled();
+    hook.rerender({ ...base, hold: false });
+    await tick(0);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('released before the beat, the Show goes at the beat', async () => {
+    const { send, hook, base } = mount({ hold: true });
+    await tick(1000);
+    hook.rerender({ ...base, hold: false });
+    await tick(1998);
+    expect(send).not.toHaveBeenCalled();
+    await tick(2);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('a hold set after the timer was armed cancels it', async () => {
+    const { send, hook, base } = mount();
+    await tick(2000);
+    hook.rerender({ ...base, hold: true });
+    await tick(60000);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('a pending retry is held while the picker is open', async () => {
+    const send = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('[unavailable] fetch failed'))
+      .mockResolvedValue(undefined);
+    const { hook, base } = mount({ send });
+    await tick(3000);
+    hook.rerender({ ...base, hold: true });
+    await tick(60000);
+    expect(send).toHaveBeenCalledTimes(1);
+    hook.rerender({ ...base, hold: false });
+    await tick(0);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
 });

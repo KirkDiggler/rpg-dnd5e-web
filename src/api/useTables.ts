@@ -16,17 +16,35 @@ export interface UseTablesResult {
   playing: TableStepAct | null;
   /** The shown table is behind the latest one received (steps still queued). */
   behind: boolean;
+  /** The steps the last catch-up applied at once, in order, for lines of mine they carry. */
+  caughtUp: readonly TableStepAct[];
   loading: boolean;
   error: Error | null;
   refetch: () => Promise<void>;
   acceptActs: (run: readonly Act[], source: 'live' | 'catchup') => void;
 }
 
+// A step is told by the act that carries it, and the act's id is unique and
+// stable: the same act replayed (a server restart) is the same id on a new
+// object. The id travels beside the step here.
+const actIds = new WeakMap<TableStepAct, string>();
+
+/** The id of the act a table step arrived in, when it carried one. */
+export function stepActId(step: TableStepAct): string | undefined {
+  return actIds.get(step);
+}
+
+/** Records the act id of a step (the act feed does this; tests use it too). */
+export function tagStepActId(step: TableStepAct, id: string): TableStepAct {
+  if (id) actIds.set(step, id);
+  return step;
+}
+
 function tableSteps(run: readonly Act[]): TableStepAct[] {
   const steps: TableStepAct[] = [];
   for (const act of run) {
     if (!act.refused && act.body?.case === 'tableStep') {
-      steps.push(act.body.value);
+      steps.push(tagStepActId(act.body.value, act.id));
     }
   }
   return steps;
@@ -52,6 +70,7 @@ export function useTables(session: string, member: string): UseTablesResult {
   const queueRef = useRef<{ order: number; step: TableStepAct }[]>([]);
   const orderRef = useRef(0);
   const [behind, setBehind] = useState(false);
+  const [caughtUp, setCaughtUp] = useState<readonly TableStepAct[]>([]);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const stopTimer = useCallback(() => {
@@ -103,6 +122,7 @@ export function useTables(session: string, member: string): UseTablesResult {
   useEffect(() => {
     queueRef.current = [];
     setBehind(false);
+    setCaughtUp([]);
     stopTimer();
     setTables([]);
     setPlaying(null);
@@ -121,6 +141,7 @@ export function useTables(session: string, member: string): UseTablesResult {
         const all = [...queueRef.current.map((q) => q.step), ...steps];
         queueRef.current = [];
         setBehind(false);
+        setCaughtUp(all);
         setTables((previous) =>
           all.reduce(
             (acc, step) => (step.table ? replaceTable(acc, step.table) : acc),
@@ -139,5 +160,14 @@ export function useTables(session: string, member: string): UseTablesResult {
     [advance, stopTimer]
   );
 
-  return { tables, playing, behind, loading, error, refetch, acceptActs };
+  return {
+    tables,
+    playing,
+    behind,
+    caughtUp,
+    loading,
+    error,
+    refetch,
+    acceptActs,
+  };
 }

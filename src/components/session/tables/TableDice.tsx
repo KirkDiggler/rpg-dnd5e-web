@@ -9,6 +9,14 @@ export interface TableDiceProps {
   memberNames: ReadonlyMap<string, string>;
   selected: readonly number[];
   onToggle: (index: number) => void;
+  /** My dice can be turned: the table allows it, I am under my cup and have not turned. */
+  canTurn?: boolean;
+  /** The die whose face picker is open, if any. */
+  turning?: number | null;
+  turnBusy?: boolean;
+  onTurnStart?: (index: number) => void;
+  onTurnCancel?: () => void;
+  onTurnChoose?: (face: number) => void;
 }
 
 /** The dice showing for the active seat. Only the viewer's own can be picked. */
@@ -18,6 +26,12 @@ export function TableDice({
   memberNames,
   selected,
   onToggle,
+  canTurn = false,
+  turning = null,
+  turnBusy = false,
+  onTurnStart,
+  onTurnCancel,
+  onTurnChoose,
 }: TableDiceProps) {
   const hand = table.hand;
   if (!hand || !hand.activeMemberId) return null;
@@ -52,17 +66,62 @@ export function TableDice({
       {showing && (
         <div className={styles.diceRow}>
           {rolled.map((face, i) => (
-            <DieFace
-              key={i}
-              face={face}
-              sides={sides}
-              size="large"
-              selected={mine && !underCup ? selected.includes(i) : undefined}
-              onToggle={mine && !underCup ? () => onToggle(i) : undefined}
-            />
+            <span key={i} className={styles.dieSlot}>
+              <DieFace
+                face={face}
+                sides={sides}
+                size="large"
+                selected={mine && !underCup ? selected.includes(i) : undefined}
+                onToggle={mine && !underCup ? () => onToggle(i) : undefined}
+              />
+              {mine && underCup && canTurn && (
+                <button
+                  type="button"
+                  className="verb-btn"
+                  aria-label={`Turn die ${i + 1}`}
+                  disabled={turnBusy || (turning !== null && turning !== i)}
+                  onClick={() => onTurnStart?.(i)}
+                >
+                  Turn
+                </button>
+              )}
+            </span>
           ))}
         </div>
       )}
+      {mine &&
+        underCup &&
+        canTurn &&
+        turning !== null &&
+        rolled[turning] !== undefined && (
+          <div className={styles.hint} data-testid="turn-picker">
+            <div>
+              Turn die {turning + 1} (a {rolled[turning]}) to:
+            </div>
+            {Array.from({ length: sides }, (_, f) => f + 1)
+              .filter((f) => f !== rolled[turning])
+              .map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  className="verb-btn"
+                  aria-label={`Turn to ${f}`}
+                  disabled={turnBusy}
+                  onClick={() => onTurnChoose?.(f)}
+                >
+                  {f}
+                </button>
+              ))}
+            <button
+              type="button"
+              className="verb-btn"
+              disabled={turnBusy}
+              onClick={() => onTurnCancel?.()}
+            >
+              Cancel
+            </button>
+          </div>
+        )}
       {mine && showing && !underCup && (
         <div className={styles.hint}>
           Pick the dice you keep (at least {table.game?.keepAtLeast})

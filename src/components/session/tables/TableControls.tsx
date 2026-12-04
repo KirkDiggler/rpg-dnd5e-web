@@ -8,6 +8,7 @@ export interface TableControlsProps {
   onDeal: () => void;
   onRoll: () => void;
   onKeep: () => void;
+  onWatch: () => void;
   onSitOut: () => void;
   onLeave: () => void;
 }
@@ -20,6 +21,7 @@ export function TableControls({
   onDeal,
   onRoll,
   onKeep,
+  onWatch,
   onSitOut,
   onLeave,
 }: TableControlsProps) {
@@ -50,6 +52,16 @@ export function TableControls({
       >
         Keep
       </button>
+      {controls.watch && (
+        <button
+          type="button"
+          className="verb-btn"
+          disabled={busy}
+          onClick={onWatch}
+        >
+          Watch
+        </button>
+      )}
       <button
         type="button"
         className="verb-btn"

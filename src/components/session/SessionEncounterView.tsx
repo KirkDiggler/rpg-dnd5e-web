@@ -174,6 +174,7 @@ import {
 } from './tables/tableState';
 import { useAutoShowNotice } from './tables/useAutoShowNotice';
 import { type RollAck } from './tables/useCupShow';
+import { useTurnNotice } from './tables/useTurnNotice';
 import {
   type SessionRefreshKey,
   useCoalescedSessionRefreshes,
@@ -329,6 +330,8 @@ function SessionEncounterScope({
   );
   const { onFailed: handleShowFailed, onSettled: handleShowSettled } =
     useAutoShowNotice(setTableNotice);
+  const { onFailed: handleTurnFailed, onTurned: handleTurnSettled } =
+    useTurnNotice(setTableNotice);
   const handleTableSit = useCallback(
     (subject: string) => {
       const table = tableOfGuard(tables.tables, subject);
@@ -2641,6 +2644,20 @@ function SessionEncounterScope({
                     { timeoutMs }
                   ).then(() => undefined)
                 }
+                onTurn={(index, face, { timeoutMs }) =>
+                  tableMove(
+                    {
+                      session: sessionId,
+                      member,
+                      tableId: seatedTable.id,
+                      move: { case: 'turn', value: { index, face } },
+                    },
+                    { timeoutMs }
+                  ).then(() => undefined)
+                }
+                onTurnFailed={handleTurnFailed}
+                onTurnSettled={handleTurnSettled}
+                caughtUp={tables.caughtUp}
                 onShowFailed={handleShowFailed}
                 onShowSettled={handleShowSettled}
                 notice={tableNotice}

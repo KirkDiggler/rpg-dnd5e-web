@@ -9,6 +9,8 @@ export type TableMove =
   | { case: 'deal'; value: Record<string, never> }
   | { case: 'roll'; value: Record<string, never> }
   | { case: 'show'; value: Record<string, never> }
+  | { case: 'watch'; value: Record<string, never> }
+  | { case: 'turn'; value: { index: number; face: number } }
   | { case: 'keep'; value: { picks: number[] } };
 
 export interface TableMoveParams {

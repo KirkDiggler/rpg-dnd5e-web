@@ -1,6 +1,7 @@
 import { create } from '@bufbuild/protobuf';
 import {
   GameTableSchema,
+  TableCheatSchema,
   TableHandResultSchema,
   type GameTable,
   type TableHandResult,
@@ -194,3 +195,34 @@ export const BO_UNDER_CUP: GameTable = underCupOf(
   BO,
   []
 );
+
+/** A table that allows the cheat of turning a die. */
+export function withTurnCheat(table: GameTable): GameTable {
+  return create(GameTableSchema, {
+    ...table,
+    cheats: [
+      create(TableCheatSchema, {
+        name: 'Palm',
+        kind: 'turn',
+        skill: 'dnd5e:skill:sleight-of-hand',
+      }),
+    ],
+  });
+}
+
+/** `member`'s seat in the open hand, with the flags the server sets on the viewer's own seat. */
+export function withSeatFlags(
+  table: GameTable,
+  member: string,
+  flags: { watching?: boolean; turned?: boolean }
+): GameTable {
+  return create(GameTableSchema, {
+    ...table,
+    hand: {
+      ...table.hand!,
+      seats: table.hand!.seats.map((s) =>
+        s.memberId === member ? { ...s, ...flags } : s
+      ),
+    },
+  });
+}
