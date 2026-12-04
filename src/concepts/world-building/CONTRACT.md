@@ -256,7 +256,9 @@ assets without a door leaf role. Explicit `wall-section` assets belong in the
 once-placed section chooser, not new repeating-wall choices; existing imported
 repeat intent remains readable/renderable. No appearance is armed by default.
 
-Wall stays armed for consecutive draws. Hex snapping starts off and targets hex
+In Studio's 3D overview, Wall replaces the placement palette until exit. Its Walls list uses declared body fits among repeatable appearances; Windows & sections uses static section fits, while Doors uses complete working doorway assemblies. A floor drag previews the final constrained line with the selected body's thickness. A start snapped to a wall endpoint uses that wall's authored height in both the ghost and the new segment; a free start uses the body height. Neither changes the existing wall's height. Resizing the inspector preserves the working orbit and zoom. Hovering a section fits it at the wall-local position without changing the document; applying it does not create a passage. Door placement uses the existing attached-opening transaction. Layout, 3D and the inspector read the same document.
+
+Wall stays armed for consecutive draws. Hex snapping starts on and targets hex
 centres/corners/side midpoints. Wall-endpoint snapping starts on independently,
 targets other walls' endpoints within12 CSS pixels, and takes priority over hex
 snapping during drawing and endpoint reshaping. The control is labeled **Snap
@@ -274,7 +276,7 @@ Whole-wall translation retains its existing free/hex-snap behavior. Both preview
 helpers. Dismiss hides settings without exiting drawing; Escape/right-click exits
 Wall and cancels the unfinished gesture without clearing appearance or snap.
 
-**Right angles** is an independent editor-only setting, initially off, shared by
+**Right angles** is an independent editor-only setting, initially on, shared by
 Walls and the selected wall's inspector controls. It constrains drawing and endpoint
 handles, not numeric fields or whole-wall translation. At gesture start, the
 accepted drawing start or the fixed opposite endpoint chooses a reference from

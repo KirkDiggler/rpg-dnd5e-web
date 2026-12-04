@@ -1186,6 +1186,80 @@ describe('two-wall corner snaps through the real owner', () => {
   });
 });
 
+describe('building walls from the 3D overview', () => {
+  it('arms Wall without leaving 3D, draws consecutive segments and restores Props', async () => {
+    const storage = new MemoryStorage(seed());
+    mount(storage);
+    await settled();
+    switchTo('3D');
+    fireEvent.click(button('Wall'));
+    expect(viewport().roomAuthoring?.tool).toBe('wall');
+    const palette = screen.getByRole('region', { name: 'Wall pieces' });
+    for (const group of ['Walls', 'Windows & sections', 'Doors'])
+      expect(within(palette).getByRole('button', { name: group })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Props' })).toBeNull();
+    chooseAppearance(castleWallRef, 'castle_wall_01');
+    const prior = storage.document().draft.room.walls!;
+    const n = prior.length;
+    const joinedHeight = prior[0].appearance.height;
+    expect(joinedHeight).not.toBe(
+      viewport().roomAuthoring!.wallDraw!.body!.height
+    );
+    act(() =>
+      viewport().roomAuthoring!.onWallGesture!(
+        {
+          start: prior[0].line.end,
+          end: { x: 8, z: 0 },
+        },
+        undefined,
+        joinedHeight
+      )
+    );
+    act(() =>
+      viewport().roomAuthoring!.onWallGesture!({
+        start: { x: 8, z: 0 },
+        end: { x: 8, z: 8 },
+      })
+    );
+    const drawn = storage.document();
+    expect(drawn.draft.room.walls).toHaveLength(n + 2);
+    expect(drawn.draft.room.walls!.slice(0, n)).toEqual(prior);
+    expect(drawn.draft.room.walls![n].appearance.height).toBe(joinedHeight);
+    expect(drawn.draft.room.walls![n + 1].appearance.height).toBe(
+      viewport().roomAuthoring!.wallDraw!.body!.height
+    );
+    expect(viewport().roomAuthoring?.tool).toBe('wall');
+    fireEvent.click(
+      within(palette).getByRole('button', { name: 'Windows & sections' })
+    );
+    const windowChoice = within(palette)
+      .getAllByRole('button')
+      .find((b) => b.title.includes('window'))!;
+    fireEvent.click(windowChoice);
+    expect(viewport().roomAuthoring!.sectionPlacement!.ref).toBe(
+      windowChoice.title
+    );
+    fireEvent.click(within(palette).getByRole('button', { name: 'Doors' }));
+    const doorChoice = within(palette)
+      .getAllByRole('button')
+      .find((b) => b.title.includes('castle_wall_doorway_single_01'))!;
+    fireEvent.click(doorChoice);
+    const leg = drawn.draft.room.walls!.at(-1)!;
+    act(() =>
+      viewport().roomAuthoring!.doorEditing!.create(leg.id, { x: 8, z: 4 })
+    );
+    const attached = storage.document();
+    expect(attached.draft.room.walls!.at(-1)!.openings[0]?.door?.assetRef).toBe(
+      doorChoice.title
+    );
+    expectCodecs(attached);
+    fireEvent.click(button('Undo'));
+    expect(storage.document()).toEqual(drawn);
+    fireEvent.click(button('Exit Wall'));
+    expect(button('Props')).toBeTruthy();
+  });
+});
+
 describe('right-angle wall editing through the real owner', () => {
   it('joins a rotated guide, previews then commits once, and preserves the document through Undo/Redo', () => {
     const doc = seed();
@@ -1200,7 +1274,9 @@ describe('right-angle wall editing through the real owner', () => {
     fireEvent.click(button('Wall'));
     chooseAppearance(castleWallRef, 'castle_wall_01');
     const writes = storage.roomWrites();
-    fireEvent.click(screen.getByLabelText('Right angles'));
+    expect(
+      (screen.getByLabelText('Right angles') as HTMLInputElement).checked
+    ).toBe(true);
     expect(storage.roomWrites()).toBe(writes);
     fireEvent.pointerDown(surface(), pointer(storage, { x: 0, z: 0 }));
     fireEvent.pointerMove(surface(), pointer(storage, { x: -4.2, z: 3.1 }));
@@ -2804,9 +2880,14 @@ describe('joined structural walls in the populated Studio document', () => {
     expectPreserved(floor, original);
     const states: RoomDraftDocument[] = [original, floor];
     fireEvent.click(button('Wall'));
-    expect((screen.getByLabelText(snapLabel) as HTMLInputElement).checked).toBe(
-      false
-    );
+    for (const label of [snapLabel, 'Snap corners', 'Right angles']) {
+      expect((screen.getByLabelText(label) as HTMLInputElement).checked).toBe(
+        true
+      );
+    }
+    // Exercise free-angle drawing both off-grid and on-grid below.
+    fireEvent.click(screen.getByLabelText('Right angles'));
+    fireEvent.click(screen.getByLabelText(snapLabel));
     chooseAppearance(castleWallRef, 'castle_wall_01');
     for (const [start, end, snapped] of [
       [{ x: -1.2, z: 3.2 }, { x: 1.6, z: 4.1 }, false],
@@ -3098,7 +3179,7 @@ describe('joined structural walls in the populated Studio document', () => {
     switchTo('Layout');
     fireEvent.click(button('Wall'));
     expect((screen.getByLabelText(snapLabel) as HTMLInputElement).checked).toBe(
-      true
+      false
     );
     expect(storage.document()).toEqual(original);
     expect(storage.bytes.get(ROOM_DRAFT_STORAGE_KEY)).toBe(bytes);
@@ -4581,6 +4662,8 @@ describe('Arrange joined presentation and canonical document receipts', () => {
     const storage = new MemoryStorage(original);
     const mounted = mount(storage);
     await settled();
+    fireEvent.click(button('Wall'));
+    fireEvent.click(screen.getByLabelText(snapLabel)); // test an explicit off-grid body drag
     fireEvent.click(button('Select'));
     selectWall(storage, original.draft.room.walls![0]);
     const writes = storage.roomWrites();

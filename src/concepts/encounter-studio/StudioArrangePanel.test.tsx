@@ -136,9 +136,9 @@ describe('Arrange staged fields joined to the actual document owner', () => {
     const stale = joined.session.wallEditing.edit;
     expect(
       (screen.getByLabelText('Right angles') as HTMLInputElement).checked
-    ).toBe(false);
+    ).toBe(true);
     fireEvent.click(screen.getByLabelText('Right angles'));
-    expect(joined.session.wallEditing.rightAngleEnabled).toBe(true);
+    expect(joined.session.wallEditing.rightAngleEnabled).toBe(false);
     expect(joined.session.document).toBe(before);
     expect(joined.writes()).toBe(writes);
     act(() =>
@@ -150,7 +150,9 @@ describe('Arrange staged fields joined to the actual document owner', () => {
     joined.collapse(false);
     expect(
       (screen.getByLabelText('Right angles') as HTMLInputElement).checked
-    ).toBe(true);
+    ).toBe(false);
+    // Restore the constraint before testing that numeric entries bypass it.
+    fireEvent.click(screen.getByLabelText('Right angles'));
     change('End Z', '1.6');
     apply();
     expect(joined.session.document.draft.room.walls![0].line.end.z).toBe(1.6);

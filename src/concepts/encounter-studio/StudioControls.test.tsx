@@ -535,7 +535,7 @@ describe('compact Studio wall UI through the actual owner and Layout', () => {
           'Snap to hex centres, corners and side midpoints'
         ) as HTMLInputElement
       ).checked
-    ).toBe(true);
+    ).toBe(false);
     expect(
       document
         .querySelector(`[data-wall-appearance-ref="${castleRef}"]`)!
@@ -563,6 +563,9 @@ describe('compact Studio wall UI through the actual owner and Layout', () => {
     await ready();
     click('Wall');
     chooseCastle();
+    fireEvent.click(
+      screen.getByLabelText('Snap to hex centres, corners and side midpoints')
+    );
     click('Dismiss wall controls');
     drawWall(storage, from, to);
     const original = storage.document().draft.room.walls![0];
@@ -767,6 +770,10 @@ describe('direct selected endpoint through Studio', () => {
     await ready();
     click('Wall');
     chooseCastle();
+    fireEvent.click(
+      screen.getByLabelText('Snap to hex centres, corners and side midpoints')
+    );
+    fireEvent.click(screen.getByLabelText('Right angles'));
     click('Dismiss wall controls');
     drawWall(storage, { x: -2, z: -2 }, { x: 2, z: 0 });
     const original = storage.document();
