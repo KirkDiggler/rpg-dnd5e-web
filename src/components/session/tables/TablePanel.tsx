@@ -3,7 +3,7 @@ import type { TableMove } from '@/api/useTableMove';
 import { formatMoney } from '@/utils/money';
 import type { TableStepAct } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import type { GameTable } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { resolveName } from '../participantNames';
 import { TableControls } from './TableControls';
 import { TableDice } from './TableDice';
@@ -13,7 +13,7 @@ import { TableResult } from './TableResult';
 import { TableSeats } from './TableSeats';
 import { tableControls } from './tableState';
 import { tableStepLine } from './tableStepLine';
-import { type RollAck, useCupShow } from './useCupShow';
+import { myCupKey, type RollAck, useCupShow } from './useCupShow';
 
 export interface TablePanelProps {
   table: GameTable;
@@ -38,6 +38,8 @@ export interface TablePanelProps {
   onShowFailed?: (error: unknown) => void;
   /** A Show settled; its failure notice, if any, can go. */
   onShowSettled?: () => void;
+  /** Turns a die under my cup; it reports its own refusal and never rejects. */
+  onTurn?: (index: number, face: number) => Promise<void>;
   /** A refused move, already in plain words. */
   notice?: string | null;
   onMove: (move: TableMove) => void;
@@ -68,10 +70,23 @@ function Picker({
   busy,
   behind = false,
   onMove,
+  turning,
+  turnBusy,
+  onTurnStart,
+  onTurnCancel,
+  onTurnChoose,
+  turnAllowed,
 }: Pick<
   TablePanelProps,
   'table' | 'viewerMember' | 'memberNames' | 'busy' | 'behind' | 'onMove'
->) {
+> & {
+  turning: number | null;
+  turnBusy: boolean;
+  onTurnStart: (index: number) => void;
+  onTurnCancel: () => void;
+  onTurnChoose: (face: number) => void;
+  turnAllowed: boolean;
+}) {
   const [selected, setSelected] = useState<number[]>([]);
   const controls = tableControls(table, viewerMember, selected, behind);
   const toggle = (index: number) =>
@@ -86,6 +101,12 @@ function Picker({
         memberNames={memberNames}
         selected={selected}
         onToggle={toggle}
+        canTurn={turnAllowed && controls.turn !== null}
+        turning={turning}
+        turnBusy={turnBusy}
+        onTurnStart={onTurnStart}
+        onTurnCancel={onTurnCancel}
+        onTurnChoose={onTurnChoose}
       />
       <TableControls
         controls={controls}
@@ -93,6 +114,7 @@ function Picker({
         selectedCount={selected.length}
         onDeal={() => onMove({ case: 'deal', value: {} })}
         onRoll={() => onMove({ case: 'roll', value: {} })}
+        onWatch={() => onMove({ case: 'watch', value: {} })}
         onKeep={() =>
           onMove({
             case: 'keep',
@@ -125,13 +147,23 @@ export function TablePanel({
   onShow,
   onShowFailed,
   onShowSettled,
+  onTurn,
   notice,
   onMove,
 }: TablePanelProps) {
+  // A face picker open on one of my dice holds the auto-Show.
+  const [turning, setTurning] = useState<number | null>(null);
+  const [turnBusy, setTurnBusy] = useState(false);
+  const cupKey = myCupKey(table, viewerMember);
+  useEffect(() => {
+    if (!cupKey) setTurning(null);
+  }, [cupKey]);
+  const turnAllowed = !!onTurn;
   useCupShow({
     table,
     viewerMember,
     behind,
+    hold: turning !== null,
     rollAck: onShow ? rollAck : 'pending',
     send: onShow ?? (async () => {}),
     onFail: onShowFailed ?? (() => {}),
@@ -214,6 +246,20 @@ export function TablePanel({
           busy={busy || behind}
           behind={behind}
           onMove={onMove}
+          turning={turning}
+          turnBusy={turnBusy}
+          turnAllowed={turnAllowed}
+          onTurnStart={setTurning}
+          onTurnCancel={() => setTurning(null)}
+          onTurnChoose={(face) => {
+            const index = turning;
+            if (index === null || !onTurn) return;
+            setTurnBusy(true);
+            void onTurn(index, face).finally(() => {
+              setTurnBusy(false);
+              setTurning(null);
+            });
+          }}
         />
         {pastHands && (
           <TableHands

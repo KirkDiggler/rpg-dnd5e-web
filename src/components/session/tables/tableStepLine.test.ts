@@ -1,11 +1,13 @@
 import { create } from '@bufbuild/protobuf';
 import {
+  RollSchema,
   TableStepActSchema,
   TableStepKind,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
+import { GameTableSchema } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
 import { describe, expect, it } from 'vitest';
 import { tableStepLine } from './tableStepLine';
-import { ANA, NAMES } from './tables.test-fixtures';
+import { ANA, BO, DOV, NAMES } from './tables.test-fixtures';
 
 const name = (id: string) => NAMES.get(id) ?? id;
 const step = (init: Parameters<typeof create<typeof TableStepActSchema>>[1]) =>
@@ -151,5 +153,93 @@ describe('tableStepLine', () => {
     expect(
       tableStepLine(step({ kind: TableStepKind.UNSPECIFIED }), name)
     ).toBeNull();
+  });
+});
+
+describe('tableStepLine, watch, turn and spot', () => {
+  const roll = (total: number) =>
+    create(RollSchema, { expression: '1d20+5', dice: [total - 5], total });
+  const cheatTable = create(GameTableSchema, {
+    id: 'mess-hall-table',
+    cheats: [
+      { name: 'Palm', kind: 'turn', skill: 'dnd5e:skill:sleight-of-hand' },
+    ],
+  });
+
+  it('watched, turned and spotted read as my own lines', () => {
+    const watched = tableStepLine(
+      step({ kind: TableStepKind.WATCHED, roll: roll(21), total: 21 }),
+      name
+    );
+    expect(watched?.headline).toBe(
+      'You are watching the table. Perception 21.'
+    );
+    expect(watched?.detail).toBe('1d20+5 · dice 16');
+    const turned = tableStepLine(
+      step({
+        kind: TableStepKind.TURNED,
+        fromFace: 6,
+        toFace: 1,
+        die: 3,
+        roll: roll(12),
+        table: cheatTable,
+      }),
+      name
+    );
+    expect(turned?.headline).toBe('You turn a 6 to a 1. Sleight of Hand 12.');
+    expect(turned?.detail).toBe('1d20+5 · dice 7');
+    expect(
+      tableStepLine(
+        step({
+          kind: TableStepKind.SPOTTED,
+          seatMemberId: BO,
+          spotterMemberId: ANA,
+        }),
+        name,
+        { viewer: ANA }
+      )?.headline
+    ).toBe('You saw Bo turn a die.');
+  });
+
+  it('a spot that reached me through a friend names the friend', () => {
+    expect(
+      tableStepLine(
+        step({
+          kind: TableStepKind.SPOTTED,
+          seatMemberId: BO,
+          spotterMemberId: DOV,
+        }),
+        name,
+        { viewer: ANA }
+      )?.headline
+    ).toBe('Dov saw Bo turn a die.');
+  });
+
+  it('a turn with no cheat to name still reads, without inventing a skill', () => {
+    expect(
+      tableStepLine(
+        step({
+          kind: TableStepKind.TURNED,
+          fromFace: 6,
+          toFace: 1,
+          roll: roll(12),
+        }),
+        name
+      )?.headline
+    ).toBe('You turn a 6 to a 1. Roll 12.');
+  });
+
+  it('the Shown line for a turned roll reads exactly as for an honest one', () => {
+    const faces = [1, 5, 5, 3, 2];
+    expect(
+      tableStepLine(step({ kind: TableStepKind.SHOWN, faces }), name)
+    ).toEqual(tableStepLine(step({ kind: TableStepKind.SHOWN, faces }), name));
+    expect(
+      tableStepLine(step({ kind: TableStepKind.SHOWN, faces }), name)?.headline
+    ).toBe('Ana shows 1, 5, 5, 3, 2');
+  });
+
+  it('an unknown kind still draws nothing invented', () => {
+    expect(tableStepLine(step({ kind: 99 as TableStepKind }), name)).toBeNull();
   });
 });

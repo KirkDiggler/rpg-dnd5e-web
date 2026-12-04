@@ -927,7 +927,9 @@ function describeWith(
         : null;
     // A step at a game table (rpg-project#1458): the line is the step's own words.
     case 'tableStep':
-      return tableStepLine(body.value, (id) => memberName(id, context));
+      return tableStepLine(body.value, (id) => memberName(id, context), {
+        viewer: context.viewerMember,
+      });
     case 'interact':
       return describeInteract(
         body.value,

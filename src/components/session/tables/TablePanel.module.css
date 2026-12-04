@@ -133,3 +133,10 @@ button.die {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+.dieSlot {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}

@@ -2641,6 +2641,17 @@ function SessionEncounterScope({
                     { timeoutMs }
                   ).then(() => undefined)
                 }
+                onTurn={(index, face) =>
+                  tableMove({
+                    session: sessionId,
+                    member,
+                    tableId: seatedTable.id,
+                    move: { case: 'turn', value: { index, face } },
+                  }).then(
+                    () => undefined,
+                    (error) => setTableNotice(tableRefusalSentence(error))
+                  )
+                }
                 onShowFailed={handleShowFailed}
                 onShowSettled={handleShowSettled}
                 notice={tableNotice}

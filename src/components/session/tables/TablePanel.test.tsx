@@ -28,6 +28,8 @@ import {
   RESULT_ANA_WINS,
   RESULT_BO_WINS,
   underCupOf,
+  withSeatFlags,
+  withTurnCheat,
 } from './tables.test-fixtures';
 
 function panel(over: Partial<TablePanelProps> = {}) {
@@ -400,5 +402,228 @@ describe('TablePanel, the cup', () => {
     expect(screen.getByTestId(`table-cup-${BO}`).textContent).not.toMatch(
       /\p{Extended_Pictographic}/u
     );
+  });
+});
+
+describe('TablePanel, watch and turn', () => {
+  const turnButtons = () =>
+    screen.queryAllByRole('button', { name: /^Turn die \d$/ });
+
+  it('Watch is offered in an open hand, sends watch, and goes once my seat says watching', () => {
+    const onMove = panel({ table: ANA_ACTIVE });
+    fireEvent.click(button('Watch'));
+    expect(onMove).toHaveBeenCalledWith({ case: 'watch', value: {} });
+    cleanup();
+    panel({ table: withSeatFlags(ANA_ACTIVE, ANA, { watching: true }) });
+    expect(screen.queryByRole('button', { name: 'Watch' })).toBeNull();
+    cleanup();
+    panel({ table: BETWEEN_HANDS });
+    expect(screen.queryByRole('button', { name: 'Watch' })).toBeNull();
+  });
+
+  it("another seat's watching or turned flag draws nothing and changes nothing for me", () => {
+    // Positive first: my own flag does change my panel.
+    panel({ table: withSeatFlags(ANA_ACTIVE, ANA, { watching: true }) });
+    expect(screen.queryByRole('button', { name: 'Watch' })).toBeNull();
+    cleanup();
+    const plain = ANA_ACTIVE;
+    const flagged = withSeatFlags(ANA_ACTIVE, BO, {
+      watching: true,
+      turned: true,
+    });
+    panel({ table: plain });
+    const before = screen.getByTestId(`table-seat-${BO}`).textContent;
+    cleanup();
+    panel({ table: flagged });
+    expect(screen.getByTestId(`table-seat-${BO}`).textContent).toBe(before);
+    expect(button('Watch').disabled).toBe(false);
+    expect(screen.getByTestId('table-panel').textContent).not.toMatch(
+      /watching|turned/i
+    );
+  });
+
+  it('turn is offered only under my own cup when the table allows it', () => {
+    const onTurn = vi.fn().mockResolvedValue(undefined);
+    panel({ table: withTurnCheat(ANA_UNDER_CUP), onTurn });
+    expect(turnButtons()).toHaveLength(4);
+    cleanup();
+    panel({ table: ANA_UNDER_CUP, onTurn }); // the table allows none
+    expect(turnButtons()).toHaveLength(0);
+    cleanup();
+    panel({ table: withTurnCheat(ANA_ACTIVE), onTurn }); // not under my cup
+    expect(turnButtons()).toHaveLength(0);
+    cleanup();
+    // Another seat's cup, even with its faces arriving, is not mine to turn.
+    panel({
+      table: withTurnCheat(underCupOf(BO_UNDER_CUP, BO, [4, 4, 2, 6])),
+      onTurn,
+    });
+    expect(turnButtons()).toHaveLength(0);
+    cleanup();
+    panel({
+      table: withSeatFlags(withTurnCheat(ANA_UNDER_CUP), ANA, { turned: true }),
+      onTurn,
+    });
+    expect(turnButtons()).toHaveLength(0);
+  });
+
+  it('the face picker offers the faces the game has, minus the die’s own, and Cancel closes it', () => {
+    panel({
+      table: withTurnCheat(ANA_UNDER_CUP),
+      onTurn: vi.fn().mockResolvedValue(undefined),
+    });
+    expect(screen.queryByTestId('turn-picker')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Turn die 3' })); // a 6
+    const faces = within(screen.getByTestId('turn-picker'))
+      .getAllByRole('button', { name: /^Turn to \d$/ })
+      .map((b) => b.textContent);
+    expect(faces).toEqual(['1', '2', '3', '4', '5']);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByTestId('turn-picker')).toBeNull();
+  });
+
+  it('choosing a face sends the die index and the face', async () => {
+    const onTurn = vi.fn().mockResolvedValue(undefined);
+    panel({ table: withTurnCheat(ANA_UNDER_CUP), onTurn });
+    fireEvent.click(screen.getByRole('button', { name: 'Turn die 3' }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Turn to 1' }));
+    });
+    expect(onTurn).toHaveBeenCalledWith(2, 1);
+    expect(screen.queryByTestId('turn-picker')).toBeNull();
+  });
+
+  it('the face picker holds the auto-Show and releases it on cancel, at once once the beat has passed', async () => {
+    vi.useFakeTimers();
+    const onShow = vi.fn().mockResolvedValue(undefined);
+    panel({
+      table: withTurnCheat(ANA_UNDER_CUP),
+      onShow,
+      onTurn: vi.fn().mockResolvedValue(undefined),
+      rollAck: { at: Date.now() },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Turn die 1' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(20000); // far past the 3 s beat
+    });
+    expect(onShow).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(onShow).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
+  it('closing the picker before the beat sends the Show at the beat', async () => {
+    vi.useFakeTimers();
+    const onShow = vi.fn().mockResolvedValue(undefined);
+    panel({
+      table: withTurnCheat(ANA_UNDER_CUP),
+      onShow,
+      onTurn: vi.fn().mockResolvedValue(undefined),
+      rollAck: { at: Date.now() },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Turn die 1' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1999);
+    });
+    expect(onShow).not.toHaveBeenCalled();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(onShow).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
+  it('the Show waits for the turn to be answered, then goes', async () => {
+    vi.useFakeTimers();
+    const onShow = vi.fn().mockResolvedValue(undefined);
+    let answer: () => void = () => {};
+    const onTurn = vi.fn(() => new Promise<void>((r) => (answer = r)));
+    panel({
+      table: withTurnCheat(ANA_UNDER_CUP),
+      onShow,
+      onTurn,
+      rollAck: { at: Date.now() - 10000 },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Turn die 1' }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Turn to 2' }));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10000);
+    });
+    expect(onShow).not.toHaveBeenCalled(); // the turn is still in flight
+    await act(async () => {
+      answer();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(onShow).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
+  it('the picker closes when my cup clears under it', () => {
+    const view = render(
+      <TablePanel
+        table={withTurnCheat(ANA_UNDER_CUP)}
+        viewerMember={ANA}
+        memberNames={NAMES}
+        playing={null}
+        busy={false}
+        onTurn={vi.fn().mockResolvedValue(undefined)}
+        onMove={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Turn die 1' }));
+    expect(screen.getByTestId('turn-picker')).toBeTruthy();
+    view.rerender(
+      <TablePanel
+        table={withTurnCheat(ANA_ACTIVE)}
+        viewerMember={ANA}
+        memberNames={NAMES}
+        playing={null}
+        busy={false}
+        onTurn={vi.fn().mockResolvedValue(undefined)}
+        onMove={vi.fn()}
+      />
+    );
+    expect(screen.queryByTestId('turn-picker')).toBeNull();
+  });
+
+  it('a picker left open when my cup cleared does not hold the next roll’s Show', async () => {
+    vi.useFakeTimers();
+    const onShow = vi.fn().mockResolvedValue(undefined);
+    const props = (table: ReturnType<typeof withTurnCheat>) => (
+      <TablePanel
+        table={table}
+        viewerMember={ANA}
+        memberNames={NAMES}
+        playing={null}
+        busy={false}
+        onShow={onShow}
+        rollAck={{ at: Date.now() }}
+        onTurn={vi.fn().mockResolvedValue(undefined)}
+        onMove={vi.fn()}
+      />
+    );
+    const view = render(props(withTurnCheat(ANA_UNDER_CUP)));
+    fireEvent.click(screen.getByRole('button', { name: 'Turn die 1' }));
+    view.rerender(props(withTurnCheat(ANA_ACTIVE))); // the cup cleared
+    view.rerender(
+      props(withTurnCheat(underCupOf(ANA_UNDER_CUP, ANA, [2, 2, 3, 4])))
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000);
+    });
+    expect(onShow).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
   });
 });

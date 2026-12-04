@@ -30,6 +30,8 @@ export interface UseCupShowArgs {
   /** Steps are still queued; the table shown is not the latest. */
   behind: boolean;
   rollAck: RollAck;
+  /** A face picker is open: no Show is sent, even past the beat, until it closes. */
+  hold?: boolean;
   /** Sends my Show; it is told how long it may take before it is given up on. */
   send: (options: { timeoutMs: number }) => Promise<void>;
   onFail: (error: unknown) => void;
@@ -68,12 +70,14 @@ export class ShowTimeout extends Error {
  * | unmounted mid-flight              | nothing: no notice, no timer                       |
  * | cup cleared mid-flight (or at any time) | nothing sent or retried; the failure notice goes |
  * | steps queued when a retry is due  | the retry waits until the queue has played         |
+ * | a face picker is open (hold)      | nothing is sent, even past the beat; when it closes the Show goes at once if the beat has passed, or at the beat |
  */
 export function useCupShow({
   table,
   viewerMember,
   behind,
   rollAck,
+  hold = false,
   send,
   onFail,
   onSettled,
@@ -128,7 +132,7 @@ export function useCupShow({
 
   useEffect(() => {
     // Steps still queued may hold my own Shown, which would settle this.
-    if (!key || behind || rollAck === 'pending') return;
+    if (!key || behind || hold || rollAck === 'pending') return;
     if (sentFor.current === key) return;
     // No answer on record is a reload or a second tab: the beat may have passed.
     const waited = rollAck ? Date.now() - rollAck.at : beatMs;
@@ -174,5 +178,5 @@ export function useCupShow({
     );
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, behind, rollAck, beatMs, rearm]);
+  }, [key, behind, hold, rollAck, beatMs, rearm]);
 }

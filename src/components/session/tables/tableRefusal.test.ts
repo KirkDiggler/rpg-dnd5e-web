@@ -80,6 +80,24 @@ describe('tableRefusalSentence, a dropped connection', () => {
   });
 });
 
+describe('tableRefusalSentence, watch and turn', () => {
+  it.each([
+    ['already watching', 'You are already watching this hand.'],
+    ['already turned', 'You have already turned a die this hand.'],
+    ['cheat not allowed', 'This table does not allow that.'],
+    [
+      'not at table',
+      'You were not dealt in to this hand, so you cannot do that.',
+    ],
+  ])('%s reads as the server sent it', (words, sentence) => {
+    expect(
+      tableRefusalSentence(
+        new Error(`[failed_precondition] table move: ${words}: ${sentence}`)
+      )
+    ).toBe(sentence);
+  });
+});
+
 describe('tableRefusalSentence, the older engine', () => {
   it('a sitting-out dealer reads plainly and never shows the id', () => {
     const s = tableRefusalSentence(
