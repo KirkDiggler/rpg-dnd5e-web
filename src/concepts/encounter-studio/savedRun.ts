@@ -41,6 +41,7 @@ import {
   type ReadBack,
   type ReadBackStatement,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/authoring/v1alpha1/service_pb';
+import { TableStepActSchema } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import type { RecordEvent } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/record_pb';
 import type { GetRecordResponse } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/record_service_pb';
 import type { RoomDraft } from '../world-building/roomDraft';
@@ -86,6 +87,9 @@ export interface SavedRunHeader {
   session: string;
   member: string;
   memberName?: string;
+  /** The run's members' names as the play view knows them (the roster),
+   * by member id; absent in a file saved before they were kept. */
+  memberNames?: Readonly<Record<string, string>>;
   dungeon: { key: string; name: string };
   snapshot: SavedRunSnapshot;
   /** Why the file does not hold the whole run; absent when it does. */
@@ -269,6 +273,9 @@ function headerJson(header: SavedRunHeader): Record<string, unknown> {
     session: header.session,
     member: header.member,
     ...(header.memberName ? { member_name: header.memberName } : {}),
+    ...(header.memberNames && Object.keys(header.memberNames).length > 0
+      ? { member_names: header.memberNames }
+      : {}),
     dungeon: header.dungeon,
     ...(header.incomplete ? { incomplete: header.incomplete } : {}),
     snapshot: {
@@ -289,6 +296,24 @@ export function savedRunText(
   record: { events: readonly RecordEvent[]; complete: boolean }
 ): string {
   return savedRunFile(header, record).text;
+}
+
+/**
+ * The audience and the typed table step of one record event, as JSON object
+ * members for its saved line (with a trailing comma), or nothing. An audience
+ * is saved on a table step (empty is "the record only") and wherever it names
+ * someone; the typed step as the wire's own JSON, so a replay needs no
+ * decoder of the toolkit's step.
+ */
+function tableEvidence(event: RecordEvent): string {
+  let out = '';
+  if (event.beat === 'table_step' || event.audience.length > 0) {
+    out += `"audience":${JSON.stringify(event.audience)},`;
+  }
+  if (event.tableStep) {
+    out += `"table_step":${JSON.stringify(toJson(TableStepActSchema, event.tableStep))},`;
+  }
+  return out;
 }
 
 /** The saved file, and why it does not hold the whole run (absent when it
@@ -321,6 +346,7 @@ export function savedRunFile(
         `"session":${JSON.stringify(header.session)},` +
         `"id":${JSON.stringify(event.id)},"at":${event.at.toString()},` +
         `"act":${JSON.stringify(event.act)},"beat":${JSON.stringify(event.beat)},` +
+        tableEvidence(event) +
         `"fields":${fields.replace(/\r?\n/g, ' ')}}`
     );
   }
@@ -393,6 +419,15 @@ const cellOf = (v: unknown): RoomHexCell | undefined =>
 
 /** The header the capture reader returned, read; throws on a format this
  * studio does not know. */
+/** The names a saved header lists: the strings among them, by member id. */
+function namesRecordOf(raw: Record<string, unknown>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [id, name] of Object.entries(raw)) {
+    if (typeof name === 'string' && name) out[id] = name;
+  }
+  return out;
+}
+
 export function headerOf(raw: Record<string, unknown>): SavedRunHeader {
   if (raw.format !== SAVED_RUN_FORMAT)
     throw new Error(
@@ -408,6 +443,9 @@ export function headerOf(raw: Record<string, unknown>): SavedRunHeader {
     session: str(raw.session),
     member: str(raw.member),
     ...(str(raw.member_name) ? { memberName: str(raw.member_name) } : {}),
+    ...(isRecordObject(raw.member_names)
+      ? { memberNames: namesRecordOf(raw.member_names) }
+      : {}),
     dungeon: { key: str(dungeon.key), name: str(dungeon.name) },
     ...(str(raw.incomplete) ? { incomplete: str(raw.incomplete) } : {}),
     ...(isRecordObject(raw.scene_content)
@@ -467,7 +505,10 @@ export function runDraftOfSnapshot(snapshot: SavedRunSnapshot): RunDraft {
 
 /** The names a saved run says: its creatures' and its seat's. */
 export function namesOfSaved(header: SavedRunHeader): Map<string, string> {
-  const names = new Map(header.snapshot.creatures.map((c) => [c.id, c.name]));
+  // The roster's names first, then the snapshot's creatures (the author's own
+  // display names) over them, then the saver's own seat.
+  const names = new Map(Object.entries(header.memberNames ?? {}));
+  for (const c of header.snapshot.creatures) names.set(c.id, c.name);
   if (header.memberName) names.set(header.member, header.memberName);
   return names;
 }

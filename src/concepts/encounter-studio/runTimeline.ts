@@ -22,6 +22,21 @@
  */
 import type { RecordRow } from '@/components/session/recordFeed';
 import {
+  authorStepLine,
+  tableStepMark,
+  tableStepWord,
+} from '@/components/session/tables/tableAuthorLine';
+import {
+  namesInContext,
+  runHasTypedSteps,
+  seatedOf,
+  stepMemberIds,
+  tableIdOfRow,
+  tableStepsIn,
+  toldIsPrivate,
+  untypedWords,
+} from '@/components/session/tables/tableReplay';
+import {
   foldRun,
   speechOf,
   stepSightOf,
@@ -40,6 +55,24 @@ export interface TimelineDid {
   mark: string;
   /** Every recorded thing, in full, for the title and the aria label. */
   text: string;
+  /** A game table's cell, said at cell width: who did what in this step, and
+   * how much more sits behind it. */
+  table?: TableCellWords;
+}
+
+/** What a table's cell shows: its headline step as an actor and an act. */
+export interface TableCellWords {
+  /** The actor, shortened to fit; the full name is `actorFull`. */
+  actor: string;
+  /** The actor's member id, to tell two actors apart across the row. */
+  actorId: string;
+  actorFull: string;
+  /** The headline act in one or two short words ("rolls", "turns a die"). */
+  act: string;
+  /** Table steps in the column beyond the headline. */
+  more: number;
+  /** Some step in the column was told to fewer than every seat, or to no one. */
+  private: boolean;
 }
 
 export interface TimelineCell {
@@ -64,6 +97,9 @@ export interface TimelineCell {
 
 export interface TimelineRow {
   id: string;
+  /** Set on a game table's row (`table:<id>`): it is no creature, and the
+   * label reads "Table: <name>". */
+  table?: { id: string; name: string };
   party: boolean;
   cells: readonly TimelineCell[];
   /** Its other roles (`role_state`), in the order the record first names
@@ -286,7 +322,8 @@ function didIn(
  * names, one cell per step, oldest first; party rows first. */
 export function timelineOf(
   start: RunStart,
-  rows: readonly RecordRow[]
+  rows: readonly RecordRow[],
+  names?: ReadonlyMap<string, string>
 ): RunTimeline {
   const steps = foldRun(start, rows, 0).steps;
   const order: string[] = [];
@@ -403,7 +440,175 @@ export function timelineOf(
     };
   });
   timelineRows.sort((a, b) => Number(b.party) - Number(a.party));
-  return { steps, rows: timelineRows };
+  return {
+    steps,
+    rows: [...timelineRows, ...tableRowsOf(rows, steps, names)],
+  };
+}
+
+/** `Fighter` for `Fighter Smith`, `Off-duty` for `Off-duty gambler`: the first
+ * word (split on whitespace only), kept to what fits a 72 px cell. */
+function shortName(full: string): string {
+  const first = full.split(/\s+/)[0] ?? full;
+  return first.length > 9 ? `${first.slice(0, 8)}…` : first;
+}
+
+/** A member with no name shows a short readable tail of its id, not its prefix. */
+function idTail(id: string): string {
+  const alnum = id.replace(/[^a-z0-9]/gi, '');
+  return `…${alnum.slice(-5)}`;
+}
+
+/**
+ * Two actors of one table row that shorten to the same word are told apart in
+ * the cell by their order of first appearance along the row ("Off-duty 1",
+ * "Off-duty 2"), the same on every cell of the row.
+ */
+function tellActorsApart(cells: readonly TimelineCell[]): void {
+  const byShort = new Map<string, string[]>();
+  for (const cell of cells) {
+    const words = cell.did?.table;
+    if (!words) continue;
+    const ids = byShort.get(words.actor) ?? [];
+    if (!ids.includes(words.actorId)) ids.push(words.actorId);
+    byShort.set(words.actor, ids);
+  }
+  for (const cell of cells) {
+    const words = cell.did?.table;
+    if (!words) continue;
+    const ids = byShort.get(words.actor)!;
+    if (ids.length > 1) {
+      words.actor = `${words.actor} ${ids.indexOf(words.actorId) + 1}`;
+      // The hover agrees with the cell: it carries the id whenever the cell is numbered.
+      if (!words.actorFull.includes(`(${words.actorId})`))
+        words.actorFull = `${words.actorFull} (${words.actorId})`;
+    }
+  }
+}
+
+/**
+ * A table cell at cell width: the column's headline step (the one the party
+ * actor made when the column holds it, else the first) as an actor and an act,
+ * with the number of steps behind it and whether any was told to fewer than
+ * every seat. Nothing here is worked out: the actor is the step's own seat.
+ */
+function cellWordsOf(
+  column: ReturnType<typeof tableStepsIn>,
+  partyActor: string,
+  names: ReadonlyMap<string, string> | undefined,
+  typedRun: boolean
+): TableCellWords {
+  const owner = (entry: (typeof column)[number]): string =>
+    entry.step?.seatMemberId ||
+    entry.step?.by?.id ||
+    (typeof entry.row.fields?.actor === 'string' ? entry.row.fields.actor : '');
+  const headline =
+    column.find((entry) => !!partyActor && owner(entry) === partyActor) ??
+    column[0]!;
+  const actorId = owner(headline);
+  const named = !!actorId && names?.has(actorId);
+  const base = named ? names!.get(actorId)! : actorId || 'Table';
+  // The hover names the actor as the step's own seats read, twins by id.
+  const context = namesInContext(names ?? new Map(), stepMemberIds(headline));
+  const full = actorId ? (context.get(actorId) ?? actorId) : 'Table';
+  const act = headline.step
+    ? tableStepWord(headline.step.kind)
+    : typedRun && headline.row.fields?.step === 'compared'
+      ? 'compared (untyped)'
+      : 'save again';
+  return {
+    actor: named || !actorId ? shortName(base) : idTail(actorId),
+    actorId,
+    actorFull: full,
+    act,
+    more: column.length - 1,
+    private: column.some((entry) =>
+      toldIsPrivate(entry.audience, seatedOf(entry.step))
+    ),
+  };
+}
+
+/** The row id a selection of a game table carries. */
+export const TABLE_ROW_PREFIX = 'table:';
+
+/** The table a row id names, or null when it is a creature's. */
+export function tableOfRowId(id: string | null): string | null {
+  return id !== null && id.startsWith(TABLE_ROW_PREFIX)
+    ? id.slice(TABLE_ROW_PREFIX.length)
+    : null;
+}
+
+/**
+ * One row per game table the record names, below the creatures. A table's
+ * cell in a step is that step's table steps in words, from the typed steps
+ * the server hands the studio; a step the record holds untyped (a file saved
+ * before the typed step) says so in the cell and is never left blank.
+ */
+function tableRowsOf(
+  rows: readonly RecordRow[],
+  steps: readonly RunStep[],
+  names?: ReadonlyMap<string, string>
+): TimelineRow[] {
+  const typedRun = runHasTypedSteps(rows);
+  const order: string[] = [];
+  const labels = new Map<string, string>();
+  for (const row of rows) {
+    if (row.beat !== 'table_step') continue;
+    const id = tableIdOfRow(row);
+    if (!order.includes(id)) order.push(id);
+    const named = row.tableStep?.table?.name;
+    if (named && !labels.has(id)) labels.set(id, named);
+  }
+  return order.map((id) => {
+    const cells: TimelineCell[] = steps.map((_, index) => {
+      const from = stepStartOf(steps, index);
+      const column = tableStepsIn(rows, from, steps[index]!.through, id);
+      const marks: string[] = [];
+      const sentences = column.map((entry) => {
+        if (!entry.step) {
+          if (!marks.includes('·')) marks.push('·');
+          return untypedWords(entry.row, typedRun);
+        }
+        const mark = tableStepMark(entry.step.kind);
+        if (!marks.includes(mark)) marks.push(mark);
+        const entryNames = namesInContext(
+          names ?? new Map(),
+          stepMemberIds(entry)
+        );
+        const said = authorStepLine(
+          entry.step,
+          (id) => entryNames.get(id) ?? id
+        );
+        return said.detail
+          ? `${said.headline} (${said.detail})`
+          : said.headline;
+      });
+      const did: TimelineDid | undefined =
+        column.length > 0
+          ? {
+              kind: 'table',
+              mark: marks.join(''),
+              text: sentences.join('; '),
+              table: cellWordsOf(column, steps[index]!.actor, names, typedRun),
+            }
+          : undefined;
+      return {
+        step: index,
+        did,
+        stateChanged: false,
+        didChanged: false,
+      };
+    });
+    tellActorsApart(cells);
+    return {
+      id: `${TABLE_ROW_PREFIX}${id}`,
+      table: { id, name: labels.get(id) ?? (id || 'unnamed table') },
+      party: false,
+      cells,
+      roles: [],
+      changed: true,
+    };
+  });
 }
 
 /** The rows shown: every party row, and the others (only those that changed

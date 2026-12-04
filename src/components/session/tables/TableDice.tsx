@@ -17,6 +17,12 @@ export interface TableDiceProps {
   onTurnStart?: (index: number) => void;
   onTurnCancel?: () => void;
   onTurnChoose?: (face: number) => void;
+  /**
+   * The author's drawing: third-person words, nothing to press or pick, and
+   * `seenBy` is whose eyes the table is drawn through (never "you").
+   */
+  readOnly?: boolean;
+  seenBy?: string;
 }
 
 /** The dice showing for the active seat. Only the viewer's own can be picked. */
@@ -32,14 +38,19 @@ export function TableDice({
   onTurnStart,
   onTurnCancel,
   onTurnChoose,
+  readOnly = false,
+  seenBy,
 }: TableDiceProps) {
   const hand = table.hand;
   if (!hand || !hand.activeMemberId) return null;
-  const mine = hand.activeMemberId === viewerMember;
+  // In the author's drawing the eyes are `seenBy`, and nobody is "you": what
+  // the eyes see is drawn, and nothing can be pressed.
+  const eyes = readOnly ? (seenBy ?? '') : viewerMember;
+  const mine = hand.activeMemberId === eyes;
   const name = resolveName(
     memberNames as Map<string, string>,
     hand.activeMemberId,
-    viewerMember
+    readOnly ? '' : viewerMember
   );
   const rolled =
     hand.seats.find((s) => s.memberId === hand.activeMemberId)?.rolled ?? [];
@@ -50,15 +61,25 @@ export function TableDice({
   const showing = rolled.length > 0 && !(underCup && !mine);
   // One line per moment: what another seat did is the step line's to say
   // (rolled under the cup, shows ...), so the dice area names only a wait.
-  const heading = mine
-    ? underCup
-      ? 'Your roll is under the cup. The table has not seen it yet.'
-      : showing
-        ? 'Your roll'
-        : 'Roll your dice'
-    : showing || underCup
-      ? null
-      : `Waiting for ${name} to roll`;
+  const heading = readOnly
+    ? mine
+      ? underCup
+        ? `${name}'s roll is under the cup. The table has not seen it yet.`
+        : showing
+          ? `${name}'s roll`
+          : null
+      : showing || underCup
+        ? null
+        : `Waiting for ${name} to roll`
+    : mine
+      ? underCup
+        ? 'Your roll is under the cup. The table has not seen it yet.'
+        : showing
+          ? 'Your roll'
+          : 'Roll your dice'
+      : showing || underCup
+        ? null
+        : `Waiting for ${name} to roll`;
   const sides = table.game?.sides ?? 0;
   return (
     <div className={styles.dice} data-testid="table-dice">
@@ -71,10 +92,16 @@ export function TableDice({
                 face={face}
                 sides={sides}
                 size="large"
-                selected={mine && !underCup ? selected.includes(i) : undefined}
-                onToggle={mine && !underCup ? () => onToggle(i) : undefined}
+                selected={
+                  mine && !underCup && !readOnly
+                    ? selected.includes(i)
+                    : undefined
+                }
+                onToggle={
+                  mine && !underCup && !readOnly ? () => onToggle(i) : undefined
+                }
               />
-              {mine && underCup && canTurn && (
+              {mine && underCup && canTurn && !readOnly && (
                 <button
                   type="button"
                   className="verb-btn"
@@ -90,6 +117,7 @@ export function TableDice({
         </div>
       )}
       {mine &&
+        !readOnly &&
         underCup &&
         canTurn &&
         turning !== null &&
@@ -122,7 +150,7 @@ export function TableDice({
             </button>
           </div>
         )}
-      {mine && showing && !underCup && (
+      {mine && !readOnly && showing && !underCup && (
         <div className={styles.hint}>
           Pick the dice you keep (at least {table.game?.keepAtLeast})
         </div>

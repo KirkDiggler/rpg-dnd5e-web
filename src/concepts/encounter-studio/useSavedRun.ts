@@ -6,7 +6,7 @@
  * from the file instead of the stream, with the creatures' starts, names and
  * machine read-back taken from the file's snapshot, never the open draft.
  */
-import { recordClient } from '@/api/client';
+import { recordClient, sessionClient } from '@/api/client';
 import type { RecordFeedSnapshot } from '@/components/session/recordFeed';
 import { ConnectError } from '@connectrpc/connect';
 import type { ReadBack } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/authoring/v1alpha1/service_pb';
@@ -70,6 +70,9 @@ export interface WatchSaveInput {
   dungeonKey: string;
   /** One page of the record; the record service's GetRecord by default. */
   getPage?: (run: WatchedRun, afterId: string) => Promise<GetRecordResponse>;
+  /** The run's member names (the roster), by member id; the session's
+   * GetRoster by default. A failed read saves the run without them. */
+  getMemberNames?: (run: WatchedRun) => Promise<ReadonlyMap<string, string>>;
   download?: (name: string, text: string) => void;
   now?: () => Date;
 }
@@ -82,8 +85,19 @@ const serverPage = (run: WatchedRun, afterId: string) =>
     limit: SAVE_PAGE_LIMIT,
   });
 
+const serverMemberNames = async (
+  run: WatchedRun
+): Promise<ReadonlyMap<string, string>> => {
+  const roster = await sessionClient.getRoster({
+    session: run.session,
+    member: run.member,
+  });
+  return new Map(roster.members.map((m) => [m.id, m.name]));
+};
+
 /** Save this run: the whole record read from the server, written with the
- * draft's snapshot, downloaded as one file. */
+ * draft's snapshot and the roster's member names (so a saved run shows
+ * people, not ids), downloaded as one file. */
 export function useWatchSave(input: WatchSaveInput): WatchSave | undefined {
   const { watch, lastBeat } = input;
   const [saving, setSaving] = useState(false);
@@ -110,6 +124,18 @@ export function useWatchSave(input: WatchSaveInput): WatchSave | undefined {
       const savedAt = (input.now ?? (() => new Date()))();
       const dungeonKey = input.dungeonKey.trim() || input.draft.id;
       const run = identityOfEvents(record.events);
+      // The names the play view knows, so the file shows people, not ids. A
+      // roster that cannot be read saves the run without them.
+      let memberNames: Record<string, string> = {};
+      try {
+        for (const [id, name] of await (
+          input.getMemberNames ?? serverMemberNames
+        )(watch)) {
+          if (name) memberNames[id] = name;
+        }
+      } catch {
+        memberNames = {};
+      }
       const file = savedRunFile(
         {
           format: SAVED_RUN_FORMAT,
@@ -117,6 +143,7 @@ export function useWatchSave(input: WatchSaveInput): WatchSave | undefined {
           session: watch.session,
           member: watch.member,
           ...(input.seatName ? { memberName: input.seatName } : {}),
+          ...(Object.keys(memberNames).length > 0 ? { memberNames } : {}),
           dungeon: { key: dungeonKey, name: input.draft.name },
           snapshot: snapshotOf({
             draft: input.draft,

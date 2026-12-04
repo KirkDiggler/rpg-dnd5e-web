@@ -1,19 +1,16 @@
 import type { UseTableHandsResult } from '@/api/useTableHands';
 import type { TableMove } from '@/api/useTableMove';
-import { formatMoney } from '@/utils/money';
 import type { TableStepAct } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import type { GameTable } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
 import { useEffect, useState } from 'react';
-import { resolveName } from '../participantNames';
 import { useOwnSeatFlags, usePrivateLines } from './ownSeat';
 import { TableControls } from './TableControls';
 import { TableDice } from './TableDice';
 import { TableHands } from './TableHands';
 import styles from './TablePanel.module.css';
-import { TableResult } from './TableResult';
-import { TableSeats } from './TableSeats';
 import { tableControls } from './tableState';
 import { tableStepLine } from './tableStepLine';
+import { TableView } from './TableView';
 import { myCupKey, type RollAck, useCupShow } from './useCupShow';
 import { turnDeadlineMs, useTurnPicker } from './useTurnPicker';
 
@@ -55,23 +52,6 @@ export interface TablePanelProps {
   /** A refused move, already in plain words. */
   notice?: string | null;
   onMove: (move: TableMove) => void;
-}
-
-function statusLine(
-  table: GameTable,
-  viewerMember: string,
-  memberNames: ReadonlyMap<string, string>,
-  showResult: boolean
-): string {
-  const hand = table.hand;
-  if (!hand) {
-    return showResult && table.lastHand
-      ? `Hand ${table.lastHand.handNumber} is over`
-      : 'Between hands: any seated player can deal';
-  }
-  if (!hand.activeMemberId) return 'The hand is settling';
-  if (hand.activeMemberId === viewerMember) return 'Your turn';
-  return `${resolveName(memberNames as Map<string, string>, hand.activeMemberId, viewerMember)}'s turn`;
 }
 
 /** The dice picker. Keyed by the roll so a new roll starts with nothing picked. */
@@ -205,24 +185,9 @@ export function TablePanel({
     onSettled: onShowSettled,
   });
   const hand = table.hand;
-  const game = table.game;
   const rolled =
     hand?.seats.find((s) => s.memberId === hand.activeMemberId)?.rolled ?? [];
   const pickerKey = `${hand?.activeMemberId}|${rolled.join(',')}`;
-
-  const headline = game ? `${table.name} · ${game.name}` : table.name;
-  const money = [
-    `Stake ${formatMoney(table.stakeCopper)} a hand`,
-    hand
-      ? `Pot ${formatMoney(hand.potCopper)}`
-      : table.carryCopper > 0
-        ? `Carried to the next pot ${formatMoney(table.carryCopper)}`
-        : null,
-    `Hands played ${table.handsPlayed}`,
-  ].filter((part): part is string => part !== null);
-  const legend = game
-    ? `Scores ${game.faceScores.map((score, i) => `${i + 1}→${score}`).join(' ')} · ${game.lowWins ? 'lowest total wins' : 'highest total wins'}`
-    : null;
 
   // The result waits for the last queued step to play.
   const showResult = !hand && !!table.lastHand && !behind;
@@ -231,90 +196,61 @@ export function TablePanel({
         viewer: viewerMember,
       })
     : null;
+  const game = table.game;
 
   return (
-    <section
-      className={`equip-popover hud-skin ${styles.panel}`}
-      role="region"
-      aria-label={`Table: ${table.name}`}
-      data-testid="table-panel"
+    <TableView
+      table={table}
+      viewerMember={viewerMember}
+      memberNames={memberNames}
+      walletCopper={walletCopper}
+      showResult={showResult}
+      line={line}
     >
-      <div className="equip-popover-header">{headline}</div>
-      <div className={`equip-popover-body ${styles.body}`}>
-        <div className={styles.money}>{money.join(' · ')}</div>
-        {legend && <div className={styles.legend}>{legend}</div>}
-        <div className={styles.status} data-testid="table-status">
-          {statusLine(table, viewerMember, memberNames, showResult)}
+      {notice && (
+        <div className={styles.hint} role="alert" data-testid="table-notice">
+          {notice}
         </div>
-        {showResult && table.lastHand && (
-          <TableResult
-            result={table.lastHand}
-            viewerMember={viewerMember}
-            memberNames={memberNames}
-            sides={game?.sides ?? 0}
-          />
-        )}
-        <TableSeats
-          table={table}
+      )}
+      <Picker
+        key={pickerKey}
+        table={table}
+        viewerMember={viewerMember}
+        memberNames={memberNames}
+        busy={busy || behind}
+        behind={behind}
+        onMove={onMove}
+        turning={turning}
+        turnBusy={picker.busy}
+        turnAllowed={turnAllowed}
+        onTurnStart={picker.start}
+        onTurnCancel={picker.cancel}
+        onTurnChoose={picker.choose}
+      />
+      {privateLines.length > 0 && (
+        <div className={styles.hint} data-testid="table-private">
+          <div className={styles.diceHeading}>Yours alone this hand</div>
+          <ul>
+            {privateLines.map((l, i) => (
+              <li key={i}>
+                {l.headline}
+                {l.detail ? ` · ${l.detail}` : ''}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {pastHands && (
+        <TableHands
+          tableId={table.id}
+          source={pastHands}
           viewerMember={viewerMember}
           memberNames={memberNames}
-          walletCopper={walletCopper}
-        />
-        {line && (
-          <div
-            className={styles.step}
-            data-testid="table-step"
-            aria-live="polite"
-          >
-            {line.headline}
-            {line.detail ? ` · ${line.detail}` : ''}
-          </div>
-        )}
-        {notice && (
-          <div className={styles.hint} role="alert" data-testid="table-notice">
-            {notice}
-          </div>
-        )}
-        <Picker
-          key={pickerKey}
-          table={table}
-          viewerMember={viewerMember}
-          memberNames={memberNames}
-          busy={busy || behind}
+          sides={game?.sides ?? 0}
+          playing={playing}
           behind={behind}
-          onMove={onMove}
-          turning={turning}
-          turnBusy={picker.busy}
-          turnAllowed={turnAllowed}
-          onTurnStart={picker.start}
-          onTurnCancel={picker.cancel}
-          onTurnChoose={picker.choose}
         />
-        {privateLines.length > 0 && (
-          <div className={styles.hint} data-testid="table-private">
-            <div className={styles.diceHeading}>Yours alone this hand</div>
-            <ul>
-              {privateLines.map((l, i) => (
-                <li key={i}>
-                  {l.headline}
-                  {l.detail ? ` · ${l.detail}` : ''}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {pastHands && (
-          <TableHands
-            tableId={table.id}
-            source={pastHands}
-            viewerMember={viewerMember}
-            memberNames={memberNames}
-            sides={game?.sides ?? 0}
-            playing={playing}
-            behind={behind}
-          />
-        )}
-      </div>
-    </section>
+      )}
+    </TableView>
   );
 }

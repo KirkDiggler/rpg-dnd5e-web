@@ -1,3 +1,8 @@
+import { fromJson, type JsonValue } from '@bufbuild/protobuf';
+import {
+  TableStepActSchema,
+  type TableStepAct,
+} from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import { parse, stringify } from 'yaml';
 import { bufferRecordRows, RECORD_MAX_ROWS } from './recordBuffer';
 import type { RecordFeedSnapshot, RecordRow } from './recordFeed';
@@ -61,6 +66,35 @@ export function formatRecordJSON(value: unknown): string {
     defaultKeyType: 'QUOTE_DOUBLE',
     lineWidth: 100,
   }).trim();
+}
+
+/**
+ * The audience and the typed table step a saved line carries, when it does.
+ * A line saved before they were kept has neither, and the row says so by
+ * lacking them. A typed step that cannot be read is dropped, and the row is
+ * then the untyped one: nothing is made up for it.
+ */
+function tableEvidenceOf(
+  entry: Record<string, unknown>
+): Pick<RecordRow, 'audience' | 'tableStep'> {
+  const out: { audience?: readonly string[]; tableStep?: TableStepAct } = {};
+  if (
+    Array.isArray(entry.audience) &&
+    entry.audience.every((member) => typeof member === 'string')
+  ) {
+    out.audience = entry.audience as string[];
+  }
+  if (isRecordObject(entry.table_step)) {
+    try {
+      out.tableStep = fromJson(
+        TableStepActSchema,
+        entry.table_step as JsonValue
+      );
+    } catch {
+      // Untyped: the raw row is still shown.
+    }
+  }
+  return out;
 }
 
 export interface ParsedRecordCapture {
@@ -172,9 +206,14 @@ export function parseRecordCapture(
         act: entry.act,
         beat: text(entry.beat, 'beat'),
         fields: entry.fields,
+        ...tableEvidenceOf(entry),
       };
       const previous = records.get(id);
-      if (previous && formatRecordJSON(previous) !== formatRecordJSON(row))
+      if (
+        previous &&
+        formatRecordJSON({ ...previous, tableStep: undefined }) !==
+          formatRecordJSON({ ...row, tableStep: undefined })
+      )
         throw new Error(`Conflicting record ${id}.`);
       records.set(id, row);
     } catch (error) {
