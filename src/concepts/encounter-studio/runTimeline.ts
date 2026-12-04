@@ -64,6 +64,8 @@ export interface TimelineDid {
 export interface TableCellWords {
   /** The actor, shortened to fit; the full name is `actorFull`. */
   actor: string;
+  /** The actor's member id, to tell two actors apart across the row. */
+  actorId: string;
   actorFull: string;
   /** The headline act in one or two short words ("rolls", "turns a die"). */
   act: string;
@@ -444,10 +446,41 @@ export function timelineOf(
   };
 }
 
-/** `Fighter` for `Fighter Smith`: the first word, kept to what fits a 72 px cell. */
+/** `Fighter` for `Fighter Smith`, `Off-duty` for `Off-duty gambler`: the first
+ * word (split on whitespace only), kept to what fits a 72 px cell. */
 function shortName(full: string): string {
-  const first = full.split(/[\s_-]+/)[0] ?? full;
+  const first = full.split(/\s+/)[0] ?? full;
   return first.length > 9 ? `${first.slice(0, 8)}…` : first;
+}
+
+/** A member with no name shows a short readable tail of its id, not its prefix. */
+function idTail(id: string): string {
+  const alnum = id.replace(/[^a-z0-9]/gi, '');
+  return `…${alnum.slice(-5)}`;
+}
+
+/**
+ * Two actors of one table row that shorten to the same word are told apart in
+ * the cell by their order of first appearance along the row ("Off-duty 1",
+ * "Off-duty 2"), the same on every cell of the row.
+ */
+function tellActorsApart(cells: readonly TimelineCell[]): void {
+  const byShort = new Map<string, string[]>();
+  for (const cell of cells) {
+    const words = cell.did?.table;
+    if (!words) continue;
+    const ids = byShort.get(words.actor) ?? [];
+    if (!ids.includes(words.actorId)) ids.push(words.actorId);
+    byShort.set(words.actor, ids);
+  }
+  for (const cell of cells) {
+    const words = cell.did?.table;
+    if (!words) continue;
+    const ids = byShort.get(words.actor)!;
+    if (ids.length > 1) {
+      words.actor = `${words.actor} ${ids.indexOf(words.actorId) + 1}`;
+    }
+  }
 }
 
 /**
@@ -459,7 +492,7 @@ function shortName(full: string): string {
 function cellWordsOf(
   column: ReturnType<typeof tableStepsIn>,
   partyActor: string,
-  name: (id: string) => string,
+  names: ReadonlyMap<string, string> | undefined,
   typedRun: boolean
 ): TableCellWords {
   const owner = (entry: (typeof column)[number]): string =>
@@ -470,14 +503,19 @@ function cellWordsOf(
     column.find((entry) => !!partyActor && owner(entry) === partyActor) ??
     column[0]!;
   const actorId = owner(headline);
-  const full = actorId ? name(actorId) : 'Table';
+  const named = !!actorId && names?.has(actorId);
+  const base = named ? names!.get(actorId)! : actorId || 'Table';
+  // The hover names the actor as the step's own seats read, twins by id.
+  const context = namesInContext(names ?? new Map(), stepMemberIds(headline));
+  const full = actorId ? (context.get(actorId) ?? actorId) : 'Table';
   const act = headline.step
     ? tableStepWord(headline.step.kind)
     : typedRun && headline.row.fields?.step === 'compared'
       ? 'compared (untyped)'
       : 'save again';
   return {
-    actor: shortName(full),
+    actor: named || !actorId ? shortName(base) : idTail(actorId),
+    actorId,
     actorFull: full,
     act,
     more: column.length - 1,
@@ -548,12 +586,7 @@ function tableRowsOf(
               kind: 'table',
               mark: marks.join(''),
               text: sentences.join('; '),
-              table: cellWordsOf(
-                column,
-                steps[index]!.actor,
-                (id) => names?.get(id) ?? id,
-                typedRun
-              ),
+              table: cellWordsOf(column, steps[index]!.actor, names, typedRun),
             }
           : undefined;
       return {
@@ -563,6 +596,7 @@ function tableRowsOf(
         didChanged: false,
       };
     });
+    tellActorsApart(cells);
     return {
       id: `${TABLE_ROW_PREFIX}${id}`,
       table: { id, name: labels.get(id) ?? (id || 'unnamed table') },

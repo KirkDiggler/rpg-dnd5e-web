@@ -144,7 +144,10 @@ export function StudioWatchTimeline({
           Band: machine state (a thin band under it for each other role) · mark:
           what it did, “sees” when its sight changed · solid edge: state changed
           · dashed edge: what it did changed · a changed role or sight counts as
-          a change
+          a change · table row: who did what in that step, “+N” more table steps
+          behind it, and an amber edge with “private” when a step in the column
+          was told to fewer than the table or to no one (a mixed column is
+          marked as a whole)
         </span>
         <WatchStopBanner
           refusal={step === null ? refusal : null}

@@ -8,6 +8,12 @@
  * key, kind}), `speech` (speaker, words, utterance), `moved`.
  */
 import type { RecordRow } from '@/components/session/recordFeed';
+import { create } from '@bufbuild/protobuf';
+import {
+  TableStepActSchema,
+  TableStepKind,
+} from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
+import { GameTableSchema } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
 import { describe, expect, it } from 'vitest';
 import {
   instanceOfKey,
@@ -23,6 +29,7 @@ import {
   ALICE,
   BOB,
   NAMES as TABLE_NAMES,
+  tableRow,
   tableRunRows,
 } from './tableRun.test-fixtures';
 
@@ -496,6 +503,109 @@ describe('timelineOf, a game table (rpg-project#1529)', () => {
     const said = timeline.rows.find((r) => r.table)!.cells.filter((c) => c.did);
     expect(said.length).toBeGreaterThan(0);
     for (const cell of said) expect(cell.did!.table!.act).toBe('save again');
+  });
+
+  describe('two actors that shorten to the same word', () => {
+    const G1 = 'off-duty-gambler-1';
+    const G2 = 'off-duty-gambler-2';
+    const twinTable = create(GameTableSchema, {
+      id: 'mess-hall-table',
+      name: 'The mess hall table',
+      stakeCopper: 20,
+      seats: [
+        { memberId: ALICE, guard: false, purseCopper: 0, sittingOut: false },
+        { memberId: G1, guard: true, purseCopper: 300, sittingOut: false },
+        { memberId: G2, guard: true, purseCopper: 300, sittingOut: false },
+      ],
+    });
+    const guardStep = (seat: string) =>
+      create(TableStepActSchema, {
+        tableId: 'mess-hall-table',
+        kind: TableStepKind.ROLLED,
+        seatMemberId: seat,
+        faces: [3],
+        table: twinTable,
+      });
+    // Each column opens on a row naming the party member, then a guard steps.
+    const rowsFor = (): RecordRow[] => [
+      ...tableRunRows().slice(0, 2),
+      {
+        id: '0100',
+        at: 1n,
+        act: 'table_move:7',
+        beat: 'moved',
+        fields: { beat: 'moved', member: ALICE, position: { x: 0, y: 0 } },
+      },
+      tableRow(
+        '0101',
+        'table_move:7',
+        G1,
+        'rolled',
+        [ALICE, G1, G2],
+        guardStep(G1)
+      ),
+      {
+        id: '0102',
+        at: 1n,
+        act: 'table_move:8',
+        beat: 'moved',
+        fields: { beat: 'moved', member: ALICE, position: { x: 0, y: 0 } },
+      },
+      tableRow(
+        '0103',
+        'table_move:8',
+        G2,
+        'rolled',
+        [ALICE, G1, G2],
+        guardStep(G2)
+      ),
+    ];
+    const twins = new Map([
+      [ALICE, 'Alice'],
+      [G1, 'Off-duty gambler'],
+      [G2, 'Off-duty gambler'],
+    ]);
+    const cellsOf = (names: ReadonlyMap<string, string>) =>
+      timelineOf(tableStart, rowsFor(), names)
+        .rows.find((r) => r.table)!
+        .cells.filter(
+          (c) => c.did?.table?.actorId === G1 || c.did?.table?.actorId === G2
+        )
+        .map((c) => c.did!.table!);
+
+    it('two guards of one name headline two columns and read differently, the same along the row', () => {
+      // Positive first: with distinct names each reads by its own word.
+      const distinct = cellsOf(
+        new Map([
+          [ALICE, 'Alice'],
+          [G1, 'Gus'],
+          [G2, 'Gwen'],
+        ])
+      );
+      expect(distinct.map((w) => w.actor)).toEqual(['Gus', 'Gwen']);
+      const shown = cellsOf(twins);
+      expect(shown.map((w) => w.actor)).toEqual(['Off-duty 1', 'Off-duty 2']);
+    });
+
+    it('the hover names each with its id, and a unique name is unchanged', () => {
+      const shown = cellsOf(twins);
+      expect(shown.map((w) => w.actorFull)).toEqual([
+        'Off-duty gambler (off-duty-gambler-1)',
+        'Off-duty gambler (off-duty-gambler-2)',
+      ]);
+      const alice = timelineOf(tableStart, tableRunRows(), TABLE_NAMES)
+        .rows.find((r) => r.table)!
+        .cells.find((c) => c.did?.table?.actorId === ALICE)!.did!.table!;
+      expect(alice.actor).toBe('Alice');
+      expect(alice.actorFull).toBe('Alice');
+    });
+
+    it('a member with no name shows a short readable tail of its id, not its prefix', () => {
+      const shown = cellsOf(new Map([[ALICE, 'Alice']]));
+      expect(shown.map((w) => w.actor)).toEqual(['…bler1', '…bler2']); // tails of the ids
+      expect(shown[0]!.actor).not.toMatch(/^char|^off/);
+      expect(shown[0]!.actor.startsWith('…')).toBe(true);
+    });
   });
 
   it('a run with no table has no table row', () => {

@@ -242,6 +242,15 @@ describe('StudioWatchTimeline, a game table (rpg-project#1529)', () => {
   });
 
   describe('what a table cell says at cell width', () => {
+    it('the legend explains the table row', () => {
+      render(<THarness />);
+      const legend = screen.getByTestId('watch-timeline').textContent ?? '';
+      expect(legend).toContain('table row: who did what in that step');
+      expect(legend).toContain('“+N” more table steps behind it');
+      expect(legend).toContain('“private”');
+      expect(legend).toContain('a mixed column is marked as a whole');
+    });
+
     it('the player’s step is the headline even when a guard’s step comes first in the column', () => {
       const guardRolled = create(TableStepActSchema, {
         tableId: 'mess-hall-table',
