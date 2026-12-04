@@ -28,6 +28,10 @@ export interface TableViewProps {
    * the studio's read-only dice. */
   children?: ReactNode;
   testId?: string;
+  /** Drawn in the flow of the page, not as the play screen's floating panel. */
+  inline?: boolean;
+  /** Names only: nobody is "You", for the author's view of someone's eyes. */
+  plainNames?: boolean;
 }
 
 function statusLine(
@@ -62,7 +66,11 @@ export function TableView({
   line = null,
   children,
   testId = 'table-panel',
+  inline = false,
+  plainNames = false,
 }: TableViewProps) {
+  // Who "You" is: no one, in the author's view.
+  const you = plainNames ? '' : viewerMember;
   const hand = table.hand;
   const game = table.game;
   const headline = game ? `${table.name} · ${game.name}` : table.name;
@@ -82,22 +90,28 @@ export function TableView({
 
   return (
     <section
-      className={`equip-popover hud-skin ${styles.panel}`}
+      className={
+        inline ? styles.inline : `equip-popover hud-skin ${styles.panel}`
+      }
       role="region"
       aria-label={`Table: ${table.name}`}
       data-testid={testId}
     >
-      <div className="equip-popover-header">{headline}</div>
-      <div className={`equip-popover-body ${styles.body}`}>
+      <div className={inline ? styles.inlineHeader : 'equip-popover-header'}>
+        {headline}
+      </div>
+      <div
+        className={inline ? styles.body : `equip-popover-body ${styles.body}`}
+      >
         <div className={styles.money}>{money.join(' · ')}</div>
         {legend && <div className={styles.legend}>{legend}</div>}
         <div className={styles.status} data-testid="table-status">
-          {statusLine(table, viewerMember, memberNames, showResult)}
+          {statusLine(table, you, memberNames, showResult)}
         </div>
         {result && (
           <TableResult
             result={result}
-            viewerMember={viewerMember}
+            viewerMember={you}
             memberNames={memberNames}
             sides={game?.sides ?? 0}
           />
@@ -107,6 +121,7 @@ export function TableView({
           viewerMember={viewerMember}
           memberNames={memberNames}
           walletCopper={walletCopper}
+          plainNames={plainNames}
         />
         {line && (
           <div

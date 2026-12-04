@@ -2,6 +2,7 @@ import type { RecordRow } from '@/components/session/recordFeed';
 import { authorStepLine } from './tableAuthorLine';
 import { TableDice } from './TableDice';
 import {
+  listNames,
   seatedOf,
   tableStepsIn,
   toldToWords,
@@ -41,7 +42,7 @@ function seenAs(
   }
   return {
     viewer: audience.length === 1 ? audience[0]! : '',
-    words: `as ${audience.map(name).join(' and ')} saw it`,
+    words: `as ${listNames(audience.map(name))} saw it`,
   };
 }
 
@@ -110,6 +111,8 @@ export function TableReplay({
                   memberNames={memberNames}
                   line={authorStepLine(shown.step, name)}
                   testId="table-replay-view"
+                  inline
+                  plainNames
                 >
                   <TableDice
                     table={table}

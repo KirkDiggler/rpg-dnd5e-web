@@ -49,6 +49,13 @@ export function tableStepsIn(
   return out;
 }
 
+/** Names as a sentence's list: "A", "A and B", "A, B and C". */
+export function listNames(names: readonly string[]): string {
+  return names.length <= 1
+    ? names.join('')
+    : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
 /**
  * Who an entry was told to, in words. The record holds only who it was told
  * to directly: "everyone at the table" is exactly that step's own seats, and
@@ -72,10 +79,7 @@ export function toldToWords(
     return 'told to everyone at the table';
   }
   const names = audience.map(name);
-  const list =
-    names.length <= 1
-      ? names.join('')
-      : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  const list = listNames(names);
   return shareable
     ? `told to ${list}, and whoever shares with ${names.length === 1 ? list : 'them'}`
     : `told to ${list}`;

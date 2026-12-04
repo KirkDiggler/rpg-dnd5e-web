@@ -21,6 +21,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TablePanel } from './TablePanel';
 import { TableReplay } from './TableReplay';
 
 afterEach(cleanup);
@@ -146,6 +147,40 @@ describe('TableReplay', () => {
     expect(screen.getByTestId('table-replay-view')).toBeTruthy(); // still drawn
   });
 
+  it('the table is drawn in the flow of the page, never as the play screen’s floating panel', () => {
+    show(tableRunRows(), 6);
+    const view = screen.getByTestId('table-replay-view');
+    expect(view.className).not.toContain('equip-popover'); // that class floats above its parent
+    expect(view.className).toContain('inline');
+    expect(view.textContent).toContain('The mess hall table');
+  });
+
+  it('nobody is "You" in the author’s view, the seat the eyes belong to is named', () => {
+    show(tableRunRows(), 4); // the roller's own step: the eyes are Alice's
+    expect(screen.getByTestId(`table-seat-${ALICE}`).textContent).toContain(
+      'Alice'
+    );
+    expect(screen.getByTestId('table-replay-view').textContent).not.toMatch(
+      /\bYou\b|Your turn/
+    );
+  });
+
+  it('the play panel keeps its floating drawing', () => {
+    render(
+      <TablePanel
+        table={STEPS.rolled.table!}
+        viewerMember={ALICE}
+        memberNames={NAMES}
+        playing={null}
+        busy={false}
+        onMove={vi.fn()}
+      />
+    );
+    expect(screen.getByTestId('table-panel').className).toContain(
+      'equip-popover'
+    );
+  });
+
   it('the column lists its steps with who each was told to, and a click seeks to just after it', () => {
     const rows = tableRunRows({ compared: 'typed' });
     const seek = show(rows, 8, 5, 8);
@@ -159,6 +194,22 @@ describe('TableReplay', () => {
     expect(items[2]!.getAttribute('aria-current')).toBe('step');
     fireEvent.click(items[0]!);
     expect(seek).toHaveBeenCalledWith('0006');
+  });
+
+  it('a longer audience reads as a list, not a chain of "and"', () => {
+    const rows = tableRunRows();
+    rows[3] = tableRow(
+      '0004',
+      'table_move:2',
+      ALICE,
+      'rolled',
+      [ALICE, BOB, GUARD, 'away'],
+      STEPS.rolled
+    );
+    show(rows, 4);
+    expect(screen.getByTestId('table-replay-as').textContent).toBe(
+      'The table as Alice, Bob, Guard and away saw it'
+    );
   });
 
   it('says so when no step of the table is in the record yet', () => {

@@ -140,3 +140,17 @@ button.die {
   align-items: center;
   gap: 4px;
 }
+
+/* The table drawn in the studio, in the flow of the page: no floating panel. */
+.inline {
+  position: static;
+  width: auto;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border-primary, #444);
+  border-radius: 0.4rem;
+}
+
+.inlineHeader {
+  font-weight: 700;
+  margin-bottom: 0.4rem;
+}
