@@ -699,6 +699,36 @@ describe('controlled rectangular 3D authoring', () => {
     onAssetState: vi.fn(),
     showCompositionBounds: false,
   };
+  it('keeps a zoomed-in working view when the inspector changes the canvas aspect', async () => {
+    const authoring = {
+      workspace: centeredRoomWorkspace(40, 30),
+      tool: 'paint' as const,
+      floorCells: [],
+      propDeclarations: {},
+      onWalkableGesture: vi.fn(),
+    };
+    let camera!: THREE.PerspectiveCamera;
+    function Probe() {
+      camera = useThree((state) => state.camera) as THREE.PerspectiveCamera;
+      return null;
+    }
+    const render = () => (
+      <>
+        <Probe />
+        <WorldSceneContents {...base} roomAuthoring={authoring} />
+      </>
+    );
+    const view = await ReactThreeTestRenderer.create(render());
+    try {
+      camera.position.set(6, 8, 7);
+      camera.aspect = 0.72;
+      camera.updateProjectionMatrix();
+      await view.update(render());
+      expect(camera.position.toArray()).toEqual([6, 8, 7]);
+    } finally {
+      await view.unmount();
+    }
+  });
   it.each([
     [73, 48, 3504],
     [128, 128, 16384],

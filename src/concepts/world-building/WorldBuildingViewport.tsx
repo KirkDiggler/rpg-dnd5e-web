@@ -457,9 +457,6 @@ function WorldBuildingCameraControls({
   );
   const fittedRectangle = useRef(false);
   const perspectiveCamera = camera as THREE.PerspectiveCamera;
-  const aspect = perspectiveCamera.isPerspectiveCamera
-    ? perspectiveCamera.aspect
-    : 1;
   useEffect(() => {
     if (!perspectiveCamera.isPerspectiveCamera) return;
     if (!extent) {
@@ -479,6 +476,9 @@ function WorldBuildingCameraControls({
       Math.max(Math.abs(extent.minX), Math.abs(extent.maxX)),
       Math.max(Math.abs(extent.minZ), Math.abs(extent.maxZ))
     );
+    // Read aspect when fitting a new workspace. A dock/resize changes the
+    // projection, not the author's orbit distance or panned target.
+    const aspect = perspectiveCamera.aspect;
     const halfFov = Math.min(
       THREE.MathUtils.degToRad(perspectiveCamera.fov / 2),
       Math.atan(
@@ -501,7 +501,7 @@ function WorldBuildingCameraControls({
     controlsRef.current?.target.copy(target);
     controlsRef.current?.update();
     recordCamera();
-  }, [camera, perspectiveCamera, aspect, extent, maxDistance, recordCamera]);
+  }, [camera, perspectiveCamera, extent, maxDistance, recordCamera]);
   return (
     <OrbitControls
       ref={controlsRef}
