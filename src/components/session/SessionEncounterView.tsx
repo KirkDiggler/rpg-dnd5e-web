@@ -164,6 +164,7 @@ import { SessionCanvas } from './SessionCanvas';
 import { isSightedDowned, sightingsToEntities } from './sightingEntities';
 import { SneakToggle } from './SneakToggle';
 import { sitOrInteract } from './tables/sitOrInteract';
+import { sightKey, useTableListRefresh } from './tables/tableListRefresh';
 import { TableNotice } from './tables/TableNotice';
 import { TablePanel } from './tables/TablePanel';
 import { isNoSuchTable, tableRefusalSentence } from './tables/tableRefusal';
@@ -819,8 +820,10 @@ function SessionEncounterScope({
       roster: refetchRoster,
       doors: refetchDoors,
       atlas: refetchAtlas,
+      tables: refetchTables,
     }),
     [
+      refetchTables,
       refetchAfford,
       refetchAtlas,
       refetchCharacterData,
@@ -835,6 +838,15 @@ function SessionEncounterScope({
     `${sessionId}\u0000${member}`,
     refreshCallbacks
   );
+  // What I can see may have changed (my walk, a door, someone in or out of
+  // sight, a step for a table I do not list): ask the server for the table
+  // list again, coalesced; sight is never worked out here.
+  const noteTableActs = useTableListRefresh({
+    scheduleRefresh,
+    member,
+    listed: tables.tables,
+    sightedAs: sightKey(liveSighted),
+  });
 
   // THE TURN ORDER FOLLOWS THE FIGHT (rpg-project#685): clock acts and the
   // paced story move the strip's marker between Turn snapshots. Display only;
@@ -1550,6 +1562,7 @@ function SessionEncounterScope({
       // snapshots can begin. Last-good values remain display-only.
       invalidateAuthority();
       const keys = new Set<SessionRefreshKey>(['turn', 'afford']);
+      noteTableActs(run);
       for (const act of run) {
         acceptKnowledgeAct(act);
         for (const key of refreshKeysForAct(act, member)) keys.add(key);
@@ -1593,6 +1606,7 @@ function SessionEncounterScope({
       acceptTurnOrderActs,
       invalidateAuthority,
       member,
+      noteTableActs,
       scheduleRefresh,
     ]
   );

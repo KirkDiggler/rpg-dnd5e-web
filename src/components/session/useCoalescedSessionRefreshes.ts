@@ -8,7 +8,8 @@ export type SessionRefreshKey =
   | 'where'
   | 'roster'
   | 'doors'
-  | 'atlas';
+  | 'atlas'
+  | 'tables';
 
 export type SessionRefreshCallbacks = Readonly<
   Record<SessionRefreshKey, () => Promise<void>>

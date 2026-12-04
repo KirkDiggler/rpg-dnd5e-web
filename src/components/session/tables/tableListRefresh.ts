@@ -1,0 +1,83 @@
+import type { Act } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
+import type { GameTable } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
+import { useCallback, useEffect, useRef } from 'react';
+import type { SessionRefreshKey } from '../useCoalescedSessionRefreshes';
+
+/**
+ * Whether a delivered run of acts may have changed which game tables this
+ * player can see, so the table list is read again. The server's list is the
+ * truth (sight is never worked out here); this only says when to ask.
+ *
+ * - My own walk: my position changed, so what I can see may have.
+ * - A door act: a door opening or closing changes what everyone can see.
+ * - A step for a table that is not in my list: it is shown as it arrives, and
+ *   one read confirms what the list holds.
+ *
+ * The read goes through the coalesced refresh, so a burst of acts (a long walk)
+ * is one read, with at most one in flight.
+ */
+export function actsChangeTableSight(
+  run: readonly Act[],
+  member: string,
+  listed: ReadonlySet<string>
+): boolean {
+  for (const act of run) {
+    if (act.refused) continue;
+    const body = act.body;
+    switch (body.case) {
+      case 'walk':
+        if (body.value.mover?.id === member) return true;
+        break;
+      case 'door':
+        return true;
+      case 'tableStep':
+        if (!listed.has(body.value.tableId)) return true;
+        break;
+      default:
+        break;
+    }
+  }
+  return false;
+}
+
+/**
+ * A key for who is in live sight (never a remembered sighting). When it
+ * changes, someone came into or left my view and the table list may differ.
+ */
+export function sightKey(liveSighted: ReadonlySet<string>): string {
+  return [...liveSighted].sort().join('\u0000');
+}
+
+/**
+ * Asks for the table list again when what I can see may have changed: after
+ * my own walk, a door, a step for a table I do not list, and when someone
+ * comes into or leaves my live sight. Every ask goes through the coalesced
+ * refresh, so a burst (a long walk) is one read with at most one in flight.
+ */
+export function useTableListRefresh(args: {
+  scheduleRefresh: (keys: readonly SessionRefreshKey[]) => void;
+  member: string;
+  listed: readonly GameTable[];
+  /** `sightKey` of who is in live sight now. */
+  sightedAs: string;
+}): (run: readonly Act[]) => void {
+  const { scheduleRefresh, member, listed, sightedAs } = args;
+  const listedRef = useRef<ReadonlySet<string>>(new Set());
+  listedRef.current = new Set(listed.map((t) => t.id));
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false; // the list was read when the scene opened
+      return;
+    }
+    scheduleRefresh(['tables']);
+  }, [sightedAs, scheduleRefresh]);
+  return useCallback(
+    (run: readonly Act[]) => {
+      if (actsChangeTableSight(run, member, listedRef.current)) {
+        scheduleRefresh(['tables']);
+      }
+    },
+    [member, scheduleRefresh]
+  );
+}
