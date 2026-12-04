@@ -37,7 +37,7 @@ function AppearanceChoiceField({
     !field.choices.some((choice) => choice.value === displayValue);
   return (
     <div className="es-appearance-choice">
-      <label className="es-arrange-row">
+      <label className="es-arrange-row es-appearance-picker">
         <span>{field.label}</span>
         {singleAppearance ? (
           <output aria-label={field.label}>{field.choices[0]!.label}</output>
