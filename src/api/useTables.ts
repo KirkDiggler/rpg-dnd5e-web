@@ -24,11 +24,27 @@ export interface UseTablesResult {
   acceptActs: (run: readonly Act[], source: 'live' | 'catchup') => void;
 }
 
+// A step is told by the act that carries it, and the act's id is unique and
+// stable: the same act replayed (a server restart) is the same id on a new
+// object. The id travels beside the step here.
+const actIds = new WeakMap<TableStepAct, string>();
+
+/** The id of the act a table step arrived in, when it carried one. */
+export function stepActId(step: TableStepAct): string | undefined {
+  return actIds.get(step);
+}
+
+/** Records the act id of a step (the act feed does this; tests use it too). */
+export function tagStepActId(step: TableStepAct, id: string): TableStepAct {
+  if (id) actIds.set(step, id);
+  return step;
+}
+
 function tableSteps(run: readonly Act[]): TableStepAct[] {
   const steps: TableStepAct[] = [];
   for (const act of run) {
     if (!act.refused && act.body?.case === 'tableStep') {
-      steps.push(act.body.value);
+      steps.push(tagStepActId(act.body.value, act.id));
     }
   }
   return steps;

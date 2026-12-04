@@ -1,3 +1,4 @@
+import { tagStepActId } from '@/api/useTables';
 import { create } from '@bufbuild/protobuf';
 import {
   RollSchema,
@@ -16,6 +17,7 @@ import {
   screen,
   within,
 } from '@testing-library/react';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { TablePanel, type TablePanelProps } from './TablePanel';
 import {
@@ -35,6 +37,7 @@ import {
   withSeatFlags,
   withTurnCheat,
 } from './tables.test-fixtures';
+import { useTurnNotice } from './useTurnNotice';
 
 function panel(over: Partial<TablePanelProps> = {}) {
   const onMove = vi.fn();
@@ -995,5 +998,154 @@ describe('TablePanel, my own flags and lines for the hand', () => {
     expect(items).toEqual([
       'You are watching the table. Perception 19. · 1d20+1 · dice 18',
     ]);
+  });
+
+  it('a step delivered live and again by a catch-up replay gives one line', () => {
+    const watching = withSeatFlags(ANA_ACTIVE, ANA, { watching: true });
+    const watched = () =>
+      tagStepActId(
+        step({
+          kind: TableStepKind.WATCHED,
+          seatMemberId: ANA,
+          roll: rollOf(19),
+          total: 19,
+          table: watching,
+        }),
+        'act-77'
+      );
+    const live = watched();
+    const view = harness(ANA_ACTIVE);
+    view.show(watching, live);
+    expect(
+      within(screen.getByTestId('table-private')).getAllByRole('listitem')
+    ).toHaveLength(1);
+    // A server restart replays the record: the same act, a new object.
+    cleanup();
+    render(
+      <TablePanel
+        table={watching}
+        viewerMember={ANA}
+        memberNames={NAMES}
+        playing={live}
+        busy={false}
+        caughtUp={[watched()]}
+        onMove={vi.fn()}
+      />
+    );
+    expect(
+      within(screen.getByTestId('table-private')).getAllByRole('listitem')
+    ).toHaveLength(1);
+  });
+
+  it('two genuinely different turns of the same die to the same face give two lines', () => {
+    const turned = (id: string) =>
+      tagStepActId(
+        step({
+          kind: TableStepKind.TURNED,
+          seatMemberId: ANA,
+          fromFace: 6,
+          toFace: 1,
+          die: 3,
+          roll: rollOf(12),
+          table: withTurnCheat(ANA_UNDER_CUP),
+        }),
+        id
+      );
+    const cupped = withSeatFlags(withTurnCheat(ANA_UNDER_CUP), ANA, {
+      turned: true,
+    });
+    const { show } = harness(withTurnCheat(ANA_UNDER_CUP));
+    show(cupped, turned('act-10'));
+    show(cupped, turned('act-11'));
+    expect(
+      within(screen.getByTestId('table-private')).getAllByRole('listitem')
+    ).toHaveLength(2);
+    // Replayed by a catch-up with the same ids: still two.
+    cleanup();
+    render(
+      <TablePanel
+        table={cupped}
+        viewerMember={ANA}
+        memberNames={NAMES}
+        playing={null}
+        busy={false}
+        caughtUp={[turned('act-10'), turned('act-11'), turned('act-10')]}
+        onMove={vi.fn()}
+      />
+    );
+    expect(
+      within(screen.getByTestId('table-private')).getAllByRole('listitem')
+    ).toHaveLength(2);
+  });
+
+  it('steps that carry no act id are told apart by identity only, never by content', () => {
+    const watching = withSeatFlags(ANA_ACTIVE, ANA, { watching: true });
+    const noId = () =>
+      step({
+        kind: TableStepKind.WATCHED,
+        seatMemberId: ANA,
+        roll: rollOf(19),
+        total: 19,
+        table: watching,
+      });
+    const a = noId();
+    render(
+      <TablePanel
+        table={watching}
+        viewerMember={ANA}
+        memberNames={NAMES}
+        playing={null}
+        busy={false}
+        caughtUp={[a, a, noId()]}
+        onMove={vi.fn()}
+      />
+    );
+    expect(
+      within(screen.getByTestId('table-private')).getAllByRole('listitem')
+    ).toHaveLength(2);
+  });
+
+  it('a Turn notice goes when my TURNED step arrives, and another move’s notice stays', async () => {
+    vi.useFakeTimers();
+    function Host({ table }: { table: GameTable }) {
+      const [notice, setNotice] = useState<string | null>(null);
+      const turn = useTurnNotice(setNotice);
+      return (
+        <>
+          <button onClick={() => setNotice('It is not your turn.')}>
+            other
+          </button>
+          <div data-testid="notice">{notice}</div>
+          <TablePanel
+            table={table}
+            viewerMember={ANA}
+            memberNames={NAMES}
+            playing={null}
+            busy={false}
+            onTurn={() => new Promise<void>(() => {})}
+            onTurnFailed={turn.onFailed}
+            onTurnSettled={turn.onTurned}
+            onMove={vi.fn()}
+          />
+        </>
+      );
+    }
+    const cupped = withTurnCheat(ANA_UNDER_CUP);
+    const view = render(<Host table={cupped} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Turn die 1' }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Turn to 2' }));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(screen.getByTestId('notice').textContent).toBe(
+      'The table could not be reached.'
+    ); // positive first
+    view.rerender(
+      <Host table={withSeatFlags(cupped, ANA, { turned: true })} />
+    );
+    expect(screen.getByTestId('notice').textContent).toBe('');
+    vi.useRealTimers();
   });
 });

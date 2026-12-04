@@ -1,3 +1,4 @@
+import { stepActId } from '@/api/useTables';
 import { create } from '@bufbuild/protobuf';
 import {
   TableStepKind,
@@ -104,7 +105,22 @@ export function usePrivateLines(
     key: string | null;
     lines: readonly PrivateLine[];
   }>({ key, lines: [] });
-  const added = useRef<TableStepAct | null>(null);
+  // A step is told once however often it is delivered: by the id of the act
+  // that carried it (a replay after a server restart is the same id on a new
+  // object). A step with no id can only be told apart by identity.
+  const seenIds = useRef(new Set<string>());
+  const seenObjects = useRef(new WeakSet<TableStepAct>());
+  const firstTime = (step: TableStepAct): boolean => {
+    const id = stepActId(step);
+    if (id) {
+      if (seenIds.current.has(id)) return false;
+      seenIds.current.add(id);
+      return true;
+    }
+    if (seenObjects.current.has(step)) return false;
+    seenObjects.current.add(step);
+    return true;
+  };
   const latest = useRef({ key, name });
   latest.current = { key, name };
 
@@ -116,13 +132,11 @@ export function usePrivateLines(
 
   // Steps a catch-up applied at once (a reload mid-hand): the lines of mine
   // that belong to the hand on show are kept; another seat's draw nothing.
-  const seen = useRef(new WeakSet<TableStepAct>());
   useEffect(() => {
     const entries: PrivateLine[] = [];
     for (const step of caughtUp) {
-      if (seen.current.has(step)) continue;
-      seen.current.add(step);
       if (!PRIVATE_KINDS.has(step.kind) || !step.table) continue;
+      if (!firstTime(step)) continue;
       if (handKey(step.table) !== latest.current.key) continue;
       const line = tableStepLine(step, latest.current.name, { viewer: member });
       if (line) entries.push({ headline: line.headline, detail: line.detail });
@@ -136,9 +150,8 @@ export function usePrivateLines(
   }, [caughtUp, member]);
 
   useEffect(() => {
-    if (!playing || added.current === playing) return;
-    if (!PRIVATE_KINDS.has(playing.kind)) return;
-    added.current = playing;
+    if (!playing || !PRIVATE_KINDS.has(playing.kind)) return;
+    if (!firstTime(playing)) return;
     const line = tableStepLine(playing, latest.current.name, {
       viewer: member,
     });

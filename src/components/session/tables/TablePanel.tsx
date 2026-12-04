@@ -3,7 +3,7 @@ import type { TableMove } from '@/api/useTableMove';
 import { formatMoney } from '@/utils/money';
 import type { TableStepAct } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import type { GameTable } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { resolveName } from '../participantNames';
 import { useOwnSeatFlags, usePrivateLines } from './ownSeat';
 import { TableControls } from './TableControls';
@@ -48,6 +48,8 @@ export interface TablePanelProps {
   ) => Promise<void>;
   /** A Turn that was refused or failed. */
   onTurnFailed?: (error: unknown) => void;
+  /** My TURNED step for this hand arrived: the turn went through. */
+  onTurnSettled?: () => void;
   /** Steps the catch-up applied at once, for my own lines of this hand. */
   caughtUp?: readonly TableStepAct[];
   /** A refused move, already in plain words. */
@@ -159,6 +161,7 @@ export function TablePanel({
   onShowSettled,
   onTurn,
   onTurnFailed,
+  onTurnSettled,
   caughtUp,
   notice,
   onMove,
@@ -174,6 +177,14 @@ export function TablePanel({
     caughtUp
   );
   // A face picker open on one of my dice holds the auto-Show.
+  // My seat says turned once my TURNED step has arrived, even when the Turn's
+  // own answer timed out: its failure notice no longer holds.
+  const turnedNow = !!table.hand?.seats.find((s) => s.memberId === viewerMember)
+    ?.turned;
+  useEffect(() => {
+    if (turnedNow) onTurnSettled?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [turnedNow]);
   const cupKey = myCupKey(table, viewerMember);
   const picker = useTurnPicker({
     cupKey,
