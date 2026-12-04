@@ -169,7 +169,8 @@ describe('tableStepLine, watch, turn and spot', () => {
   it('watched, turned and spotted read as my own lines', () => {
     const watched = tableStepLine(
       step({ kind: TableStepKind.WATCHED, roll: roll(21), total: 21 }),
-      name
+      name,
+      { viewer: ANA }
     );
     expect(watched?.headline).toBe(
       'You are watching the table. Perception 21.'
@@ -184,7 +185,8 @@ describe('tableStepLine, watch, turn and spot', () => {
         roll: roll(12),
         table: cheatTable,
       }),
-      name
+      name,
+      { viewer: ANA }
     );
     expect(turned?.headline).toBe('You turn a 6 to a 1. Sleight of Hand 12.');
     expect(turned?.detail).toBe('1d20+5 · dice 7');
@@ -224,7 +226,8 @@ describe('tableStepLine, watch, turn and spot', () => {
           toFace: 1,
           roll: roll(12),
         }),
-        name
+        name,
+        { viewer: ANA }
       )?.headline
     ).toBe('You turn a 6 to a 1. Roll 12.');
   });
@@ -241,5 +244,50 @@ describe('tableStepLine, watch, turn and spot', () => {
 
   it('an unknown kind still draws nothing invented', () => {
     expect(tableStepLine(step({ kind: 99 as TableStepKind }), name)).toBeNull();
+  });
+
+  it("another seat's watched or turned step draws nothing, where mine draws a line", () => {
+    const watched = (seat: string) =>
+      step({
+        kind: TableStepKind.WATCHED,
+        seatMemberId: seat,
+        roll: roll(17),
+        total: 17,
+      });
+    const turned = (seat: string) =>
+      step({
+        kind: TableStepKind.TURNED,
+        seatMemberId: seat,
+        fromFace: 6,
+        toFace: 1,
+        roll: roll(12),
+        table: cheatTable,
+      });
+    // Positive first: mine reads as mine.
+    expect(tableStepLine(watched(ANA), name, { viewer: ANA })).not.toBeNull();
+    expect(tableStepLine(turned(ANA), name, { viewer: ANA })).not.toBeNull();
+    // Bo's, with the same fields, is not drawn for Ana.
+    expect(tableStepLine(watched(BO), name, { viewer: ANA })).toBeNull();
+    expect(tableStepLine(turned(BO), name, { viewer: ANA })).toBeNull();
+    // With no viewer to compare against, nothing is claimed as mine.
+    expect(tableStepLine(watched(ANA), name)).toBeNull();
+  });
+
+  it('a spot names who saw it, and with no spotter or about my own turn it draws nothing', () => {
+    const spot = (init: object) =>
+      step({ kind: TableStepKind.SPOTTED, seatMemberId: BO, ...init });
+    expect(
+      tableStepLine(spot({ spotterMemberId: ANA }), name, { viewer: ANA })
+        ?.headline
+    ).toBe('You saw Bo turn a die.'); // positive first
+    expect(
+      tableStepLine(spot({ spotterMemberId: '' }), name, { viewer: ANA })
+    ).toBeNull();
+    // A spot about my own turn is never told to me.
+    expect(
+      tableStepLine(spot({ seatMemberId: ANA, spotterMemberId: BO }), name, {
+        viewer: ANA,
+      })
+    ).toBeNull();
   });
 });

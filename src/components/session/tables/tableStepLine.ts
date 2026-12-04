@@ -41,6 +41,8 @@ export function tableStepLine(
   // A step may name no seat and no mover; the line still reads as a sentence.
   const id = step.seatMemberId || step.by?.id || '';
   const who = id ? name(id) : 'Someone';
+  // A watch or a turn is drawn only when the step is about me.
+  const isMine = !!id && id === options.viewer;
   const faces = step.faces.length > 0 ? step.faces.join(', ') : 'no dice';
   const coins = formatMoney(step.amountCopper);
   const line = (
@@ -74,6 +76,8 @@ export function tableStepLine(
     // The next three reach only the seat they are about (a watch, a turn), or
     // the seat that saw a turn; they are never drawn for anyone else.
     case TableStepKind.WATCHED: {
+      // Only my own watch is drawn; another seat's step draws nothing.
+      if (!isMine) return null;
       const total = step.roll?.total ?? step.total;
       return line(
         `You are watching the table. Perception ${total}.`,
@@ -81,6 +85,7 @@ export function tableStepLine(
       );
     }
     case TableStepKind.TURNED: {
+      if (!isMine) return null;
       const total = step.roll?.total ?? step.total;
       const skill = turnSkill(step);
       return line(
@@ -89,9 +94,11 @@ export function tableStepLine(
       );
     }
     case TableStepKind.SPOTTED: {
+      // I am told who saw it: myself, or a friend whose sight reached me. A
+      // spot with no spotter named, or one about my own turn, draws nothing.
       const spotter = step.spotterMemberId;
-      const saw =
-        !spotter || spotter === options.viewer ? 'You' : name(spotter);
+      if (!spotter || (id && id === options.viewer)) return null;
+      const saw = spotter === options.viewer ? 'You' : name(spotter);
       return line(`${saw} saw ${who} turn a die.`);
     }
     case TableStepKind.KEPT:

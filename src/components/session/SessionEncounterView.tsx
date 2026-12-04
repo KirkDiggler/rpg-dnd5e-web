@@ -2641,17 +2641,21 @@ function SessionEncounterScope({
                     { timeoutMs }
                   ).then(() => undefined)
                 }
-                onTurn={(index, face) =>
-                  tableMove({
-                    session: sessionId,
-                    member,
-                    tableId: seatedTable.id,
-                    move: { case: 'turn', value: { index, face } },
-                  }).then(
-                    () => undefined,
-                    (error) => setTableNotice(tableRefusalSentence(error))
-                  )
+                onTurn={(index, face, { timeoutMs }) =>
+                  tableMove(
+                    {
+                      session: sessionId,
+                      member,
+                      tableId: seatedTable.id,
+                      move: { case: 'turn', value: { index, face } },
+                    },
+                    { timeoutMs }
+                  ).then(() => undefined)
                 }
+                onTurnFailed={(error) =>
+                  setTableNotice(tableRefusalSentence(error))
+                }
+                caughtUp={tables.caughtUp}
                 onShowFailed={handleShowFailed}
                 onShowSettled={handleShowSettled}
                 notice={tableNotice}

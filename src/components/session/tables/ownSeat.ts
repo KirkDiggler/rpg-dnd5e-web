@@ -96,7 +96,8 @@ export function usePrivateLines(
   playing: TableStepAct | null,
   table: GameTable,
   member: string,
-  name: (id: string) => string
+  name: (id: string) => string,
+  caughtUp: readonly TableStepAct[] = []
 ): readonly PrivateLine[] {
   const key = handKey(table);
   const [state, setState] = useState<{
@@ -104,14 +105,35 @@ export function usePrivateLines(
     lines: readonly PrivateLine[];
   }>({ key, lines: [] });
   const added = useRef<TableStepAct | null>(null);
-  const latest = useRef({ name });
-  latest.current = { name };
+  const latest = useRef({ key, name });
+  latest.current = { key, name };
 
   let current = state;
   if (state.key !== key) {
     current = { key, lines: [] };
     setState(current);
   }
+
+  // Steps a catch-up applied at once (a reload mid-hand): the lines of mine
+  // that belong to the hand on show are kept; another seat's draw nothing.
+  const seen = useRef(new WeakSet<TableStepAct>());
+  useEffect(() => {
+    const entries: PrivateLine[] = [];
+    for (const step of caughtUp) {
+      if (seen.current.has(step)) continue;
+      seen.current.add(step);
+      if (!PRIVATE_KINDS.has(step.kind) || !step.table) continue;
+      if (handKey(step.table) !== latest.current.key) continue;
+      const line = tableStepLine(step, latest.current.name, { viewer: member });
+      if (line) entries.push({ headline: line.headline, detail: line.detail });
+    }
+    if (entries.length > 0) {
+      setState((prev) => ({
+        key: prev.key,
+        lines: [...prev.lines, ...entries],
+      }));
+    }
+  }, [caughtUp, member]);
 
   useEffect(() => {
     if (!playing || added.current === playing) return;

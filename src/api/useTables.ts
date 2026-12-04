@@ -16,6 +16,8 @@ export interface UseTablesResult {
   playing: TableStepAct | null;
   /** The shown table is behind the latest one received (steps still queued). */
   behind: boolean;
+  /** The steps the last catch-up applied at once, in order, for lines of mine they carry. */
+  caughtUp: readonly TableStepAct[];
   loading: boolean;
   error: Error | null;
   refetch: () => Promise<void>;
@@ -52,6 +54,7 @@ export function useTables(session: string, member: string): UseTablesResult {
   const queueRef = useRef<{ order: number; step: TableStepAct }[]>([]);
   const orderRef = useRef(0);
   const [behind, setBehind] = useState(false);
+  const [caughtUp, setCaughtUp] = useState<readonly TableStepAct[]>([]);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const stopTimer = useCallback(() => {
@@ -103,6 +106,7 @@ export function useTables(session: string, member: string): UseTablesResult {
   useEffect(() => {
     queueRef.current = [];
     setBehind(false);
+    setCaughtUp([]);
     stopTimer();
     setTables([]);
     setPlaying(null);
@@ -121,6 +125,7 @@ export function useTables(session: string, member: string): UseTablesResult {
         const all = [...queueRef.current.map((q) => q.step), ...steps];
         queueRef.current = [];
         setBehind(false);
+        setCaughtUp(all);
         setTables((previous) =>
           all.reduce(
             (acc, step) => (step.table ? replaceTable(acc, step.table) : acc),
@@ -139,5 +144,14 @@ export function useTables(session: string, member: string): UseTablesResult {
     [advance, stopTimer]
   );
 
-  return { tables, playing, behind, loading, error, refetch, acceptActs };
+  return {
+    tables,
+    playing,
+    behind,
+    caughtUp,
+    loading,
+    error,
+    refetch,
+    acceptActs,
+  };
 }

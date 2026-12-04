@@ -3,7 +3,7 @@ import type { TableMove } from '@/api/useTableMove';
 import { formatMoney } from '@/utils/money';
 import type { TableStepAct } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import type { GameTable } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { resolveName } from '../participantNames';
 import { useOwnSeatFlags, usePrivateLines } from './ownSeat';
 import { TableControls } from './TableControls';
@@ -15,6 +15,7 @@ import { TableSeats } from './TableSeats';
 import { tableControls } from './tableState';
 import { tableStepLine } from './tableStepLine';
 import { myCupKey, type RollAck, useCupShow } from './useCupShow';
+import { turnDeadlineMs, useTurnPicker } from './useTurnPicker';
 
 export interface TablePanelProps {
   table: GameTable;
@@ -40,7 +41,15 @@ export interface TablePanelProps {
   /** A Show settled; its failure notice, if any, can go. */
   onShowSettled?: () => void;
   /** Turns a die under my cup; it reports its own refusal and never rejects. */
-  onTurn?: (index: number, face: number) => Promise<void>;
+  onTurn?: (
+    index: number,
+    face: number,
+    options: { timeoutMs: number }
+  ) => Promise<void>;
+  /** A Turn that was refused or failed. */
+  onTurnFailed?: (error: unknown) => void;
+  /** Steps the catch-up applied at once, for my own lines of this hand. */
+  caughtUp?: readonly TableStepAct[];
   /** A refused move, already in plain words. */
   notice?: string | null;
   onMove: (move: TableMove) => void;
@@ -149,6 +158,8 @@ export function TablePanel({
   onShowFailed,
   onShowSettled,
   onTurn,
+  onTurnFailed,
+  caughtUp,
   notice,
   onMove,
 }: TablePanelProps) {
@@ -159,21 +170,24 @@ export function TablePanel({
     playing,
     rawTable,
     viewerMember,
-    (id) => memberNames.get(id) ?? id
+    (id) => memberNames.get(id) ?? id,
+    caughtUp
   );
   // A face picker open on one of my dice holds the auto-Show.
-  const [turning, setTurning] = useState<number | null>(null);
-  const [turnBusy, setTurnBusy] = useState(false);
   const cupKey = myCupKey(table, viewerMember);
-  useEffect(() => {
-    if (!cupKey) setTurning(null);
-  }, [cupKey]);
+  const picker = useTurnPicker({
+    cupKey,
+    deadlineMs: turnDeadlineMs(table.game?.rollBeatSeconds ?? 0),
+    turn: onTurn ?? (async () => {}),
+    onFail: onTurnFailed ?? (() => {}),
+  });
+  const turning = picker.turning;
   const turnAllowed = !!onTurn;
   useCupShow({
     table,
     viewerMember,
     behind,
-    hold: turning !== null,
+    hold: picker.turning !== null,
     rollAck: onShow ? rollAck : 'pending',
     send: onShow ?? (async () => {}),
     onFail: onShowFailed ?? (() => {}),
@@ -202,7 +216,9 @@ export function TablePanel({
   // The result waits for the last queued step to play.
   const showResult = !hand && !!table.lastHand && !behind;
   const line = playing
-    ? tableStepLine(playing, (id) => memberNames.get(id) ?? id)
+    ? tableStepLine(playing, (id) => memberNames.get(id) ?? id, {
+        viewer: viewerMember,
+      })
     : null;
 
   return (
@@ -257,19 +273,11 @@ export function TablePanel({
           behind={behind}
           onMove={onMove}
           turning={turning}
-          turnBusy={turnBusy}
+          turnBusy={picker.busy}
           turnAllowed={turnAllowed}
-          onTurnStart={setTurning}
-          onTurnCancel={() => setTurning(null)}
-          onTurnChoose={(face) => {
-            const index = turning;
-            if (index === null || !onTurn) return;
-            setTurnBusy(true);
-            void onTurn(index, face).finally(() => {
-              setTurnBusy(false);
-              setTurning(null);
-            });
-          }}
+          onTurnStart={picker.start}
+          onTurnCancel={picker.cancel}
+          onTurnChoose={picker.choose}
         />
         {privateLines.length > 0 && (
           <div className={styles.hint} data-testid="table-private">

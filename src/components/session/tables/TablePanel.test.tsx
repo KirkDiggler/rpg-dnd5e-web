@@ -493,7 +493,7 @@ describe('TablePanel, watch and turn', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Turn to 1' }));
     });
-    expect(onTurn).toHaveBeenCalledWith(2, 1);
+    expect(onTurn).toHaveBeenCalledWith(2, 1, { timeoutMs: 5000 });
     expect(screen.queryByTestId('turn-picker')).toBeNull();
   });
 
@@ -817,5 +817,183 @@ describe('TablePanel, my own flags and lines for the hand', () => {
       step({ kind: TableStepKind.SHOWN, seatMemberId: BO, faces: [3, 3] })
     );
     expect(screen.queryByTestId('table-private')).toBeNull();
+  });
+
+  it("another seat's watched or turned step draws no line and no private entry", () => {
+    const watching = withSeatFlags(ANA_ACTIVE, ANA, { watching: true });
+    const mineAndBo = (seat: string) =>
+      step({
+        kind: TableStepKind.WATCHED,
+        seatMemberId: seat,
+        roll: rollOf(17),
+        total: 17,
+      });
+    const { show } = harness(ANA_ACTIVE);
+    // Positive first: my own watch draws a line and a private entry.
+    show(watching, mineAndBo(ANA));
+    expect(screen.getByTestId('table-private').textContent).toContain(
+      'You are watching the table. Perception 17.'
+    );
+    cleanup();
+    const other = harness(ANA_ACTIVE);
+    other.show(ANA_ACTIVE, mineAndBo(BO));
+    expect(screen.queryByTestId('table-private')).toBeNull();
+    expect(screen.queryByTestId('table-step')).toBeNull();
+    expect(screen.getByTestId('table-panel').textContent).not.toMatch(
+      /You are watching/
+    );
+    other.show(
+      ANA_ACTIVE,
+      step({
+        kind: TableStepKind.TURNED,
+        seatMemberId: BO,
+        fromFace: 6,
+        toFace: 1,
+        roll: rollOf(12),
+      })
+    );
+    expect(screen.queryByTestId('table-private')).toBeNull();
+    expect(screen.getByTestId('table-panel').textContent).not.toMatch(
+      /You turn/
+    );
+  });
+
+  it('my lines stay through the result moment and clear only at the next deal', () => {
+    const watching = withSeatFlags(ANA_ACTIVE, ANA, { watching: true });
+    const { show } = harness(ANA_ACTIVE);
+    show(
+      watching,
+      step({
+        kind: TableStepKind.WATCHED,
+        seatMemberId: ANA,
+        roll: rollOf(19),
+        total: 19,
+      })
+    );
+    show(BETWEEN_HANDS_WITH_RESULT); // the hand closed: its result is showing
+    expect(screen.getByTestId('table-private').textContent).toContain(
+      'You are watching the table'
+    );
+    show(nextHand(ANA_ACTIVE)); // the next hand is dealt
+    expect(screen.queryByTestId('table-private')).toBeNull();
+  });
+
+  it('a flag at one table does not show at another', () => {
+    const otherTable = (t: GameTable) =>
+      create(GameTableSchema, { ...t, id: 'the-other-table' });
+    const { show } = harness(ANA_ACTIVE);
+    show(withSeatFlags(ANA_ACTIVE, ANA, { watching: true }));
+    expect(watchOffered()).toBe(false); // positive first
+    show(otherTable(ANA_ACTIVE));
+    expect(watchOffered()).toBe(true);
+  });
+
+  it('no Turn control is drawn when no turn is wired', () => {
+    panel({ table: withTurnCheat(ANA_UNDER_CUP) });
+    expect(turnOffered()).toBe(false);
+    cleanup();
+    panel({
+      table: withTurnCheat(ANA_UNDER_CUP),
+      onTurn: vi.fn().mockResolvedValue(undefined),
+    });
+    expect(turnOffered()).toBe(true);
+  });
+
+  it('a Turn that never answers releases the hold, reports once, and the Show goes', async () => {
+    vi.useFakeTimers();
+    const onShow = vi.fn().mockResolvedValue(undefined);
+    const onTurnFailed = vi.fn();
+    render(
+      <TablePanel
+        table={withTurnCheat(ANA_UNDER_CUP)}
+        viewerMember={ANA}
+        memberNames={NAMES}
+        playing={null}
+        busy={false}
+        onShow={onShow}
+        rollAck={{ at: Date.now() - 10000 }}
+        onTurn={() => new Promise<void>(() => {})}
+        onTurnFailed={onTurnFailed}
+        onMove={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Turn die 1' }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Turn to 2' }));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4999);
+    });
+    expect(onShow).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveProperty(
+      'disabled',
+      true
+    ); // held back only until the deadline
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(onTurnFailed).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('turn-picker')).toBeNull();
+    expect(turnOffered()).toBe(true); // Turn is offered again
+    expect(onShow).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
+  it('a reload mid-hand keeps my lines for this hand from the catch-up run, and no one else’s', () => {
+    const watching = withSeatFlags(ANA_ACTIVE, ANA, { watching: true });
+    const mine = step({
+      kind: TableStepKind.WATCHED,
+      seatMemberId: ANA,
+      roll: rollOf(19),
+      total: 19,
+      table: watching,
+    });
+    const bos = step({
+      kind: TableStepKind.WATCHED,
+      seatMemberId: BO,
+      roll: rollOf(17),
+      total: 17,
+      table: watching,
+    });
+    const earlierHand = step({
+      kind: TableStepKind.WATCHED,
+      seatMemberId: ANA,
+      roll: rollOf(11),
+      total: 11,
+      table: create(GameTableSchema, { ...watching, handsPlayed: 1 }),
+    });
+    // Positive first: with no catch-up there is no private area.
+    render(
+      <TablePanel
+        table={watching}
+        viewerMember={ANA}
+        memberNames={NAMES}
+        playing={null}
+        busy={false}
+        onMove={vi.fn()}
+      />
+    );
+    expect(screen.queryByTestId('table-private')).toBeNull();
+    cleanup();
+    render(
+      <TablePanel
+        table={watching}
+        viewerMember={ANA}
+        memberNames={NAMES}
+        playing={null}
+        busy={false}
+        caughtUp={[earlierHand, bos, mine]}
+        onMove={vi.fn()}
+      />
+    );
+    const items = within(screen.getByTestId('table-private'))
+      .getAllByRole('listitem')
+      .map((li) => li.textContent);
+    expect(items).toEqual([
+      'You are watching the table. Perception 19. · 1d20+1 · dice 18',
+    ]);
   });
 });

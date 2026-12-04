@@ -202,6 +202,21 @@ describe('useTables', () => {
     expect(result.current.tables[0]).toBe(second);
   });
 
+  it('a catch-up run keeps its steps for the lines of mine they carry, and a live run does not', async () => {
+    const { result } = await mounted();
+    expect(result.current.caughtUp).toEqual([]); // positive first
+    act(() => {
+      result.current.acceptActs([stepAct(ANA_ACTIVE)], 'catchup');
+    });
+    expect(result.current.caughtUp).toHaveLength(1);
+    expect(result.current.caughtUp[0]!.table).toBe(ANA_ACTIVE);
+    vi.useFakeTimers();
+    act(() => {
+      result.current.acceptActs([stepAct(BETWEEN_HANDS)], 'live');
+    });
+    expect(result.current.caughtUp).toHaveLength(1);
+  });
+
   it('refused acts and other bodies change nothing', async () => {
     const { result } = await mounted();
     act(() => {
