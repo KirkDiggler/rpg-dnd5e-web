@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { tableRefusalSentence, UNKNOWN_REFUSAL } from './tableRefusal';
+import {
+  isNoSuchTable,
+  tableRefusalSentence,
+  UNKNOWN_REFUSAL,
+} from './tableRefusal';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -162,5 +166,19 @@ describe('tableRefusalSentence, the older engine', () => {
       'table move refused:',
       '[internal] boom char_abc'
     );
+  });
+});
+
+describe('tableRefusalSentence, a table out of sight', () => {
+  it('reads plainly, and is told from other refusals', () => {
+    const err = new Error('[not_found] table move: no such table');
+    expect(isNoSuchTable(err)).toBe(true);
+    expect(tableRefusalSentence(err)).toBe(
+      'You cannot see that table from here.'
+    );
+    // Positive control: another refusal is not "no such table".
+    expect(
+      isNoSuchTable(new Error('[failed_precondition] not your turn'))
+    ).toBe(false);
   });
 });

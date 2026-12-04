@@ -15,7 +15,17 @@ export const UNKNOWN_REFUSAL = 'The table refused that move.';
 
 // Order matters: the first match wins, and "is not dealt in" also contains
 // "stake" wording the later rule would otherwise catch.
+/**
+ * The answer for a table this player cannot see (or that does not exist): the
+ * server answers a move on an unseen table exactly as an unknown one.
+ */
+export function isNoSuchTable(err: unknown): boolean {
+  const raw = err instanceof Error ? err.message : String(err);
+  return /no such table/i.test(raw);
+}
+
 const KNOWN_REFUSALS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/no such table/i, 'You cannot see that table from here.'],
   [/not dealt in/i, 'You are sitting out. Deal yourself in first.'],
   [
     /cannot cover the stake|stake is not covered/i,

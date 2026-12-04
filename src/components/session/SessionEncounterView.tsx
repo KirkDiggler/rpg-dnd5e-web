@@ -166,7 +166,7 @@ import { SneakToggle } from './SneakToggle';
 import { sitOrInteract } from './tables/sitOrInteract';
 import { TableNotice } from './tables/TableNotice';
 import { TablePanel } from './tables/TablePanel';
-import { tableRefusalSentence } from './tables/tableRefusal';
+import { isNoSuchTable, tableRefusalSentence } from './tables/tableRefusal';
 import {
   seatedTableOf,
   sittableGuards,
@@ -323,10 +323,13 @@ function SessionEncounterScope({
         } catch (error) {
           if (move.case === 'roll') setRollAck(null);
           setTableNotice(tableRefusalSentence(error));
+          // A table that answers as unknown has left my list: read it again
+          // once, so the Sit that offered it goes.
+          if (isNoSuchTable(error)) void refetchTables();
         }
       })();
     },
-    [tableMove, member, sessionId]
+    [tableMove, member, sessionId, refetchTables]
   );
   const { onFailed: handleShowFailed, onSettled: handleShowSettled } =
     useAutoShowNotice(setTableNotice);

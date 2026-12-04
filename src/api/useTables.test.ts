@@ -257,3 +257,41 @@ describe('useTables', () => {
     expect(result.current.tables[1]).toBe(other);
   });
 });
+
+describe('useTables, a table that leaves my list (the sight ruling)', () => {
+  it('a read that no longer lists the table drops it, and listing it again shows the read’s state', async () => {
+    const { result } = await mounted();
+    expect(result.current.tables).toHaveLength(1); // positive first
+    hoisted.listTables.mockResolvedValue({ tables: [] });
+    await act(async () => {
+      await result.current.refetch();
+    });
+    expect(result.current.tables).toEqual([]);
+    hoisted.listTables.mockResolvedValue({ tables: [ANA_ACTIVE] });
+    await act(async () => {
+      await result.current.refetch();
+    });
+    expect(result.current.tables[0]).toBe(ANA_ACTIVE); // the current state, not the first read's
+  });
+
+  it('steps queued for a table that has left the list do not bring it back', async () => {
+    const { result } = await mounted();
+    vi.useFakeTimers();
+    act(() => {
+      result.current.acceptActs(
+        [stepAct(ANA_ACTIVE), stepAct(BETWEEN_HANDS)],
+        'live'
+      );
+    });
+    expect(result.current.tables.length).toBeGreaterThan(0); // positive first
+    hoisted.listTables.mockResolvedValue({ tables: [] }); // out of sight
+    await act(async () => {
+      await result.current.refetch();
+    });
+    act(() => {
+      vi.advanceTimersByTime(TABLE_STEP_PACE_MS * 5);
+    });
+    expect(result.current.tables).toEqual([]);
+    expect(result.current.behind).toBe(false);
+  });
+});

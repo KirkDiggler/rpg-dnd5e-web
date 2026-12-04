@@ -10,6 +10,8 @@ export type RollAck = { at: number } | 'pending' | null;
  */
 const TOO_EARLY = /long enough|beat not passed|beat_not_passed/i;
 /** The refusal for a Show with no roll under the cup (another tab showed it). */
+/** A table I no longer see: the Show has nowhere to go and is not tried again. */
+const NO_TABLE = /no such table/i;
 const NO_CUP = /no roll under the cup|no cup|no_cup/i;
 /** The least wait before an early Show is tried again. */
 export const SHOW_RETRY_MIN_MS = 600;
@@ -65,6 +67,7 @@ export class ShowTimeout extends Error {
  * | success                           | settled: the Shown step clears the cup and the failure notice |
  * | never answers                     | given up on after max(beat, 5 s); handled as a network error |
  * | too early (beat not passed)       | no notice; try again a beat later                  |
+ * | no such table (out of sight)      | reported once; never tried again |
  * | no roll under the cup             | settled (another tab showed it): no notice, no retry |
  * | any other refusal, network error  | notice once per attempt; try again a beat later    |
  * | unmounted mid-flight              | nothing: no notice, no timer                       |
@@ -160,6 +163,11 @@ export function useCupShow({
       } catch (error) {
         if (!stillMine()) return;
         const message = error instanceof Error ? error.message : String(error);
+        if (NO_TABLE.test(message)) {
+          // Reported once, never retried: there is no table to show at.
+          latest.current.onFail(error);
+          return;
+        }
         // Another tab already showed it: the Shown step settles this one.
         if (NO_CUP.test(message)) {
           latest.current.onSettled?.();
