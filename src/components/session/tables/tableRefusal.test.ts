@@ -43,6 +43,43 @@ describe('tableRefusalSentence, the reworded engine', () => {
   });
 });
 
+describe('tableRefusalSentence, the cup', () => {
+  it.each([
+    ['no cup', 'You have no roll under the cup to show.'],
+    [
+      'beat not passed',
+      'The roll has not been under the cup long enough to show yet.',
+    ],
+    ['not shown', 'Show the roll under the cup to the table first.'],
+  ])('%s reads as the server sent it', (words, sentence) => {
+    expect(
+      tableRefusalSentence(
+        new Error(`[failed_precondition] table move: ${words}: ${sentence}`)
+      )
+    ).toBe(sentence);
+  });
+});
+
+describe('tableRefusalSentence, a dropped connection', () => {
+  it('reads as a connection sentence, not as a refusal by the table', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    for (const text of [
+      '[unavailable] fetch failed',
+      '[deadline_exceeded] the Show did not answer in time',
+      'network error',
+    ]) {
+      expect(tableRefusalSentence(new Error(text))).toBe(
+        'The table could not be reached.'
+      );
+    }
+    expect(warn).not.toHaveBeenCalled();
+    // Positive control: an unknown refusal still reads the generic sentence.
+    expect(tableRefusalSentence(new Error('[internal] boom'))).toBe(
+      UNKNOWN_REFUSAL
+    );
+  });
+});
+
 describe('tableRefusalSentence, the older engine', () => {
   it('a sitting-out dealer reads plainly and never shows the id', () => {
     const s = tableRefusalSentence(

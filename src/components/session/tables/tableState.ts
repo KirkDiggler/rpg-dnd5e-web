@@ -73,6 +73,8 @@ export function tableControls(
     hand !== undefined && hand.activeMemberId === member && mine !== undefined;
   const viewerSeat = table.seats.find((s) => !s.guard && s.memberId === member);
   const rolled = mine?.rolled.length ?? 0;
+  // A roll under the cup is shown by the client on its own; Roll and Keep wait.
+  const underCup = mine?.underCup ?? false;
   return {
     deal: hand === undefined && !viewerSeat?.sittingOut,
     dealLabel:
@@ -83,9 +85,10 @@ export function tableControls(
       hand === undefined && viewerSeat?.sittingOut
         ? 'You are sitting out. Another seated player deals, or deal yourself in.'
         : null,
-    roll: active && rolled === 0,
+    roll: active && rolled === 0 && !underCup,
     keep:
       active &&
+      !underCup &&
       rolled > 0 &&
       selected.length > 0 &&
       (selected.length >= (table.game?.keepAtLeast ?? 0) ||

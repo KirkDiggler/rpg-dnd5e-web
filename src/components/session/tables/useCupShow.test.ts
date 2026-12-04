@@ -1,0 +1,435 @@
+import { act, renderHook } from '@testing-library/react';
+import { useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  ANA,
+  ANA_ACTIVE,
+  ANA_UNDER_CUP,
+  BETWEEN_HANDS,
+  BO,
+  BO_UNDER_CUP,
+  underCupOf,
+  withBeat,
+} from './tables.test-fixtures';
+import { SHOW_RETRY_NOTICE, useAutoShowNotice } from './useAutoShowNotice';
+import {
+  myCupKey,
+  ShowTimeout,
+  useCupShow,
+  type UseCupShowArgs,
+} from './useCupShow';
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+function mount(over: Partial<UseCupShowArgs> = {}) {
+  const send = vi.fn().mockResolvedValue(undefined);
+  const onFail = vi.fn();
+  const base: UseCupShowArgs = {
+    table: ANA_UNDER_CUP,
+    viewerMember: ANA,
+    behind: false,
+    rollAck: { at: Date.now() },
+    send,
+    onFail,
+    ...over,
+  };
+  const hook = renderHook((props: UseCupShowArgs) => useCupShow(props), {
+    initialProps: base,
+  });
+  return { send, onFail, hook, base };
+}
+const tick = async (ms: number) => {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+};
+
+describe('useCupShow', () => {
+  it('sees my roll under the cup (a positive first)', () => {
+    expect(myCupKey(ANA_UNDER_CUP, ANA)).not.toBeNull();
+    expect(myCupKey(ANA_ACTIVE, ANA)).toBeNull();
+  });
+
+  it('sends Show once, at the beat and not before', async () => {
+    const { send } = mount();
+    await tick(2999);
+    expect(send).not.toHaveBeenCalled();
+    await tick(1);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('measures the beat from when the roll was answered', async () => {
+    const { send } = mount({ rollAck: { at: Date.now() - 2000 } });
+    await tick(999);
+    expect(send).not.toHaveBeenCalled();
+    await tick(1);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not send twice, however the table or the queue moves after', async () => {
+    const { send, hook, base } = mount();
+    await tick(3000);
+    expect(send).toHaveBeenCalledTimes(1);
+    hook.rerender({ ...base, behind: true });
+    hook.rerender({ ...base, behind: false });
+    await tick(20000);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends at once when the beat is 0', async () => {
+    const { send } = mount({ table: withBeat(ANA_UNDER_CUP, 0) });
+    await tick(0);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('on a reload with my roll still under the cup it sends at once', async () => {
+    const { send } = mount({ rollAck: null });
+    await tick(0);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits while the roll is still being answered', async () => {
+    const { send } = mount({ rollAck: 'pending' });
+    await tick(10000);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('holds while steps are queued and sends nothing once a queued Shown cleared the cup', async () => {
+    const { send, hook, base } = mount({ behind: true });
+    await tick(10000);
+    expect(send).not.toHaveBeenCalled();
+    hook.rerender({ ...base, behind: false, table: ANA_ACTIVE });
+    await tick(10000);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  const early = (
+    words = 'The roll has not been under the cup long enough to show yet.'
+  ) => new Error(`[failed_precondition] table move: beat not passed: ${words}`);
+
+  it('retries a too-early refusal after a full beat, never shows it, and tries again one beat later', async () => {
+    const send = vi.fn().mockRejectedValue(early());
+    const { onFail } = mount({ send });
+    await tick(3000);
+    expect(send).toHaveBeenCalledTimes(1);
+    await tick(2999); // not the old 600 ms, and not before the beat is out
+    expect(send).toHaveBeenCalledTimes(1);
+    await tick(1);
+    await tick(0);
+    expect(send).toHaveBeenCalledTimes(2);
+    // Refused twice: the mark is cleared and the next beat tries again, once.
+    await tick(2999);
+    expect(send).toHaveBeenCalledTimes(2);
+    await tick(1);
+    await tick(0);
+    expect(send).toHaveBeenCalledTimes(3);
+    expect(onFail).not.toHaveBeenCalled();
+  });
+
+  it('a roll that was early at first is shown once the server accepts', async () => {
+    const send = vi
+      .fn()
+      .mockRejectedValueOnce(early())
+      .mockResolvedValue(undefined);
+    mount({ send });
+    await tick(3000);
+    await tick(3000);
+    await tick(0);
+    expect(send).toHaveBeenCalledTimes(2);
+    await tick(60000);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('matches the early refusal on its sentinel words as well as its sentence', async () => {
+    const send = vi
+      .fn()
+      .mockRejectedValue(
+        new Error('[failed_precondition] table move: beat not passed')
+      );
+    const { onFail } = mount({ send });
+    await tick(3000);
+    await tick(3000);
+    await tick(0);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(onFail).not.toHaveBeenCalled();
+  });
+
+  it("never shows another seat's cup, even when its faces arrive", async () => {
+    // Positive first: my own cup does send.
+    const mine = mount();
+    await tick(3000);
+    expect(mine.send).toHaveBeenCalledTimes(1);
+    const other = mount({ table: underCupOf(BO_UNDER_CUP, BO, [4, 4, 2, 6]) });
+    await tick(60000);
+    expect(other.send).not.toHaveBeenCalled();
+  });
+
+  it('a closed hand cancels a pending retry', async () => {
+    const send = vi.fn().mockRejectedValue(early());
+    const { hook, base } = mount({ send });
+    await tick(3000);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBeGreaterThan(0); // the retry is pending
+    hook.rerender({ ...base, table: BETWEEN_HANDS });
+    expect(vi.getTimerCount()).toBe(0); // and the closed hand cleared it
+    await tick(60000);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('unmounting clears a pending retry', async () => {
+    const send = vi.fn().mockRejectedValue(early());
+    const { hook } = mount({ send });
+    await tick(3000);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    hook.unmount();
+    expect(vi.getTimerCount()).toBe(0);
+    await tick(60000);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('an early refusal that lands after the cup cleared schedules nothing', async () => {
+    let refuse: (e: Error) => void = () => {};
+    const send = vi
+      .fn()
+      .mockReturnValue(new Promise<void>((_, rej) => (refuse = rej)));
+    const { hook, base } = mount({ send });
+    await tick(3000);
+    hook.rerender({ ...base, table: BETWEEN_HANDS });
+    await act(async () => {
+      refuse(early());
+    });
+    await tick(60000);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('any other refusal is reported and tried again a beat later, never in a tight loop', async () => {
+    const send = vi
+      .fn()
+      .mockRejectedValueOnce(
+        new Error('[failed_precondition] table move: something else')
+      )
+      .mockResolvedValue(undefined);
+    const { onFail } = mount({ send });
+    await tick(3000);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(onFail).toHaveBeenCalledTimes(1);
+    await tick(2999);
+    expect(send).toHaveBeenCalledTimes(1);
+    await tick(1);
+    await tick(0);
+    expect(send).toHaveBeenCalledTimes(2);
+    await tick(60000);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('a dropped connection does not stick the cup: the next Show goes a beat later', async () => {
+    const send = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('[unavailable] fetch failed'))
+      .mockResolvedValue(undefined);
+    mount({ send });
+    await tick(3000);
+    expect(send).toHaveBeenCalledTimes(1);
+    await tick(2999);
+    expect(send).toHaveBeenCalledTimes(1);
+    await tick(1);
+    await tick(0);
+    expect(send).toHaveBeenCalledTimes(2);
+    await tick(60000);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('a no-roll-under-the-cup refusal settles it: no notice and no retry', async () => {
+    // Positive first: another refusal does notify.
+    const other = mount({
+      send: vi.fn().mockRejectedValue(new Error('[internal] boom')),
+    });
+    await tick(3000);
+    expect(other.onFail).toHaveBeenCalledTimes(1);
+    other.hook.unmount();
+    const send = vi
+      .fn()
+      .mockRejectedValue(
+        new Error(
+          '[failed_precondition] table move: no cup: You have no roll under the cup to show.'
+        )
+      );
+    const { onFail } = mount({ send });
+    await tick(3000);
+    await tick(60000);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(onFail).not.toHaveBeenCalled();
+  });
+
+  it('a retry that falls due while steps are queued waits for the queue', async () => {
+    const send = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('[unavailable] fetch failed'))
+      .mockResolvedValue(undefined);
+    const { hook, base } = mount({ send });
+    await tick(3000);
+    hook.rerender({ ...base, behind: true });
+    await tick(60000);
+    expect(send).toHaveBeenCalledTimes(1);
+    hook.rerender({ ...base, behind: false });
+    await tick(0);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('unmounted mid-flight: a failure that lands later reports nothing and schedules nothing', async () => {
+    let fail: (e: Error) => void = () => {};
+    const send = vi
+      .fn()
+      .mockReturnValue(new Promise<void>((_, rej) => (fail = rej)));
+    const { hook, onFail } = mount({ send });
+    await tick(3000);
+    hook.unmount();
+    await act(async () => {
+      fail(new Error('[unavailable] fetch failed'));
+    });
+    expect(onFail).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('cup cleared mid-flight: a failure that lands later reports nothing and schedules nothing', async () => {
+    let fail: (e: Error) => void = () => {};
+    const send = vi
+      .fn()
+      .mockReturnValue(new Promise<void>((_, rej) => (fail = rej)));
+    const { hook, base, onFail } = mount({ send });
+    await tick(3000);
+    hook.rerender({ ...base, table: BETWEEN_HANDS });
+    await act(async () => {
+      fail(new Error('[unavailable] fetch failed'));
+    });
+    expect(onFail).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('a send that never answers is given up on after max(beat, 5 s) and tried again a beat later', async () => {
+    const send = vi.fn(() => new Promise<void>(() => {}));
+    const { onFail } = mount({ send });
+    await tick(3000);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith({ timeoutMs: 5000 });
+    await tick(4999);
+    expect(onFail).not.toHaveBeenCalled();
+    await tick(1);
+    expect(onFail).toHaveBeenCalledTimes(1);
+    expect(onFail.mock.calls[0]![0]).toBeInstanceOf(ShowTimeout);
+    await tick(2999);
+    expect(send).toHaveBeenCalledTimes(1);
+    await tick(1);
+    await tick(0);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('the deadline is the beat when the beat is longer than 5 s', async () => {
+    const send = vi.fn(() => new Promise<void>(() => {}));
+    mount({ send, table: withBeat(ANA_UNDER_CUP, 8) });
+    await tick(8000);
+    expect(send).toHaveBeenCalledWith({ timeoutMs: 8000 });
+  });
+
+  it('a Show that settles tells the host, and a failure does not', async () => {
+    const failing = vi
+      .fn()
+      .mockRejectedValue(new Error('[unavailable] fetch failed'));
+    const a = mount({ send: failing, onSettled: vi.fn() });
+    await tick(3000);
+    expect(a.base.onSettled).not.toHaveBeenCalled();
+    a.hook.unmount();
+    const onSettled = vi.fn();
+    mount({ onSettled });
+    await tick(3000);
+    expect(onSettled).toHaveBeenCalledTimes(1);
+  });
+
+  it('a no-cup refusal also settles it for the host', async () => {
+    const onSettled = vi.fn();
+    mount({
+      onSettled,
+      send: vi
+        .fn()
+        .mockRejectedValue(
+          new Error(
+            '[failed_precondition] no cup: You have no roll under the cup to show.'
+          )
+        ),
+    });
+    await tick(3000);
+    expect(onSettled).toHaveBeenCalledTimes(1);
+  });
+
+  it('the Shown step clearing my cup drops the failure notice, and only its own', async () => {
+    const send = vi.fn(() => new Promise<void>(() => {}));
+    const view = renderHook(
+      (props: UseCupShowArgs) => {
+        const [notice, setNotice] = useState<string | null>(null);
+        const auto = useAutoShowNotice(setNotice);
+        useCupShow({
+          ...props,
+          onFail: auto.onFailed,
+          onSettled: auto.onSettled,
+        });
+        return { notice, setNotice };
+      },
+      {
+        initialProps: {
+          table: ANA_UNDER_CUP,
+          viewerMember: ANA,
+          behind: false,
+          rollAck: { at: Date.now() },
+          send,
+          onFail: () => {},
+        } as UseCupShowArgs,
+      }
+    );
+    await tick(3000 + 5000); // the attempt, then its deadline
+    expect(view.result.current.notice).toBe(SHOW_RETRY_NOTICE); // positive first
+    view.rerender({
+      table: BETWEEN_HANDS,
+      viewerMember: ANA,
+      behind: false,
+      rollAck: null,
+      send,
+      onFail: () => {},
+    });
+    expect(view.result.current.notice).toBeNull();
+  });
+
+  it("leaves another move's notice alone when the cup clears", async () => {
+    const send = vi.fn(() => new Promise<void>(() => {}));
+    const props = (table: typeof ANA_UNDER_CUP): UseCupShowArgs => ({
+      table,
+      viewerMember: ANA,
+      behind: false,
+      rollAck: { at: Date.now() },
+      send,
+      onFail: () => {},
+    });
+    const view = renderHook(
+      (p: UseCupShowArgs) => {
+        const [notice, setNotice] = useState<string | null>(null);
+        const auto = useAutoShowNotice(setNotice);
+        useCupShow({ ...p, onFail: auto.onFailed, onSettled: auto.onSettled });
+        return { notice, setNotice };
+      },
+      { initialProps: props(ANA_UNDER_CUP) }
+    );
+    await tick(8000);
+    expect(view.result.current.notice).toBe(SHOW_RETRY_NOTICE);
+    act(() => view.result.current.setNotice('It is not your turn.'));
+    view.rerender(props(BETWEEN_HANDS));
+    expect(view.result.current.notice).toBe('It is not your turn.');
+  });
+
+  it('a table that never had my cup tells the host nothing', async () => {
+    const onSettled = vi.fn();
+    mount({ table: BETWEEN_HANDS, onSettled });
+    await tick(60000);
+    expect(onSettled).not.toHaveBeenCalled();
+  });
+});

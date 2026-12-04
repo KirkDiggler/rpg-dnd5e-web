@@ -45,6 +45,13 @@ export function tableStepLine(
       return line(`${who}'s turn`, '', 'turn');
     case TableStepKind.ROLLED:
       return line(`${who} rolls ${faces}`);
+    case TableStepKind.CUPPED:
+      return line(`${who} rolls under the cup`);
+    case TableStepKind.SHOWN:
+      return line(
+        `${who} shows ${faces}`,
+        step.slow ? `${who} took a while to lift the cup` : ''
+      );
     case TableStepKind.KEPT:
       return line(
         `${who} keeps ${faces}`,

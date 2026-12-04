@@ -29,18 +29,26 @@ export function TableDice({
   );
   const rolled =
     hand.seats.find((s) => s.memberId === hand.activeMemberId)?.rolled ?? [];
-  const showing = rolled.length > 0;
+  const underCup =
+    hand.seats.find((s) => s.memberId === hand.activeMemberId)?.underCup ??
+    false;
+  // Another seat's roll under the cup is never drawn, whatever arrives.
+  const showing = rolled.length > 0 && !(underCup && !mine);
+  // One line per moment: what another seat did is the step line's to say
+  // (rolled under the cup, shows ...), so the dice area names only a wait.
   const heading = mine
-    ? showing
-      ? 'Your roll'
-      : 'Roll your dice'
-    : showing
-      ? `${name} rolled`
+    ? underCup
+      ? 'Your roll is under the cup. The table has not seen it yet.'
+      : showing
+        ? 'Your roll'
+        : 'Roll your dice'
+    : showing || underCup
+      ? null
       : `Waiting for ${name} to roll`;
   const sides = table.game?.sides ?? 0;
   return (
     <div className={styles.dice} data-testid="table-dice">
-      <div className={styles.diceHeading}>{heading}</div>
+      {heading && <div className={styles.diceHeading}>{heading}</div>}
       {showing && (
         <div className={styles.diceRow}>
           {rolled.map((face, i) => (
@@ -49,13 +57,13 @@ export function TableDice({
               face={face}
               sides={sides}
               size="large"
-              selected={mine ? selected.includes(i) : undefined}
-              onToggle={mine ? () => onToggle(i) : undefined}
+              selected={mine && !underCup ? selected.includes(i) : undefined}
+              onToggle={mine && !underCup ? () => onToggle(i) : undefined}
             />
           ))}
         </div>
       )}
-      {mine && showing && (
+      {mine && showing && !underCup && (
         <div className={styles.hint}>
           Pick the dice you keep (at least {table.game?.keepAtLeast})
         </div>

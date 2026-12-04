@@ -172,6 +172,8 @@ import {
   sittableGuards,
   tableOfGuard,
 } from './tables/tableState';
+import { useAutoShowNotice } from './tables/useAutoShowNotice';
+import { type RollAck } from './tables/useCupShow';
 import {
   type SessionRefreshKey,
   useCoalescedSessionRefreshes,
@@ -307,20 +309,26 @@ function SessionEncounterScope({
   );
   // A move at a game table. The answer is not read: the table arrives as
   // acts. A refusal is the server's words in the notice.
+  const [rollAck, setRollAck] = useState<RollAck>(null);
   const handleTableMove = useCallback(
     (tableId: string, move: TableMove) => {
       if (!member) return;
       setTableNotice(null);
+      if (move.case === 'roll') setRollAck('pending');
       void (async () => {
         try {
           await tableMove({ session: sessionId, member, tableId, move });
+          if (move.case === 'roll') setRollAck({ at: Date.now() });
         } catch (error) {
+          if (move.case === 'roll') setRollAck(null);
           setTableNotice(tableRefusalSentence(error));
         }
       })();
     },
     [tableMove, member, sessionId]
   );
+  const { onFailed: handleShowFailed, onSettled: handleShowSettled } =
+    useAutoShowNotice(setTableNotice);
   const handleTableSit = useCallback(
     (subject: string) => {
       const table = tableOfGuard(tables.tables, subject);
@@ -2621,6 +2629,20 @@ function SessionEncounterScope({
                 busy={tableMoving}
                 behind={tables.behind}
                 pastHands={pastHands}
+                rollAck={rollAck}
+                onShow={({ timeoutMs }) =>
+                  tableMove(
+                    {
+                      session: sessionId,
+                      member,
+                      tableId: seatedTable.id,
+                      move: { case: 'show', value: {} },
+                    },
+                    { timeoutMs }
+                  ).then(() => undefined)
+                }
+                onShowFailed={handleShowFailed}
+                onShowSettled={handleShowSettled}
                 notice={tableNotice}
                 onMove={(move) => handleTableMove(seatedTable.id, move)}
               />
