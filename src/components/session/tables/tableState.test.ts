@@ -205,13 +205,36 @@ describe('tableControls, watch and turn', () => {
     expect(tableControls(withTurnCheat(ANA_ACTIVE), ANA, []).turn).toBeNull();
     // Another seat's cup is not mine.
     expect(tableControls(withTurnCheat(BO_UNDER_CUP), ANA, []).turn).toBeNull();
-    // Already turned this hand.
+    // Having turned once does not hide it when no limit is written.
     expect(
       tableControls(
         withSeatFlags(withTurnCheat(ANA_UNDER_CUP), ANA, { turned: true }),
         ANA,
         []
       ).turn
-    ).toBeNull();
+    ).not.toBeNull();
+  });
+
+  it('turn stays offered under the limit and goes at it', () => {
+    const left = (n: number | undefined) =>
+      tableControls(
+        withSeatFlags(withTurnCheat(ANA_UNDER_CUP), ANA, {
+          turned: true,
+          ...(n === undefined ? {} : { turnsLeft: n }),
+        }),
+        ANA,
+        []
+      ).turn;
+    expect(left(2)).not.toBeNull(); // positive first
+    expect(left(1)).not.toBeNull();
+    expect(left(0)).toBeNull();
+    expect(left(undefined)).not.toBeNull(); // no limit written: always
+  });
+
+  it("another seat's turns left are not mine", () => {
+    const flagged = withSeatFlags(withTurnCheat(ANA_UNDER_CUP), BO, {
+      turnsLeft: 0,
+    });
+    expect(tableControls(flagged, ANA, []).turn).not.toBeNull();
   });
 });

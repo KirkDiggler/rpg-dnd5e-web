@@ -467,8 +467,18 @@ describe('TablePanel, watch and turn', () => {
     });
     expect(turnButtons()).toHaveLength(0);
     cleanup();
+    // Having turned once does not hide it; a limit reached does.
     panel({
       table: withSeatFlags(withTurnCheat(ANA_UNDER_CUP), ANA, { turned: true }),
+      onTurn,
+    });
+    expect(turnButtons()).toHaveLength(4);
+    cleanup();
+    panel({
+      table: withSeatFlags(withTurnCheat(ANA_UNDER_CUP), ANA, {
+        turned: true,
+        turnsLeft: 0,
+      }),
       onTurn,
     });
     expect(turnButtons()).toHaveLength(0);
@@ -689,20 +699,168 @@ describe('TablePanel, my own flags and lines for the hand', () => {
     expect(watchOffered()).toBe(true);
   });
 
-  it('Turn stays gone after a turn, across a show and a second roll in the same hand', () => {
+  it('with no limit Turn stays offered after a turn, a show and a second roll in the same hand', () => {
     const cupped = withTurnCheat(ANA_UNDER_CUP);
     const { show } = harness(cupped);
     expect(turnOffered()).toBe(true); // positive first
     show(withSeatFlags(cupped, ANA, { turned: true }));
+    expect(turnOffered()).toBe(true);
+    show(withTurnCheat(ANA_ACTIVE)); // the show: a public table
+    expect(turnOffered()).toBe(false); // not under a cup
+    show(withTurnCheat(underCupOf(ANA_UNDER_CUP, ANA, [2, 2, 3, 4]))); // a second roll
+    expect(turnOffered()).toBe(true);
+  });
+
+  it('with a limit Turn goes at the limit, and a stale public step cannot bring it back', () => {
+    const cupped = withTurnCheat(ANA_UNDER_CUP);
+    const { show } = harness(withSeatFlags(cupped, ANA, { turnsLeft: 1 }));
+    expect(turnOffered()).toBe(true); // positive first
+    show(withSeatFlags(cupped, ANA, { turned: true, turnsLeft: 0 }));
     expect(turnOffered()).toBe(false);
-    show(withTurnCheat(ANA_ACTIVE)); // the show: a public table, no flags
-    expect(turnOffered()).toBe(false);
-    // A second roll under the cup in the same hand, from a public step.
-    show(withTurnCheat(underCupOf(ANA_UNDER_CUP, ANA, [2, 2, 3, 4])));
+    show(withTurnCheat(ANA_ACTIVE)); // the show
+    show(withTurnCheat(underCupOf(ANA_UNDER_CUP, ANA, [2, 2, 3, 4]))); // a second roll, public view
+    expect(turnOffered()).toBe(false); // the count is kept: 0 left
+    // A stale view that still says 1 never raises it.
+    show(
+      withSeatFlags(
+        withTurnCheat(underCupOf(ANA_UNDER_CUP, ANA, [2, 2, 3, 4])),
+        ANA,
+        { turnsLeft: 1 }
+      )
+    );
     expect(turnOffered()).toBe(false);
     // The next hand: offered again.
-    show(nextHand(withTurnCheat(ANA_UNDER_CUP)));
+    show(nextHand(withSeatFlags(cupped, ANA, { turnsLeft: 2 })));
     expect(turnOffered()).toBe(true);
+  });
+
+  it('turns left shows only when a limit is written, and only for my own seat', () => {
+    const cupped = withTurnCheat(ANA_UNDER_CUP);
+    const { show } = harness(withSeatFlags(cupped, ANA, { turnsLeft: 2 }));
+    expect(screen.getByTestId('table-turns-left').textContent).toBe(
+      'Turns left this hand: 2'
+    ); // present first
+    show(cupped); // no limit written: no count
+    // (the count is kept for the hand, so it is a new hand that drops it)
+    show(nextHand(cupped));
+    expect(screen.queryByTestId('table-turns-left')).toBeNull();
+    // Another seat's count is never drawn as mine.
+    show(withSeatFlags(nextHand(cupped), BO, { turnsLeft: 1 }));
+    expect(screen.queryByTestId('table-turns-left')).toBeNull();
+  });
+
+  it('the count only goes down within a hand', () => {
+    const cupped = withTurnCheat(ANA_UNDER_CUP);
+    const { show } = harness(withSeatFlags(cupped, ANA, { turnsLeft: 2 }));
+    expect(screen.getByTestId('table-turns-left').textContent).toBe(
+      'Turns left this hand: 2'
+    );
+    show(withSeatFlags(cupped, ANA, { turned: true, turnsLeft: 1 }));
+    expect(screen.getByTestId('table-turns-left').textContent).toBe(
+      'Turns left this hand: 1'
+    );
+    show(cupped); // a public step: no count
+    expect(screen.getByTestId('table-turns-left').textContent).toBe(
+      'Turns left this hand: 1'
+    );
+    show(withSeatFlags(cupped, ANA, { turnsLeft: 2 })); // a stale view
+    expect(screen.getByTestId('table-turns-left').textContent).toBe(
+      'Turns left this hand: 1'
+    );
+    show(withSeatFlags(nextHand(cupped), ANA, { turnsLeft: 2 })); // the next hand
+    expect(screen.getByTestId('table-turns-left').textContent).toBe(
+      'Turns left this hand: 2'
+    );
+  });
+
+  it('after a turn the cup stays down for another: the Show waits until I am done, and goes when no turn is left', async () => {
+    vi.useFakeTimers();
+    const onShow = vi.fn().mockResolvedValue(undefined);
+    const onTurn = vi.fn().mockResolvedValue(undefined);
+    const cupped = withSeatFlags(withTurnCheat(ANA_UNDER_CUP), ANA, {
+      turnsLeft: 2,
+    });
+    const Host = ({ table }: { table: GameTable }) => (
+      <TablePanel
+        table={table}
+        viewerMember={ANA}
+        memberNames={NAMES}
+        playing={null}
+        busy={false}
+        onShow={onShow}
+        rollAck={{ at: Date.now() - 10000 }}
+        onTurn={onTurn}
+        onMove={vi.fn()}
+      />
+    );
+    const view = render(<Host table={cupped} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Turn die 1' }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Turn to 2' }));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(20000);
+    });
+    // The turn went; one is left: Turn is offered again and the Show waits.
+    view.rerender(
+      <Host
+        table={withSeatFlags(cupped, ANA, { turned: true, turnsLeft: 1 })}
+      />
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(20000);
+    });
+    expect(onShow).not.toHaveBeenCalled();
+    expect(screen.getByTestId('turn-more')).toBeTruthy();
+    expect(
+      screen.queryAllByRole('button', { name: /^Turn die \d$/ }).length
+    ).toBe(4);
+    // A second turn is possible; once none is left the Show goes by itself.
+    view.rerender(
+      <Host
+        table={withSeatFlags(cupped, ANA, { turned: true, turnsLeft: 0 })}
+      />
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(onShow).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
+  it('Done turning releases the Show', async () => {
+    vi.useFakeTimers();
+    const onShow = vi.fn().mockResolvedValue(undefined);
+    const cupped = withTurnCheat(ANA_UNDER_CUP);
+    render(
+      <TablePanel
+        table={cupped}
+        viewerMember={ANA}
+        memberNames={NAMES}
+        playing={null}
+        busy={false}
+        onShow={onShow}
+        rollAck={{ at: Date.now() - 10000 }}
+        onTurn={vi.fn().mockResolvedValue(undefined)}
+        onMove={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Turn die 1' }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Turn to 2' }));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(20000);
+    });
+    expect(onShow).not.toHaveBeenCalled(); // no limit: I may turn another die
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Done turning' }));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(onShow).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
   });
 
   it('a reload mid-hand reads the flag from the table read', () => {

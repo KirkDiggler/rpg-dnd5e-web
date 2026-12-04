@@ -147,4 +147,32 @@ describe('useTurnPicker', () => {
     await flush(60000);
     expect(m.onFail).not.toHaveBeenCalled();
   });
+
+  it('after a success the hold stays until I am done', async () => {
+    const m = mount();
+    expect(m.hook.result.current.holding).toBe(false); // positive first
+    open(m);
+    act(() => m.hook.result.current.choose(3));
+    await flush();
+    expect(m.hook.result.current.holding).toBe(true);
+    act(() => m.hook.result.current.done());
+    expect(m.hook.result.current.holding).toBe(false);
+  });
+
+  it('a refusal, or the cup clearing, ends the hold', async () => {
+    const refused = mount({
+      turn: vi.fn().mockRejectedValue(new Error('[failed_precondition] nope')),
+    });
+    open(refused);
+    act(() => refused.hook.result.current.choose(3));
+    await flush();
+    expect(refused.hook.result.current.holding).toBe(false);
+    const ok = mount();
+    open(ok);
+    act(() => ok.hook.result.current.choose(3));
+    await flush();
+    expect(ok.hook.result.current.holding).toBe(true);
+    ok.hook.rerender({ ...ok.base, cupKey: null });
+    expect(ok.hook.result.current.holding).toBe(false);
+  });
 });

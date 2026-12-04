@@ -88,6 +88,8 @@ function Picker({
   onTurnCancel,
   onTurnChoose,
   turnAllowed,
+  holding,
+  onTurnDone,
 }: Pick<
   TablePanelProps,
   'table' | 'viewerMember' | 'memberNames' | 'busy' | 'behind' | 'onMove'
@@ -98,6 +100,8 @@ function Picker({
   onTurnCancel: () => void;
   onTurnChoose: (face: number) => void;
   turnAllowed: boolean;
+  holding: boolean;
+  onTurnDone: () => void;
 }) {
   const [selected, setSelected] = useState<number[]>([]);
   const controls = tableControls(table, viewerMember, selected, behind);
@@ -119,6 +123,8 @@ function Picker({
         onTurnStart={onTurnStart}
         onTurnCancel={onTurnCancel}
         onTurnChoose={onTurnChoose}
+        holding={holding}
+        onTurnDone={onTurnDone}
       />
       <TableControls
         controls={controls}
@@ -194,11 +200,18 @@ export function TablePanel({
   });
   const turning = picker.turning;
   const turnAllowed = !!onTurn;
+  // After a turn the cup stays down for another while I may still turn.
+  const mayTurnMore =
+    tableControls(table, viewerMember, [], behind).turn !== null;
+  const holding = picker.holding && mayTurnMore;
+  const turnsLeft = table.hand?.seats.find(
+    (s) => s.memberId === viewerMember
+  )?.turnsLeft;
   useCupShow({
     table,
     viewerMember,
     behind,
-    hold: picker.turning !== null,
+    hold: picker.turning !== null || holding,
     rollAck: onShow ? rollAck : 'pending',
     send: onShow ?? (async () => {}),
     onFail: onShowFailed ?? (() => {}),
@@ -275,6 +288,11 @@ export function TablePanel({
             {notice}
           </div>
         )}
+        {turnsLeft !== undefined && (
+          <div className={styles.hint} data-testid="table-turns-left">
+            Turns left this hand: {turnsLeft}
+          </div>
+        )}
         <Picker
           key={pickerKey}
           table={table}
@@ -286,6 +304,8 @@ export function TablePanel({
           turning={turning}
           turnBusy={picker.busy}
           turnAllowed={turnAllowed}
+          holding={holding}
+          onTurnDone={picker.done}
           onTurnStart={picker.start}
           onTurnCancel={picker.cancel}
           onTurnChoose={picker.choose}

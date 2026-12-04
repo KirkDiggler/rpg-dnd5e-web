@@ -64,7 +64,11 @@ export interface TableControlState {
   leave: boolean;
 }
 
-/** A turn is offered only under my own cup, while the table allows one and I have not turned. */
+/**
+ * A turn is offered under my own cup while the table allows one and I may
+ * still turn: with no limit written (`turnsLeft` absent) always, with one
+ * while `turnsLeft` is above 0. Having turned once does not hide it.
+ */
 function turnOffer(
   table: GameTable,
   mine: GameTable['hand'] extends infer H
@@ -73,7 +77,8 @@ function turnOffer(
       : undefined
     : undefined
 ): { skill: string } | null {
-  if (!mine?.underCup || mine.rolled.length === 0 || mine.turned) return null;
+  if (!mine?.underCup || mine.rolled.length === 0) return null;
+  if (mine.turnsLeft !== undefined && mine.turnsLeft <= 0) return null;
   const cheat = table.cheats.find((c) => c.kind === 'turn');
   return cheat ? { skill: cheat.skill } : null;
 }

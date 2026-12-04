@@ -25,6 +25,19 @@ interface OwnFlags {
   key: string | null;
   watching: boolean;
   turned: boolean;
+  /** My turns left this hand, when the game writes a limit: only ever down. */
+  turnsLeft: number | undefined;
+}
+
+/** The count only goes down within a hand: an absent count (a public step) or a
+ * larger one (a stale view) never raises what is known. */
+function lowerCount(
+  known: number | undefined,
+  seen: number | undefined
+): number | undefined {
+  if (known === undefined) return seen;
+  if (seen === undefined) return known;
+  return Math.min(known, seen);
 }
 
 /**
@@ -35,6 +48,9 @@ interface OwnFlags {
  * them for no one. Once my seat has said watching or turned, it stays so
  * until the next hand is dealt, so a later public step cannot offer Watch or
  * Turn again. A table read that says so sets it afresh.
+ *
+ * My `turnsLeft` is kept the same way, but only ever lower within a hand: a
+ * public step carries none, and a stale count never raises it.
  */
 export function useOwnSeatFlags(table: GameTable, member: string): GameTable {
   const key = handKey(table);
@@ -43,24 +59,39 @@ export function useOwnSeatFlags(table: GameTable, member: string): GameTable {
     key,
     watching: !!mine?.watching,
     turned: !!mine?.turned,
+    turnsLeft: mine?.turnsLeft,
   });
   let next = flags;
   if (flags.key !== key) {
-    next = { key, watching: !!mine?.watching, turned: !!mine?.turned };
-  } else if (
-    (mine?.watching && !flags.watching) ||
-    (mine?.turned && !flags.turned)
-  ) {
     next = {
       key,
-      watching: flags.watching || !!mine?.watching,
-      turned: flags.turned || !!mine?.turned,
+      watching: !!mine?.watching,
+      turned: !!mine?.turned,
+      turnsLeft: mine?.turnsLeft,
     };
+  } else {
+    const turnsLeft = lowerCount(flags.turnsLeft, mine?.turnsLeft);
+    if (
+      (mine?.watching && !flags.watching) ||
+      (mine?.turned && !flags.turned) ||
+      turnsLeft !== flags.turnsLeft
+    ) {
+      next = {
+        key,
+        watching: flags.watching || !!mine?.watching,
+        turned: flags.turned || !!mine?.turned,
+        turnsLeft,
+      };
+    }
   }
   if (next !== flags) setFlags(next);
 
   if (!mine || !table.hand) return table;
-  if (mine.watching === next.watching && mine.turned === next.turned) {
+  if (
+    mine.watching === next.watching &&
+    mine.turned === next.turned &&
+    mine.turnsLeft === next.turnsLeft
+  ) {
     return table;
   }
   return create(GameTableSchema, {
@@ -69,7 +100,12 @@ export function useOwnSeatFlags(table: GameTable, member: string): GameTable {
       ...table.hand,
       seats: table.hand.seats.map((s) =>
         s.memberId === member
-          ? { ...s, watching: next.watching, turned: next.turned }
+          ? {
+              ...s,
+              watching: next.watching,
+              turned: next.turned,
+              turnsLeft: next.turnsLeft,
+            }
           : s
       ),
     },

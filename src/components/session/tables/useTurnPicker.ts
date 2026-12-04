@@ -36,8 +36,9 @@ export interface UseTurnPickerArgs {
  *
  * | exit from a Turn           | what happens next                                           |
  * |----------------------------|-------------------------------------------------------------|
- * | success                    | the picker closes; the hold is released; no notice          |
+ * | success                    | the picker closes; the hold stays while I may turn another die, until I am done or the cup clears; no notice |
  * | refusal                    | the picker closes (hold released), Turn is offered again; the sentence is reported |
+ * | done turning               | the hold is released; the Show goes at once or at the beat |
  * | network error              | same as a refusal, reported as a connection error           |
  * | never answers              | given up on after `deadlineMs`, handled as a network error  |
  * | cup cleared mid-flight     | the picker closes at once; the late answer reports nothing  |
@@ -54,6 +55,9 @@ export function useTurnPicker({
 }: UseTurnPickerArgs) {
   const [turning, setTurning] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  // After a turn I may turn another die while the cup is down: the Show waits
+  // until I say I am done (or the cup clears, or no turn is left).
+  const [holding, setHolding] = useState(false);
   const call = useRef(0); // identifies the Turn whose answer still counts
   const latest = useRef({ turn, onFail, deadlineMs });
   latest.current = { turn, onFail, deadlineMs };
@@ -63,6 +67,7 @@ export function useTurnPicker({
       call.current += 1; // a late answer no longer counts
       setTurning(null);
       setBusy(false);
+      setHolding(false);
     }
   }, [cupKey]);
   useEffect(
@@ -73,6 +78,7 @@ export function useTurnPicker({
   );
 
   const start = useCallback((index: number) => setTurning(index), []);
+  const done = useCallback(() => setHolding(false), []);
   const cancel = useCallback(() => {
     if (!busy) setTurning(null);
   }, [busy]);
@@ -96,12 +102,14 @@ export function useTurnPicker({
           if (call.current !== mine) return;
           setBusy(false);
           setTurning(null);
+          setHolding(true);
         },
         (error) => {
           clearTimeout(timer);
           if (call.current !== mine) return;
           setBusy(false);
           setTurning(null);
+          setHolding(false);
           latest.current.onFail(error);
         }
       );
@@ -109,5 +117,5 @@ export function useTurnPicker({
     [turning]
   );
 
-  return { turning, busy, start, cancel, choose };
+  return { turning, busy, holding, start, cancel, choose, done };
 }
