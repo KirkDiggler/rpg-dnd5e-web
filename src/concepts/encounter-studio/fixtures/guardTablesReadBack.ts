@@ -9,10 +9,10 @@
  * EXCEPT the connections rpg-toolkit#2825 adds (branch `feat/builtin-ways-said`,
  * 278d00df, `readback/game_ways.go`, `routinewords.go` and
  * `game_ways_builtin_test.go`), which the live API (v0.322.0) does not write yet
- * and which are added here in that shape: `{way, <name>, plays}` on each
- * `routine.row` that plays a way; `{way, <name>, is}` on an authored `game.way`;
+ * and which are added here in that shape: `{game-way, <name>, plays}` on each
+ * `routine.row` that plays a way; `{game-way, <name>, is}` on an authored `game.way`;
  * and the three built-in `game.way` statements (path `games.<id>`,
- * `{way, <name>, is-built-in}`, sentence "…built into the table rules: …")
+ * `{game-way, <name>, is-built-in}`, sentence "…built into the table rules: …")
  * with the sentences that branch's tests pin for this game (Lady's Favor).
  */
 import { fromJson, type JsonValue } from '@bufbuild/protobuf';
@@ -179,7 +179,7 @@ export const guardTablesReadBackJson = {
                   role: 'row-of',
                 },
                 {
-                  kind: 'way',
+                  kind: 'game-way',
                   id: 'reckless',
                   role: 'plays',
                 },
@@ -201,7 +201,7 @@ export const guardTablesReadBackJson = {
                   role: 'row-of',
                 },
                 {
-                  kind: 'way',
+                  kind: 'game-way',
                   id: 'only-threes',
                   role: 'plays',
                 },
@@ -223,7 +223,7 @@ export const guardTablesReadBackJson = {
                   role: 'row-of',
                 },
                 {
-                  kind: 'way',
+                  kind: 'game-way',
                   id: 'best-two',
                   role: 'plays',
                 },
@@ -245,7 +245,7 @@ export const guardTablesReadBackJson = {
                   role: 'row-of',
                 },
                 {
-                  kind: 'way',
+                  kind: 'game-way',
                   id: 'careful',
                   role: 'plays',
                 },
@@ -364,7 +364,7 @@ export const guardTablesReadBackJson = {
                   role: 'row-of',
                 },
                 {
-                  kind: 'way',
+                  kind: 'game-way',
                   id: 'watcher',
                   role: 'plays',
                 },
@@ -386,7 +386,7 @@ export const guardTablesReadBackJson = {
                   role: 'row-of',
                 },
                 {
-                  kind: 'way',
+                  kind: 'game-way',
                   id: 'best-two',
                   role: 'plays',
                 },
@@ -434,7 +434,7 @@ export const guardTablesReadBackJson = {
               path: 'games.ladys-favor',
               connects: [
                 {
-                  kind: 'way',
+                  kind: 'game-way',
                   id: 'best-two',
                   role: 'is-built-in',
                 },
@@ -451,7 +451,7 @@ export const guardTablesReadBackJson = {
               path: 'games.ladys-favor',
               connects: [
                 {
-                  kind: 'way',
+                  kind: 'game-way',
                   id: 'careful',
                   role: 'is-built-in',
                 },
@@ -468,7 +468,7 @@ export const guardTablesReadBackJson = {
               path: 'games.ladys-favor',
               connects: [
                 {
-                  kind: 'way',
+                  kind: 'game-way',
                   id: 'reckless',
                   role: 'is-built-in',
                 },
@@ -485,7 +485,7 @@ export const guardTablesReadBackJson = {
               path: 'games.ladys-favor.ways.only-threes',
               connects: [
                 {
-                  kind: 'way',
+                  kind: 'game-way',
                   id: 'only-threes',
                   role: 'is',
                 },
@@ -502,7 +502,7 @@ export const guardTablesReadBackJson = {
               path: 'games.ladys-favor.ways.watcher',
               connects: [
                 {
-                  kind: 'way',
+                  kind: 'game-way',
                   id: 'watcher',
                   role: 'is',
                 },

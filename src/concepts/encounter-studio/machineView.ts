@@ -232,7 +232,7 @@ export interface MachineTableRow {
   sentence: string;
   path: string;
   /** The way the row plays, named by the engine's own connection
-   * `{way, <name>, plays}` on the row; null when the read-back has none (an
+   * `{game-way, <name>, plays}` on the row; null when the read-back has none (an
    * older engine). */
   way: string | null;
 }
@@ -278,7 +278,7 @@ function tableRowsOf(own: readonly ReadBackStatement[]): MachineTableRow[] {
         index,
         sentence: statement.sentence,
         path: statement.path,
-        way: connected(statement, 'way', 'plays')[0] ?? null,
+        way: connected(statement, 'game-way', 'plays')[0] ?? null,
       },
     ];
   });

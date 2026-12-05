@@ -103,6 +103,34 @@ describe('ReadBack: the engine’s sentences for the selection', () => {
     expect(text).not.toContain('Guard (gate-1) is a');
   });
 
+  it('a game-way connection draws nothing: no chip, no dead link, beside a passage way pointer', () => {
+    const readBack = fullOnly();
+    const statement = readBack.sections
+      .flatMap((s) => s.groups.flatMap((g) => g.statements))
+      .find(
+        (st) => st.about?.kind === 'creature' && st.about.id === 'captain'
+      )!;
+    statement.connects.push(
+      { kind: 'way', id: 'way:passage:x:told:y', role: 'is' } as never,
+      { kind: 'game-way', id: 'reckless', role: 'plays' } as never
+    );
+    render(
+      <ReadBack
+        document={castle}
+        selection={{ kind: 'creature', id: 'captain' }}
+        state={{ readBack, readBackIsCurrent: true, unavailable: null }}
+      />
+    );
+    const refs = [...panel().querySelectorAll('.es-readback-ref')];
+    // Positive first: the passage way pointer is drawn (as text: nothing opens it here).
+    expect(refs.some((r) => r.getAttribute('data-ref-kind') === 'way')).toBe(
+      true
+    );
+    // The game way is nothing new: not a chip, not a button.
+    expect(refs.some((r) => /game-way/.test(r.textContent ?? ''))).toBe(false);
+    expect(panel().textContent).not.toContain('game-way reckless');
+  });
+
   it('a fact connection is a button that calls the jump', () => {
     const onOpenFact = vi.fn();
     render(

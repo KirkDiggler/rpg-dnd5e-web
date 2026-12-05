@@ -33,8 +33,8 @@ export function gameOfCreature(
 /**
  * The engine's sentence for the way `way` of `game` (any game when null, if
  * exactly one has it); null when there is none, or it cannot be told. A way
- * is found by the engine's connection on its statement, `{way, <name>, is}`
- * (authored) or `{way, <name>, is-built-in}` (built in, said for every game),
+ * is found by the engine's connection on its statement, `{game-way, <name>, is}`
+ * (authored) or `{game-way, <name>, is-built-in}` (built in, said for every game),
  * never by its path; a statement with no such connection (an older engine)
  * falls back to its path `games.<game>.ways.<way>`.
  */
@@ -49,7 +49,7 @@ export function wayStatementOf(
     for (const group of section.groups)
       for (const st of group.statements) {
         if (st.kind !== 'game.way') continue;
-        const named = st.connects.filter((c) => c.kind === 'way');
+        const named = st.connects.filter((c) => c.kind === 'game-way');
         const gameId =
           named.length > 0
             ? named.some(

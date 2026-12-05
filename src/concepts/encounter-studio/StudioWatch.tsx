@@ -157,7 +157,7 @@ export function StudioWatch({
     tableRows: readonly { way: string | null }[],
     creature: string
   ): string[] => {
-    // The rows name their ways themselves (`{way, <name>, plays}`), so the
+    // The rows name their ways themselves (`{game-way, <name>, plays}`), so the
     // list is there before any run; an older engine's rows do not, and the
     // record's own `table` beat says them once an ask has been answered.
     const named = [

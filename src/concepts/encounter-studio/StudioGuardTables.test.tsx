@@ -815,7 +815,7 @@ describe('what a way does, said where it is named', () => {
     statements().find(
       (st) =>
         st.kind === 'game.way' &&
-        st.connects.some((c) => c.kind === 'way' && c.id === way)
+        st.connects.some((c) => c.kind === 'game-way' && c.id === way)
     )!.sentence;
   const onlyThrees = sentenceOf('only-threes');
   const watcher = sentenceOf('watcher');
@@ -871,7 +871,7 @@ describe('what a way does, said where it is named', () => {
           for (const st of g.statements)
             st.connects = st.connects.filter(
               (c: { kind: string; role: string }) =>
-                !(c.kind === 'way' && c.role === 'plays')
+                !(c.kind === 'game-way' && c.role === 'plays')
             );
     });
     // Positive first: with a record the ways are there, from the beat.

@@ -103,6 +103,17 @@ describe('connectionJump on the served castle', () => {
     ).toEqual({ kind: 'way', id: 'way:passage:x:told:y' });
   });
 
+  it('a game way is no passage way: it lands nowhere, and a passage way pointer still does', () => {
+    // Positive first: the passage way pointer is a way jump.
+    expect(
+      connectionJump({ kind: 'way', id: 'way:passage:x:told:y' }, castle)
+    ).toEqual({ kind: 'way', id: 'way:passage:x:told:y' });
+    // A way a game plays by (`{game-way, <name>, plays|is|is-built-in}`) is not one.
+    expect(
+      connectionJump({ kind: 'game-way', id: 'reckless' }, castle)
+    ).toBeNull();
+  });
+
   it('a bundle opens Bundles on that bundle', () => {
     expect(connectionJump({ kind: 'bundle', id: 'revenger' }, castle)).toEqual({
       kind: 'target',
