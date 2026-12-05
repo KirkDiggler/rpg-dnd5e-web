@@ -838,8 +838,8 @@ describe('TablePanel, my own flags and lines for the hand', () => {
         ANA,
         turnsLeft === undefined ? {} : { turnsLeft }
       );
-      const at = Date.now() - ackAgo;
-      const Host = ({ table }: { table: GameTable }) => (
+      let at = Date.now() - ackAgo;
+      const Host = ({ table, ack }: { table: GameTable; ack: number }) => (
         <TablePanel
           table={table}
           viewerMember={ANA}
@@ -847,18 +847,22 @@ describe('TablePanel, my own flags and lines for the hand', () => {
           playing={null}
           busy={false}
           onShow={onShow}
-          rollAck={{ at }}
+          rollAck={{ at: ack }}
           onTurn={onTurn}
           onMove={onMove}
         />
       );
-      const view = render(<Host table={cupped} />);
+      const view = render(<Host table={cupped} ack={at} />);
       return {
         onShow,
         onMove,
         calls,
         cupped,
-        rerender: (t: GameTable) => view.rerender(<Host table={t} />),
+        // `answeredNow` is a new roll: its answer is a fresh one.
+        rerender: (t: GameTable, answeredNow = false) => {
+          if (answeredNow) at = Date.now();
+          view.rerender(<Host table={t} ack={at} />);
+        },
       };
     };
     const tick = (ms: number) =>
@@ -873,7 +877,7 @@ describe('TablePanel, my own flags and lines for the hand', () => {
     const openPicker = (n = 1) =>
       fireEvent.click(screen.getByRole('button', { name: `Turn die ${n}` }));
     const confirmTurn = async (
-      host: { rerender: (table: GameTable) => void },
+      host: { rerender: (table: GameTable, answeredNow?: boolean) => void },
       after: GameTable
     ) => {
       await act(async () => {
@@ -951,6 +955,61 @@ describe('TablePanel, my own flags and lines for the hand', () => {
       expect(h.onShow).toHaveBeenCalledTimes(1);
       h.rerender(ANA_ACTIVE);
       expect(h.calls).toEqual(['show', 'keep']);
+      vi.useRealTimers();
+    });
+
+    it('a Keep queued and then cancelled inside the grace lets the grace resume: no early lift', async () => {
+      const h = setup(3);
+      await tick(1000);
+      openPicker();
+      await confirmTurn(h, turned(h.cupped, 2)); // grace until 4 s
+      await tick(500);
+      fireEvent.click(diceButtons()[0]!);
+      fireEvent.click(screen.getByRole('button', { name: 'Keep' }));
+      expect(screen.getByText(WAITING)).toBeTruthy(); // positive first
+      await tick(500);
+      fireEvent.click(screen.getByText(WAITING)); // cancelled at 2 s
+      expect(screen.getByRole('button', { name: 'Keep' })).toBeTruthy();
+      await tick(1750); // 3.75 s: past the original beat end
+      expect(h.onShow).not.toHaveBeenCalled(); // the grace is back, not ended
+      await tick(250); // 4 s: one beat after the turn
+      expect(h.onShow).toHaveBeenCalledTimes(1);
+      expect(h.onMove).not.toHaveBeenCalled(); // the keep was cancelled
+      vi.useRealTimers();
+    });
+
+    it('after a keep is sent, the next roll in the hand gets a full grace after a turn', async () => {
+      const h = setup(3);
+      fireEvent.click(diceButtons()[0]!);
+      fireEvent.click(screen.getByRole('button', { name: 'Keep' }));
+      await tick(3000);
+      expect(h.onShow).toHaveBeenCalledTimes(1); // positive first
+      h.rerender(ANA_ACTIVE); // the lifted table arrives
+      expect(h.calls).toEqual(['show', 'keep']);
+      // The next roll: dice already kept, three left, a fresh answer.
+      const next = withSeatFlags(
+        create(GameTableSchema, {
+          ...h.cupped,
+          hand: {
+            ...h.cupped.hand!,
+            seats: h.cupped.hand!.seats.map((x) =>
+              x.memberId === ANA
+                ? { ...x, kept: [3, 5], rolled: [4, 3, 6], underCup: true }
+                : x
+            ),
+          },
+        }),
+        ANA,
+        { turnsLeft: 2 }
+      );
+      h.rerender(next, true);
+      await tick(1000);
+      openPicker();
+      await confirmTurn(h, turned(next, 1)); // lands at 1 s of the new roll
+      await tick(2750); // 3.75 s of the new roll
+      expect(h.onShow).toHaveBeenCalledTimes(1); // the grace is running
+      await tick(250); // 4 s: one beat after the turn
+      expect(h.onShow).toHaveBeenCalledTimes(2);
       vi.useRealTimers();
     });
 

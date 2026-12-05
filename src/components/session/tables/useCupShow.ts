@@ -84,8 +84,8 @@ export class ShowTimeout extends Error {
  * | unmounted mid-flight              | nothing: no notice, no timer                       |
  * | cup cleared mid-flight (or at any time) | nothing sent or retried; the failure notice goes |
  * | steps queued when a retry is due  | the retry waits until the queue has played         |
- *  * | a turn landed (restartAt)         | the grace: the Show goes one beat after that turn's answer, a new grace for each turn; the queued keep or the last turn allowed ends it (the caller passes no restartAt then) |
-| a face picker is open (hold)      | nothing is sent, even past the beat; when it closes the Show goes at once if the beat has passed, or at the beat |
+ * | a turn landed (restartAt)         | the grace: the Show goes one beat after that turn's answer, a new grace for each turn; the queued keep or the last turn allowed ends it (the caller passes no restartAt then) |
+ * | a face picker is open (hold)      | nothing is sent, even past the beat; when it closes the Show goes at once if the beat has passed, or at the beat |
  */
 export function useCupShow({
   table,
