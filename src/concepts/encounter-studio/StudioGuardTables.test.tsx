@@ -668,43 +668,132 @@ describe('a line said to a creature: spoken to, and nothing claimed about a stat
     expect(mark.getAttribute('title')).not.toMatch(/drunk|status|offered/i);
   });
 
-  it('with no connection naming the line the lookup says nothing', () => {
-    expect(offeredStatusOf(guardTablesReadBack(), 'pour')).toBeNull();
-    expect(offeredStatusOf(null, 'pour')).toBeNull();
-  });
-
-  it('when the read-back names the line, the hover says what it offers, still not that it was held', () => {
-    // UNVERIFIED shape (the engine is asked to write it): the real
-    // `line.grant` statement plus a `{line, pour}` connection.
+  // Statements in the engine's real shape (rpg-toolkit#2823). The `line` and
+  // the `shared-lines.use` are copied from the golden
+  // `conversations-site.readback.json` (its `captain`/`gate-claims` line:
+  // `{option, <id>, of}`, `{shared-lines, <id>, speaks-lines-of}`) with the walk
+  // site's ids; the golden holds note grants only, so the status grant is the
+  // walk site's real `line.grant` (`gives>status:drunk`) with the `{option,
+  // pour, of}` connection the engine now adds.
+  const grantReadBack = (
+    carriers: {
+      conversation: string;
+      status: string;
+      role?: string;
+      option?: string;
+    }[],
+    uses: string[] = ['the-rounds']
+  ) => {
     const json = JSON.parse(JSON.stringify(guardTablesReadBackJson));
     json.sections.push({
-      title: 'Conversations',
+      title: 'Creatures',
       groups: [
         {
-          title: 'the-rounds',
-          about: { kind: 'shared-lines', id: 'the-rounds' },
-          statements: [
-            {
-              kind: 'line.grant',
-              about: { kind: 'shared-lines', id: 'the-rounds' },
-              sentence: 'is given the status “Drunk” (`drunk`).',
-              path: 'conversations.the-rounds.lines[0].success[0].apply_status',
-              connects: [
-                { kind: 'line', id: 'pour', role: 'said-to' },
-                { kind: 'status', id: 'drunk', role: 'gives' },
-                { kind: 'who', id: 'spoken_to', role: 'receives' },
-              ],
-            },
-          ],
+          title: 'Off-duty gambler (off-duty-gambler-1)',
+          about: { kind: 'creature', id: GAMBLER_ONE },
+          statements: uses.map((conversation, i) => ({
+            kind: 'shared-lines.use',
+            about: { kind: 'creature', id: GAMBLER_ONE },
+            sentence: `Off-duty gambler carries the conversation \`${conversation}\`.`,
+            path: `room.room.monsterBindings.${GAMBLER_ONE}.options[${i}]`,
+            connects: [
+              {
+                kind: 'shared-lines',
+                id: conversation,
+                role: 'speaks-lines-of',
+              },
+            ],
+          })),
         },
       ],
     });
-    const readBack = fromJson(ReadBackSchema, json as JsonValue);
-    expect(offeredStatusOf(readBack, 'pour')).toBe('drunk');
+    json.sections.push({
+      title: 'Conversations',
+      groups: carriers.map((c) => ({
+        title: c.conversation,
+        about: { kind: 'shared-lines', id: c.conversation },
+        statements: [
+          {
+            kind: 'line.grant',
+            about: { kind: 'shared-lines', id: c.conversation },
+            sentence: `is given the status \`${c.status}\`.`,
+            path: `conversations.${c.conversation}.lines[0].success[0].apply_status`,
+            connects: [
+              {
+                kind: 'option',
+                id: c.option ?? 'pour',
+                role: c.role ?? 'of',
+              },
+              { kind: 'status', id: c.status, role: 'gives' },
+              { kind: 'who', id: 'spoken_to', role: 'receives' },
+            ],
+          },
+        ],
+      })),
+    });
+    return fromJson(ReadBackSchema, json as JsonValue);
+  };
+  const spoke = { option: 'pour', target: GAMBLER_ONE };
+
+  it('with no connection naming the line the lookup says nothing (today’s read-back)', () => {
+    expect(offeredStatusOf(guardTablesReadBack(), spoke)).toBeNull();
+    expect(offeredStatusOf(null, spoke)).toBeNull();
+  });
+
+  it('the grant of the line on the carrier the target uses says what it offers, and the hover with it', () => {
+    const readBack = grantReadBack([
+      { conversation: 'the-rounds', status: 'drunk' },
+    ]);
+    expect(offeredStatusOf(readBack, spoke)).toBe('drunk');
     render(<Drawn readBack={readBack} />);
     const title = spokenMarks()[0]!.getAttribute('title')!;
     expect(title).toContain('was offered `drunk` by the line');
     expect(title).not.toMatch(/was drunk|became drunk/);
+  });
+
+  it('a note’s older `on` connection is not the join', () => {
+    const readBack = grantReadBack([
+      { conversation: 'the-rounds', status: 'drunk', role: 'on' },
+    ]);
+    expect(offeredStatusOf(readBack, spoke)).toBeNull();
+  });
+
+  it('the same line id on a carrier the target does not use does not join', () => {
+    // Positive first: on the carrier he uses it does.
+    expect(
+      offeredStatusOf(
+        grantReadBack([{ conversation: 'the-rounds', status: 'drunk' }]),
+        spoke
+      )
+    ).toBe('drunk');
+    // Only another conversation, which he does not use, has a line `pour`.
+    expect(
+      offeredStatusOf(
+        grantReadBack([{ conversation: 'other-rounds', status: 'asleep' }]),
+        spoke
+      )
+    ).toBeNull();
+    // And with both present, his own carrier's grant is the one said.
+    expect(
+      offeredStatusOf(
+        grantReadBack([
+          { conversation: 'the-rounds', status: 'drunk' },
+          { conversation: 'other-rounds', status: 'asleep' },
+        ]),
+        spoke
+      )
+    ).toBe('drunk');
+  });
+
+  it('two carriers he uses with a line of the same id say nothing', () => {
+    const readBack = grantReadBack(
+      [
+        { conversation: 'the-rounds', status: 'drunk' },
+        { conversation: 'other-rounds', status: 'asleep' },
+      ],
+      ['the-rounds', 'other-rounds']
+    );
+    expect(offeredStatusOf(readBack, spoke)).toBeNull();
   });
 });
 

@@ -356,7 +356,8 @@ function didIn(
         const option = str(f.option);
         const line = str(f.line);
         const by = nameOf(str(f.actor));
-        const offered = offeredStatusOf(readBack, option) ?? undefined;
+        const offered =
+          offeredStatusOf(readBack, { option, target: id }) ?? undefined;
         g.spokenTo = { by, option, line, ...(offered ? { offered } : {}) };
         g.texts.push(
           `spoken to by ${by}${option ? ` (option ${option})` : ''}${line ? `: “${line}”` : ''}${offered ? `; was offered \`${offered}\` by the line` : ''}`
