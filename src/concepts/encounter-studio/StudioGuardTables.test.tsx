@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- the tests edit the fixture's JSON freely */
 /**
  * A GUARD'S TABLE ROWS AND EACH ASK, in the studio (rpg-project#1458): the
  * Machine tab draws the rows a game table asks a guard from, the timeline
@@ -307,7 +308,7 @@ describe('the timeline cell reads the ask in visible text', () => {
       .getAllByTestId('timeline-cell')
       .find((c) => c.textContent === 'not drunk → careful')!;
     expect(cell.getAttribute('title')).toContain(
-      'asked how it plays → careful · pot 60, stake 20 · row 4 of `gambler-one` · when not status drunk · weight 1 of 1 · record only'
+      "asked how it plays → careful · pot 60, stake 20 · row 4 of `gambler-one` · when not status drunk · weight 1 of 1 · Lady's Favor has a way of playing named `careful`"
     );
   });
 });
@@ -806,57 +807,102 @@ describe('a line said to a creature: spoken to, and nothing claimed about a stat
 });
 
 describe('what a way does, said where it is named', () => {
-  const onlyThrees = guardTablesReadBack()
-    .sections.flatMap((s) => s.groups.flatMap((g) => g.statements))
-    .find((st) => st.path === 'games.ladys-favor.ways.only-threes')!.sentence;
-  const watcher = guardTablesReadBack()
-    .sections.flatMap((s) => s.groups.flatMap((g) => g.statements))
-    .find((st) => st.path === 'games.ladys-favor.ways.watcher')!.sentence;
+  const statements = () =>
+    guardTablesReadBack().sections.flatMap((sec) =>
+      sec.groups.flatMap((g) => g.statements)
+    );
+  const sentenceOf = (way: string) =>
+    statements().find(
+      (st) =>
+        st.kind === 'game.way' &&
+        st.connects.some((c) => c.kind === 'way' && c.id === way)
+    )!.sentence;
+  const onlyThrees = sentenceOf('only-threes');
+  const watcher = sentenceOf('watcher');
+  const reckless = sentenceOf('reckless');
+  const careful = sentenceOf('careful');
+  const bestTwo = sentenceOf('best-two');
   const NOT_YET = (way: string) =>
     `\`${way}\`: the read-back does not yet say what this way does.`;
   const waysItems = () =>
     [
       ...within(screen.getByTestId('machine-ways')).getAllByRole('listitem'),
     ].map((li) => li.textContent);
+  /** The fixture's JSON, edited by `fn`, as a read-back. */
+  const variant = (fn: (json: any) => void) => {
+    const json = JSON.parse(JSON.stringify(guardTablesReadBackJson));
+    fn(json);
+    return fromJson(ReadBackSchema, json as JsonValue);
+  };
+  const tableGames = (json: any) =>
+    json.sections.find((sec: { title: string }) => sec.title === 'Table games');
+  const noRecord: RecordFeedSnapshot = {
+    notice: undefined,
+    rows: guardTableRunRows().filter(
+      (r) => r.beat !== 'table' && r.beat !== 'answered'
+    ),
+  };
 
-  it('the Machine tab lists each way the rows name: the engine’s sentence verbatim, or that it does not yet say', () => {
-    render(<Harness selected={GAMBLER_ONE} />);
-    const items = waysItems();
-    // Positive first: an authored way is the engine's sentence, word for word.
-    expect(items).toContain(onlyThrees);
-    // The built-ins have no statement: said so, and nothing invented.
-    expect(items).toContain(NOT_YET('reckless'));
-    expect(items).toContain(NOT_YET('best-two'));
-    expect(items).toContain(NOT_YET('careful'));
-    expect(items).toHaveLength(4);
+  it('the list comes from the read-back alone: the rows name their ways before any ask is on record', () => {
+    render(<Harness selected={GAMBLER_ONE} shownFeed={noRecord} />);
+    // Positive first: the record holds no `table` beat and no ask.
+    expect(noRecord.rows.some((r) => r.beat === 'table')).toBe(false);
+    expect(waysItems()).toEqual([reckless, onlyThrees, bestTwo, careful]);
+  });
+
+  it('a built-in way shows the engine’s sentence verbatim', () => {
+    render(<Harness selected={GAMBLER_ONE} shownFeed={noRecord} />);
+    expect(waysItems()).toContain(reckless);
+    expect(reckless).toContain(
+      'built into the table rules: it keeps only its best die'
+    );
     expect(screen.getByText('What these ways do')).toBeTruthy();
   });
 
-  it('gambler-2: the authored watcher is the engine’s sentence; best-two is not yet said', () => {
-    render(<Harness selected={GAMBLER_TWO} />);
-    expect(waysItems()).toEqual([watcher, NOT_YET('best-two')]);
+  it('gambler-2: the authored watcher and the built-in best-two, the engine’s words', () => {
+    render(<Harness selected={GAMBLER_TWO} shownFeed={noRecord} />);
+    expect(waysItems()).toEqual([watcher, bestTwo]);
   });
 
-  it('a way the engine has since described fills in with no change here', () => {
-    // The engine is adding `game.way` statements for the built-ins: one for
-    // `reckless` (the same shape and path as the real ones).
-    const json = JSON.parse(JSON.stringify(guardTablesReadBackJson));
-    const group = json.sections.find(
-      (s: { title: string }) => s.title === 'Table games'
-    ).groups[0];
-    group.statements.push({
-      ...group.statements[0],
-      path: 'games.ladys-favor.ways.reckless',
-      sentence: 'WORDS OF THE ENGINE’S FOR RECKLESS',
+  it('falls back to the record’s table beat when the rows carry no way connection (an older API)', () => {
+    const older = variant((json) => {
+      for (const sec of json.sections)
+        for (const g of sec.groups)
+          for (const st of g.statements)
+            st.connects = st.connects.filter(
+              (c: { kind: string; role: string }) =>
+                !(c.kind === 'way' && c.role === 'plays')
+            );
     });
-    render(
-      <Harness
-        selected={GAMBLER_ONE}
-        readBack={fromJson(ReadBackSchema, json as JsonValue)}
-      />
+    // Positive first: with a record the ways are there, from the beat.
+    const { unmount } = render(
+      <Harness selected={GAMBLER_ONE} readBack={older} />
     );
-    expect(waysItems()).toContain('WORDS OF THE ENGINE’S FOR RECKLESS');
+    expect(waysItems()).toEqual([reckless, onlyThrees, bestTwo, careful]);
+    unmount();
+    // With no record either, nothing is claimed.
+    render(
+      <Harness selected={GAMBLER_ONE} readBack={older} shownFeed={noRecord} />
+    );
+    expect(screen.queryByTestId('machine-ways')).toBeNull();
+  });
+
+  it('a way with no statement says the read-back does not yet say; with one it fills in', () => {
+    const without = variant((json) => {
+      const g = tableGames(json).groups[0];
+      g.statements = g.statements.filter(
+        (st: { connects: { id: string }[] }) => st.connects[0]!.id !== 'careful'
+      );
+    });
+    const { unmount } = render(
+      <Harness selected={GAMBLER_ONE} readBack={without} shownFeed={noRecord} />
+    );
+    expect(waysItems()).toContain(reckless); // positive first
     expect(waysItems()).toContain(NOT_YET('careful'));
+    unmount();
+    render(<Harness selected={GAMBLER_ONE} shownFeed={noRecord} />);
+    expect(waysItems()).toContain(careful);
+    expect(waysItems()).not.toContain(NOT_YET('careful'));
   });
 
   it('a one-state routine says so, directly above the play list', () => {
@@ -876,60 +922,67 @@ describe('what a way does, said where it is named', () => {
   });
 
   it('a routine with more than one state does not say it never changes', () => {
-    // The real `gambler-one` statements plus a second state (a copy of its
-    // real `routine.state`, renamed): the drawing now has two boxes.
-    const json = JSON.parse(JSON.stringify(guardTablesReadBackJson));
-    const group = json.sections
-      .find((s: { title: string }) => s.title === 'Routines')
-      .groups.find((g: { title: string }) => g.title === 'gambler-one');
-    const state = group.statements.find(
-      (st: { kind: string }) => st.kind === 'routine.state'
-    );
-    group.statements.push({
-      ...state,
-      path: state.path.replace('.ready', '.resting'),
-      connects: [{ kind: 'state', id: 'resting', role: 'is' }],
+    const readBack = variant((json) => {
+      const group = json.sections
+        .find((sec: { title: string }) => sec.title === 'Routines')
+        .groups.find((g: { title: string }) => g.title === 'gambler-one');
+      const state = group.statements.find(
+        (st: { kind: string }) => st.kind === 'routine.state'
+      );
+      group.statements.push({
+        ...state,
+        path: state.path.replace('.ready', '.resting'),
+        connects: [{ kind: 'state', id: 'resting', role: 'is' }],
+      });
     });
-    render(
-      <Harness
-        selected={GAMBLER_ONE}
-        readBack={fromJson(ReadBackSchema, json as JsonValue)}
-      />
-    );
+    render(<Harness selected={GAMBLER_ONE} readBack={readBack} />);
     // Positive first: the rows are still drawn.
     expect(screen.getByTestId('machine-table-rows')).toBeTruthy();
     expect(screen.queryByTestId('machine-one-state')).toBeNull();
   });
 
-  it('the lookup: by way name and game; a name two games share says nothing, and no game is known yet', () => {
+  it('the lookup finds a way by the engine’s connection, not by its path', () => {
     const readBack = guardTablesReadBack();
     expect(wayStatementOf(readBack, 'only-threes')).toBe(onlyThrees);
+    expect(wayStatementOf(readBack, 'reckless')).toBe(reckless);
     expect(wayStatementOf(readBack, 'only-threes', 'ladys-favor')).toBe(
       onlyThrees
     );
     expect(wayStatementOf(readBack, 'only-threes', 'another-game')).toBeNull();
-    expect(wayStatementOf(readBack, 'reckless')).toBeNull();
+    expect(wayStatementOf(readBack, 'no-such-way')).toBeNull();
     expect(gameOfCreature(readBack, GAMBLER_ONE)).toBeNull();
-    const json = JSON.parse(JSON.stringify(guardTablesReadBackJson));
-    const sec = json.sections.find(
-      (s: { title: string }) => s.title === 'Table games'
-    );
-    sec.groups.push({
-      ...sec.groups[0],
-      about: { kind: 'game', id: 'other-game' },
-      statements: [
-        {
-          ...sec.groups[0].statements[0],
-          about: { kind: 'game', id: 'other-game' },
-          path: 'games.other-game.ways.only-threes',
-          sentence: 'another game’s only-threes',
-        },
-      ],
+    // The path says one thing, the connection another: the connection wins.
+    const moved = variant((json) => {
+      const st = tableGames(json).groups[0].statements.find(
+        (x: { connects: { id: string }[] }) =>
+          x.connects[0]!.id === 'only-threes'
+      );
+      st.path = 'games.ladys-favor.ways.elsewhere';
     });
-    const two = fromJson(ReadBackSchema, json as JsonValue);
-    expect(wayStatementOf(two, 'only-threes')).toBeNull();
-    expect(wayStatementOf(two, 'only-threes', 'other-game')).toBe(
-      'another game’s only-threes'
+    expect(wayStatementOf(moved, 'only-threes')).toBe(onlyThrees);
+    expect(wayStatementOf(moved, 'elsewhere')).toBeNull();
+    // An older engine names no way by connection: the path still finds it.
+    const older = variant((json) => {
+      for (const st of tableGames(json).groups[0].statements) st.connects = [];
+    });
+    expect(wayStatementOf(older, 'only-threes')).toBe(onlyThrees);
+  });
+
+  it('a name two games share says nothing (built-ins are said for every game), until the game is known', () => {
+    const two = variant((json) => {
+      const sec = tableGames(json);
+      const copy = JSON.parse(JSON.stringify(sec.groups[0]));
+      copy.about = { kind: 'game', id: 'other-game' };
+      for (const st of copy.statements) {
+        st.about = { kind: 'game', id: 'other-game' };
+        st.sentence = `OTHER GAME: ${st.sentence}`;
+      }
+      sec.groups.push(copy);
+    });
+    expect(wayStatementOf(two, 'reckless')).toBeNull();
+    expect(wayStatementOf(two, 'reckless', 'ladys-favor')).toBe(reckless);
+    expect(wayStatementOf(two, 'reckless', 'other-game')).toBe(
+      `OTHER GAME: ${reckless}`
     );
   });
 
@@ -939,23 +992,34 @@ describe('what a way does, said where it is named', () => {
       partyStart: { q: 0, r: 0 },
       self: WATCH.member,
     };
-    const texts = timelineOf(
-      start,
-      guardTableRunRows(),
-      new Map([[GAMBLER_ONE, 'Off-duty gambler']]),
-      guardTablesReadBack()
-    )
-      .rows.find((r) => r.id === GAMBLER_ONE)!
-      .cells.flatMap((c) => (c.did?.text ? [c.did.text] : []))
-      .join(' ');
-    // Positive first: the only-threes ask carries the engine's sentence.
-    expect(texts).toMatch(
-      new RegExp(
-        `→ only-threes · pot 60, stake 20 · row 2 of \`gambler-one\` · when status drunk · weight 2 of 6 · ${onlyThrees.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} · record only`
+    const textsWith = (readBack: ReturnType<typeof guardTablesReadBack>) =>
+      timelineOf(
+        start,
+        guardTableRunRows(),
+        new Map([[GAMBLER_ONE, 'Off-duty gambler']]),
+        readBack
       )
+        .rows.find((r) => r.id === GAMBLER_ONE)!
+        .cells.flatMap((c) => (c.did?.text ? [c.did.text] : []))
+        .join(' ');
+    const texts = textsWith(guardTablesReadBack());
+    const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    // Positive first: the authored and the built-in way carry the engine's sentence.
+    expect(texts).toMatch(
+      new RegExp(`weight 2 of 6 · ${esc(onlyThrees)} · record only`)
     );
-    // `reckless` has no statement: nothing added after its row.
-    expect(texts).toContain('weight 3 of 6 · record only');
+    expect(texts).toMatch(
+      new RegExp(`weight 3 of 6 · ${esc(reckless)} · record only`)
+    );
+    // A way with no statement: nothing added after its row.
+    const without = variant((json) => {
+      const g = tableGames(json).groups[0];
+      g.statements = g.statements.filter(
+        (st: { connects: { id: string }[] }) =>
+          st.connects[0]!.id !== 'reckless'
+      );
+    });
+    expect(textsWith(without)).toContain('weight 3 of 6 · record only');
     render(<Harness selected={GAMBLER_ONE} />);
     fireEvent.click(screen.getByRole('tab', { name: 'Trace' }));
     fireEvent.click(screen.getByRole('button', { name: 'All decisions' }));

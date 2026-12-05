@@ -153,8 +153,20 @@ export function StudioWatch({
     [readBack, member, machineWords]
   );
   /** The ways a creature's table rows name, from the record so far. */
-  const waysOf = (creature: string): string[] =>
-    waysNamedBy(feed.rows, upTo, creature);
+  const waysNamed = (
+    tableRows: readonly { way: string | null }[],
+    creature: string
+  ): string[] => {
+    // The rows name their ways themselves (`{way, <name>, plays}`), so the
+    // list is there before any run; an older engine's rows do not, and the
+    // record's own `table` beat says them once an ask has been answered.
+    const named = [
+      ...new Set(tableRows.flatMap((r) => (r.way ? [r.way] : []))),
+    ];
+    return named.length > 0 || tableRows.length === 0
+      ? named
+      : waysNamedBy(feed.rows, upTo, creature);
+  };
   const stop = follow?.active;
   const transition = useMemo(() => {
     if (stop?.edge || !selected) return stop?.edge ? stop : undefined;
@@ -658,25 +670,28 @@ export function StudioWatch({
                               <li key={r.path || r.index}>{r.sentence}</li>
                             ))}
                           </ul>
-                          {waysOf(member.id).length > 0 && (
+                          {waysNamed(machine.tableRows, member.id).length >
+                            0 && (
                             <div data-testid="machine-ways">
                               <p className="es-help">
                                 <strong>What these ways do</strong>
                               </p>
                               <ul className="es-help">
-                                {waysOf(member.id).map((way) => {
-                                  const said = wayStatementOf(
-                                    readBack,
-                                    way,
-                                    gameOfCreature(readBack, member.id)
-                                  );
-                                  return (
-                                    <li key={way}>
-                                      {said ??
-                                        `\`${way}\`: the read-back does not yet say what this way does.`}
-                                    </li>
-                                  );
-                                })}
+                                {waysNamed(machine.tableRows, member.id).map(
+                                  (way) => {
+                                    const said = wayStatementOf(
+                                      readBack,
+                                      way,
+                                      gameOfCreature(readBack, member.id)
+                                    );
+                                    return (
+                                      <li key={way}>
+                                        {said ??
+                                          `\`${way}\`: the read-back does not yet say what this way does.`}
+                                      </li>
+                                    );
+                                  }
+                                )}
                               </ul>
                             </div>
                           )}

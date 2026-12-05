@@ -5,12 +5,15 @@
  * does not refuse it as a reference): the Creatures section's `creature.routine`
  * statements (each creature's binding order, `behaviors[N]`), the Routines
  * section's groups for `gambler-one` and `gambler-two`, and the Table games
- * section's `game.way` statements for the game's authored ways (`only-threes`,
- * `watcher`; the built-ins `reckless`, `careful` and `best-two` have none yet).
- * Every statement is the engine's, unedited (kind, subject, sentence, path and
- * connections), nothing re-worded: the rows a game table asks (`routine.row`,
- * `{table, table, row-of}`) say the way each plays, its condition and its
- * weight in one sentence.
+ * section's `game.way` statements. The statements are the engine's, unedited,
+ * EXCEPT the connections rpg-toolkit#2825 adds (branch `feat/builtin-ways-said`,
+ * 278d00df, `readback/game_ways.go`, `routinewords.go` and
+ * `game_ways_builtin_test.go`), which the live API (v0.322.0) does not write yet
+ * and which are added here in that shape: `{way, <name>, plays}` on each
+ * `routine.row` that plays a way; `{way, <name>, is}` on an authored `game.way`;
+ * and the three built-in `game.way` statements (path `games.<id>`,
+ * `{way, <name>, is-built-in}`, sentence "…built into the table rules: …")
+ * with the sentences that branch's tests pin for this game (Lady's Favor).
  */
 import { fromJson, type JsonValue } from '@bufbuild/protobuf';
 import {
@@ -175,6 +178,11 @@ export const guardTablesReadBackJson = {
                   id: 'table',
                   role: 'row-of',
                 },
+                {
+                  kind: 'way',
+                  id: 'reckless',
+                  role: 'plays',
+                },
               ],
             },
             {
@@ -191,6 +199,11 @@ export const guardTablesReadBackJson = {
                   kind: 'table',
                   id: 'table',
                   role: 'row-of',
+                },
+                {
+                  kind: 'way',
+                  id: 'only-threes',
+                  role: 'plays',
                 },
               ],
             },
@@ -209,6 +222,11 @@ export const guardTablesReadBackJson = {
                   id: 'table',
                   role: 'row-of',
                 },
+                {
+                  kind: 'way',
+                  id: 'best-two',
+                  role: 'plays',
+                },
               ],
             },
             {
@@ -225,6 +243,11 @@ export const guardTablesReadBackJson = {
                   kind: 'table',
                   id: 'table',
                   role: 'row-of',
+                },
+                {
+                  kind: 'way',
+                  id: 'careful',
+                  role: 'plays',
                 },
               ],
             },
@@ -340,6 +363,11 @@ export const guardTablesReadBackJson = {
                   id: 'table',
                   role: 'row-of',
                 },
+                {
+                  kind: 'way',
+                  id: 'watcher',
+                  role: 'plays',
+                },
               ],
             },
             {
@@ -356,6 +384,11 @@ export const guardTablesReadBackJson = {
                   kind: 'table',
                   id: 'table',
                   role: 'row-of',
+                },
+                {
+                  kind: 'way',
+                  id: 'best-two',
+                  role: 'plays',
                 },
               ],
             },
@@ -397,9 +430,66 @@ export const guardTablesReadBackJson = {
                 id: 'ladys-favor',
               },
               sentence:
+                "Lady's Favor has a way of playing named `best-two`, built into the table rules: it keeps every die showing 3 or 1, the two best faces in this game, or its one best die if none does. It is how a guard plays when no `play:` row says otherwise",
+              path: 'games.ladys-favor',
+              connects: [
+                {
+                  kind: 'way',
+                  id: 'best-two',
+                  role: 'is-built-in',
+                },
+              ],
+            },
+            {
+              kind: 'game.way',
+              about: {
+                kind: 'game',
+                id: 'ladys-favor',
+              },
+              sentence:
+                "Lady's Favor has a way of playing named `careful`, built into the table rules: it keeps every die showing 3, 1 or 2, the three best faces in this game, or its one best die if none does",
+              path: 'games.ladys-favor',
+              connects: [
+                {
+                  kind: 'way',
+                  id: 'careful',
+                  role: 'is-built-in',
+                },
+              ],
+            },
+            {
+              kind: 'game.way',
+              about: {
+                kind: 'game',
+                id: 'ladys-favor',
+              },
+              sentence:
+                "Lady's Favor has a way of playing named `reckless`, built into the table rules: it keeps only its best die and rolls the rest again",
+              path: 'games.ladys-favor',
+              connects: [
+                {
+                  kind: 'way',
+                  id: 'reckless',
+                  role: 'is-built-in',
+                },
+              ],
+            },
+            {
+              kind: 'game.way',
+              about: {
+                kind: 'game',
+                id: 'ladys-favor',
+              },
+              sentence:
                 "Lady's Favor has a way of playing named `only-threes`: it keeps every die showing 3, and tops up with the best die only when the game requires more kept",
               path: 'games.ladys-favor.ways.only-threes',
-              connects: [],
+              connects: [
+                {
+                  kind: 'way',
+                  id: 'only-threes',
+                  role: 'is',
+                },
+              ],
             },
             {
               kind: 'game.way',
@@ -410,7 +500,13 @@ export const guardTablesReadBackJson = {
               sentence:
                 "Lady's Favor has a way of playing named `watcher`: it keeps the way `best-two` does, and it watches every hand",
               path: 'games.ladys-favor.ways.watcher',
-              connects: [],
+              connects: [
+                {
+                  kind: 'way',
+                  id: 'watcher',
+                  role: 'is',
+                },
+              ],
             },
           ],
         },

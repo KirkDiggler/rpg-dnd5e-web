@@ -231,6 +231,10 @@ export interface MachineTableRow {
   index: number;
   sentence: string;
   path: string;
+  /** The way the row plays, named by the engine's own connection
+   * `{way, <name>, plays}` on the row; null when the read-back has none (an
+   * older engine). */
+  way: string | null;
 }
 
 export interface MachineView {
@@ -268,7 +272,15 @@ function tableRowsOf(own: readonly ReadBackStatement[]): MachineTableRow[] {
     if (key === undefined) return [];
     const index = counts.get(key) ?? 0;
     counts.set(key, index + 1);
-    return [{ key, index, sentence: statement.sentence, path: statement.path }];
+    return [
+      {
+        key,
+        index,
+        sentence: statement.sentence,
+        path: statement.path,
+        way: connected(statement, 'way', 'plays')[0] ?? null,
+      },
+    ];
   });
 }
 
