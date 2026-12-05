@@ -219,6 +219,8 @@ interface Gathered {
   kinds: string[];
   texts: string[];
   moved: boolean;
+  /** The ways a game table's asks were answered here, in order. */
+  asks: string[];
 }
 
 /** What each member did in rows [from, to). */
@@ -232,7 +234,7 @@ function didIn(
   const of = (id: string): Gathered => {
     let g = by.get(id);
     if (!g) {
-      g = { kinds: [], texts: [], moved: false };
+      g = { kinds: [], texts: [], moved: false, asks: [] };
       by.set(id, g);
     }
     return g;
@@ -255,7 +257,10 @@ function didIn(
         if (!id) break;
         const pick = pickOf(f);
         const g = of(id);
-        kind(g, pickKind(pick));
+        // A table's ask is said by the way it was answered, not by the
+        // `play` word every ask shares (its mark is made below).
+        if (pick.ask) g.asks.push(str(pick.ask.play));
+        else kind(g, pickKind(pick));
         g.texts.push(pickText(pick));
         break;
       }
@@ -307,6 +312,14 @@ function didIn(
   }
   const out = new Map<string, TimelineDid>();
   for (const [id, g] of by) {
+    // The cell says the last way a table's ask was answered with (`→ careful`)
+    // and, when several were asked in the step, how many others (`+3`): the
+    // arrow stands for "asked how it plays", said in full in the text. The
+    // kind that decides whether the doing changed is the way alone.
+    const askKind = g.asks.length > 0 ? `→ ${g.asks[g.asks.length - 1]}` : '';
+    const askMark =
+      g.asks.length > 1 ? `${askKind} +${g.asks.length - 1}` : askKind;
+    if (askKind) g.kinds.push(askKind);
     if (g.kinds.length === 0 && g.moved) {
       g.kinds.push('moved');
       g.texts.push('moved');
@@ -319,9 +332,13 @@ function didIn(
     }
     out.set(id, {
       kind: g.kinds.join(' + '),
-      mark: [...new Set(g.kinds.map((k) => k.replace(/ \(.*\)$/, '')))].join(
-        '+'
-      ),
+      mark: [
+        ...new Set(
+          g.kinds.map((k) =>
+            k === askKind ? askMark : k.replace(/ \(.*\)$/, '')
+          )
+        ),
+      ].join('+'),
       text: g.texts.join('; '),
     });
   }

@@ -25,6 +25,7 @@ import { guardTablesReadBack } from './fixtures/guardTablesReadBack';
 import { timelineOf } from './runTimeline';
 import { useRunFold, type WatchedRun } from './runWatch';
 import { StudioWatch } from './StudioWatch';
+import { StudioWatchTimeline } from './StudioWatchTimeline';
 
 afterEach(cleanup);
 
@@ -224,6 +225,100 @@ describe('the timeline says each ask as what happened', () => {
     expect(two).toContain('asked how it plays → watcher');
     expect(two).toContain('asked how it plays → best-two');
     expect(two).not.toContain('careful');
+  });
+});
+
+describe('the timeline cell reads the ask in visible text', () => {
+  const TIMELINE_NAMES = new Map([
+    [GAMBLER_ONE, 'Off-duty gambler'],
+    [GAMBLER_TWO, 'Off-duty gambler (2)'],
+  ]);
+  function TimelineHarness(): React.JSX.Element {
+    const run = useRunFold(WATCH, draft, feed);
+    return (
+      <StudioWatchTimeline
+        watch={WATCH}
+        run={run}
+        draft={draft}
+        names={TIMELINE_NAMES}
+      />
+    );
+  }
+  const cellTexts = (member: string): string[] =>
+    screen
+      .getAllByTestId('timeline-cell')
+      .filter((c) => c.dataset.member === member)
+      .map((c) => c.textContent ?? '')
+      .filter(Boolean);
+
+  it('says the way in the cell, not only "play"', () => {
+    render(<TimelineHarness />);
+    const texts = cellTexts(GAMBLER_ONE);
+    // Positive first: the cell has text, and it names the sober way.
+    expect(texts).toContain('→ careful');
+    expect(texts).not.toContain('play');
+  });
+
+  it('several asks with different ways in one cell: the last way and how many others', () => {
+    render(<TimelineHarness />);
+    // gambler-1 was asked twice in one step and answered only-threes, then reckless.
+    expect(cellTexts(GAMBLER_ONE)).toContain('→ reckless +1');
+    // gambler-2 was asked best-two, then watcher.
+    expect(cellTexts(GAMBLER_TWO)).toContain('→ watcher +1');
+  });
+
+  it('the hover still carries the full line', () => {
+    render(<TimelineHarness />);
+    const cell = screen
+      .getAllByTestId('timeline-cell')
+      .find((c) => c.textContent === '→ careful')!;
+    expect(cell.getAttribute('title')).toContain(
+      'asked how it plays → careful · pot 60, stake 20 · row 4 of its table · record only'
+    );
+  });
+});
+
+describe('a same-named row keeps its number visible', () => {
+  function TimelineHarness({
+    names,
+  }: {
+    names: ReadonlyMap<string, string>;
+  }): React.JSX.Element {
+    const run = useRunFold(WATCH, draft, feed);
+    return (
+      <StudioWatchTimeline
+        watch={WATCH}
+        run={run}
+        draft={draft}
+        names={names}
+      />
+    );
+  }
+
+  it('the (2) is its own element that never shrinks, apart from the name that is cut', () => {
+    render(
+      <TimelineHarness
+        names={
+          new Map([
+            [GAMBLER_ONE, 'Off-duty gambler'],
+            [GAMBLER_TWO, 'Off-duty gambler (2)'],
+          ])
+        }
+      />
+    );
+    const header = screen
+      .getAllByRole('rowheader')
+      .find((h) => h.textContent === 'Off-duty gambler (2)')!;
+    // Positive first: the whole name reads in full.
+    expect(header).toBeTruthy();
+    const tail = within(header).getByTestId('timeline-name-tail');
+    expect(tail.textContent).toBe(' (2)');
+    expect(tail.style.flexShrink).toBe('0');
+    // The first guard, with no number, has none.
+    const first = screen
+      .getAllByRole('rowheader')
+      .find((h) => h.textContent === 'Off-duty gambler')!;
+    expect(within(first).queryByTestId('timeline-name-tail')).toBeNull();
   });
 });
 

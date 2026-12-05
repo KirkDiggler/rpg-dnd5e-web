@@ -1,8 +1,8 @@
 /**
  * A REAL RUN OF THE TABLE GAMES WALK SITE'S TWO GAMBLERS (rpg-project#1458),
- * trimmed: twelve rows of the record the studio saved from a played run
+ * trimmed: fifteen rows of the record the studio saved from a played run
  * (rpg-api `dev` 8b1e0f31, 2026-12-05), with their ids, acts and fields as
- * the engine wrote them. The members that joined; gambler-1's `table` beat
+ * the engine wrote them. The members that joined; the player's own table step that closes each table act and the player's line; gambler-1's `table` beat
  * (the rows its machine asks from) and its sober `answered` ask (`careful`,
  * row 4); gambler-2's `table` beat and two asks (`best-two`, then `watcher`
  * once the pot was 60); then, after the player's line made gambler-1 drunk,
@@ -396,6 +396,120 @@ const rows = [
     },
   },
   {
+    id: '01M923HC6M2NBPERFQ8JCRVDWH',
+    at: 0,
+    act: 'table_move:01M923HC6D0Q92GAD1RCSXZM3J',
+    beat: 'table_step',
+    fields: {
+      actor: 'char_d391cae8-d41f-4821-affc-72c5bd85c2cc',
+      beat: 'table_step',
+      data: {
+        kind: 'dealt',
+        seat: 'char_d391cae8-d41f-4821-affc-72c5bd85c2cc',
+        amount: 60,
+        view: {
+          id: 'mess-hall-table',
+          name: 'The mess hall table',
+          game: {
+            id: 'ladys-favor',
+            name: "Lady's Favor",
+            rules: {
+              Dice: 5,
+              Sides: 6,
+              KeepAtLeast: 1,
+              FaceScores: [1, 2, 0, 4, 5, 6],
+              Low: true,
+            },
+            slots: ['Wish', 'Wager', 'Leap', 'Favor', 'Fortune'],
+            roll_beat_seconds: 3,
+            cheats: [
+              {
+                name: 'palm',
+                kind: 'turn',
+                skill: 'sleight-of-hand',
+                uses_per_hand: 3,
+              },
+            ],
+            ways: {
+              'only-threes': {
+                keep_faces: [3],
+              },
+              watcher: {
+                keep: 'best-two',
+                watch: {
+                  always: true,
+                },
+              },
+            },
+          },
+          stake: 20,
+          seats: [
+            {
+              member: 'off-duty-gambler-1',
+              guard: true,
+              purse: 280,
+            },
+            {
+              member: 'off-duty-gambler-2',
+              guard: true,
+              purse: 280,
+            },
+            {
+              member: 'char_d391cae8-d41f-4821-affc-72c5bd85c2cc',
+            },
+          ],
+          button: 'off-duty-gambler-1',
+          hand: {
+            pot: 60,
+            active: 'off-duty-gambler-1',
+            seats: [
+              {
+                member: 'off-duty-gambler-1',
+                total: 0,
+              },
+              {
+                member: 'off-duty-gambler-2',
+                total: 0,
+              },
+              {
+                member: 'char_d391cae8-d41f-4821-affc-72c5bd85c2cc',
+                total: 0,
+              },
+            ],
+          },
+          cheats: [
+            {
+              name: 'palm',
+              kind: 'turn',
+              skill: 'sleight-of-hand',
+              uses_per_hand: 3,
+            },
+          ],
+        },
+      },
+      step: 'dealt',
+      table: 'mess-hall-table',
+    },
+  },
+  {
+    id: '01M923JBHA2JF8ESW86DFNYK0T',
+    at: 0,
+    act: 'speak:01M923JBH764BV3BCPYQ4G0QVV',
+    beat: 'spoke',
+    fields: {
+      actor: 'char_d391cae8-d41f-4821-affc-72c5bd85c2cc',
+      beat: 'spoke',
+      beaten: true,
+      dc: 0,
+      line: 'Have one on the house.',
+      option: 'pour',
+      prop: '',
+      skill: '',
+      target: 'off-duty-gambler-1',
+      total: 0,
+    },
+  },
+  {
     id: '01M923JBHC0QWD10GW273C4PT1',
     at: 0,
     act: 'speak:01M923JBH764BV3BCPYQ4G0QVV',
@@ -609,6 +723,110 @@ const rows = [
       to: '',
       verb: '',
       word: 'play',
+    },
+  },
+  {
+    id: '01M923K59Z5EAJXWB5VXF2WPWV',
+    at: 0,
+    act: 'table_move:01M923K59T4YY2AZDSWR6108NJ',
+    beat: 'table_step',
+    fields: {
+      actor: 'char_d391cae8-d41f-4821-affc-72c5bd85c2cc',
+      beat: 'table_step',
+      data: {
+        kind: 'kept',
+        seat: 'char_d391cae8-d41f-4821-affc-72c5bd85c2cc',
+        faces: [6],
+        kept: [4, 3, 6, 5, 6],
+        done: true,
+        total: 21,
+        view: {
+          id: 'mess-hall-table',
+          name: 'The mess hall table',
+          game: {
+            id: 'ladys-favor',
+            name: "Lady's Favor",
+            rules: {
+              Dice: 5,
+              Sides: 6,
+              KeepAtLeast: 1,
+              FaceScores: [1, 2, 0, 4, 5, 6],
+              Low: true,
+            },
+            slots: ['Wish', 'Wager', 'Leap', 'Favor', 'Fortune'],
+            roll_beat_seconds: 3,
+            cheats: [
+              {
+                name: 'palm',
+                kind: 'turn',
+                skill: 'sleight-of-hand',
+                uses_per_hand: 3,
+              },
+            ],
+            ways: {
+              'only-threes': {
+                keep_faces: [3],
+              },
+              watcher: {
+                keep: 'best-two',
+                watch: {
+                  always: true,
+                },
+              },
+            },
+          },
+          stake: 20,
+          seats: [
+            {
+              member: 'off-duty-gambler-1',
+              guard: true,
+              purse: 260,
+            },
+            {
+              member: 'off-duty-gambler-2',
+              guard: true,
+              purse: 320,
+            },
+            {
+              member: 'char_d391cae8-d41f-4821-affc-72c5bd85c2cc',
+            },
+          ],
+          button: 'off-duty-gambler-2',
+          hand: {
+            pot: 60,
+            active: 'off-duty-gambler-1',
+            seats: [
+              {
+                member: 'off-duty-gambler-2',
+                kept: [1, 3, 1, 1, 6],
+                done: true,
+                total: 9,
+              },
+              {
+                member: 'char_d391cae8-d41f-4821-affc-72c5bd85c2cc',
+                kept: [4, 3, 6, 5, 6],
+                done: true,
+                total: 21,
+              },
+              {
+                member: 'off-duty-gambler-1',
+                total: 0,
+              },
+            ],
+          },
+          hands: 1,
+          cheats: [
+            {
+              name: 'palm',
+              kind: 'turn',
+              skill: 'sleight-of-hand',
+              uses_per_hand: 3,
+            },
+          ],
+        },
+      },
+      step: 'kept',
+      table: 'mess-hall-table',
     },
   },
 ] as const;

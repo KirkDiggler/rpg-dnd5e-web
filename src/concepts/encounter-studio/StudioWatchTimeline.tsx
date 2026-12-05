@@ -211,10 +211,10 @@ export function StudioWatchTimeline({
                       onOpenMachine();
                     }}
                   >
-                    {rowName(row)}
+                    <RowName name={rowName(row)} />
                   </button>
                 ) : (
-                  rowName(row)
+                  <RowName name={rowName(row)} />
                 )}
               </div>
               <div className="es-timeline-track" style={{ width }}>
@@ -295,6 +295,28 @@ export function StudioWatchTimeline({
         </div>
       </div>
     </section>
+  );
+}
+
+/**
+ * A row's name, its number kept apart: two same-named members are told apart
+ * by a trailing " (2)", so that part never shrinks. The name before it is
+ * what the row's width cuts (with an ellipsis), never the number.
+ */
+function RowName({ name }: { name: string }): React.JSX.Element {
+  const match = /^(.*\S)( \(\d+\))$/.exec(name);
+  if (!match) return <>{name}</>;
+  return (
+    <span className="es-timeline-name-parts">
+      <span className="es-timeline-name-head">{match[1]}</span>
+      <span
+        className="es-timeline-name-tail"
+        data-testid="timeline-name-tail"
+        style={{ flex: '0 0 auto' }}
+      >
+        {match[2]}
+      </span>
+    </span>
   );
 }
 
