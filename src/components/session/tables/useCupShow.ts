@@ -84,7 +84,8 @@ export class ShowTimeout extends Error {
  * | unmounted mid-flight              | nothing: no notice, no timer                       |
  * | cup cleared mid-flight (or at any time) | nothing sent or retried; the failure notice goes |
  * | steps queued when a retry is due  | the retry waits until the queue has played         |
- *  * | a face picker is open (hold)      | nothing is sent, even past the beat; when it closes the Show goes at once if the beat has passed, or at the beat |
+ *  * | a turn landed (restartAt)         | the grace: the Show goes one beat after that turn's answer, a new grace for each turn; the queued keep or the last turn allowed ends it (the caller passes no restartAt then) |
+| a face picker is open (hold)      | nothing is sent, even past the beat; when it closes the Show goes at once if the beat has passed, or at the beat |
  */
 export function useCupShow({
   table,
@@ -92,6 +93,7 @@ export function useCupShow({
   behind,
   rollAck,
   hold = false,
+  restartAt = null,
   send,
   onFail,
   onSettled,
@@ -148,11 +150,15 @@ export function useCupShow({
     // Steps still queued may hold my own Shown, which would settle this.
     if (!key || behind || hold || rollAck === 'pending') return;
     if (sentFor.current === key) return;
-    // The beat runs from the roll's answer and a turn does not move it (the
-    // server's beat is from the roll too). No answer on record is a reload or
-    // a second tab: the beat may have passed.
-    const wait = beatMs;
-    const since = rollAck ? rollAck.at : null;
+    // The beat runs from the roll's answer. After a turn it is a grace of one
+    // beat from that turn's answer, so another die can be turned unhurried; the
+    // caller passes no restartAt once the player is done (Keep queued, or no
+    // turns left), and the Show then goes at the original beat end. A grace
+    // always ends at or after the original beat end. No answer on record is a
+    // reload or a second tab: the beat may have passed.
+    const wait =
+      restartAt !== null ? Math.max(beatMs, SHOW_RETRY_MIN_MS) : beatMs;
+    const since = restartAt ?? (rollAck ? rollAck.at : null);
     const waited = since !== null ? Date.now() - since : wait;
     const stillMine = () => mounted.current && liveKey.current === key;
 
@@ -198,5 +204,5 @@ export function useCupShow({
     const timer = setTimeout(() => void attempt(), Math.max(0, wait - waited));
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, behind, hold, rollAck, beatMs, rearm]);
+  }, [key, behind, hold, restartAt, rollAck, beatMs, rearm]);
 }

@@ -68,10 +68,13 @@ function Picker({
   onTurnCancel,
   onTurnChoose,
   turnAllowed,
+  onKeepQueued,
 }: Pick<
   TablePanelProps,
   'table' | 'viewerMember' | 'memberNames' | 'busy' | 'behind' | 'onMove'
 > & {
+  /** Told whether a keep is queued under my cup (it ends the grace). */
+  onKeepQueued: (queued: boolean) => void;
   turning: number | null;
   turnBusy: boolean;
   onTurnStart: (index: number) => void;
@@ -98,6 +101,11 @@ function Picker({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [keepQueued, cupDown]);
+  // The panel needs to know a keep is waiting: it ends the grace after a turn.
+  useEffect(() => {
+    onKeepQueued(keepQueued);
+    return () => onKeepQueued(false);
+  }, [keepQueued, onKeepQueued]);
   const toggle = (index: number) =>
     setSelected((prev) =>
       prev.includes(index) ? prev.filter((i) => i !== index) : [...prev, index]
@@ -200,6 +208,13 @@ export function TablePanel({
   });
   const turning = picker.turning;
   const turnAllowed = !!onTurn;
+  // After a turn lands the cup waits a grace of one beat from its answer, so
+  // another die can be turned unhurried. A keep queued under the cup ends the
+  // grace (the Show then goes at the original beat end, at once when passed),
+  // and so does the last turn allowed: nothing is left to wait for.
+  const [keepWaiting, setKeepWaiting] = useState(false);
+  const mayTurnMore =
+    tableControls(table, viewerMember, [], behind).turn !== null;
   // The count is about the cup I am holding: shown only while my own roll is
   // under it and a turn cheat is written (the conditions Turn is offered
   // under, less the count). After my Show, or on another seat's turn, none.
@@ -215,6 +230,7 @@ export function TablePanel({
     viewerMember,
     behind,
     hold: picker.turning !== null,
+    restartAt: mayTurnMore && !keepWaiting ? picker.restartAt : null,
     rollAck: onShow ? rollAck : 'pending',
     send: onShow ?? (async () => {}),
     onFail: onShowFailed ?? (() => {}),
@@ -270,6 +286,7 @@ export function TablePanel({
         turning={turning}
         turnBusy={picker.busy}
         turnAllowed={turnAllowed}
+        onKeepQueued={setKeepWaiting}
         onTurnStart={picker.start}
         onTurnCancel={picker.cancel}
         onTurnChoose={picker.choose}

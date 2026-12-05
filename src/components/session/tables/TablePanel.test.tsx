@@ -820,13 +820,19 @@ describe('TablePanel, my own flags and lines for the hand', () => {
     );
   });
 
-  describe('a turn does not move the beat', () => {
-    // The beat is 3 s (the fixtures' game). `ackAgo` is how long ago my roll
-    // was answered, so the original beat ends at 3000 - ackAgo from mount.
+  describe('after a turn the cup waits a grace, ended by Keep or the last turn', () => {
+    // The beat is 3 s. The roll was answered at mount (`at`).
+    const WAITING = 'Keeping when the cup lifts…'; // placeholder words
     const setup = (turnsLeft: number | undefined, ackAgo = 0) => {
       vi.useFakeTimers();
-      const onShow = vi.fn().mockResolvedValue(undefined);
+      const calls: string[] = [];
+      const onShow = vi.fn(async () => {
+        calls.push('show');
+      });
       const onTurn = vi.fn().mockResolvedValue(undefined);
+      const onMove = vi.fn((m: { case: string }) => {
+        calls.push(m.case);
+      });
       const cupped = withSeatFlags(
         withTurnCheat(ANA_UNDER_CUP),
         ANA,
@@ -843,12 +849,14 @@ describe('TablePanel, my own flags and lines for the hand', () => {
           onShow={onShow}
           rollAck={{ at }}
           onTurn={onTurn}
-          onMove={vi.fn()}
+          onMove={onMove}
         />
       );
       const view = render(<Host table={cupped} />);
       return {
         onShow,
+        onMove,
+        calls,
         cupped,
         rerender: (t: GameTable) => view.rerender(<Host table={t} />),
       };
@@ -862,8 +870,8 @@ describe('TablePanel, my own flags and lines for the hand', () => {
         turned: true,
         ...(left === undefined ? {} : { turnsLeft: left }),
       });
-    const openPicker = () =>
-      fireEvent.click(screen.getByRole('button', { name: 'Turn die 1' }));
+    const openPicker = (n = 1) =>
+      fireEvent.click(screen.getByRole('button', { name: `Turn die ${n}` }));
     const confirmTurn = async (
       host: { rerender: (table: GameTable) => void },
       after: GameTable
@@ -884,34 +892,90 @@ describe('TablePanel, my own flags and lines for the hand', () => {
       vi.useRealTimers();
     });
 
-    it('a turn confirmed before the beat end shows at the original beat end, not a beat later', async () => {
-      const h = setup(2);
+    it('a turn landing at 1 s of a 3 s beat shows one beat after its answer, not at the beat end', async () => {
+      const h = setup(3);
       await tick(1000);
       openPicker();
-      await confirmTurn(h, turned(h.cupped, 1));
-      expect(h.onShow).not.toHaveBeenCalled(); // positive first: not at once
-      await tick(1998);
-      expect(h.onShow).not.toHaveBeenCalled(); // not earlier than 3 s from the roll
-      await tick(2);
-      expect(h.onShow).toHaveBeenCalledTimes(1); // 2 s after the turn, not 3
+      await confirmTurn(h, turned(h.cupped, 2)); // lands at 1 s
+      await tick(2999); // 3999 ms from the roll: past the original beat end
+      expect(h.onShow).not.toHaveBeenCalled(); // the grace is still running
+      await tick(1);
+      expect(h.onShow).toHaveBeenCalledTimes(1); // one beat after the answer
       vi.useRealTimers();
     });
 
-    it('a turn confirmed after the beat end shows at once after the turn lands', async () => {
-      const h = setup(2);
-      openPicker(); // holds the Show
-      await tick(5000); // far past the beat
-      expect(h.onShow).not.toHaveBeenCalled(); // positive first: held
-      await confirmTurn(h, turned(h.cupped, 1));
+    it('a second turn restarts the grace', async () => {
+      const h = setup(3);
+      await tick(1000);
+      openPicker(1);
+      await confirmTurn(h, turned(h.cupped, 2));
+      await tick(2000);
+      openPicker(2);
+      await confirmTurn(h, turned(h.cupped, 1)); // lands at 3 s
+      await tick(2999);
+      expect(h.onShow).not.toHaveBeenCalled(); // a new full beat from that turn
+      await tick(1);
       expect(h.onShow).toHaveBeenCalledTimes(1);
       vi.useRealTimers();
     });
 
-    it('the picker open holds the Show, and cancelling past the beat shows at once', async () => {
+    it('Keep pressed in the grace after the original beat end ends it: Show at once, then Keep', async () => {
+      const h = setup(3);
+      await tick(1000);
+      openPicker();
+      await confirmTurn(h, turned(h.cupped, 2)); // grace until 4 s
+      await tick(2500); // 3.5 s: past the original beat end
+      expect(h.onShow).not.toHaveBeenCalled(); // positive first: still waiting
+      fireEvent.click(diceButtons()[0]!);
+      fireEvent.click(screen.getByRole('button', { name: 'Keep' }));
+      await tick(0);
+      expect(h.onShow).toHaveBeenCalledTimes(1); // at once, not at 4 s
+      expect(h.onMove).not.toHaveBeenCalled(); // Keep waits for the lifted cup
+      h.rerender(ANA_ACTIVE);
+      expect(h.calls).toEqual(['show', 'keep']);
+      vi.useRealTimers();
+    });
+
+    it('Keep pressed in the grace before the original beat end waits for that moment only, then Show, then Keep', async () => {
+      const h = setup(3);
+      await tick(300);
+      openPicker();
+      await confirmTurn(h, turned(h.cupped, 2)); // grace until 3.3 s
+      await tick(500); // 0.8 s
+      fireEvent.click(diceButtons()[0]!);
+      fireEvent.click(screen.getByRole('button', { name: 'Keep' }));
+      expect(screen.getByText(WAITING)).toBeTruthy();
+      await tick(2100); // 2.9 s
+      expect(h.onShow).not.toHaveBeenCalled(); // never before the server's beat
+      await tick(100); // 3.0 s: the original beat end, not 3.3
+      expect(h.onShow).toHaveBeenCalledTimes(1);
+      h.rerender(ANA_ACTIVE);
+      expect(h.calls).toEqual(['show', 'keep']);
+      vi.useRealTimers();
+    });
+
+    it('the last allowed turn ends the grace: the Show goes at the original beat end, or at once when that has passed', async () => {
       const h = setup(2);
+      await tick(1000);
+      openPicker();
+      await confirmTurn(h, turned(h.cupped, 1)); // one left: the grace runs
+      await tick(2500);
+      expect(h.onShow).not.toHaveBeenCalled(); // 3.5 s, positive first
+      openPicker(2);
+      await confirmTurn(h, turned(h.cupped, 0)); // the last allowed turn
+      expect(h.onShow).toHaveBeenCalledTimes(1); // beat end passed: at once
+      vi.useRealTimers();
+    });
+
+    it('the picker open holds the Show and the queued keep, and cancelling past the beat shows at once', async () => {
+      const h = setup(3);
+      fireEvent.click(diceButtons()[0]!);
+      fireEvent.click(screen.getByRole('button', { name: 'Keep' }));
       openPicker();
       await tick(20000);
-      expect(h.onShow).not.toHaveBeenCalled(); // held while the picker is open
+      expect(h.onShow).not.toHaveBeenCalled(); // held with the queued keep
+      expect(h.onMove).not.toHaveBeenCalled();
+      expect(screen.getByText(WAITING)).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
       await tick(0);
       expect(h.onShow).toHaveBeenCalledTimes(1);
