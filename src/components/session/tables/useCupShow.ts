@@ -12,7 +12,7 @@ const TOO_EARLY = /long enough|beat not passed|beat_not_passed/i;
 /** The refusal for a Show with no roll under the cup (another tab showed it). */
 /** A table I no longer see: the Show has nowhere to go and is not tried again. */
 const NO_TABLE = /no such table/i;
-export const NO_CUP = /no roll under the cup|no cup|no_cup/i;
+const NO_CUP = /no roll under the cup|no cup|no_cup/i;
 /** The least wait before an early Show is tried again. */
 export const SHOW_RETRY_MIN_MS = 600;
 

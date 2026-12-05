@@ -11,13 +11,7 @@ import styles from './TablePanel.module.css';
 import { tableControls } from './tableState';
 import { tableStepLine } from './tableStepLine';
 import { TableView } from './TableView';
-import {
-  myCupKey,
-  NO_CUP,
-  type RollAck,
-  SHOW_DEADLINE_MIN_MS,
-  useCupShow,
-} from './useCupShow';
+import { myCupKey, type RollAck, useCupShow } from './useCupShow';
 import { turnDeadlineMs, useTurnPicker } from './useTurnPicker';
 
 export interface TablePanelProps {
@@ -74,13 +68,10 @@ function Picker({
   onTurnCancel,
   onTurnChoose,
   turnAllowed,
-  liftCup,
 }: Pick<
   TablePanelProps,
   'table' | 'viewerMember' | 'memberNames' | 'busy' | 'behind' | 'onMove'
 > & {
-  /** Lifts my cup (the Show); true when it is up, false when it was refused. */
-  liftCup?: () => Promise<boolean>;
   turning: number | null;
   turnBusy: boolean;
   onTurnStart: (index: number) => void;
@@ -90,6 +81,23 @@ function Picker({
 }) {
   const [selected, setSelected] = useState<number[]>([]);
   const controls = tableControls(table, viewerMember, selected, behind);
+  const cupDown =
+    table.hand?.seats.find((s) => s.memberId === viewerMember)?.underCup ??
+    false;
+  const [keepQueued, setKeepQueued] = useState(false);
+  // The cup lifted with a keep queued: send it now with the dice picked now,
+  // or nothing when no keep is on offer with them.
+  useEffect(() => {
+    if (!keepQueued || cupDown) return;
+    setKeepQueued(false);
+    if (controls.keep) {
+      onMove({
+        case: 'keep',
+        value: { picks: [...selected].sort((a, b) => a - b) },
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keepQueued, cupDown]);
   const toggle = (index: number) =>
     setSelected((prev) =>
       prev.includes(index) ? prev.filter((i) => i !== index) : [...prev, index]
@@ -116,20 +124,17 @@ function Picker({
         onDeal={() => onMove({ case: 'deal', value: {} })}
         onRoll={() => onMove({ case: 'roll', value: {} })}
         onWatch={() => onMove({ case: 'watch', value: {} })}
+        keepQueued={keepQueued}
         onKeep={() => {
           const keep: TableMove = {
             case: 'keep',
             value: { picks: [...selected].sort((a, b) => a - b) },
           };
-          const mine = table.hand?.seats.find(
-            (s) => s.memberId === viewerMember
-          );
-          // Under my own cup, Keep lifts the cup first and keeps once the Show
-          // has answered; a refused Show keeps nothing and leaves the picks.
-          if (mine?.underCup && liftCup) {
-            void liftCup().then((up) => {
-              if (up) onMove(keep);
-            });
+          // Under my own cup the keep is queued, never sent early: the beat's
+          // own Show lifts the cup, and the keep goes then with what is picked
+          // at that moment. Pressed again, it is cancelled.
+          if (cupDown) {
+            setKeepQueued((q) => !q);
             return;
           }
           onMove(keep);
@@ -195,26 +200,6 @@ export function TablePanel({
   });
   const turning = picker.turning;
   const turnAllowed = !!onTurn;
-  const showDeadline = Math.max(
-    (table.game?.rollBeatSeconds ?? 0) * 1000,
-    SHOW_DEADLINE_MIN_MS
-  );
-  const liftCup = onShow
-    ? async (): Promise<boolean> => {
-        try {
-          await onShow({ timeoutMs: showDeadline });
-          onShowSettled?.();
-          return true;
-        } catch (error) {
-          const message =
-            error instanceof Error ? error.message : String(error);
-          // Another Show (the beat's own) already lifted it: keep goes on.
-          if (NO_CUP.test(message)) return true;
-          onShowFailed?.(error);
-          return false;
-        }
-      }
-    : undefined;
   // The count is about the cup I am holding: shown only while my own roll is
   // under it and a turn cheat is written (the conditions Turn is offered
   // under, less the count). After my Show, or on another seat's turn, none.
@@ -282,7 +267,6 @@ export function TablePanel({
         turning={turning}
         turnBusy={picker.busy}
         turnAllowed={turnAllowed}
-        liftCup={liftCup}
         onTurnStart={picker.start}
         onTurnCancel={picker.cancel}
         onTurnChoose={picker.choose}
