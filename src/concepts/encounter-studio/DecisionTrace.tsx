@@ -11,7 +11,7 @@ import type { ReadBack } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/auth
 import { useMemo, useState, type ReactNode } from 'react';
 import { stopsInStep, type FollowStop } from './followGuard';
 import type { RunWatch } from './runWatch';
-import { askRowOf, isTableAsk, tableAskWords } from './tableAsk';
+import { askRowOf, askWhenOf, isTableAsk, tableAskWords } from './tableAsk';
 
 type Evidence = Pick<FollowStop, 'step' | 'label' | 'detail' | 'through'>;
 export type TraceView =
@@ -108,7 +108,8 @@ export function DecisionTrace({
             readBack,
             member,
             typeof row.fields.entry === 'number' ? row.fields.entry : -1
-          )
+          ),
+          askWhenOf(feed.rows, index, row.fields)
         );
         list.push({
           row,

@@ -2699,7 +2699,36 @@ li.es-machine-step[data-refused],
   min-width: 0;
   max-width: 100%;
 }
+.es-timeline-ask-stacked {
+  flex-direction: column;
+}
+.es-timeline .es-timeline-cell:has(.es-timeline-ask-stacked) {
+  /* No state band above the cell: two lines fit (what he was asked under,
+     how he answered). */
+  padding-top: 3px;
+}
+.es-timeline-ask-line1,
+.es-timeline-ask-line2 {
+  display: flex;
+  min-width: 0;
+}
+.es-timeline-ask-banded .es-timeline-ask-line1 {
+  /* One line under a band: the conditions are cut before the way. */
+  flex: 0 100 auto;
+  overflow: hidden;
+}
+.es-timeline-ask-banded .es-timeline-ask-line2 {
+  flex: 0 1 auto;
+}
+.es-timeline-ask-when {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
 .es-timeline-ask-others,
+.es-timeline-ask-changed,
 .es-timeline-ask-more,
 .es-timeline-ask-sees {
   flex: 0 0 auto;

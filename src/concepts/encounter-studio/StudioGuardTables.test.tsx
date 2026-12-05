@@ -277,25 +277,25 @@ describe('the timeline cell reads the ask in visible text', () => {
     render(<TimelineHarness />);
     const texts = cellTexts(GAMBLER_ONE);
     // Positive first: the cell has text, and it names the sober way.
-    expect(texts).toContain('→ careful');
+    expect(texts).toContain('not drunk → careful');
     expect(texts).not.toContain('play');
   });
 
   it('several asks with different ways in one cell: the last way and how many others', () => {
     render(<TimelineHarness />);
     // gambler-1 was asked twice in one step and answered only-threes, then reckless.
-    expect(cellTexts(GAMBLER_ONE)).toContain('→ reckless +1');
+    expect(cellTexts(GAMBLER_ONE)).toContain('≠ drunk → reckless +1');
     // gambler-2 was asked best-two, then watcher.
-    expect(cellTexts(GAMBLER_TWO)).toContain('→ watcher +1');
+    expect(cellTexts(GAMBLER_TWO)).toContain('pot at least 40 → watcher +1');
   });
 
   it('the hover still carries the full line', () => {
     render(<TimelineHarness />);
     const cell = screen
       .getAllByTestId('timeline-cell')
-      .find((c) => c.textContent === '→ careful')!;
+      .find((c) => c.textContent === 'not drunk → careful')!;
     expect(cell.getAttribute('title')).toContain(
-      'asked how it plays → careful · pot 60, stake 20 · row 4 of `gambler-one` · record only'
+      'asked how it plays → careful · pot 60, stake 20 · row 4 of `gambler-one` · when not status drunk · weight 1 of 1 · record only'
     );
   });
 });
@@ -462,6 +462,140 @@ describe('the cell’s "+N", and what counts as a change', () => {
     // The count is its own element, outside the way, and does not shrink.
     expect(way.contains(more)).toBe(false);
     expect(more.style.flexShrink).toBe('0');
+  });
+});
+
+describe('why the guard answered as he did: the row’s conditions, its weight, a changed way', () => {
+  const NAMES = new Map([[GAMBLER_ONE, 'Off-duty gambler']]);
+  const startOf = {
+    creatures: [{ id: GAMBLER_ONE, cell: { q: -1, r: 0 } }],
+    partyStart: { q: 0, r: 0 },
+    self: WATCH.member,
+  };
+  const askCells = (rows: RecordRow[], readBack = guardTablesReadBack()) =>
+    timelineOf(startOf, rows, NAMES, readBack)
+      .rows.find((row) => row.id === GAMBLER_ONE)!
+      .cells.filter((c) => c.did?.ask);
+  function Drawn({ rows }: { rows: RecordRow[] }): React.JSX.Element {
+    const run = useRunFold(WATCH, draft, { rows, notice: undefined });
+    return (
+      <StudioWatchTimeline
+        watch={WATCH}
+        run={run}
+        draft={draft}
+        names={NAMES}
+        readBack={guardTablesReadBack()}
+      />
+    );
+  }
+  const real = guardTableRunRows();
+  const withoutTableBeats = real.filter((r) => r.beat !== 'table');
+
+  it('the cell shows the conditions of the row taken, before the way', () => {
+    render(<Drawn rows={real} />);
+    // Positive first: rows with conditions show them, apart from the way.
+    const whens = screen.getAllByTestId('timeline-ask-when');
+    expect(whens.map((w) => w.textContent)).toEqual(
+      expect.arrayContaining(['not drunk ', 'drunk '])
+    );
+    const drunk = whens.find((w) => w.textContent === 'drunk ')!;
+    const cell = drunk.closest('[data-testid=timeline-cell]')!;
+    expect(cell.textContent).toContain('drunk → reckless');
+    expect(
+      within(cell as HTMLElement).getByTestId('timeline-ask-way').textContent
+    ).toBe('→ reckless');
+  });
+
+  it('with no conditions on record the cell reads as it did: the way alone', () => {
+    // Positive first: with the table beats, the asks carry conditions.
+    expect(askCells(real).every((c) => c.did!.ask!.when !== '')).toBe(true);
+    const bare = askCells(withoutTableBeats);
+    expect(bare.length).toBeGreaterThan(0);
+    for (const c of bare) expect(c.did!.ask!.when).toBe('');
+  });
+
+  it('the hover says the conditions and the weight among the open rows: weight 3 of 6', () => {
+    const texts = askCells(real).map((c) => c.did!.text);
+    const drunk = texts.find((t) => t.includes('→ reckless'))!;
+    expect(drunk).toContain(
+      'row 1 of `gambler-one` · when status drunk · weight 3 of 6'
+    );
+    const sober = texts.find((t) => t.includes('→ careful'))!;
+    expect(sober).toContain('when not status drunk · weight 1 of 1');
+  });
+
+  it('claims no odds without the open set, and no conditions without the table beat', () => {
+    const noOpen = real.map((r) =>
+      r.beat === 'answered' && r.fields?.play
+        ? { ...r, fields: { ...r.fields, candidates: undefined } }
+        : r
+    );
+    const text = askCells(noOpen)
+      .map((c) => c.did!.text)
+      .join(' ');
+    // Positive first: the conditions are still said.
+    expect(text).toContain('when status drunk');
+    expect(text).not.toContain('weight');
+    const bare = askCells(withoutTableBeats)
+      .map((c) => c.did!.text)
+      .join(' ');
+    expect(bare).toContain('weight 3 of 6');
+    expect(bare).not.toContain('when ');
+  });
+
+  it('a way that differs from his previous table answer is marked ≠ in text', () => {
+    render(<Drawn rows={real} />);
+    const marks = screen.getAllByTestId('timeline-ask-changed');
+    // Positive first: the drunk step's cell carries it, with the way after it.
+    expect(marks.length).toBeGreaterThan(0);
+    expect(marks[0]!.textContent).toBe('≠ ');
+    const cell = marks[0]!.closest('[data-testid=timeline-cell]')!;
+    expect(cell.textContent).toContain('≠ drunk → reckless');
+    // The first sober cell is not marked.
+    const sober = screen
+      .getAllByTestId('timeline-cell')
+      .find((c) => c.textContent === 'not drunk → careful')!;
+    expect(
+      sober.querySelector('[data-testid=timeline-ask-changed]')
+    ).toBeNull();
+  });
+
+  it('the mark is judged against his previous table answer, not his previous doing', () => {
+    const askOf = (play: string) =>
+      real.find(
+        (r) =>
+          r.beat === 'answered' &&
+          r.fields?.creature === GAMBLER_ONE &&
+          r.fields?.play === play
+      )!;
+    const party = real.find(
+      (r) => r.beat === 'table_step' && r.fields?.actor === WATCH.member
+    )!;
+    let n = 0;
+    const step = (act: string, rows: RecordRow[]) =>
+      [...rows, party].map((r) => ({
+        ...r,
+        id: `Y${String(n++).padStart(4, '0')}`,
+        act: `table_move:${act}`,
+      }));
+    const rows = [
+      ...real.filter((r) => r.beat === 'joined'),
+      ...step('A', [askOf('careful')]),
+      ...step('B', [guardHoldRow]), // another doing between the two asks
+      ...step('C', [askOf('careful')]),
+      ...step('D', [askOf('reckless')]),
+    ];
+    const cells = askCells(rows);
+    expect(cells.map((c) => c.did!.ask!.way)).toEqual([
+      'careful',
+      'careful',
+      'reckless',
+    ]);
+    expect(cells.map((c) => c.askChanged ?? false)).toEqual([
+      false, // the first answer
+      false, // careful again, though another doing came between
+      true, // careful, then reckless
+    ]);
   });
 });
 
@@ -751,8 +885,13 @@ describe('All decisions counts the table asks', () => {
     expect(trace.getAllByText(/Table ask/)).toHaveLength(3);
     expect(trace.getByText(/asked how it plays → reckless/)).toBeTruthy();
     expect(trace.getByText(/asked how it plays → careful/)).toBeTruthy();
-    expect(trace.getAllByText(/row 4 of `gambler-one`/).length).toBeGreaterThan(
-      0
-    );
+    expect(
+      trace.getAllByText(
+        /row 4 of `gambler-one` · when not status drunk · weight 1 of 1/
+      ).length
+    ).toBeGreaterThan(0);
+    expect(
+      trace.getAllByText(/when status drunk · weight 3 of 6/).length
+    ).toBeGreaterThan(0);
   });
 });

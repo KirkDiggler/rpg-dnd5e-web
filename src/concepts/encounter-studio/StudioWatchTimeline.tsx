@@ -425,26 +425,56 @@ function TimelineCellButton({
           )}
         </>
       ) : cell.did?.ask ? (
-        <span className="es-timeline-ask">
-          {cell.did.ask.others && (
-            <span className="es-timeline-ask-others">
-              {cell.did.ask.others}+
-            </span>
-          )}
-          <span className="es-timeline-ask-way" data-testid="timeline-ask-way">
-            → {cell.did.ask.way}
+        // With no state band above it a cell has two lines: what he was
+        // asked under (the change mark and the row's conditions) and how he
+        // answered (the way and the count). With a band it is one line, the
+        // conditions cut first.
+        <span
+          className={`es-timeline-ask ${cell.state === undefined ? 'es-timeline-ask-stacked' : 'es-timeline-ask-banded'}`}
+        >
+          <span className="es-timeline-ask-line1">
+            {cell.askChanged && (
+              <span
+                className="es-timeline-ask-changed"
+                data-testid="timeline-ask-changed"
+                title="Not the way he played the last time a table asked"
+              >
+                ≠{' '}
+              </span>
+            )}
+            {cell.did.ask.when && (
+              <span
+                className="es-timeline-ask-when"
+                data-testid="timeline-ask-when"
+              >
+                {cell.did.ask.when}{' '}
+              </span>
+            )}
           </span>
-          {cell.did.ask.more > 0 && (
+          <span className="es-timeline-ask-line2">
+            {cell.did.ask.others && (
+              <span className="es-timeline-ask-others">
+                {cell.did.ask.others}+
+              </span>
+            )}
             <span
-              className="es-timeline-ask-more"
-              data-testid="timeline-ask-more"
-              style={{ flex: '0 0 auto' }}
+              className="es-timeline-ask-way"
+              data-testid="timeline-ask-way"
             >
-              {' '}
-              +{cell.did.ask.more}
+              → {cell.did.ask.way}
             </span>
-          )}
-          {cell.sight && <span className="es-timeline-ask-sees"> sees</span>}
+            {cell.did.ask.more > 0 && (
+              <span
+                className="es-timeline-ask-more"
+                data-testid="timeline-ask-more"
+                style={{ flex: '0 0 auto' }}
+              >
+                {' '}
+                +{cell.did.ask.more}
+              </span>
+            )}
+            {cell.sight && <span className="es-timeline-ask-sees"> sees</span>}
+          </span>
         </span>
       ) : (
         mark

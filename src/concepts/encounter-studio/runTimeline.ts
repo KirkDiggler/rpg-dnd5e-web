@@ -46,7 +46,14 @@ import {
   type RunStep,
   type StepSight,
 } from './runView';
-import { askRowOf, isTableAsk, tableAskWords, type AskRow } from './tableAsk';
+import {
+  askRowOf,
+  askWhenOf,
+  isTableAsk,
+  tableAskWords,
+  whenShort,
+  type AskRow,
+} from './tableAsk';
 
 /** What a member did in one step, as the record says it. */
 export interface TimelineDid {
@@ -64,7 +71,13 @@ export interface TimelineDid {
    * OTHER asks the step held, and the rest of the mark (other kinds of
    * doing). The cell draws the way and the count apart, so a narrow cell
    * cuts the way and never the count. */
-  ask?: { way: string; more: number; others: string };
+  ask?: {
+    way: string;
+    more: number;
+    others: string;
+    /** The last ask's row conditions, short (`drunk`); '' with none. */
+    when: string;
+  };
 }
 
 /** What a table's cell shows: its headline step as an actor and an act. */
@@ -92,6 +105,8 @@ export interface TimelineCell {
   stateChanged: boolean;
   /** What it did differs in kind from the last step it did something. */
   didChanged: boolean;
+  /** A table ask whose way differs from the creature's previous table ask. */
+  askChanged?: boolean;
   /** Each other role's state in force when the step ended, by role id
    * (`role_state`, rpg-project#1016); absent when it has none. */
   roles?: Readonly<Record<string, string>>;
@@ -152,11 +167,14 @@ interface Pick {
   /** The row it took in its routine's own numbering, when the read-back
    * says it. */
   askRow?: AskRow | null;
+  /** The conditions of the row it took, from the record's `table` beat. */
+  askWhen?: string[] | null;
 }
 
 function pickOf(
   fields: Readonly<Record<string, unknown>>,
-  readBack: ReadBack | null = null
+  readBack: ReadBack | null = null,
+  askWhen: string[] | null = null
 ): Pick {
   return {
     word: str(fields.word),
@@ -167,6 +185,7 @@ function pickOf(
     ...(isTableAsk(fields)
       ? {
           ask: fields,
+          askWhen,
           askRow: askRowOf(
             readBack,
             str(fields.creature),
@@ -192,7 +211,11 @@ function pickText(pick: Pick): string {
   // A table's ask reads as what happened: the way it played, the numbers it
   // was handed, which row, and that the record alone holds it.
   if (pick.ask) {
-    const said = tableAskWords(pick.ask, pick.askRow ?? null);
+    const said = tableAskWords(
+      pick.ask,
+      pick.askRow ?? null,
+      pick.askWhen ?? null
+    );
     return `${said.headline} · ${said.detail}`;
   }
   const parts = [pickKind(pick)];
@@ -240,8 +263,9 @@ interface Gathered {
   kinds: string[];
   texts: string[];
   moved: boolean;
-  /** The ways a game table's asks were answered here, in order. */
-  asks: string[];
+  /** The ways a game table's asks were answered here, in order, each with
+   * the conditions of the row it took (null: the record does not say). */
+  asks: { way: string; when: string[] | null }[];
 }
 
 /** What each member did in rows [from, to). */
@@ -277,11 +301,19 @@ function didIn(
       case 'answered': {
         const id = str(f.creature);
         if (!id) break;
-        const pick = pickOf(f, readBack);
+        const pick = pickOf(
+          f,
+          readBack,
+          isTableAsk(f) ? askWhenOf(rows, i, f) : null
+        );
         const g = of(id);
         // A table's ask is said by the way it was answered, not by the
         // `play` word every ask shares (its mark is made below).
-        if (pick.ask) g.asks.push(str(pick.ask.play));
+        if (pick.ask)
+          g.asks.push({
+            way: str(pick.ask.play),
+            when: pick.askWhen ?? null,
+          });
         else kind(g, pickKind(pick));
         g.texts.push(pickText(pick));
         break;
@@ -338,7 +370,8 @@ function didIn(
     // and, when several were asked in the step, how many others (`+3`): the
     // arrow stands for "asked how it plays", said in full in the text. The
     // kind that decides whether the doing changed is the way alone.
-    const askKind = g.asks.length > 0 ? `→ ${g.asks[g.asks.length - 1]}` : '';
+    const askKind =
+      g.asks.length > 0 ? `→ ${g.asks[g.asks.length - 1]!.way}` : '';
     const askMark =
       g.asks.length > 1 ? `${askKind} +${g.asks.length - 1}` : askKind;
     if (askKind) g.kinds.push(askKind);
@@ -365,8 +398,9 @@ function didIn(
       ...(askKind
         ? {
             ask: {
-              way: g.asks[g.asks.length - 1]!,
+              way: g.asks[g.asks.length - 1]!.way,
               more: g.asks.length - 1,
+              when: whenShort(g.asks[g.asks.length - 1]!.when ?? []),
               others: [
                 ...new Set(
                   g.kinds
@@ -466,6 +500,8 @@ export function timelineOf(
   });
   const timelineRows: TimelineRow[] = order.map((id) => {
     let lastKind = '';
+    /** The way of this creature's previous table ask, for `askChanged`. */
+    let lastWay = '';
     let changed = false;
     const row: TimelineCell[] = steps.map((_, index) => {
       const state = states[index]!.get(id);
@@ -486,6 +522,10 @@ export function timelineOf(
         stateChanged,
         didChanged,
       };
+      if (did?.ask) {
+        if (lastWay !== '' && lastWay !== did.ask.way) cell.askChanged = true;
+        lastWay = did.ask.way;
+      }
       const roles = roleStates[index]!.get(id);
       if (roles) cell.roles = roles;
       const rolesChanged = roleMoves[index]!.get(id);

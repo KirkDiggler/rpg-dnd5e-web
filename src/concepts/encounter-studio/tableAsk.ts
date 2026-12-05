@@ -10,6 +10,7 @@
  * engine says the row, not this line.
  */
 
+import type { RecordRow } from '@/components/session/recordFeed';
 import type { ReadBack } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/authoring/v1alpha1/service_pb';
 import { machineOf } from './machineView';
 
@@ -23,6 +24,68 @@ export interface AskRow {
 }
 
 const BEHAVIOR_PLACE = /\.behaviors\[(\d+)\]$/;
+
+/**
+ * The conditions of the row an ask took, as the record's own `table` beat
+ * says them (`rows[].when`, for example `["status drunk"]`): the latest
+ * `table` beat of that creature before the ask, its row for the ask's
+ * `entry`. An empty list is a row with no conditions; null says the record
+ * holds no such beat (older than the window, or never written), so nothing
+ * is claimed.
+ */
+export function askWhenOf(
+  rows: readonly RecordRow[],
+  index: number,
+  fields: Readonly<Record<string, unknown>>
+): string[] | null {
+  const entry = fields.entry;
+  if (typeof entry !== 'number') return null;
+  for (let i = Math.min(index, rows.length) - 1; i >= 0; i--) {
+    const f = rows[i]!.fields;
+    if (
+      rows[i]!.beat !== 'table' ||
+      !f ||
+      f.creature !== fields.creature ||
+      str(f.key) !== str(fields.key) ||
+      str(f.option) !== str(fields.option)
+    )
+      continue;
+    const list = Array.isArray(f.rows) ? f.rows : [];
+    const row = list.find((r) => (r as { entry?: unknown }).entry === entry) as
+      | { when?: unknown }
+      | undefined;
+    if (!row) return null;
+    return Array.isArray(row.when)
+      ? row.when.filter((w): w is string => typeof w === 'string')
+      : [];
+  }
+  return null;
+}
+
+/** The conditions short enough for a cell: `status drunk` is `drunk`,
+ * `not status drunk` is `not drunk`; any other condition as the record says
+ * it. Several are joined with " & ". */
+export function whenShort(when: readonly string[]): string {
+  return when
+    .map((w) => w.replace(/^not status /, 'not ').replace(/^status /, ''))
+    .join(' & ');
+}
+
+/** The row's weight among the rows that were open for the ask: the ask's own
+ * `candidates` (the rows whose conditions held) with their weights, "weight 3
+ * of 6". Null when the beat carries no such set, so no odds are claimed. */
+function weightWords(fields: Readonly<Record<string, unknown>>): string | null {
+  const candidates = Array.isArray(fields.candidates) ? fields.candidates : [];
+  const weights = candidates.flatMap((c) => {
+    const x = c as { entry?: unknown; weight?: unknown };
+    return typeof x.entry === 'number' && typeof x.weight === 'number'
+      ? [{ entry: x.entry, weight: x.weight }]
+      : [];
+  });
+  const mine = weights.find((w) => w.entry === fields.entry);
+  if (!mine) return null;
+  return `weight ${mine.weight} of ${weights.reduce((sum, w) => sum + w.weight, 0)}`;
+}
 
 /**
  * Which routine's row an ask's `entry` is. The beat counts the creature's
@@ -90,7 +153,8 @@ function numbersWords(fields: Readonly<Record<string, unknown>>): string {
  * numbers handed, which row it was, and that it is the record's alone. */
 export function tableAskWords(
   fields: Readonly<Record<string, unknown>>,
-  row: AskRow | null = null
+  row: AskRow | null = null,
+  when: readonly string[] | null = null
 ): {
   headline: string;
   detail: string;
@@ -107,6 +171,14 @@ export function tableAskWords(
         : `answer ${entry + 1} of its table rows`;
   return {
     headline: `asked how it plays → ${str(fields.play)}`,
-    detail: [numbers, place, 'record only'].filter(Boolean).join(' · '),
+    detail: [
+      numbers,
+      place,
+      when && when.length > 0 ? `when ${when.join(' and ')}` : '',
+      weightWords(fields) ?? '',
+      'record only',
+    ]
+      .filter(Boolean)
+      .join(' · '),
   };
 }
