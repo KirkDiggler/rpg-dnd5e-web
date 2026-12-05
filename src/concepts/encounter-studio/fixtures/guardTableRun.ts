@@ -843,3 +843,42 @@ export function guardTableRunRows(): RecordRow[] {
     fields: r.fields as unknown as Record<string, unknown>,
   }));
 }
+
+/**
+ * A real `time` pick of gambler-1's, answered when the player's line reached
+ * him (`answered`, no table key, no way: a hold), from the same run. Not part
+ * of the rows above; tests put it beside the asks to show a step's other
+ * doings do not count as asks.
+ */
+export const guardHoldRow: RecordRow = {
+  id: '01M923JBHD5P1WBNSHDWEC498A',
+  at: 0n,
+  act: 'speak:01M923JBH764BV3BCPYQ4G0QVV',
+  beat: 'answered',
+  fields: {
+    beat: 'answered',
+    candidates: [{ entry: 0, loaded: 100, percent: 100, weight: 1 }],
+    creature: 'off-duty-gambler-1',
+    entry: 0,
+    of: 100,
+    path: [0],
+    prop: '',
+    roll: 90,
+    rows: [
+      {
+        affordable: true,
+        entry: 0,
+        held: true,
+        loaded: 100,
+        percent: 100,
+        weight: 1,
+      },
+    ],
+    say: '',
+    selector: '',
+    target: '',
+    temper: '',
+    to: '',
+    word: '',
+  },
+};

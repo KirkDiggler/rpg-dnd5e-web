@@ -424,6 +424,28 @@ function TimelineCellButton({
             </span>
           )}
         </>
+      ) : cell.did?.ask ? (
+        <span className="es-timeline-ask">
+          {cell.did.ask.others && (
+            <span className="es-timeline-ask-others">
+              {cell.did.ask.others}+
+            </span>
+          )}
+          <span className="es-timeline-ask-way" data-testid="timeline-ask-way">
+            → {cell.did.ask.way}
+          </span>
+          {cell.did.ask.more > 0 && (
+            <span
+              className="es-timeline-ask-more"
+              data-testid="timeline-ask-more"
+              style={{ flex: '0 0 auto' }}
+            >
+              {' '}
+              +{cell.did.ask.more}
+            </span>
+          )}
+          {cell.sight && <span className="es-timeline-ask-sees"> sees</span>}
+        </span>
       ) : (
         mark
       )}

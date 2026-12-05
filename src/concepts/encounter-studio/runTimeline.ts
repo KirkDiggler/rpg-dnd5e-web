@@ -60,6 +60,11 @@ export interface TimelineDid {
   /** A game table's cell, said at cell width: who did what in this step, and
    * how much more sits behind it. */
   table?: TableCellWords;
+  /** The step held game-table asks: the last way answered with, how many
+   * OTHER asks the step held, and the rest of the mark (other kinds of
+   * doing). The cell draws the way and the count apart, so a narrow cell
+   * cuts the way and never the count. */
+  ask?: { way: string; more: number; others: string };
 }
 
 /** What a table's cell shows: its headline step as an actor and an act. */
@@ -357,6 +362,21 @@ function didIn(
         ),
       ].join('+'),
       text: g.texts.join('; '),
+      ...(askKind
+        ? {
+            ask: {
+              way: g.asks[g.asks.length - 1]!,
+              more: g.asks.length - 1,
+              others: [
+                ...new Set(
+                  g.kinds
+                    .filter((k) => k !== askKind)
+                    .map((k) => k.replace(/ \(.*\)$/, ''))
+                ),
+              ].join('+'),
+            },
+          }
+        : {}),
     });
   }
   return out;

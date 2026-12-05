@@ -5,7 +5,10 @@
  * why there is no machine. The read-back and the record are real (the two
  * gamblers of the table games walk, played on rpg-api `dev` 8b1e0f31).
  */
-import type { RecordFeedSnapshot } from '@/components/session/recordFeed';
+import type {
+  RecordFeedSnapshot,
+  RecordRow,
+} from '@/components/session/recordFeed';
 import { fromJson, type JsonValue } from '@bufbuild/protobuf';
 import { ReadBackSchema } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/authoring/v1alpha1/service_pb';
 import {
@@ -21,6 +24,7 @@ import { castleMachinesReadBack } from './fixtures/engineReadBack';
 import {
   GAMBLER_ONE,
   GAMBLER_TWO,
+  guardHoldRow,
   guardTableRunRows,
 } from './fixtures/guardTableRun';
 import {
@@ -337,6 +341,127 @@ describe('a same-named row keeps its number visible', () => {
       .getAllByRole('rowheader')
       .find((h) => h.textContent === 'Off-duty gambler')!;
     expect(within(first).queryByTestId('timeline-name-tail')).toBeNull();
+  });
+});
+
+describe('the cell’s "+N", and what counts as a change', () => {
+  // Steps built from the real run's own rows: each ask is a copy of a real
+  // `answered` ask (new id, the step's act), each step closed by a copy of the
+  // player's real table step, so the timeline sees one step per act.
+  const real = guardTableRunRows();
+  const askOf = (play: string): RecordRow =>
+    real.find(
+      (r) =>
+        r.beat === 'answered' &&
+        r.fields?.creature === GAMBLER_ONE &&
+        r.fields?.play === play
+    )!;
+  const partyRow = real.find(
+    (r) => r.beat === 'table_step' && r.fields?.actor === WATCH.member
+  )!;
+  const joined = real.filter((r) => r.beat === 'joined');
+  let seq = 0;
+  const stepRows = (act: string, rows: RecordRow[]): RecordRow[] =>
+    [...rows, partyRow].map((r) => ({
+      ...r,
+      id: `Z${String(seq++).padStart(4, '0')}`,
+      act: `table_move:${act}`,
+    }));
+  const start = {
+    creatures: [{ id: GAMBLER_ONE, cell: { q: -1, r: 0 } }],
+    partyStart: { q: 0, r: 0 },
+    self: WATCH.member,
+  };
+  const cellsOf = (steps: RecordRow[][]) =>
+    timelineOf(
+      start,
+      [...joined, ...steps.flatMap((rows, i) => stepRows(`S${i}`, rows))],
+      new Map([[GAMBLER_ONE, 'Off-duty gambler']])
+    )
+      .rows.find((row) => row.id === GAMBLER_ONE)!
+      .cells.filter((c) => c.did?.ask);
+
+  it('counts only the OTHER table asks: a time pick beside two asks still reads +1, three asks +2', () => {
+    const [single, withHold, three] = cellsOf([
+      [askOf('reckless')],
+      [guardHoldRow, askOf('only-threes'), askOf('reckless')],
+      [askOf('careful'), askOf('only-threes'), askOf('reckless')],
+    ]);
+    // Positive first: one ask is no "+N".
+    expect(single!.did!.ask).toMatchObject({ way: 'reckless', more: 0 });
+    expect(single!.did!.mark).toBe('→ reckless');
+    // The time pick is another doing, not another ask.
+    expect(withHold!.did!.ask).toMatchObject({
+      way: 'reckless',
+      more: 1,
+      others: 'say',
+    });
+    expect(withHold!.did!.mark).toBe('say+→ reckless +1');
+    expect(three!.did!.ask).toMatchObject({ way: 'reckless', more: 2 });
+    expect(three!.did!.mark).toBe('→ reckless +2');
+  });
+
+  it('judges a change by the way alone: the same way with another count is no change; a new way is', () => {
+    const cells = cellsOf([
+      [askOf('careful')],
+      [askOf('careful'), askOf('careful')],
+      [askOf('reckless')],
+      [askOf('reckless'), askOf('reckless'), askOf('reckless')],
+      [askOf('reckless'), askOf('careful')],
+    ]);
+    expect(cells.map((c) => c.did!.mark)).toEqual([
+      '→ careful',
+      '→ careful +1',
+      '→ reckless',
+      '→ reckless +2',
+      '→ careful +1',
+    ]);
+    expect(cells.map((c) => c.didChanged)).toEqual([
+      false, // the first doing is not a change
+      false, // careful again, one more ask
+      true, // careful, then reckless
+      false, // reckless again, two more asks
+      true, // the last way is careful now
+    ]);
+  });
+
+  it('a long way name keeps its "+N" present and apart, so only the name is cut', () => {
+    const feedWith: RecordFeedSnapshot = {
+      notice: undefined,
+      rows: [
+        ...joined,
+        ...stepRows('S0', [askOf('reckless'), askOf('only-threes')]),
+      ],
+    };
+    function LongHarness(): React.JSX.Element {
+      const run = useRunFold(WATCH, draft, feedWith);
+      return (
+        <StudioWatchTimeline
+          watch={WATCH}
+          run={run}
+          draft={createRoomDraft(
+            {
+              version: 1,
+              id: 'scene',
+              name: 'Watch',
+              items: [],
+              groups: [],
+            },
+            'room'
+          )}
+          names={new Map([[GAMBLER_ONE, 'Off-duty gambler']])}
+        />
+      );
+    }
+    render(<LongHarness />);
+    const way = screen.getByTestId('timeline-ask-way');
+    const more = screen.getByTestId('timeline-ask-more');
+    // Positive first: the long way is drawn whole in the DOM (the cell's CSS cuts it).
+    expect(way.textContent).toBe('→ only-threes');
+    expect(more.textContent).toBe(' +1');
+    // The count is its own element, outside the way, and does not shrink.
+    expect(way.contains(more)).toBe(false);
+    expect(more.style.flexShrink).toBe('0');
   });
 });
 
