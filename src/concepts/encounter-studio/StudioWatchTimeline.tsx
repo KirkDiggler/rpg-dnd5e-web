@@ -371,6 +371,9 @@ function TimelineCellButton({
         cell.did
           ? `did: ${cell.did.text}${cell.didChanged ? ' (changed)' : ''}`
           : 'did nothing recorded',
+        ...(cell.askChangedFrom
+          ? [`changed from \`${cell.askChangedFrom}\``]
+          : []),
         ...(cell.sight ? [`sight: ${sightTextOf(cell.sight, names)}`] : []),
       ].join('; ');
   const mark = [cell.did?.mark, cell.sight ? 'sees' : '']
@@ -380,6 +383,16 @@ function TimelineCellButton({
   if (cell.stateChanged) classes.push('es-timeline-cell-state-edge');
   if (cell.didChanged) classes.push('es-timeline-cell-did-edge');
   if (current) classes.push('es-timeline-cell-current');
+  const spokenTo = cell.did?.spokenTo;
+  const spoken = spokenTo ? (
+    <span
+      className="es-timeline-spoken"
+      data-testid="timeline-spoken-to"
+      title={`spoken to by ${spokenTo.by}${spokenTo.option ? ` (option ${spokenTo.option})` : ''}${spokenTo.line ? `: “${spokenTo.line}”` : ''}${spokenTo.offered ? `; was offered \`${spokenTo.offered}\` by the line` : ''}`}
+    >
+      spoken to{' '}
+    </span>
+  ) : null;
   const words = isTable ? cell.did?.table : undefined;
   if (words) classes.push('es-timeline-cell-table');
   if (words?.private) classes.push('es-timeline-cell-private');
@@ -429,55 +442,61 @@ function TimelineCellButton({
         // asked under (the change mark and the row's conditions) and how he
         // answered (the way and the count). With a band it is one line, the
         // conditions cut first.
-        <span
-          className={`es-timeline-ask ${cell.state === undefined ? 'es-timeline-ask-stacked' : 'es-timeline-ask-banded'}`}
-        >
-          <span className="es-timeline-ask-line1">
-            {cell.askChanged && (
-              <span
-                className="es-timeline-ask-changed"
-                data-testid="timeline-ask-changed"
-                title="Not the way he played the last time a table asked"
-              >
-                ≠{' '}
-              </span>
-            )}
-            {cell.did.ask.when && (
-              <span
-                className="es-timeline-ask-when"
-                data-testid="timeline-ask-when"
-              >
-                {cell.did.ask.when}{' '}
-              </span>
-            )}
-          </span>
-          <span className="es-timeline-ask-line2">
-            {cell.did.ask.others && (
-              <span className="es-timeline-ask-others">
-                {cell.did.ask.others}+
-              </span>
-            )}
+        <>
+          {cell.askChangedFrom && (
             <span
-              className="es-timeline-ask-way"
-              data-testid="timeline-ask-way"
-            >
-              → {cell.did.ask.way}
+              className="es-timeline-ask-changed"
+              data-testid="timeline-ask-changed"
+              title={`changed from \`${cell.askChangedFrom}\``}
+            />
+          )}
+          <span
+            className={`es-timeline-ask ${cell.state === undefined ? 'es-timeline-ask-stacked' : 'es-timeline-ask-banded'}`}
+          >
+            <span className="es-timeline-ask-line1">
+              {spoken}
+              {cell.did.ask.when && (
+                <span
+                  className="es-timeline-ask-when"
+                  data-testid="timeline-ask-when"
+                >
+                  {cell.did.ask.when}{' '}
+                </span>
+              )}
             </span>
-            {cell.did.ask.more > 0 && (
+            <span className="es-timeline-ask-line2">
+              {cell.did.ask.others && (
+                <span className="es-timeline-ask-others">
+                  {cell.did.ask.others}+
+                </span>
+              )}
               <span
-                className="es-timeline-ask-more"
-                data-testid="timeline-ask-more"
-                style={{ flex: '0 0 auto' }}
+                className={`es-timeline-ask-way${cell.askChangedFrom ? ' es-timeline-ask-way-changed' : ''}`}
+                data-testid="timeline-ask-way"
               >
-                {' '}
-                +{cell.did.ask.more}
+                → {cell.did.ask.way}
               </span>
-            )}
-            {cell.sight && <span className="es-timeline-ask-sees"> sees</span>}
+              {cell.did.ask.more > 0 && (
+                <span
+                  className="es-timeline-ask-more"
+                  data-testid="timeline-ask-more"
+                  style={{ flex: '0 0 auto' }}
+                >
+                  {' '}
+                  +{cell.did.ask.more}
+                </span>
+              )}
+              {cell.sight && (
+                <span className="es-timeline-ask-sees"> sees</span>
+              )}
+            </span>
           </span>
-        </span>
+        </>
       ) : (
-        mark
+        <>
+          {spoken}
+          {mark}
+        </>
       )}
     </button>
   );

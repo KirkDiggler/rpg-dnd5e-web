@@ -2728,11 +2728,23 @@ li.es-machine-step[data-refused],
   white-space: pre;
 }
 .es-timeline-ask-others,
-.es-timeline-ask-changed,
+.es-timeline-spoken,
 .es-timeline-ask-more,
 .es-timeline-ask-sees {
   flex: 0 0 auto;
   white-space: pre;
+}
+.es-timeline-ask-changed {
+  /* A changed answer: a thick bar at the cell's left edge, not colour alone. */
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 4px;
+  background: var(--wb-accent);
+}
+.es-timeline-ask-way-changed {
+  font-weight: 700;
 }
 .es-timeline-ask-way {
   flex: 0 1 auto;

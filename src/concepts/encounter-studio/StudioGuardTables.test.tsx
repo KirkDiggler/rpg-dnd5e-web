@@ -33,6 +33,7 @@ import {
 } from './fixtures/guardTablesReadBack';
 import { timelineOf } from './runTimeline';
 import { useRunFold, type WatchedRun } from './runWatch';
+import { offeredStatusOf } from './spokenTo';
 import { StudioWatch } from './StudioWatch';
 import { StudioWatchTimeline } from './StudioWatchTimeline';
 import { askRowOf } from './tableAsk';
@@ -284,7 +285,10 @@ describe('the timeline cell reads the ask in visible text', () => {
   it('several asks with different ways in one cell: the last way and how many others', () => {
     render(<TimelineHarness />);
     // gambler-1 was asked twice in one step and answered only-threes, then reckless.
-    expect(cellTexts(GAMBLER_ONE)).toContain('≠ drunk → reckless +1');
+    // (his cell also says he was spoken to: the line was said in that step)
+    expect(
+      cellTexts(GAMBLER_ONE).some((t) => t.endsWith('drunk → reckless +1'))
+    ).toBe(true);
     // gambler-2 was asked best-two, then watcher.
     expect(cellTexts(GAMBLER_TWO)).toContain('pot at least 40 → watcher +1');
   });
@@ -543,21 +547,37 @@ describe('why the guard answered as he did: the row’s conditions, its weight, 
     expect(bare).not.toContain('when ');
   });
 
-  it('a way that differs from his previous table answer is marked ≠ in text', () => {
+  it('a changed way is marked on its own, apart from the condition: a bar, a bold way, "changed from"', () => {
     render(<Drawn rows={real} />);
     const marks = screen.getAllByTestId('timeline-ask-changed');
-    // Positive first: the drunk step's cell carries it, with the way after it.
+    // Positive first: the drunk step's cell carries the marker.
     expect(marks.length).toBeGreaterThan(0);
-    expect(marks[0]!.textContent).toBe('≠ ');
-    const cell = marks[0]!.closest('[data-testid=timeline-cell]')!;
-    expect(cell.textContent).toContain('≠ drunk → reckless');
-    // The first sober cell is not marked.
+    const cell = marks[0]!.closest(
+      '[data-testid=timeline-cell]'
+    ) as HTMLElement;
+    expect(marks[0]!.getAttribute('title')).toBe('changed from `careful`');
+    expect(cell.getAttribute('aria-label')).toContain('changed from `careful`');
+    // The condition reads exactly as the condition: no glyph beside it.
+    const when = within(cell).getByTestId('timeline-ask-when');
+    expect(when.textContent!.trim()).toBe('drunk');
+    expect(cell.textContent).not.toMatch(/[≠!]/);
+    expect(cell.textContent).toContain('drunk → reckless');
+    // The way is bold by class, the marker is its own element.
+    expect(within(cell).getByTestId('timeline-ask-way').className).toContain(
+      'es-timeline-ask-way-changed'
+    );
+    expect(when.contains(marks[0]!)).toBe(false);
+    // An unchanged cell has neither.
     const sober = screen
       .getAllByTestId('timeline-cell')
       .find((c) => c.textContent === 'not drunk → careful')!;
     expect(
       sober.querySelector('[data-testid=timeline-ask-changed]')
     ).toBeNull();
+    expect(
+      within(sober as HTMLElement).getByTestId('timeline-ask-way').className
+    ).not.toContain('changed');
+    expect(sober.getAttribute('aria-label')).not.toContain('changed from');
   });
 
   it('the mark is judged against his previous table answer, not his previous doing', () => {
@@ -591,11 +611,100 @@ describe('why the guard answered as he did: the row’s conditions, its weight, 
       'careful',
       'reckless',
     ]);
-    expect(cells.map((c) => c.askChanged ?? false)).toEqual([
-      false, // the first answer
-      false, // careful again, though another doing came between
-      true, // careful, then reckless
+    expect(cells.map((c) => c.askChangedFrom ?? null)).toEqual([
+      null, // the first answer
+      null, // careful again, though another doing came between
+      'careful', // careful, then reckless
     ]);
+  });
+});
+
+describe('a line said to a creature: spoken to, and nothing claimed about a status', () => {
+  const NAMES = new Map([
+    [GAMBLER_ONE, 'Off-duty gambler'],
+    [WATCH.member, 'Toolkit Sandbox Fighter'],
+  ]);
+  const real = guardTableRunRows();
+  function Drawn({
+    readBack = guardTablesReadBack(),
+  }: {
+    readBack?: ReturnType<typeof guardTablesReadBack>;
+  }): React.JSX.Element {
+    const run = useRunFold(WATCH, draft, { rows: real, notice: undefined });
+    return (
+      <StudioWatchTimeline
+        watch={WATCH}
+        run={run}
+        draft={draft}
+        names={NAMES}
+        readBack={readBack}
+      />
+    );
+  }
+  const spokenMarks = () => screen.queryAllByTestId('timeline-spoken-to');
+
+  it('the target’s cell says "spoken to"; the hover says who, the option and the line', () => {
+    render(<Drawn />);
+    // Positive first: a mark is drawn, on gambler-1's row only.
+    const marks = spokenMarks();
+    expect(marks).toHaveLength(1);
+    const cell = marks[0]!.closest(
+      '[data-testid=timeline-cell]'
+    ) as HTMLElement;
+    expect(cell.dataset.member).toBe(GAMBLER_ONE);
+    expect(marks[0]!.textContent!.trim()).toBe('spoken to');
+    expect(marks[0]!.getAttribute('title')).toBe(
+      'spoken to by Toolkit Sandbox Fighter (option pour): “Have one on the house.”'
+    );
+    expect(cell.getAttribute('aria-label')).toContain(
+      'spoken to by Toolkit Sandbox Fighter (option pour)'
+    );
+  });
+
+  it('claims no status: nothing about drunk is in the mark or the hover', () => {
+    render(<Drawn />);
+    const mark = spokenMarks()[0]!;
+    expect(mark.textContent).not.toMatch(/drunk|status|offered/i);
+    expect(mark.getAttribute('title')).not.toMatch(/drunk|status|offered/i);
+  });
+
+  it('with no connection naming the line the lookup says nothing', () => {
+    expect(offeredStatusOf(guardTablesReadBack(), 'pour')).toBeNull();
+    expect(offeredStatusOf(null, 'pour')).toBeNull();
+  });
+
+  it('when the read-back names the line, the hover says what it offers, still not that it was held', () => {
+    // UNVERIFIED shape (the engine is asked to write it): the real
+    // `line.grant` statement plus a `{line, pour}` connection.
+    const json = JSON.parse(JSON.stringify(guardTablesReadBackJson));
+    json.sections.push({
+      title: 'Conversations',
+      groups: [
+        {
+          title: 'the-rounds',
+          about: { kind: 'shared-lines', id: 'the-rounds' },
+          statements: [
+            {
+              kind: 'line.grant',
+              about: { kind: 'shared-lines', id: 'the-rounds' },
+              sentence: 'is given the status “Drunk” (`drunk`).',
+              path: 'conversations.the-rounds.lines[0].success[0].apply_status',
+              connects: [
+                { kind: 'line', id: 'pour', role: 'said-to' },
+                { kind: 'status', id: 'drunk', role: 'gives' },
+                { kind: 'who', id: 'spoken_to', role: 'receives' },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    const readBack = fromJson(ReadBackSchema, json as JsonValue);
+    expect(offeredStatusOf(readBack, 'pour')).toBe('drunk');
+    render(<Drawn readBack={readBack} />);
+    const title = spokenMarks()[0]!.getAttribute('title')!;
+    expect(title).toContain('was offered `drunk` by the line');
+    expect(title).not.toMatch(/was drunk|became drunk/);
   });
 });
 

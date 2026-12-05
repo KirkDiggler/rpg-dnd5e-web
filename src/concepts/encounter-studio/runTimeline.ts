@@ -46,6 +46,7 @@ import {
   type RunStep,
   type StepSight,
 } from './runView';
+import { offeredStatusOf } from './spokenTo';
 import {
   askRowOf,
   askWhenOf,
@@ -71,6 +72,10 @@ export interface TimelineDid {
    * OTHER asks the step held, and the rest of the mark (other kinds of
    * doing). The cell draws the way and the count apart, so a narrow cell
    * cuts the way and never the count. */
+  /** A line was said to this creature in the step: who said it, which
+   * option and its words, and the status the read-back says it gives, if the
+   * read-back names the line. Claims no status was held. */
+  spokenTo?: { by: string; option: string; line: string; offered?: string };
   ask?: {
     way: string;
     more: number;
@@ -105,8 +110,9 @@ export interface TimelineCell {
   stateChanged: boolean;
   /** What it did differs in kind from the last step it did something. */
   didChanged: boolean;
-  /** A table ask whose way differs from the creature's previous table ask. */
-  askChanged?: boolean;
+  /** A table ask whose way differs from the creature's previous table ask:
+   * the way it was then (`careful`); absent when it is the same or the first. */
+  askChangedFrom?: string;
   /** Each other role's state in force when the step ended, by role id
    * (`role_state`, rpg-project#1016); absent when it has none. */
   roles?: Readonly<Record<string, string>>;
@@ -263,6 +269,7 @@ interface Gathered {
   kinds: string[];
   texts: string[];
   moved: boolean;
+  spokenTo?: { by: string; option: string; line: string; offered?: string };
   /** The ways a game table's asks were answered here, in order, each with
    * the conditions of the row it took (null: the record does not say). */
   asks: { way: string; when: string[] | null }[];
@@ -274,7 +281,8 @@ function didIn(
   from: number,
   to: number,
   step: RunStep,
-  readBack: ReadBack | null = null
+  readBack: ReadBack | null = null,
+  nameOf: (id: string) => string = (id) => id
 ): Map<string, TimelineDid> {
   const by = new Map<string, Gathered>();
   const of = (id: string): Gathered => {
@@ -339,6 +347,22 @@ function didIn(
         of(id).texts.push(`work ${status}${reason ? `: ${reason}` : ''}`);
         break;
       }
+      case 'spoke': {
+        // A line said to this creature: it is spoken to, and nothing more is
+        // claimed (the record writes no status the line may then give).
+        const id = str(f.target);
+        if (!id) break;
+        const g = of(id);
+        const option = str(f.option);
+        const line = str(f.line);
+        const by = nameOf(str(f.actor));
+        const offered = offeredStatusOf(readBack, option) ?? undefined;
+        g.spokenTo = { by, option, line, ...(offered ? { offered } : {}) };
+        g.texts.push(
+          `spoken to by ${by}${option ? ` (option ${option})` : ''}${line ? `: “${line}”` : ''}${offered ? `; was offered \`${offered}\` by the line` : ''}`
+        );
+        break;
+      }
       case 'moved': {
         const id = str(f.member);
         if (id) of(id).moved = true;
@@ -382,7 +406,12 @@ function didIn(
     if (g.kinds.length === 0) {
       // Only a work result or a stay: said in full, no kind of its own.
       if (g.texts.length > 0)
-        out.set(id, { kind: '', mark: '', text: g.texts.join('; ') });
+        out.set(id, {
+          kind: '',
+          mark: '',
+          text: g.texts.join('; '),
+          ...(g.spokenTo ? { spokenTo: g.spokenTo } : {}),
+        });
       continue;
     }
     out.set(id, {
@@ -395,6 +424,7 @@ function didIn(
         ),
       ].join('+'),
       text: g.texts.join('; '),
+      ...(g.spokenTo ? { spokenTo: g.spokenTo } : {}),
       ...(askKind
         ? {
             ask: {
@@ -474,7 +504,8 @@ export function timelineOf(
       stepStartOf(steps, index),
       step.through,
       step,
-      readBack
+      readBack,
+      (id) => names?.get(id) ?? id
     );
     for (const id of did.keys())
       if (!cells.has(id)) {
@@ -523,7 +554,8 @@ export function timelineOf(
         didChanged,
       };
       if (did?.ask) {
-        if (lastWay !== '' && lastWay !== did.ask.way) cell.askChanged = true;
+        if (lastWay !== '' && lastWay !== did.ask.way)
+          cell.askChangedFrom = lastWay;
         lastWay = did.ask.way;
       }
       const roles = roleStates[index]!.get(id);
