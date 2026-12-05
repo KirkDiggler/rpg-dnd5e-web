@@ -10,6 +10,7 @@ import type {
 import { useMemo, useState, type ReactNode } from 'react';
 import { stopsInStep, type FollowStop } from './followGuard';
 import type { RunWatch } from './runWatch';
+import { isTableAsk, tableAskWords } from './tableAsk';
 
 type Evidence = Pick<FollowStop, 'step' | 'label' | 'detail' | 'through'>;
 export type TraceView =
@@ -89,6 +90,26 @@ export function DecisionTrace({
         index >= run.view.steps[step]!.through
       )
         step++;
+      // A table's ask of this guard is a decision too: its machine answered
+      // by a row. Told to no one; the record alone holds it.
+      if (
+        row.beat === 'answered' &&
+        row.fields &&
+        row.fields.creature === member &&
+        isTableAsk(row.fields)
+      ) {
+        const said = tableAskWords(row.fields);
+        list.push({
+          row,
+          evidence: {
+            step,
+            through: index + 1,
+            label: 'Table ask',
+            detail: `${said.headline} · ${said.detail}`,
+          },
+        });
+        continue;
+      }
       if (row.beat !== 'behavior_decision' || row.fields?.member !== member)
         continue;
       const change = stopsInStep(

@@ -45,6 +45,7 @@ import {
   type RunStep,
   type StepSight,
 } from './runView';
+import { isTableAsk, tableAskWords } from './tableAsk';
 
 /** What a member did in one step, as the record says it. */
 export interface TimelineDid {
@@ -140,6 +141,8 @@ interface Pick {
   key: string;
   target: string;
   path: string;
+  /** A table's ask: the fields that say how it was answered. */
+  ask?: Readonly<Record<string, unknown>>;
 }
 
 function pickOf(fields: Readonly<Record<string, unknown>>): Pick {
@@ -149,6 +152,7 @@ function pickOf(fields: Readonly<Record<string, unknown>>): Pick {
     key: str(fields.key),
     target: str(fields.target),
     path: Array.isArray(fields.path) ? `[${fields.path.join(', ')}]` : '',
+    ...(isTableAsk(fields) ? { ask: fields } : {}),
   };
 }
 
@@ -164,6 +168,12 @@ function pickKind(pick: Pick): string {
 }
 
 function pickText(pick: Pick): string {
+  // A table's ask reads as what happened: the way it played, the numbers it
+  // was handed, which row, and that the record alone holds it.
+  if (pick.ask) {
+    const said = tableAskWords(pick.ask);
+    return `${said.headline} · ${said.detail}`;
+  }
   const parts = [pickKind(pick)];
   if (pick.target) parts.push(`at ${pick.target}`);
   if (pick.key) parts.push(`row ${tableKeyOf(pick.key)}`);

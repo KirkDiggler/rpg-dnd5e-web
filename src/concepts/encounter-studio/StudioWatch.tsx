@@ -69,6 +69,8 @@ export function StudioWatch({
   run,
   stepping,
   readBack,
+  readBackRefusals = [],
+  readBackUnavailable = null,
   names,
   onStop,
   stopping = false,
@@ -89,6 +91,12 @@ export function StudioWatch({
   /** One step from the Layout; absent offers none. */
   stepping?: Pick<StudioStep, 'busy' | 'refusal' | 'fight'>;
   readBack: ReadBack | null;
+  /** The site's refusals, in the engine's words, when it is refused: the
+   * cause of there being no read-back, so the Machine tab says it. */
+  readBackRefusals?: readonly { place: string; message: string }[];
+  /** Why there is no read-back when no refusal says (not checked yet, the
+   * server off); null says nothing more. */
+  readBackUnavailable?: string | null;
   names?: ReadonlyMap<string, string>;
   /** Leaves the run, then stops watching (rpg-project#1008). */
   onStop(): void;
@@ -610,6 +618,20 @@ export function StudioWatch({
                           }}
                         />
                       </FittedMachine>
+                      {machine.tableRows.length > 0 && (
+                        <div data-testid="machine-table-rows">
+                          {/* Placeholder heading: the engine's own phrase
+                              "when a table asks how it plays". */}
+                          <p className="es-help">
+                            <strong>When a table asks how it plays</strong>
+                          </p>
+                          <ul className="es-help">
+                            {machine.tableRows.map((r) => (
+                              <li key={r.path || r.index}>{r.sentence}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
                       {fired?.routine === machine.routine && (
                         <button
                           type="button"
@@ -624,7 +646,14 @@ export function StudioWatch({
                     <p className="es-help">
                       {readBack
                         ? 'The engine says no machine this creature runs.'
-                        : 'The engine has not said the machines yet.'}
+                        : readBackRefusals.length > 0
+                          ? `The site is refused, so the engine has not read the machines back. ${readBackRefusals
+                              .map((r) =>
+                                r.place ? `${r.place}: ${r.message}` : r.message
+                              )
+                              .join(' ')}`
+                          : (readBackUnavailable ??
+                            'The engine has not said the machines yet.')}
                     </p>
                   )}
                 </details>

@@ -2317,6 +2317,11 @@ function StudioSurface({
                       )}
                       stepping={studioStep}
                       readBack={readBack.readBack}
+                      readBackRefusals={shownRefusals.map((jump) => ({
+                        place: jump.target ? refusalNounName(jump.target) : '',
+                        message: jump.message,
+                      }))}
+                      readBackUnavailable={readBack.unavailable}
                       names={watchNames}
                       width={watchWidth}
                       onResize={resizeWatch}

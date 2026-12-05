@@ -9,7 +9,7 @@ import type { ReadBack } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/auth
 import { useEffect, useMemo, useState } from 'react';
 import type { RoomHexCell } from '../world-building/workspaceGeometry';
 import { layoutMachine, type MachineLayout } from './machineLayout';
-import { machineOf } from './machineView';
+import { machineOf, type MachineTableRow } from './machineView';
 import type { MachineWords } from './machineWords';
 import { foldRun, stepStartOf, type RunMember, type RunView } from './runView';
 
@@ -169,7 +169,13 @@ export function machinesRunBy(
   /** The engine's machine words (`useMachineWords`, rpg-project#1015);
    * null draws the ids as before. */
   words: MachineWords | null = null
-): { routine: string; layout: MachineLayout; live: string | null }[] {
+): {
+  routine: string;
+  layout: MachineLayout;
+  live: string | null;
+  /** The rows a game table asks it from (`table`), in the engine's order. */
+  tableRows: MachineTableRow[];
+}[] {
   if (!readBack) return [];
   const states = new Set(
     [member.state, ...Object.values(member.roles)].filter(
@@ -192,6 +198,13 @@ export function machinesRunBy(
       const layout = layoutMachine(view, words);
       const live =
         layout.boxes.find((box) => states.has(box.state.id))?.id ?? null;
-      return [{ routine, layout, live }];
+      return [
+        {
+          routine,
+          layout,
+          live,
+          tableRows: view.tableRows.filter((r) => r.key === 'table'),
+        },
+      ];
     });
 }
