@@ -175,6 +175,8 @@ export function machinesRunBy(
   live: string | null;
   /** The rows a game table asks it from (`table`), in the engine's order. */
   tableRows: MachineTableRow[];
+  /** How many states the routine has. */
+  stateCount: number;
 }[] {
   if (!readBack) return [];
   const states = new Set(
@@ -204,6 +206,7 @@ export function machinesRunBy(
           layout,
           live,
           tableRows: view.tableRows.filter((r) => r.key === 'table'),
+          stateCount: view.states.length,
         },
       ];
     });

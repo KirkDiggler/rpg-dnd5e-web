@@ -37,6 +37,7 @@ import {
   untypedWords,
 } from '@/components/session/tables/tableReplay';
 import type { ReadBack } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/authoring/v1alpha1/service_pb';
+import { gameOfCreature, wayStatementOf } from './gameWays';
 import {
   foldRun,
   speechOf,
@@ -175,6 +176,8 @@ interface Pick {
   askRow?: AskRow | null;
   /** The conditions of the row it took, from the record's `table` beat. */
   askWhen?: string[] | null;
+  /** What the way does, the engine's sentence, when the read-back has it. */
+  askWayDoes?: string | null;
 }
 
 function pickOf(
@@ -192,6 +195,11 @@ function pickOf(
       ? {
           ask: fields,
           askWhen,
+          askWayDoes: wayStatementOf(
+            readBack,
+            str(fields.play),
+            gameOfCreature(readBack, str(fields.creature))
+          ),
           askRow: askRowOf(
             readBack,
             str(fields.creature),
@@ -220,7 +228,8 @@ function pickText(pick: Pick): string {
     const said = tableAskWords(
       pick.ask,
       pick.askRow ?? null,
-      pick.askWhen ?? null
+      pick.askWhen ?? null,
+      pick.askWayDoes ?? null
     );
     return `${said.headline} · ${said.detail}`;
   }

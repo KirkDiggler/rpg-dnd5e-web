@@ -1,13 +1,16 @@
 /**
  * THE ENGINE'S READ-BACK OF THE TABLE GAMES WALK SITE'S TWO GAMBLERS (rpg-project#1458),
- * recorded from rpg-api `dev` 8b1e0f31 on 2026-12-05: `PutDungeon{validate_only}` on the
+ * recorded from rpg-api `dev` (encounter v0.322.0) on 2026-12-06: `PutDungeon{validate_only}` on the
  * deployment's `content/table-games-walk.yaml` (its key changed so the studio
  * does not refuse it as a reference): the Creatures section's `creature.routine`
- * statements (each creature's binding order, `behaviors[N]`) and the Routines
- * section's groups for `gambler-one` and `gambler-two`. Every statement is the
- * engine's, unedited (kind, subject, sentence, path and connections), nothing
- * re-worded: the rows a game table asks (`routine.row`, `{table, table, row-of}`)
- * say the way each plays, its condition and its weight in one sentence.
+ * statements (each creature's binding order, `behaviors[N]`), the Routines
+ * section's groups for `gambler-one` and `gambler-two`, and the Table games
+ * section's `game.way` statements for the game's authored ways (`only-threes`,
+ * `watcher`; the built-ins `reckless`, `careful` and `best-two` have none yet).
+ * Every statement is the engine's, unedited (kind, subject, sentence, path and
+ * connections), nothing re-worded: the rows a game table asks (`routine.row`,
+ * `{table, table, row-of}`) say the way each plays, its condition and its
+ * weight in one sentence.
  */
 import { fromJson, type JsonValue } from '@bufbuild/protobuf';
 import {
@@ -372,6 +375,42 @@ export const guardTablesReadBackJson = {
                   role: 'row-of',
                 },
               ],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      title: 'Table games',
+      groups: [
+        {
+          title: "Lady's Favor (ladys-favor)",
+          about: {
+            kind: 'game',
+            id: 'ladys-favor',
+          },
+          statements: [
+            {
+              kind: 'game.way',
+              about: {
+                kind: 'game',
+                id: 'ladys-favor',
+              },
+              sentence:
+                "Lady's Favor has a way of playing named `only-threes`: it keeps every die showing 3, and tops up with the best die only when the game requires more kept",
+              path: 'games.ladys-favor.ways.only-threes',
+              connects: [],
+            },
+            {
+              kind: 'game.way',
+              about: {
+                kind: 'game',
+                id: 'ladys-favor',
+              },
+              sentence:
+                "Lady's Favor has a way of playing named `watcher`: it keeps the way `best-two` does, and it watches every hand",
+              path: 'games.ladys-favor.ways.watcher',
+              connects: [],
             },
           ],
         },

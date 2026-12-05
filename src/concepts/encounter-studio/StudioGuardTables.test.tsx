@@ -31,6 +31,7 @@ import {
   guardTablesReadBack,
   guardTablesReadBackJson,
 } from './fixtures/guardTablesReadBack';
+import { gameOfCreature, wayStatementOf } from './gameWays';
 import { timelineOf } from './runTimeline';
 import { useRunFold, type WatchedRun } from './runWatch';
 import { offeredStatusOf } from './spokenTo';
@@ -86,6 +87,11 @@ function Harness({
 }
 
 const rowsPanel = () => screen.getByTestId('machine-table-rows');
+/** The rows' own list: the first list in the block (the ways list follows). */
+const rowItems = () =>
+  [...rowsPanel().querySelectorAll(':scope > ul:first-of-type > li')].map(
+    (li) => li.textContent
+  );
 
 describe('the Machine tab draws the rows a table asks', () => {
   it('gambler-1: the three drunk rows with their weights and ways, and the sober row', () => {
@@ -93,8 +99,10 @@ describe('the Machine tab draws the rows a table asks', () => {
     // Positive first: his machine is drawn.
     expect(screen.getByText('gambler-one')).toBeTruthy();
     const panel = within(rowsPanel());
-    expect(panel.getByText('When a table asks how it plays')).toBeTruthy();
-    const items = panel.getAllByRole('listitem').map((li) => li.textContent);
+    expect(
+      panel.getByText('His play list: how he plays at a game table')
+    ).toBeTruthy();
+    const items = rowItems();
     expect(items).toHaveLength(4);
     expect(items[0]).toContain('holds the status `drunk`');
     expect(items[0]).toContain('plays the way “reckless”');
@@ -108,9 +116,7 @@ describe('the Machine tab draws the rows a table asks', () => {
 
   it('gambler-2: the pot row, then the way it otherwise plays', () => {
     render(<Harness selected={GAMBLER_TWO} />);
-    const items = within(rowsPanel())
-      .getAllByRole('listitem')
-      .map((li) => li.textContent);
+    const items = rowItems();
     expect(items).toHaveLength(2);
     expect(items[0]).toContain("the asker's `pot` is at least 40");
     expect(items[0]).toContain('plays the way “watcher”');
@@ -148,7 +154,9 @@ describe('the Machine tab draws the rows a table asks', () => {
       document.querySelector('[data-machine="gate-1-policy"]')
     ).not.toBeNull();
     expect(screen.queryByTestId('machine-table-rows')).toBeNull();
-    expect(screen.queryByText('When a table asks how it plays')).toBeNull();
+    expect(
+      screen.queryByText('His play list: how he plays at a game table')
+    ).toBeNull();
   });
 });
 
@@ -544,7 +552,7 @@ describe('why the guard answered as he did: the row’s conditions, its weight, 
       .map((c) => c.did!.text)
       .join(' ');
     expect(bare).toContain('weight 3 of 6');
-    expect(bare).not.toContain('when ');
+    expect(bare).not.toMatch(/when (not )?status|when pot/);
   });
 
   it('a changed way is marked on its own, apart from the condition: a bar, a bold way, "changed from"', () => {
@@ -794,6 +802,167 @@ describe('a line said to a creature: spoken to, and nothing claimed about a stat
       ['the-rounds', 'other-rounds']
     );
     expect(offeredStatusOf(readBack, spoke)).toBeNull();
+  });
+});
+
+describe('what a way does, said where it is named', () => {
+  const onlyThrees = guardTablesReadBack()
+    .sections.flatMap((s) => s.groups.flatMap((g) => g.statements))
+    .find((st) => st.path === 'games.ladys-favor.ways.only-threes')!.sentence;
+  const watcher = guardTablesReadBack()
+    .sections.flatMap((s) => s.groups.flatMap((g) => g.statements))
+    .find((st) => st.path === 'games.ladys-favor.ways.watcher')!.sentence;
+  const NOT_YET = (way: string) =>
+    `\`${way}\`: the read-back does not yet say what this way does.`;
+  const waysItems = () =>
+    [
+      ...within(screen.getByTestId('machine-ways')).getAllByRole('listitem'),
+    ].map((li) => li.textContent);
+
+  it('the Machine tab lists each way the rows name: the engine’s sentence verbatim, or that it does not yet say', () => {
+    render(<Harness selected={GAMBLER_ONE} />);
+    const items = waysItems();
+    // Positive first: an authored way is the engine's sentence, word for word.
+    expect(items).toContain(onlyThrees);
+    // The built-ins have no statement: said so, and nothing invented.
+    expect(items).toContain(NOT_YET('reckless'));
+    expect(items).toContain(NOT_YET('best-two'));
+    expect(items).toContain(NOT_YET('careful'));
+    expect(items).toHaveLength(4);
+    expect(screen.getByText('What these ways do')).toBeTruthy();
+  });
+
+  it('gambler-2: the authored watcher is the engine’s sentence; best-two is not yet said', () => {
+    render(<Harness selected={GAMBLER_TWO} />);
+    expect(waysItems()).toEqual([watcher, NOT_YET('best-two')]);
+  });
+
+  it('a way the engine has since described fills in with no change here', () => {
+    // The engine is adding `game.way` statements for the built-ins: one for
+    // `reckless` (the same shape and path as the real ones).
+    const json = JSON.parse(JSON.stringify(guardTablesReadBackJson));
+    const group = json.sections.find(
+      (s: { title: string }) => s.title === 'Table games'
+    ).groups[0];
+    group.statements.push({
+      ...group.statements[0],
+      path: 'games.ladys-favor.ways.reckless',
+      sentence: 'WORDS OF THE ENGINE’S FOR RECKLESS',
+    });
+    render(
+      <Harness
+        selected={GAMBLER_ONE}
+        readBack={fromJson(ReadBackSchema, json as JsonValue)}
+      />
+    );
+    expect(waysItems()).toContain('WORDS OF THE ENGINE’S FOR RECKLESS');
+    expect(waysItems()).toContain(NOT_YET('careful'));
+  });
+
+  it('a one-state routine says so, directly above the play list', () => {
+    render(<Harness selected={GAMBLER_ONE} />);
+    // Positive first: the machine is drawn, with its one box.
+    expect(screen.getByText('gambler-one')).toBeTruthy();
+    const line = screen.getByTestId('machine-one-state');
+    expect(line.textContent).toBe(
+      'One state: this routine never changes what it is doing. Its choices are in its lists below.'
+    );
+    const heading = screen.getByText(
+      'His play list: how he plays at a game table'
+    );
+    expect(
+      line.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
+  it('a routine with more than one state does not say it never changes', () => {
+    // The real `gambler-one` statements plus a second state (a copy of its
+    // real `routine.state`, renamed): the drawing now has two boxes.
+    const json = JSON.parse(JSON.stringify(guardTablesReadBackJson));
+    const group = json.sections
+      .find((s: { title: string }) => s.title === 'Routines')
+      .groups.find((g: { title: string }) => g.title === 'gambler-one');
+    const state = group.statements.find(
+      (st: { kind: string }) => st.kind === 'routine.state'
+    );
+    group.statements.push({
+      ...state,
+      path: state.path.replace('.ready', '.resting'),
+      connects: [{ kind: 'state', id: 'resting', role: 'is' }],
+    });
+    render(
+      <Harness
+        selected={GAMBLER_ONE}
+        readBack={fromJson(ReadBackSchema, json as JsonValue)}
+      />
+    );
+    // Positive first: the rows are still drawn.
+    expect(screen.getByTestId('machine-table-rows')).toBeTruthy();
+    expect(screen.queryByTestId('machine-one-state')).toBeNull();
+  });
+
+  it('the lookup: by way name and game; a name two games share says nothing, and no game is known yet', () => {
+    const readBack = guardTablesReadBack();
+    expect(wayStatementOf(readBack, 'only-threes')).toBe(onlyThrees);
+    expect(wayStatementOf(readBack, 'only-threes', 'ladys-favor')).toBe(
+      onlyThrees
+    );
+    expect(wayStatementOf(readBack, 'only-threes', 'another-game')).toBeNull();
+    expect(wayStatementOf(readBack, 'reckless')).toBeNull();
+    expect(gameOfCreature(readBack, GAMBLER_ONE)).toBeNull();
+    const json = JSON.parse(JSON.stringify(guardTablesReadBackJson));
+    const sec = json.sections.find(
+      (s: { title: string }) => s.title === 'Table games'
+    );
+    sec.groups.push({
+      ...sec.groups[0],
+      about: { kind: 'game', id: 'other-game' },
+      statements: [
+        {
+          ...sec.groups[0].statements[0],
+          about: { kind: 'game', id: 'other-game' },
+          path: 'games.other-game.ways.only-threes',
+          sentence: 'another game’s only-threes',
+        },
+      ],
+    });
+    const two = fromJson(ReadBackSchema, json as JsonValue);
+    expect(wayStatementOf(two, 'only-threes')).toBeNull();
+    expect(wayStatementOf(two, 'only-threes', 'other-game')).toBe(
+      'another game’s only-threes'
+    );
+  });
+
+  it('the timeline hover and All decisions add the way’s sentence after the row; a way with none adds nothing', () => {
+    const start = {
+      creatures: [{ id: GAMBLER_ONE, cell: { q: -1, r: 0 } }],
+      partyStart: { q: 0, r: 0 },
+      self: WATCH.member,
+    };
+    const texts = timelineOf(
+      start,
+      guardTableRunRows(),
+      new Map([[GAMBLER_ONE, 'Off-duty gambler']]),
+      guardTablesReadBack()
+    )
+      .rows.find((r) => r.id === GAMBLER_ONE)!
+      .cells.flatMap((c) => (c.did?.text ? [c.did.text] : []))
+      .join(' ');
+    // Positive first: the only-threes ask carries the engine's sentence.
+    expect(texts).toMatch(
+      new RegExp(
+        `→ only-threes · pot 60, stake 20 · row 2 of \`gambler-one\` · when status drunk · weight 2 of 6 · ${onlyThrees.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} · record only`
+      )
+    );
+    // `reckless` has no statement: nothing added after its row.
+    expect(texts).toContain('weight 3 of 6 · record only');
+    render(<Harness selected={GAMBLER_ONE} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Trace' }));
+    fireEvent.click(screen.getByRole('button', { name: 'All decisions' }));
+    const trace = within(screen.getByTestId('watch-trace'));
+    expect(
+      trace.getAllByText(new RegExp('weight 2 of 6 · Lady')).length
+    ).toBeGreaterThan(0);
   });
 });
 

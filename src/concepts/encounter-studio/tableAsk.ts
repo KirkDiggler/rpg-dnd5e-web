@@ -154,7 +154,9 @@ function numbersWords(fields: Readonly<Record<string, unknown>>): string {
 export function tableAskWords(
   fields: Readonly<Record<string, unknown>>,
   row: AskRow | null = null,
-  when: readonly string[] | null = null
+  when: readonly string[] | null = null,
+  /** The engine's sentence for the way, when the read-back has one. */
+  wayDoes: string | null = null
 ): {
   headline: string;
   detail: string;
@@ -176,6 +178,7 @@ export function tableAskWords(
       place,
       when && when.length > 0 ? `when ${when.join(' and ')}` : '',
       weightWords(fields) ?? '',
+      wayDoes ?? '',
       'record only',
     ]
       .filter(Boolean)

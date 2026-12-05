@@ -10,6 +10,7 @@ import type {
 import type { ReadBack } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/authoring/v1alpha1/service_pb';
 import { useMemo, useState, type ReactNode } from 'react';
 import { stopsInStep, type FollowStop } from './followGuard';
+import { gameOfCreature, wayStatementOf } from './gameWays';
 import type { RunWatch } from './runWatch';
 import { askRowOf, askWhenOf, isTableAsk, tableAskWords } from './tableAsk';
 
@@ -109,7 +110,12 @@ export function DecisionTrace({
             member,
             typeof row.fields.entry === 'number' ? row.fields.entry : -1
           ),
-          askWhenOf(feed.rows, index, row.fields)
+          askWhenOf(feed.rows, index, row.fields),
+          wayStatementOf(
+            readBack,
+            typeof row.fields.play === 'string' ? row.fields.play : '',
+            gameOfCreature(readBack, member)
+          )
         );
         list.push({
           row,

@@ -42,6 +42,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { DecisionTrace, type TraceView } from './DecisionTrace';
 import { firedMark, stopsInStep } from './followGuard';
 import { FollowGuardPanel } from './FollowGuardPanel';
+import { gameOfCreature, waysNamedBy, wayStatementOf } from './gameWays';
 import { MachineDrawing } from './MachineDrawing';
 import { ReplayPanels } from './ReplayPanels';
 import { shortHash, type RunIdentity } from './runIdentity';
@@ -151,6 +152,9 @@ export function StudioWatch({
     () => (member ? machinesRunBy(readBack, member, machineWords) : []),
     [readBack, member, machineWords]
   );
+  /** The ways a creature's table rows name, from the record so far. */
+  const waysOf = (creature: string): string[] =>
+    waysNamedBy(feed.rows, upTo, creature);
   const stop = follow?.active;
   const transition = useMemo(() => {
     if (stop?.edge || !selected) return stop?.edge ? stop : undefined;
@@ -633,16 +637,49 @@ export function StudioWatch({
                       </FittedMachine>
                       {machine.tableRows.length > 0 && (
                         <div data-testid="machine-table-rows">
-                          {/* Placeholder heading: the engine's own phrase
-                              "when a table asks how it plays". */}
+                          {machine.stateCount === 1 && (
+                            <p
+                              className="es-help"
+                              data-testid="machine-one-state"
+                            >
+                              {/* Placeholder wording. */}
+                              One state: this routine never changes what it is
+                              doing. Its choices are in its lists below.
+                            </p>
+                          )}
+                          {/* Placeholder heading. */}
                           <p className="es-help">
-                            <strong>When a table asks how it plays</strong>
+                            <strong>
+                              His play list: how he plays at a game table
+                            </strong>
                           </p>
                           <ul className="es-help">
                             {machine.tableRows.map((r) => (
                               <li key={r.path || r.index}>{r.sentence}</li>
                             ))}
                           </ul>
+                          {waysOf(member.id).length > 0 && (
+                            <div data-testid="machine-ways">
+                              <p className="es-help">
+                                <strong>What these ways do</strong>
+                              </p>
+                              <ul className="es-help">
+                                {waysOf(member.id).map((way) => {
+                                  const said = wayStatementOf(
+                                    readBack,
+                                    way,
+                                    gameOfCreature(readBack, member.id)
+                                  );
+                                  return (
+                                    <li key={way}>
+                                      {said ??
+                                        `\`${way}\`: the read-back does not yet say what this way does.`}
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                            </div>
+                          )}
                         </div>
                       )}
                       {fired?.routine === machine.routine && (
