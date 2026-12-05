@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { createHash } from 'node:crypto';
-import { readFile, stat, writeFile } from 'node:fs/promises';
+import { lstat, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { format } from 'prettier';
@@ -63,6 +63,59 @@ async function sha256(path) {
   return createHash('sha256')
     .update(await readFile(path))
     .digest('hex');
+}
+
+// Same ref-slug bake convention as legacy palette thumbnails, but licensed
+// images stay in the private provider/runtime roots rather than public source.
+async function selectedThumbnail(ref, providerRoot, runtimeRoot) {
+  const file = `thumbnails/props/${ref.split(':').slice(2).join('-')}.png`;
+  const payloads = [];
+  for (const root of [
+    join(providerRoot, 'harness/models/synty'),
+    runtimeRoot,
+  ]) {
+    let path = root;
+    for (const part of file.split('/')) {
+      path = join(path, part);
+      requireCondition(
+        !(await lstat(path)).isSymbolicLink(),
+        `${ref}: thumbnail symlink refused`
+      );
+    }
+    requireCondition(
+      (await lstat(path)).isFile(),
+      `${ref}: thumbnail must be a file`
+    );
+    payloads.push(await readFile(path));
+  }
+  const [bytes, synchronized] = payloads;
+  requireCondition(
+    bytes.length >= 24 &&
+      bytes.length <= 1024 * 1024 &&
+      bytes
+        .subarray(0, 8)
+        .equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) &&
+      bytes.toString('ascii', 12, 16) === 'IHDR',
+    `${ref}: thumbnail must be a bounded PNG`
+  );
+  const width = bytes.readUInt32BE(16),
+    height = bytes.readUInt32BE(20);
+  requireCondition(
+    width > 0 && height > 0 && width <= 512 && height <= 512,
+    `${ref}: thumbnail PNG dimensions invalid`
+  );
+  requireCondition(
+    bytes.equals(synchronized),
+    `${ref}: synchronized thumbnail mismatch`
+  );
+  const digest = createHash('sha256').update(bytes).digest('hex');
+  return {
+    url: `/models/synty/${file}?v=${digest}`,
+    sha256: digest,
+    sizeBytes: bytes.length,
+    width,
+    height,
+  };
 }
 
 async function generatedBytes(
@@ -261,6 +314,9 @@ export async function buildGeneratedPropCatalog({
       blocksLoS: row.blocksLoS,
       sizeBytes: row.sizeBytes,
       sha256: row.sha256,
+      ...(selectedRefs.has(ref)
+        ? { thumbnail: await selectedThumbnail(ref, providerRoot, runtimeRoot) }
+        : {}),
     };
   }
 

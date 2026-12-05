@@ -81,6 +81,8 @@ const THUMB_MODULES = import.meta.glob<string>('./thumbs/*.png', {
 });
 
 export function thumbForRef(ref: string): string | undefined {
+  const providerImage = PROP_KEYS[ref]?.[0]?.thumbnail?.url;
+  if (providerImage) return providerImage;
   const slug = refSlug(ref);
   return slug ? THUMB_MODULES[`./thumbs/${slug}.png`] : undefined;
 }

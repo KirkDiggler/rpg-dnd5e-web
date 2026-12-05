@@ -54,6 +54,14 @@ export interface PropVariant {
   name: string;
   /** Human-facing name supplied by generated exact-ref recipes. */
   displayName?: string;
+  /** Verified private-provider palette image; older curated entries use their baked fallback. */
+  thumbnail?: Readonly<{
+    url: string;
+    sha256: string;
+    sizeBytes: number;
+    width: number;
+    height: number;
+  }>;
   /** Path relative to PROPS_MODEL_BASE, e.g. "props/SM_Prop_Barrel_01.glb". */
   file: string;
   role: PropRole;
