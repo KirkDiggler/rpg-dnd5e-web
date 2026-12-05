@@ -554,6 +554,143 @@ describe('a table ask’s row is numbered the way the Machine tab numbers it', (
     expect(text).not.toContain('row 5');
   });
 
+  // Gambler-1's bindings built on the real read-back: `bind` adds a
+  // `creature.routine` statement (a copy of his real one, with the routine
+  // and the place changed); `routines` adds routines that are copies of the
+  // real `gambler-two` (with or without its `table` rows); `reverse` lists
+  // his statements in the opposite order.
+  const readBackWith = ({
+    bind,
+    routines = [],
+    reverse = false,
+  }: {
+    bind: { routine: string; path: string }[];
+    routines?: { id: string; rows: boolean }[];
+    reverse?: boolean;
+  }) => {
+    const json = JSON.parse(JSON.stringify(guardTablesReadBackJson)) as {
+      sections: {
+        groups: {
+          title: string;
+          statements: {
+            kind: string;
+            path: string;
+            sentence: string;
+            connects: { kind: string; id: string; role: string }[];
+          }[];
+        }[];
+      }[];
+    };
+    const creatures = json.sections[0]!.groups.find((g) =>
+      g.title.includes('gambler-1')
+    )!;
+    const real = creatures.statements[0]!;
+    for (const b of bind)
+      creatures.statements.push({
+        ...real,
+        path: b.path,
+        connects: [{ kind: 'routine', id: b.routine, role: 'uses' }],
+      });
+    if (reverse) creatures.statements.reverse();
+    const two = json.sections[1]!.groups.find(
+      (g) => g.title === 'gambler-two'
+    )!;
+    for (const r of routines) {
+      const copy = JSON.parse(
+        JSON.stringify(two).replaceAll('gambler-two', r.id)
+      ) as typeof two;
+      if (!r.rows)
+        copy.statements = copy.statements.filter(
+          (st) => st.kind !== 'routine.row'
+        );
+      json.sections[1]!.groups.push(copy);
+    }
+    return fromJson(ReadBackSchema, json as unknown as JsonValue);
+  };
+  const place = (n: number) =>
+    `room.room.monsterBindings.${GAMBLER_ONE}.behaviors[${n}]`;
+
+  it('numbers by the binding place, whatever order the statements are listed in', () => {
+    const readBack = readBackWith({
+      bind: [{ routine: 'gambler-extra', path: place(1) }],
+      routines: [{ id: 'gambler-extra', rows: true }],
+      reverse: true,
+    });
+    // Positive first: the statements really are listed the other way round.
+    const listed = readBack.sections[0]!.groups.find((g) =>
+      g.title.includes('gambler-1')
+    )!.statements;
+    expect(listed[0]!.path).toBe(place(1));
+    expect(askRowOf(readBack, GAMBLER_ONE, 3)).toEqual({
+      routine: 'gambler-one',
+      row: 4,
+    });
+    expect(askRowOf(readBack, GAMBLER_ONE, 4)).toEqual({
+      routine: 'gambler-extra',
+      row: 1,
+    });
+  });
+
+  it('a bound routine with no table rows counts for none of the entries', () => {
+    const readBack = readBackWith({
+      bind: [
+        { routine: 'gambler-empty', path: place(1) },
+        { routine: 'gambler-extra', path: place(2) },
+      ],
+      routines: [
+        { id: 'gambler-empty', rows: false },
+        { id: 'gambler-extra', rows: true },
+      ],
+    });
+    expect(askRowOf(readBack, GAMBLER_ONE, 3)).toEqual({
+      routine: 'gambler-one',
+      row: 4,
+    });
+    expect(askRowOf(readBack, GAMBLER_ONE, 4)).toEqual({
+      routine: 'gambler-extra',
+      row: 1,
+    });
+    expect(askRowOf(readBack, GAMBLER_ONE, 5)).toEqual({
+      routine: 'gambler-extra',
+      row: 2,
+    });
+    expect(askRowOf(readBack, GAMBLER_ONE, 6)).toBeNull();
+  });
+
+  it('a routine bound twice makes no claim, and the timeline says only the answer’s number', () => {
+    const twice = readBackWith({
+      bind: [{ routine: 'gambler-one', path: place(1) }],
+    });
+    // Positive first: bound once, the row is claimed.
+    expect(askRowOf(guardTablesReadBack(), GAMBLER_ONE, 3)).not.toBeNull();
+    expect(askRowOf(twice, GAMBLER_ONE, 3)).toBeNull();
+    const start = {
+      creatures: [{ id: GAMBLER_ONE, cell: { q: -1, r: 0 } }],
+      partyStart: { q: 0, r: 0 },
+      self: WATCH.member,
+    };
+    const text = timelineOf(
+      start,
+      guardTableRunRows(),
+      new Map([[GAMBLER_ONE, 'Off-duty gambler']]),
+      twice
+    )
+      .rows.find((r) => r.id === GAMBLER_ONE)!
+      .cells.flatMap((c) => (c.did?.text ? [c.did.text] : []))
+      .join(' ');
+    expect(text).toContain('answer 4 of its table rows');
+    expect(text).not.toContain('row 4 of `gambler-one`');
+  });
+
+  it('a binding with no place ends the search: no claim, not a skipped binding', () => {
+    const readBack = readBackWith({
+      bind: [{ routine: 'gambler-extra', path: '' }],
+      routines: [{ id: 'gambler-extra', rows: true }],
+    });
+    // Skipping the unplaced binding would still claim "row 4 of gambler-one".
+    expect(askRowOf(readBack, GAMBLER_ONE, 3)).toBeNull();
+  });
+
   it('says nothing when the binding order is not in the read-back', () => {
     const json = JSON.parse(JSON.stringify(guardTablesReadBackJson));
     json.sections[0].groups[0].statements[0].path = 'somewhere.else';
