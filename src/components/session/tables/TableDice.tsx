@@ -92,14 +92,8 @@ export function TableDice({
                 face={face}
                 sides={sides}
                 size="large"
-                selected={
-                  mine && !underCup && !readOnly
-                    ? selected.includes(i)
-                    : undefined
-                }
-                onToggle={
-                  mine && !underCup && !readOnly ? () => onToggle(i) : undefined
-                }
+                selected={mine && !readOnly ? selected.includes(i) : undefined}
+                onToggle={mine && !readOnly ? () => onToggle(i) : undefined}
               />
               {mine && underCup && canTurn && !readOnly && (
                 <button
@@ -150,7 +144,7 @@ export function TableDice({
             </button>
           </div>
         )}
-      {mine && !readOnly && showing && !underCup && (
+      {mine && !readOnly && showing && (
         <div className={styles.hint}>
           Pick the dice you keep (at least {table.game?.keepAtLeast})
         </div>

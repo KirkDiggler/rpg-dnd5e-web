@@ -1,3 +1,5 @@
+import { create } from '@bufbuild/protobuf';
+import { GameTableSchema } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
 import { act, renderHook } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -473,6 +475,74 @@ describe('useCupShow', () => {
     hook.rerender({ ...base, hold: false });
     await tick(0);
     expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('a restart sends the Show one beat from it, whatever the roll’s own beat did', async () => {
+    const { send, hook, base } = mount({ rollAck: { at: Date.now() - 60000 } });
+    hook.rerender({ ...base, restartAt: Date.now() });
+    await tick(2999);
+    expect(send).not.toHaveBeenCalled();
+    await tick(1);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('a restart waits at least 600 ms when the beat is 0', async () => {
+    const { send } = mount({
+      table: withBeat(ANA_UNDER_CUP, 0),
+      restartAt: Date.now(),
+    });
+    await tick(599);
+    expect(send).not.toHaveBeenCalled();
+    await tick(1);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  describe('a roll is told by what identifies it, not by its faces', () => {
+    const turnedFaces = underCupOf(ANA_UNDER_CUP, ANA, [2, 1, 6, 2]); // a turn landed: a face changed
+    const newRoll = create(GameTableSchema, {
+      ...ANA_UNDER_CUP,
+      hand: {
+        ...ANA_UNDER_CUP.hand!,
+        seats: ANA_UNDER_CUP.hand!.seats.map((s) =>
+          s.memberId === ANA ? { ...s, kept: [3, 1], rolled: [4, 2, 6] } : s
+        ),
+      },
+    });
+
+    it('a new roll in the same hand is a new key, and a turn is not', () => {
+      expect(myCupKey(ANA_UNDER_CUP, ANA)).not.toBeNull(); // positive first
+      expect(myCupKey(newRoll, ANA)).not.toBe(myCupKey(ANA_UNDER_CUP, ANA));
+      expect(myCupKey(turnedFaces, ANA)).toBe(myCupKey(ANA_UNDER_CUP, ANA));
+    });
+
+    it('the Show is sent for a new roll in the same hand', async () => {
+      const { send, hook, base } = mount();
+      await tick(3000);
+      expect(send).toHaveBeenCalledTimes(1);
+      hook.rerender({ ...base, table: newRoll, rollAck: { at: Date.now() } });
+      await tick(3000);
+      expect(send).toHaveBeenCalledTimes(2);
+    });
+
+    it('a turn landing does not send a second Show', async () => {
+      const { send, hook, base } = mount();
+      await tick(3000);
+      expect(send).toHaveBeenCalledTimes(1);
+      hook.rerender({ ...base, table: turnedFaces });
+      await tick(60000);
+      expect(send).toHaveBeenCalledTimes(1);
+    });
+
+    it('with two tabs, tab 2 does not Show again because tab 1’s turn landed', async () => {
+      // Tab 2 loaded with the cup down (no roll answer on record): it shows at once.
+      const tab2 = mount({ rollAck: null });
+      await tick(0);
+      expect(tab2.send).toHaveBeenCalledTimes(1);
+      // Tab 1 turns a die; the new face reaches tab 2's table.
+      tab2.hook.rerender({ ...tab2.base, table: turnedFaces });
+      await tick(60000);
+      expect(tab2.send).toHaveBeenCalledTimes(1);
+    });
   });
 });
 

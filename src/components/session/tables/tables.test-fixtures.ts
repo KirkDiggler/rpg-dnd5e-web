@@ -214,7 +214,7 @@ export function withTurnCheat(table: GameTable): GameTable {
 export function withSeatFlags(
   table: GameTable,
   member: string,
-  flags: { watching?: boolean; turned?: boolean }
+  flags: { watching?: boolean; turned?: boolean; turnsLeft?: number }
 ): GameTable {
   return create(GameTableSchema, {
     ...table,
