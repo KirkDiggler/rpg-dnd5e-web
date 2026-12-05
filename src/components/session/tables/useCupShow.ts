@@ -12,7 +12,7 @@ const TOO_EARLY = /long enough|beat not passed|beat_not_passed/i;
 /** The refusal for a Show with no roll under the cup (another tab showed it). */
 /** A table I no longer see: the Show has nowhere to go and is not tried again. */
 const NO_TABLE = /no such table/i;
-const NO_CUP = /no roll under the cup|no cup|no_cup/i;
+export const NO_CUP = /no roll under the cup|no cup|no_cup/i;
 /** The least wait before an early Show is tried again. */
 export const SHOW_RETRY_MIN_MS = 600;
 
@@ -84,8 +84,7 @@ export class ShowTimeout extends Error {
  * | unmounted mid-flight              | nothing: no notice, no timer                       |
  * | cup cleared mid-flight (or at any time) | nothing sent or retried; the failure notice goes |
  * | steps queued when a retry is due  | the retry waits until the queue has played         |
- * | a turn landed (restartAt)         | the beat restarts: the Show goes one beat later, unless the picker opens again |
- * | a face picker is open (hold)      | nothing is sent, even past the beat; when it closes the Show goes at once if the beat has passed, or at the beat |
+ *  * | a face picker is open (hold)      | nothing is sent, even past the beat; when it closes the Show goes at once if the beat has passed, or at the beat |
  */
 export function useCupShow({
   table,
@@ -93,7 +92,6 @@ export function useCupShow({
   behind,
   rollAck,
   hold = false,
-  restartAt = null,
   send,
   onFail,
   onSettled,
@@ -150,12 +148,11 @@ export function useCupShow({
     // Steps still queued may hold my own Shown, which would settle this.
     if (!key || behind || hold || rollAck === 'pending') return;
     if (sentFor.current === key) return;
-    // A turn that landed restarts the beat from then; else it runs from the
-    // roll's answer. No answer on record is a reload or a second tab: the beat
-    // may have passed.
-    const wait =
-      restartAt !== null ? Math.max(beatMs, SHOW_RETRY_MIN_MS) : beatMs;
-    const since = restartAt ?? (rollAck ? rollAck.at : null);
+    // The beat runs from the roll's answer and a turn does not move it (the
+    // server's beat is from the roll too). No answer on record is a reload or
+    // a second tab: the beat may have passed.
+    const wait = beatMs;
+    const since = rollAck ? rollAck.at : null;
     const waited = since !== null ? Date.now() - since : wait;
     const stillMine = () => mounted.current && liveKey.current === key;
 
@@ -201,5 +198,5 @@ export function useCupShow({
     const timer = setTimeout(() => void attempt(), Math.max(0, wait - waited));
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, behind, hold, restartAt, rollAck, beatMs, rearm]);
+  }, [key, behind, hold, rollAck, beatMs, rearm]);
 }

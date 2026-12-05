@@ -96,10 +96,11 @@ describe('tableState', () => {
       ).toBe('Deal the next hand');
     });
 
-    it('Keep is live on a shown roll with a die picked, and off under the cup', () => {
+    it('Keep is live with a die picked, shown or under my cup (it lifts the cup first), and Roll is off under it', () => {
       expect(tableControls(ANA_ACTIVE, ANA, [0]).keep).toBe(true);
       const cupped = tableControls(ANA_UNDER_CUP, ANA, [0]);
-      expect(cupped.keep).toBe(false);
+      expect(cupped.keep).toBe(true);
+      expect(tableControls(ANA_UNDER_CUP, ANA, []).keep).toBe(false); // nothing picked
       expect(cupped.roll).toBe(false);
     });
 

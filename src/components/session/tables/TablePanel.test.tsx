@@ -298,14 +298,12 @@ describe('TablePanel', () => {
 describe('TablePanel, the cup', () => {
   it('my dice show to me under the cup, with a line that the table has not seen them', () => {
     panel({ table: ANA_UNDER_CUP });
-    expect(
-      diceButtons().length + screen.getAllByRole('img').length
-    ).toBeGreaterThan(0);
+    // Under my own cup the dice are pickable, as after the show.
+    expect(diceButtons()).toHaveLength(4);
     const dice = screen.getByTestId('table-dice');
     expect(dice.textContent).toContain(
       'Your roll is under the cup. The table has not seen it yet.'
     );
-    expect(dice.querySelectorAll('[role="img"]')).toHaveLength(4);
   });
 
   it('Roll and Keep are off under the cup, and on without it', () => {
@@ -344,7 +342,7 @@ describe('TablePanel, the cup', () => {
     vi.useFakeTimers();
     const onShow = vi.fn().mockResolvedValue(undefined);
     panel({ table: ANA_UNDER_CUP, onShow, rollAck: { at: Date.now() } });
-    expect(screen.queryByRole('button', { name: /show/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^show$/i })).toBeNull();
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3000);
     });
@@ -372,9 +370,7 @@ describe('TablePanel, the cup', () => {
     cleanup();
     panel({ table: ANA_UNDER_CUP });
     expect(screen.queryByTestId(`table-cup-${ANA}`)).toBeNull();
-    expect(
-      within(screen.getByTestId('table-dice')).getAllByRole('img')
-    ).toHaveLength(4);
+    expect(diceButtons()).toHaveLength(4);
   });
 
   it('one line while the cup is down: rolls under the cup, said once', () => {
@@ -824,24 +820,10 @@ describe('TablePanel, my own flags and lines for the hand', () => {
     );
   });
 
-  describe('the beat restarts after each turn', () => {
-    const turnOnce = async (
-      host: {
-        cupped: GameTable;
-        rerender: (table: GameTable) => void;
-      },
-      after: GameTable
-    ) => {
-      fireEvent.click(screen.getByRole('button', { name: 'Turn die 1' }));
-      await act(async () => {
-        fireEvent.click(screen.getByRole('button', { name: 'Turn to 2' }));
-      });
-      host.rerender(after); // my turned step arrives
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(0);
-      });
-    };
-    const setup = (turnsLeft: number | undefined) => {
+  describe('a turn does not move the beat', () => {
+    // The beat is 3 s (the fixtures' game). `ackAgo` is how long ago my roll
+    // was answered, so the original beat ends at 3000 - ackAgo from mount.
+    const setup = (turnsLeft: number | undefined, ackAgo = 0) => {
       vi.useFakeTimers();
       const onShow = vi.fn().mockResolvedValue(undefined);
       const onTurn = vi.fn().mockResolvedValue(undefined);
@@ -850,6 +832,7 @@ describe('TablePanel, my own flags and lines for the hand', () => {
         ANA,
         turnsLeft === undefined ? {} : { turnsLeft }
       );
+      const at = Date.now() - ackAgo;
       const Host = ({ table }: { table: GameTable }) => (
         <TablePanel
           table={table}
@@ -858,7 +841,7 @@ describe('TablePanel, my own flags and lines for the hand', () => {
           playing={null}
           busy={false}
           onShow={onShow}
-          rollAck={{ at: Date.now() - 10000 }} // the roll's own beat is long past
+          rollAck={{ at }}
           onTurn={onTurn}
           onMove={vi.fn()}
         />
@@ -879,10 +862,21 @@ describe('TablePanel, my own flags and lines for the hand', () => {
         turned: true,
         ...(left === undefined ? {} : { turnsLeft: left }),
       });
+    const openPicker = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Turn die 1' }));
+    const confirmTurn = async (
+      host: { rerender: (table: GameTable) => void },
+      after: GameTable
+    ) => {
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Turn to 2' }));
+      });
+      host.rerender(after); // my turned step arrives
+      await tick(0);
+    };
 
-    it('after one turn with turns left the Show is not sent at once, and is sent a beat later', async () => {
+    it('a roll with no turn shows at the beat end', async () => {
       const h = setup(2);
-      await turnOnce(h, turned(h.cupped, 1));
       await tick(2999);
       expect(h.onShow).not.toHaveBeenCalled();
       await tick(1);
@@ -890,76 +884,157 @@ describe('TablePanel, my own flags and lines for the hand', () => {
       vi.useRealTimers();
     });
 
-    it('opening the picker in that beat holds the Show, and cancelling restarts the beat', async () => {
+    it('a turn confirmed before the beat end shows at the original beat end, not a beat later', async () => {
       const h = setup(2);
-      await turnOnce(h, turned(h.cupped, 1));
       await tick(1000);
-      fireEvent.click(screen.getByRole('button', { name: 'Turn die 3' }));
+      openPicker();
+      await confirmTurn(h, turned(h.cupped, 1));
+      expect(h.onShow).not.toHaveBeenCalled(); // positive first: not at once
+      await tick(1998);
+      expect(h.onShow).not.toHaveBeenCalled(); // not earlier than 3 s from the roll
+      await tick(2);
+      expect(h.onShow).toHaveBeenCalledTimes(1); // 2 s after the turn, not 3
+      vi.useRealTimers();
+    });
+
+    it('a turn confirmed after the beat end shows at once after the turn lands', async () => {
+      const h = setup(2);
+      openPicker(); // holds the Show
+      await tick(5000); // far past the beat
+      expect(h.onShow).not.toHaveBeenCalled(); // positive first: held
+      await confirmTurn(h, turned(h.cupped, 1));
+      expect(h.onShow).toHaveBeenCalledTimes(1);
+      vi.useRealTimers();
+    });
+
+    it('the picker open holds the Show, and cancelling past the beat shows at once', async () => {
+      const h = setup(2);
+      openPicker();
       await tick(20000);
       expect(h.onShow).not.toHaveBeenCalled(); // held while the picker is open
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-      await tick(2999);
-      expect(h.onShow).not.toHaveBeenCalled(); // the beat restarted
-      await tick(1);
+      await tick(0);
       expect(h.onShow).toHaveBeenCalledTimes(1);
       vi.useRealTimers();
     });
 
-    it('a second turn restarts the beat again', async () => {
-      const h = setup(3);
-      await turnOnce(h, turned(h.cupped, 2));
-      await tick(2000);
-      fireEvent.click(screen.getByRole('button', { name: 'Turn die 2' }));
-      await act(async () => {
-        fireEvent.click(screen.getByRole('button', { name: 'Turn to 3' }));
-      });
-      h.rerender(turned(h.cupped, 1));
-      await tick(2999);
-      expect(h.onShow).not.toHaveBeenCalled(); // a full beat from the second turn
-      await tick(1);
-      expect(h.onShow).toHaveBeenCalledTimes(1);
-      vi.useRealTimers();
-    });
-
-    it('at a limit reached the Show goes at once after the last turn', async () => {
-      const h = setup(1);
-      await turnOnce(h, turned(h.cupped, 0));
-      expect(h.onShow).toHaveBeenCalledTimes(1);
-      vi.useRealTimers();
-    });
-
-    it('with no limit and no second turn the Show goes a beat after the first, and nothing waits for a button', async () => {
+    it('nothing waits for a button after a turn', async () => {
       const h = setup(undefined);
-      await turnOnce(h, turned(h.cupped));
+      openPicker();
+      await confirmTurn(h, turned(h.cupped));
       expect(screen.queryByRole('button', { name: 'Done turning' })).toBeNull();
-      await tick(2999);
-      expect(h.onShow).not.toHaveBeenCalled();
-      await tick(1);
+      await tick(3000);
       expect(h.onShow).toHaveBeenCalledTimes(1);
       vi.useRealTimers();
     });
+  });
 
-    it('a roll with no turn still shows a beat after its answer', async () => {
-      vi.useFakeTimers();
-      const onShow = vi.fn().mockResolvedValue(undefined);
-      render(
+  describe('dice are chosen under my own cup', () => {
+    const setup = (opts: {
+      onShow?: () => Promise<void>;
+      table?: GameTable;
+    }) => {
+      const onMove = vi.fn();
+      const onShow = vi.fn(opts.onShow ?? (async () => {}));
+      const onShowFailed = vi.fn();
+      const table = opts.table ?? withTurnCheat(ANA_UNDER_CUP);
+      const Host = ({ t }: { t: GameTable }) => (
         <TablePanel
-          table={withTurnCheat(ANA_UNDER_CUP)}
+          table={t}
           viewerMember={ANA}
           memberNames={NAMES}
           playing={null}
           busy={false}
           onShow={onShow}
-          rollAck={{ at: Date.now() }}
+          onShowFailed={onShowFailed}
+          rollAck={'pending'}
           onTurn={vi.fn().mockResolvedValue(undefined)}
-          onMove={vi.fn()}
+          onMove={onMove}
         />
       );
-      await tick(2999);
-      expect(onShow).not.toHaveBeenCalled();
-      await tick(1);
-      expect(onShow).toHaveBeenCalledTimes(1);
-      vi.useRealTimers();
+      const view = render(<Host t={table} />);
+      return {
+        onMove,
+        onShow,
+        onShowFailed,
+        rerender: (t: GameTable) => view.rerender(<Host t={t} />),
+      };
+    };
+    const die = (n: number) => diceButtons()[n]!;
+
+    it('with Turn offered, two dice can be selected and read as selected, and stay selected after the show', () => {
+      const h = setup({});
+      expect(
+        screen.getAllByRole('button', { name: /^Turn die/ }).length
+      ).toBeGreaterThan(0); // positive first: Turn is offered
+      expect(die(0).getAttribute('aria-pressed')).toBe('false');
+      fireEvent.click(die(0));
+      fireEvent.click(die(2));
+      expect(die(0).getAttribute('aria-pressed')).toBe('true');
+      expect(die(2).getAttribute('aria-pressed')).toBe('true');
+      expect(die(1).getAttribute('aria-pressed')).toBe('false');
+      h.rerender(ANA_ACTIVE); // the show: the same roll, no longer under the cup
+      expect(die(0).getAttribute('aria-pressed')).toBe('true');
+      expect(die(2).getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('with no turns left the dice can still be selected', () => {
+      setup({
+        table: withSeatFlags(withTurnCheat(ANA_UNDER_CUP), ANA, {
+          turnsLeft: 0,
+        }),
+      });
+      expect(screen.getByText('No turns left this hand')).toBeTruthy();
+      expect(
+        screen.queryAllByRole('button', { name: /^Turn die/ })
+      ).toHaveLength(0);
+      fireEvent.click(die(1));
+      expect(die(1).getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('Keep under the cup sends Show, then Keep once the Show has answered, never Keep first', async () => {
+      let answer: () => void = () => {};
+      const h = setup({
+        onShow: () => new Promise<void>((r) => (answer = r)),
+      });
+      fireEvent.click(die(0));
+      const keep = button('Keep');
+      expect(keep.disabled).toBe(false);
+      fireEvent.click(keep);
+      expect(h.onShow).toHaveBeenCalledTimes(1);
+      expect(h.onMove).not.toHaveBeenCalled(); // waiting for the Show's answer
+      await act(async () => {
+        answer();
+      });
+      expect(h.onMove).toHaveBeenCalledTimes(1);
+      expect(h.onMove).toHaveBeenCalledWith({
+        case: 'keep',
+        value: { picks: [0] },
+      });
+    });
+
+    it('a refused Show keeps nothing, reports itself, and leaves the selection', async () => {
+      const h = setup({
+        onShow: () =>
+          Promise.reject(
+            new Error('[failed_precondition] the beat has not passed')
+          ),
+      });
+      fireEvent.click(die(0));
+      await act(async () => {
+        fireEvent.click(button('Keep'));
+      });
+      expect(h.onShowFailed).toHaveBeenCalledTimes(1);
+      expect(h.onMove).not.toHaveBeenCalled();
+      expect(die(0).getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('a roll already shown keeps with no Show sent', () => {
+      const h = setup({ table: ANA_ACTIVE });
+      fireEvent.click(die(0));
+      fireEvent.click(button('Keep'));
+      expect(h.onShow).not.toHaveBeenCalled();
+      expect(h.onMove).toHaveBeenCalledTimes(1);
     });
   });
 

@@ -96,7 +96,7 @@ export function tableControls(
     hand !== undefined && hand.activeMemberId === member && mine !== undefined;
   const viewerSeat = table.seats.find((s) => !s.guard && s.memberId === member);
   const rolled = mine?.rolled.length ?? 0;
-  // A roll under the cup is shown by the client on its own; Roll and Keep wait.
+  // A roll under the cup is shown by the client on its own; Roll waits.
   const underCup = mine?.underCup ?? false;
   return {
     deal: hand === undefined && !viewerSeat?.sittingOut,
@@ -112,9 +112,9 @@ export function tableControls(
     // Only my own seat's flags are read, never another's.
     watch: hand !== undefined && mine !== undefined && !mine.watching,
     turn: turnOffer(table, mine),
+    // Dice are chosen under my own cup too (Keep then lifts the cup first).
     keep:
       active &&
-      !underCup &&
       rolled > 0 &&
       selected.length > 0 &&
       (selected.length >= (table.game?.keepAtLeast ?? 0) ||
