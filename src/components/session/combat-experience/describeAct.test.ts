@@ -22,6 +22,7 @@ import {
   describeAct,
   formatRollBreakdown,
   formatRollFormula,
+  formatRollNamed,
   formatRollShort,
   initiativeLines,
 } from './describeAct';
@@ -591,6 +592,153 @@ describe('a source is named once (rpg-dnd5e-web#1308)', () => {
     expect(formatRollBreakdown(roll)).toBe(
       '1d20 [9] + 5 (Longsword) - 1d4 [2] (Bane) = 12'
     );
+  });
+});
+
+describe('a roll shows every die it rolled, and which it kept (rpg-project#1566)', () => {
+  const strength = [{ source: 'Strength', value: 3 }];
+
+  it('advantage, 11 and 4: the kept face of the pool', () => {
+    const roll = create(RollSchema, {
+      dice: [11],
+      modifiers: strength,
+      total: 14,
+      against: 15,
+      terms: [
+        {
+          count: 1,
+          dieSize: 20,
+          faces: [11],
+          rolled: [11, 4],
+          keptIndices: [0],
+        },
+      ],
+    });
+    expect(formatRollBreakdown(roll)).toBe(
+      '1d20 [11 of 11, 4] + 3 (Strength) = 14 vs 15'
+    );
+  });
+
+  it('disadvantage, 17 and 4: the kept face of the pool', () => {
+    const roll = create(RollSchema, {
+      dice: [4],
+      modifiers: strength,
+      total: 7,
+      against: 15,
+      terms: [
+        {
+          count: 1,
+          dieSize: 20,
+          faces: [4],
+          rolled: [17, 4],
+          keptIndices: [1],
+        },
+      ],
+    });
+    expect(formatRollBreakdown(roll)).toBe(
+      '1d20 [4 of 17, 4] + 3 (Strength) = 7 vs 15'
+    );
+  });
+
+  it('one d20 (rolled equals faces) reads as today', () => {
+    const roll = create(RollSchema, {
+      dice: [6],
+      modifiers: strength,
+      total: 9,
+      against: 15,
+      terms: [{ count: 1, dieSize: 20, faces: [6], rolled: [6] }],
+    });
+    expect(formatRollBreakdown(roll)).toBe('1d20 [6] + 3 (Strength) = 9 vs 15');
+  });
+
+  it('an attack at disadvantage, 18 and 3', () => {
+    const roll = create(RollSchema, {
+      dice: [3],
+      modifiers: [{ source: 'Unarmed Strike', value: 5 }],
+      total: 8,
+      against: 10,
+      terms: [
+        {
+          count: 1,
+          dieSize: 20,
+          faces: [3],
+          rolled: [18, 3],
+          keptIndices: [1],
+          sourceName: 'Unarmed Strike',
+        },
+      ],
+    });
+    expect(formatRollBreakdown(roll)).toBe(
+      '1d20 [3 of 18, 3] + 5 (Unarmed Strike) = 8 vs 10'
+    );
+  });
+
+  it('2d4 with both kept reads as today', () => {
+    const roll = create(RollSchema, {
+      dice: [4, 3],
+      modifiers: [{ source: 'Potion of healing', value: 2 }],
+      total: 9,
+      terms: [
+        {
+          count: 2,
+          dieSize: 4,
+          faces: [4, 3],
+          rolled: [4, 3],
+          sourceName: 'Heal',
+        },
+      ],
+    });
+    expect(formatRollBreakdown(roll)).toBe(
+      '2d4 [4, 3] (Heal) + 2 (Potion of healing) = 9'
+    );
+  });
+
+  it('a reroll that keeps every die reads as today', () => {
+    const roll = create(RollSchema, {
+      dice: [4, 5],
+      total: 9,
+      terms: [
+        {
+          count: 2,
+          dieSize: 6,
+          faces: [4, 5],
+          rolled: [1, 5],
+          rerolls: [{ dieIndex: 0, before: 1, after: 4 }],
+        },
+      ],
+    });
+    expect(formatRollBreakdown(roll)).toBe('2d6 [4, 5] = 9');
+  });
+
+  it('a term from an older server (empty rolled) reads as today', () => {
+    const roll = create(RollSchema, {
+      dice: [11],
+      total: 11,
+      terms: [{ count: 1, dieSize: 20, faces: [11] }],
+    });
+    expect(formatRollBreakdown(roll)).toBe('1d20 [11] = 11');
+  });
+
+  it('a roll with no terms reads as today', () => {
+    const roll = create(RollSchema, { dice: [11], total: 11 });
+    expect(formatRollBreakdown(roll)).toBe('[11] = 11');
+  });
+
+  it('the named form shows the pool too', () => {
+    const roll = create(RollSchema, {
+      dice: [11],
+      total: 11,
+      terms: [
+        {
+          count: 1,
+          dieSize: 20,
+          faces: [11],
+          rolled: [11, 4],
+          keptIndices: [0],
+        },
+      ],
+    });
+    expect(formatRollNamed(roll)).toBe('1d20 [11 of 11, 4] = 11');
   });
 });
 
