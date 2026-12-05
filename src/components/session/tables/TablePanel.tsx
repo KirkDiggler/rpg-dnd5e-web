@@ -221,9 +221,12 @@ export function TablePanel({
     onSettled: onShowSettled,
   });
   const hand = table.hand;
-  const rolled =
-    hand?.seats.find((s) => s.memberId === hand.activeMemberId)?.rolled ?? [];
-  const pickerKey = `${hand?.activeMemberId}|${rolled.join(',')}`;
+  const rollSeat = hand?.seats.find((s) => s.memberId === hand.activeMemberId);
+  // The picks and a queued keep belong to ONE roll, told by what identifies
+  // it (hand, seat, dice already kept, how many are in it) and never by its
+  // faces: a turn changes a face under my picks and must not clear them. A new
+  // roll or a new hand is a new key and starts with nothing picked.
+  const pickerKey = `${table.handsPlayed}|${hand?.activeMemberId}|${(rollSeat?.kept ?? []).join(',')}|${rollSeat?.rolled.length ?? 0}`;
 
   // The result waits for the last queued step to play.
   const showResult = !hand && !!table.lastHand && !behind;

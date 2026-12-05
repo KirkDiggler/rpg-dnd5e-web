@@ -1105,6 +1105,105 @@ describe('TablePanel, my own flags and lines for the hand', () => {
       vi.useRealTimers();
     });
 
+    describe('the picks belong to one roll, not to its faces', () => {
+      const cupped = () => withTurnCheat(ANA_UNDER_CUP);
+      const facesNow = () =>
+        diceButtons().map((b) =>
+          Number(b.getAttribute('aria-label')!.replace('Die showing ', ''))
+        );
+      // The same roll after my turn: one die's face really changed.
+      const turnedAt = (index: number) => {
+        const faces = facesNow();
+        faces[index] = faces[index]! === 1 ? 2 : 1;
+        return withSeatFlags(underCupOf(cupped(), ANA, faces), ANA, {
+          turned: true,
+        });
+      };
+
+      it('a turn that changes an unpicked die leaves the picks', () => {
+        const h = setup();
+        fireEvent.click(die(0));
+        fireEvent.click(die(2));
+        expect(die(0).getAttribute('aria-pressed')).toBe('true'); // positive first
+        const before = facesNow();
+        h.rerender(turnedAt(1));
+        expect(facesNow()[1]).not.toBe(before[1]); // the face really changed
+        expect(die(0).getAttribute('aria-pressed')).toBe('true');
+        expect(die(2).getAttribute('aria-pressed')).toBe('true');
+        expect(die(1).getAttribute('aria-pressed')).toBe('false');
+        vi.useRealTimers();
+      });
+
+      it('a turn that changes a picked die keeps it picked, now showing the new face', () => {
+        const h = setup();
+        fireEvent.click(die(0));
+        fireEvent.click(die(2));
+        const before = facesNow();
+        h.rerender(turnedAt(0));
+        expect(facesNow()[0]).not.toBe(before[0]);
+        expect(die(0).getAttribute('aria-pressed')).toBe('true');
+        expect(die(2).getAttribute('aria-pressed')).toBe('true');
+        vi.useRealTimers();
+      });
+
+      it('a queued keep survives a turn and goes, with those dice, after the Show', async () => {
+        const h = setup();
+        fireEvent.click(die(0));
+        fireEvent.click(die(2));
+        fireEvent.click(screen.getByRole('button', { name: 'Keep' }));
+        expect(screen.getByText(WAITING)).toBeTruthy(); // positive first
+        h.rerender(turnedAt(1));
+        expect(screen.getByText(WAITING)).toBeTruthy(); // still queued
+        await tick(3000);
+        expect(h.onShow).toHaveBeenCalledTimes(1);
+        h.rerender(ANA_ACTIVE);
+        expect(h.calls).toEqual(['show', 'keep']);
+        expect(h.onMove).toHaveBeenCalledWith({
+          case: 'keep',
+          value: { picks: [0, 2] },
+        });
+        vi.useRealTimers();
+      });
+
+      it('a new roll clears the picks and the queued keep', () => {
+        const h = setup();
+        fireEvent.click(die(0));
+        fireEvent.click(screen.getByRole('button', { name: 'Keep' }));
+        expect(die(0).getAttribute('aria-pressed')).toBe('true'); // positive first
+        expect(screen.getByText(WAITING)).toBeTruthy();
+        // After a keep the next roll has dice already kept and fewer in it.
+        const next = create(GameTableSchema, {
+          ...cupped(),
+          hand: {
+            ...cupped().hand!,
+            seats: cupped().hand!.seats.map((x) =>
+              x.memberId === ANA ? { ...x, kept: [3], rolled: [4, 2, 6] } : x
+            ),
+          },
+        });
+        h.rerender(next);
+        expect(die(0).getAttribute('aria-pressed')).toBe('false');
+        expect(screen.queryByText(WAITING)).toBeNull();
+        vi.useRealTimers();
+      });
+
+      it('a new hand clears the picks and the queued keep', () => {
+        const h = setup();
+        fireEvent.click(die(0));
+        fireEvent.click(screen.getByRole('button', { name: 'Keep' }));
+        expect(screen.getByText(WAITING)).toBeTruthy(); // positive first
+        h.rerender(
+          create(GameTableSchema, {
+            ...cupped(),
+            handsPlayed: cupped().handsPlayed + 1,
+          })
+        );
+        expect(die(0).getAttribute('aria-pressed')).toBe('false');
+        expect(screen.queryByText(WAITING)).toBeNull();
+        vi.useRealTimers();
+      });
+    });
+
     it('a roll already shown keeps at once with no Show sent', () => {
       const h = setup(ANA_ACTIVE);
       fireEvent.click(die(0));
