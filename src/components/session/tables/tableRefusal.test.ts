@@ -65,6 +65,23 @@ describe('tableRefusalSentence, the cup', () => {
   });
 });
 
+describe('tableRefusalSentence, the turn limit', () => {
+  it('reads as the server sent it, with the number in it', () => {
+    for (const sentence of [
+      "You have turned 2 dice this hand, the most this table's game allows.",
+      "You have turned 1 die this hand, the most this table's game allows.",
+    ]) {
+      expect(
+        tableRefusalSentence(
+          new Error(
+            `[failed_precondition] table move: already turned: ${sentence}`
+          )
+        )
+      ).toBe(sentence);
+    }
+  });
+});
+
 describe('tableRefusalSentence, a dropped connection', () => {
   it('reads as a connection sentence, not as a refusal by the table', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});

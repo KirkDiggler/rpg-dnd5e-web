@@ -5,6 +5,8 @@ export interface TableControlsProps {
   controls: TableControlState;
   busy: boolean;
   selectedCount: number;
+  /** A keep is waiting for the cup to lift. */
+  keepQueued?: boolean;
   onDeal: () => void;
   onRoll: () => void;
   onKeep: () => void;
@@ -18,6 +20,7 @@ export function TableControls({
   controls,
   busy,
   selectedCount,
+  keepQueued = false,
   onDeal,
   onRoll,
   onKeep,
@@ -46,11 +49,12 @@ export function TableControls({
       <button
         type="button"
         className="verb-btn"
-        disabled={busy || !controls.keep}
+        disabled={busy || !(controls.keep || keepQueued)}
         data-selected={selectedCount}
         onClick={onKeep}
       >
-        Keep
+        {/* Placeholder words. */}
+        {keepQueued ? 'Keeping when the cup lifts…' : 'Keep'}
       </button>
       {controls.watch && (
         <button

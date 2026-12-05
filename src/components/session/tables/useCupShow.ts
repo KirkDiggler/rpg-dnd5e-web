@@ -19,11 +19,16 @@ export const SHOW_RETRY_MIN_MS = 600;
 /**
  * A key for my roll while it is under the cup and I can see my faces, or
  * null. Only my own seat counts: another seat's cup is never mine to show.
+ *
+ * The key is what identifies the roll (the hand, the dice already kept, how
+ * many dice were rolled), not its faces: turning a die changes a face but not
+ * the roll, so a landed turn neither looks like a new roll nor sends a second
+ * Show.
  */
 export function myCupKey(table: GameTable, member: string): string | null {
   const seat = table.hand?.seats.find((s) => s.memberId === member);
   if (!seat?.underCup || seat.rolled.length === 0) return null;
-  return `${table.handsPlayed}|${seat.kept.join(',')}|${seat.rolled.join(',')}`;
+  return `${table.handsPlayed}|${seat.kept.join(',')}|${seat.rolled.length}`;
 }
 
 export interface UseCupShowArgs {
@@ -34,6 +39,12 @@ export interface UseCupShowArgs {
   rollAck: RollAck;
   /** A face picker is open: no Show is sent, even past the beat, until it closes. */
   hold?: boolean;
+  /**
+   * When a turn landed (or the picker was cancelled after one) while I may turn
+   * another: the Show goes one beat after it, max(beat, 600 ms), whatever the
+   * roll's own beat already did. Null when there is none.
+   */
+  restartAt?: number | null;
   /** Sends my Show; it is told how long it may take before it is given up on. */
   send: (options: { timeoutMs: number }) => Promise<void>;
   onFail: (error: unknown) => void;
@@ -73,6 +84,7 @@ export class ShowTimeout extends Error {
  * | unmounted mid-flight              | nothing: no notice, no timer                       |
  * | cup cleared mid-flight (or at any time) | nothing sent or retried; the failure notice goes |
  * | steps queued when a retry is due  | the retry waits until the queue has played         |
+ * | a turn landed (restartAt)         | the grace: the Show goes one beat after that turn's answer, a new grace for each turn; the queued keep or the last turn allowed ends it (the caller passes no restartAt then) |
  * | a face picker is open (hold)      | nothing is sent, even past the beat; when it closes the Show goes at once if the beat has passed, or at the beat |
  */
 export function useCupShow({
@@ -81,6 +93,7 @@ export function useCupShow({
   behind,
   rollAck,
   hold = false,
+  restartAt = null,
   send,
   onFail,
   onSettled,
@@ -137,8 +150,16 @@ export function useCupShow({
     // Steps still queued may hold my own Shown, which would settle this.
     if (!key || behind || hold || rollAck === 'pending') return;
     if (sentFor.current === key) return;
-    // No answer on record is a reload or a second tab: the beat may have passed.
-    const waited = rollAck ? Date.now() - rollAck.at : beatMs;
+    // The beat runs from the roll's answer. After a turn it is a grace of one
+    // beat from that turn's answer, so another die can be turned unhurried; the
+    // caller passes no restartAt once the player is done (Keep queued, or no
+    // turns left), and the Show then goes at the original beat end. A grace
+    // always ends at or after the original beat end. No answer on record is a
+    // reload or a second tab: the beat may have passed.
+    const wait =
+      restartAt !== null ? Math.max(beatMs, SHOW_RETRY_MIN_MS) : beatMs;
+    const since = restartAt ?? (rollAck ? rollAck.at : null);
+    const waited = since !== null ? Date.now() - since : wait;
     const stillMine = () => mounted.current && liveKey.current === key;
 
     const attempt = async (): Promise<void> => {
@@ -180,11 +201,8 @@ export function useCupShow({
       }
     };
 
-    const timer = setTimeout(
-      () => void attempt(),
-      Math.max(0, beatMs - waited)
-    );
+    const timer = setTimeout(() => void attempt(), Math.max(0, wait - waited));
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, behind, hold, rollAck, beatMs, rearm]);
+  }, [key, behind, hold, restartAt, rollAck, beatMs, rearm]);
 }
