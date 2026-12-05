@@ -4,7 +4,8 @@ import { readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { format } from 'prettier';
-import { PROP_KEYS } from '../src/components/hex-grid/propManifest.ts';
+import { LEGACY_PROP_KEYS } from '../src/components/hex-grid/propManifest.ts';
+import { PROVIDER_PROP_PALETTE_REFS } from '../src/components/hex-grid/propPaletteSelections.ts';
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const WEB_ROOT = resolve(SCRIPT_DIR, '..');
@@ -66,11 +67,12 @@ async function sha256(path) {
 
 async function generatedBytes(
   exactRefs,
+  providerRefs,
   familyDefaults,
   paletteRefs,
   modelIdentities
 ) {
-  const source = `/** GENERATED FILE — DO NOT EDIT.\n * Source: rpg-game-assets/${CATALOG_RELATIVE}\n */\n\nexport const GENERATED_EXACT_PROP_REFS = ${JSON.stringify(exactRefs, null, 2)} as const;\n\nexport const GENERATED_PROP_FAMILY_DEFAULTS = ${JSON.stringify(familyDefaults, null, 2)} as const;\n\nexport const GENERATED_EXACT_PROP_PALETTE_REFS = ${JSON.stringify(paletteRefs, null, 2)} as const;\n\n/** Geometry identities only; legacy calibration and companions remain owned by PropModel. */\nexport const GENERATED_PROP_MODEL_IDENTITIES = ${JSON.stringify(modelIdentities, null, 2)} as const;\n`;
+  const source = `/** GENERATED FILE — DO NOT EDIT.\n * Source: rpg-game-assets/${CATALOG_RELATIVE}\n */\n\nexport const GENERATED_EXACT_PROP_REFS = ${JSON.stringify(exactRefs, null, 2)} as const;\n\nexport const GENERATED_PROVIDER_PROP_REFS = ${JSON.stringify(providerRefs, null, 2)} as const;\n\nexport const GENERATED_PROP_FAMILY_DEFAULTS = ${JSON.stringify(familyDefaults, null, 2)} as const;\n\nexport const GENERATED_EXACT_PROP_PALETTE_REFS = ${JSON.stringify(paletteRefs, null, 2)} as const;\n\n/** Geometry identities only; legacy calibration and companions remain owned by PropModel. */\nexport const GENERATED_PROP_MODEL_IDENTITIES = ${JSON.stringify(modelIdentities, null, 2)} as const;\n`;
   return format(source, {
     parser: 'typescript',
     semi: true,
@@ -113,6 +115,26 @@ export async function buildGeneratedPropCatalog({
   );
 
   const exactRefs = {};
+  const providerRefs = {};
+  const selectedRefs = new Set(PROVIDER_PROP_PALETTE_REFS);
+  requireCondition(
+    selectedRefs.size === PROVIDER_PROP_PALETTE_REFS.length,
+    'duplicate selected provider prop'
+  );
+  for (const ref of selectedRefs) {
+    requireCondition(
+      /^dnd5e:props:[a-z0-9-]+$/.test(ref),
+      `${ref}: selected provider ref must be generic`
+    );
+    requireCondition(
+      !Object.hasOwn(LEGACY_PROP_KEYS, ref),
+      `${ref}: selected provider ref conflicts with curated recipe`
+    );
+    requireCondition(
+      Object.hasOwn(catalog.refs, ref) && catalog.paletteRefs.includes(ref),
+      `${ref}: selected provider prop is absent from refs/palette`
+    );
+  }
   const modelIdentities = {};
   for (const ref of Object.keys(catalog.refs).sort()) {
     requireCondition(
@@ -178,7 +200,7 @@ export async function buildGeneratedPropCatalog({
     // Generic refs select an existing curated variant in the client. Preserve
     // that selection (including its companions), not the provider's first row.
     const selected = !isExactPropRef(ref)
-      ? PROP_KEYS[ref]?.[0]?.file
+      ? LEGACY_PROP_KEYS[ref]?.[0]?.file
       : undefined;
     if (selected && selected !== row.file) {
       const manifest = JSON.parse(
@@ -227,8 +249,9 @@ export async function buildGeneratedPropCatalog({
         sizeBytes: identity.size,
       };
     }
-    if (!isExactPropRef(ref)) continue;
-    exactRefs[ref] = {
+    if (!isExactPropRef(ref) && !selectedRefs.has(ref)) continue;
+    const recipes = isExactPropRef(ref) ? exactRefs : providerRefs;
+    recipes[ref] = {
       name: row.displayName,
       displayName: row.displayName,
       file: row.file,
@@ -265,6 +288,7 @@ export async function buildGeneratedPropCatalog({
 
   const bytes = await generatedBytes(
     exactRefs,
+    providerRefs,
     familyDefaults,
     paletteRefs,
     modelIdentities
@@ -280,12 +304,14 @@ export async function buildGeneratedPropCatalog({
   }
   return {
     exactRefCount: Object.keys(exactRefs).length,
+    providerRefCount: Object.keys(providerRefs).length,
     familyDefaultCount: Object.keys(familyDefaults).length,
     textureRoster: Object.fromEntries(
       Object.keys(modelIdentities)
         .filter(
           (ref) =>
-            (!isExactPropRef(ref) && Object.hasOwn(PROP_KEYS, ref)) ||
+            (!isExactPropRef(ref) && Object.hasOwn(LEGACY_PROP_KEYS, ref)) ||
+            selectedRefs.has(ref) ||
             paletteRefs.includes(ref)
         )
         .map((ref) => [ref, modelIdentities[ref].file])

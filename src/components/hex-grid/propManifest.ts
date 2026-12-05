@@ -29,6 +29,7 @@ import {
   GENERATED_EXACT_PROP_PALETTE_REFS,
   GENERATED_EXACT_PROP_REFS,
   GENERATED_PROP_FAMILY_DEFAULTS,
+  GENERATED_PROVIDER_PROP_REFS,
 } from './generatedPropCatalog.ts';
 
 export type PropRole = 'obstacle' | 'cover' | 'decor';
@@ -94,7 +95,7 @@ export const PROPS_MODEL_BASE = '/models/synty/';
  * keys rpg-game-assets#36's look-lab wave-1 appended -- 44 total).
  * Variant order matches the source manifest's piece order.
  */
-const LEGACY_PROP_KEYS: Record<string, PropVariant[]> = {
+export const LEGACY_PROP_KEYS: Record<string, PropVariant[]> = {
   'dnd5e:props:pillar': [
     {
       name: 'SM_Env_Pillar_Round_01',
@@ -830,13 +831,13 @@ const LEGACY_PROP_KEYS: Record<string, PropVariant[]> = {
 };
 
 const GENERATED_PROP_KEYS: Record<string, PropVariant[]> = Object.fromEntries(
-  Object.entries(GENERATED_EXACT_PROP_REFS).map(([ref, variant]) => [
-    ref,
-    [{ ...variant }],
-  ])
+  Object.entries({
+    ...GENERATED_PROVIDER_PROP_REFS,
+    ...GENERATED_EXACT_PROP_REFS,
+  }).map(([ref, variant]) => [ref, [{ ...variant }]])
 );
 
-/** Legacy curated variants plus generated exact-ref entries. Family aliases
+/** Legacy curated variants plus selected provider and exact-ref entries. Family aliases
  * are resolved separately so they never become duplicate Builder tiles. */
 export const PROP_KEYS: Record<string, PropVariant[]> = {
   ...LEGACY_PROP_KEYS,

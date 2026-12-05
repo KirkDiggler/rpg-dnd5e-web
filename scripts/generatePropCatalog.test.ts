@@ -8,6 +8,28 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { buildGeneratedPropCatalog } from './generate-prop-catalog.mjs';
 
 const roots: string[] = [];
+const selectedProps = {
+  book: ['SM_Prop_Book_01', 'decor', 1, false, false],
+  'book-stand': ['SM_Prop_Book_Stand_01', 'decor', 1, false, true],
+  'candle-skull': ['SM_Prop_Candle_Skull_01', 'decor', 1, false, false],
+  cauldron: ['SM_Prop_Cauldron_01', 'cover', 1, true, false],
+  chandelier: ['SM_Prop_Candle_Chandelier_01', 'decor', 1, false, false],
+  'statue-angel': ['SM_Prop_Statue_Angel_01', 'obstacle', 2, true, true],
+} as const;
+
+async function generatedModule(outputPath: string) {
+  return JSON.parse(
+    execFileSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `const m = await import(${JSON.stringify(pathToFileURL(outputPath).href)}); console.log(JSON.stringify(m));`,
+      ],
+      { encoding: 'utf8' }
+    )
+  );
+}
 
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), 'prop-catalog-'));
@@ -71,6 +93,38 @@ async function fixture() {
       2
     )}\n`
   );
+  const catalogPath = join(catalogs, 'synty-props-web.json');
+  const catalog = JSON.parse(await readFile(catalogPath, 'utf8'));
+  for (const [
+    key,
+    [name, role, footprintHexes, blocksMovement, blocksLoS],
+  ] of Object.entries(selectedProps)) {
+    const ref = `dnd5e:props:${key}`;
+    const file = `props/${name}.glb`;
+    catalog.refs[ref] = {
+      ...catalog.refs['dnd5e:props:barrel'],
+      familyRef: ref,
+      displayName: key,
+      file,
+      role,
+      footprintHexes,
+      blocksMovement,
+      blocksLoS,
+    };
+    catalog.paletteRefs.push(ref);
+    await writeFile(
+      join(providerRoot, 'harness/models/synty', file),
+      'promoted-glb'
+    );
+    await writeFile(join(runtimeRoot, file), 'promoted-glb');
+  }
+  // A published but deliberately unselected custom-die recipe is not generic dressing.
+  catalog.refs['dnd5e:props:d6'] = {
+    ...catalog.refs['dnd5e:props:barrel'],
+    familyRef: 'dnd5e:props:d6',
+  };
+  catalog.paletteRefs.push('dnd5e:props:d6');
+  await writeFile(catalogPath, JSON.stringify(catalog));
   return { providerRoot, outputPath, runtimeRoot };
 }
 
@@ -81,6 +135,63 @@ afterEach(async () => {
 });
 
 describe('generate prop catalog', () => {
+  it('projects selected generic recipes and first-run texture roster without enrolling dice or replacing curated entries', async () => {
+    const paths = await fixture();
+    const report = await buildGeneratedPropCatalog(paths);
+    const generated = await generatedModule(paths.outputPath);
+    expect(Object.keys(generated.GENERATED_PROVIDER_PROP_REFS ?? {})).toEqual(
+      Object.keys(selectedProps)
+        .map((key) => `dnd5e:props:${key}`)
+        .sort()
+    );
+    for (const [
+      key,
+      [name, role, footprintHexes, blocksMovement, blocksLoS],
+    ] of Object.entries(selectedProps)) {
+      const ref = `dnd5e:props:${key}`;
+      expect(generated.GENERATED_PROVIDER_PROP_REFS[ref]).toMatchObject({
+        file: `props/${name}.glb`,
+        role,
+        footprintHexes,
+        blocksMovement,
+        blocksLoS,
+        sha256: generated.GENERATED_PROP_MODEL_IDENTITIES[ref].glbSha256,
+      });
+      expect(report.textureRoster[ref]).toBe(`props/${name}.glb`);
+    }
+    expect(
+      generated.GENERATED_PROVIDER_PROP_REFS['dnd5e:props:d6']
+    ).toBeUndefined();
+    expect(
+      generated.GENERATED_PROVIDER_PROP_REFS['dnd5e:props:barrel']
+    ).toBeUndefined();
+    expect(
+      generated.GENERATED_PROP_MODEL_IDENTITIES['dnd5e:props:d6']
+    ).toBeDefined();
+    expect(report.textureRoster['dnd5e:props:d6']).toBeUndefined();
+  });
+
+  it.each(['refs', 'paletteRefs'])(
+    'refuses a selected prop missing from provider %s',
+    async (field) => {
+      const paths = await fixture();
+      const file = join(
+        paths.providerRoot,
+        'harness/catalogs/synty-props-web.json'
+      );
+      const catalog = JSON.parse(await readFile(file, 'utf8'));
+      if (field === 'refs') delete catalog.refs['dnd5e:props:cauldron'];
+      else
+        catalog.paletteRefs = catalog.paletteRefs.filter(
+          (ref: string) => ref !== 'dnd5e:props:cauldron'
+        );
+      await writeFile(file, JSON.stringify(catalog));
+      await expect(buildGeneratedPropCatalog(paths)).rejects.toThrow(
+        /selected.*cauldron|cauldron.*selected/
+      );
+    }
+  );
+
   it('generates only provider exact refs and their family defaults', async () => {
     const { providerRoot, outputPath, runtimeRoot } = await fixture();
     await buildGeneratedPropCatalog({ providerRoot, outputPath, runtimeRoot });
