@@ -36,6 +36,7 @@ import {
   toldIsPrivate,
   untypedWords,
 } from '@/components/session/tables/tableReplay';
+import type { ReadBack } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/authoring/v1alpha1/service_pb';
 import {
   foldRun,
   speechOf,
@@ -45,6 +46,7 @@ import {
   type RunStep,
   type StepSight,
 } from './runView';
+import { askRowOf, isTableAsk, tableAskWords, type AskRow } from './tableAsk';
 
 /** What a member did in one step, as the record says it. */
 export interface TimelineDid {
@@ -58,6 +60,11 @@ export interface TimelineDid {
   /** A game table's cell, said at cell width: who did what in this step, and
    * how much more sits behind it. */
   table?: TableCellWords;
+  /** The step held game-table asks: the last way answered with, how many
+   * OTHER asks the step held, and the rest of the mark (other kinds of
+   * doing). The cell draws the way and the count apart, so a narrow cell
+   * cuts the way and never the count. */
+  ask?: { way: string; more: number; others: string };
 }
 
 /** What a table's cell shows: its headline step as an actor and an act. */
@@ -140,15 +147,33 @@ interface Pick {
   key: string;
   target: string;
   path: string;
+  /** A table's ask: the fields that say how it was answered. */
+  ask?: Readonly<Record<string, unknown>>;
+  /** The row it took in its routine's own numbering, when the read-back
+   * says it. */
+  askRow?: AskRow | null;
 }
 
-function pickOf(fields: Readonly<Record<string, unknown>>): Pick {
+function pickOf(
+  fields: Readonly<Record<string, unknown>>,
+  readBack: ReadBack | null = null
+): Pick {
   return {
     word: str(fields.word),
     selector: str(fields.selector),
     key: str(fields.key),
     target: str(fields.target),
     path: Array.isArray(fields.path) ? `[${fields.path.join(', ')}]` : '',
+    ...(isTableAsk(fields)
+      ? {
+          ask: fields,
+          askRow: askRowOf(
+            readBack,
+            str(fields.creature),
+            typeof fields.entry === 'number' ? fields.entry : -1
+          ),
+        }
+      : {}),
   };
 }
 
@@ -164,6 +189,12 @@ function pickKind(pick: Pick): string {
 }
 
 function pickText(pick: Pick): string {
+  // A table's ask reads as what happened: the way it played, the numbers it
+  // was handed, which row, and that the record alone holds it.
+  if (pick.ask) {
+    const said = tableAskWords(pick.ask, pick.askRow ?? null);
+    return `${said.headline} · ${said.detail}`;
+  }
   const parts = [pickKind(pick)];
   if (pick.target) parts.push(`at ${pick.target}`);
   if (pick.key) parts.push(`row ${tableKeyOf(pick.key)}`);
@@ -209,6 +240,8 @@ interface Gathered {
   kinds: string[];
   texts: string[];
   moved: boolean;
+  /** The ways a game table's asks were answered here, in order. */
+  asks: string[];
 }
 
 /** What each member did in rows [from, to). */
@@ -216,13 +249,14 @@ function didIn(
   rows: readonly RecordRow[],
   from: number,
   to: number,
-  step: RunStep
+  step: RunStep,
+  readBack: ReadBack | null = null
 ): Map<string, TimelineDid> {
   const by = new Map<string, Gathered>();
   const of = (id: string): Gathered => {
     let g = by.get(id);
     if (!g) {
-      g = { kinds: [], texts: [], moved: false };
+      g = { kinds: [], texts: [], moved: false, asks: [] };
       by.set(id, g);
     }
     return g;
@@ -243,9 +277,12 @@ function didIn(
       case 'answered': {
         const id = str(f.creature);
         if (!id) break;
-        const pick = pickOf(f);
+        const pick = pickOf(f, readBack);
         const g = of(id);
-        kind(g, pickKind(pick));
+        // A table's ask is said by the way it was answered, not by the
+        // `play` word every ask shares (its mark is made below).
+        if (pick.ask) g.asks.push(str(pick.ask.play));
+        else kind(g, pickKind(pick));
         g.texts.push(pickText(pick));
         break;
       }
@@ -297,6 +334,14 @@ function didIn(
   }
   const out = new Map<string, TimelineDid>();
   for (const [id, g] of by) {
+    // The cell says the last way a table's ask was answered with (`→ careful`)
+    // and, when several were asked in the step, how many others (`+3`): the
+    // arrow stands for "asked how it plays", said in full in the text. The
+    // kind that decides whether the doing changed is the way alone.
+    const askKind = g.asks.length > 0 ? `→ ${g.asks[g.asks.length - 1]}` : '';
+    const askMark =
+      g.asks.length > 1 ? `${askKind} +${g.asks.length - 1}` : askKind;
+    if (askKind) g.kinds.push(askKind);
     if (g.kinds.length === 0 && g.moved) {
       g.kinds.push('moved');
       g.texts.push('moved');
@@ -309,10 +354,29 @@ function didIn(
     }
     out.set(id, {
       kind: g.kinds.join(' + '),
-      mark: [...new Set(g.kinds.map((k) => k.replace(/ \(.*\)$/, '')))].join(
-        '+'
-      ),
+      mark: [
+        ...new Set(
+          g.kinds.map((k) =>
+            k === askKind ? askMark : k.replace(/ \(.*\)$/, '')
+          )
+        ),
+      ].join('+'),
       text: g.texts.join('; '),
+      ...(askKind
+        ? {
+            ask: {
+              way: g.asks[g.asks.length - 1]!,
+              more: g.asks.length - 1,
+              others: [
+                ...new Set(
+                  g.kinds
+                    .filter((k) => k !== askKind)
+                    .map((k) => k.replace(/ \(.*\)$/, ''))
+                ),
+              ].join('+'),
+            },
+          }
+        : {}),
     });
   }
   return out;
@@ -323,7 +387,10 @@ function didIn(
 export function timelineOf(
   start: RunStart,
   rows: readonly RecordRow[],
-  names?: ReadonlyMap<string, string>
+  names?: ReadonlyMap<string, string>,
+  /** The engine's read-back, when there is one: it numbers a table ask's row
+   * in its routine, as the Machine tab does. */
+  readBack: ReadBack | null = null
 ): RunTimeline {
   const steps = foldRun(start, rows, 0).steps;
   const order: string[] = [];
@@ -368,7 +435,13 @@ export function timelineOf(
       if (s.gained.length > 0 || s.lost.length > 0)
         stepSight.set(s.observer, s);
     sights.push(stepSight);
-    const did = didIn(rows, stepStartOf(steps, index), step.through, step);
+    const did = didIn(
+      rows,
+      stepStartOf(steps, index),
+      step.through,
+      step,
+      readBack
+    );
     for (const id of did.keys())
       if (!cells.has(id)) {
         cells.set(id, []);

@@ -12,6 +12,7 @@
  * by act id) and selects that creature. Arrow keys move along a row.
  */
 import { RECORD_AGED_OUT_NOTICE } from '@/components/session/recordFeed';
+import type { ReadBack } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/authoring/v1alpha1/service_pb';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   roleSegments,
@@ -43,7 +44,11 @@ export function StudioWatchTimeline({
   names,
   refusal,
   onOpenMachine,
+  readBack = null,
 }: {
+  /** The engine's read-back, when there is one: a table ask's row is then
+   * numbered in its routine, as the Machine tab numbers it. */
+  readBack?: ReadBack | null;
   onOpenMachine?: () => void;
   /** The Live step's own refusal or stop sentence (the Move answer). */
   refusal?: string | null;
@@ -72,8 +77,8 @@ export function StudioWatchTimeline({
     [draft.room.monsterDeclarations, draft.room.partyStart, watch.member]
   );
   const timeline = useMemo(
-    () => timelineOf(start, feed.rows, names),
-    [start, feed.rows, names]
+    () => timelineOf(start, feed.rows, names, readBack),
+    [start, feed.rows, names, readBack]
   );
   const creatures = timeline.rows.filter((r) => !r.party).length;
   const [onlyChanged, setOnlyChanged] = useState<boolean | null>(null);
@@ -211,10 +216,10 @@ export function StudioWatchTimeline({
                       onOpenMachine();
                     }}
                   >
-                    {rowName(row)}
+                    <RowName name={rowName(row)} />
                   </button>
                 ) : (
-                  rowName(row)
+                  <RowName name={rowName(row)} />
                 )}
               </div>
               <div className="es-timeline-track" style={{ width }}>
@@ -295,6 +300,28 @@ export function StudioWatchTimeline({
         </div>
       </div>
     </section>
+  );
+}
+
+/**
+ * A row's name, its number kept apart: two same-named members are told apart
+ * by a trailing " (2)", so that part never shrinks. The name before it is
+ * what the row's width cuts (with an ellipsis), never the number.
+ */
+function RowName({ name }: { name: string }): React.JSX.Element {
+  const match = /^(.*\S)( \(\d+\))$/.exec(name);
+  if (!match) return <>{name}</>;
+  return (
+    <span className="es-timeline-name-parts">
+      <span className="es-timeline-name-head">{match[1]}</span>
+      <span
+        className="es-timeline-name-tail"
+        data-testid="timeline-name-tail"
+        style={{ flex: '0 0 auto' }}
+      >
+        {match[2]}
+      </span>
+    </span>
   );
 }
 
@@ -397,6 +424,28 @@ function TimelineCellButton({
             </span>
           )}
         </>
+      ) : cell.did?.ask ? (
+        <span className="es-timeline-ask">
+          {cell.did.ask.others && (
+            <span className="es-timeline-ask-others">
+              {cell.did.ask.others}+
+            </span>
+          )}
+          <span className="es-timeline-ask-way" data-testid="timeline-ask-way">
+            → {cell.did.ask.way}
+          </span>
+          {cell.did.ask.more > 0 && (
+            <span
+              className="es-timeline-ask-more"
+              data-testid="timeline-ask-more"
+              style={{ flex: '0 0 auto' }}
+            >
+              {' '}
+              +{cell.did.ask.more}
+            </span>
+          )}
+          {cell.sight && <span className="es-timeline-ask-sees"> sees</span>}
+        </span>
       ) : (
         mark
       )}

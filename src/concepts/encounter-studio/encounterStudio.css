@@ -2694,6 +2694,40 @@ li.es-machine-step[data-refused],
   background: var(--wb-bg);
   border-right: 1px solid var(--wb-border);
 }
+.es-timeline-ask {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+}
+.es-timeline-ask-others,
+.es-timeline-ask-more,
+.es-timeline-ask-sees {
+  flex: 0 0 auto;
+  white-space: pre;
+}
+.es-timeline-ask-way {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.es-timeline-name-parts {
+  display: inline-flex;
+  max-width: 100%;
+  min-width: 0;
+}
+.es-timeline-name-head {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.es-timeline-name-tail {
+  flex: 0 0 auto;
+  white-space: pre;
+}
 .es-timeline-name > button {
   max-width: 100%;
   overflow: hidden;
