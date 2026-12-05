@@ -2,11 +2,12 @@
  * THE ENGINE'S READ-BACK OF THE TABLE GAMES WALK SITE'S TWO GAMBLERS (rpg-project#1458),
  * recorded from rpg-api `dev` 8b1e0f31 on 2026-12-05: `PutDungeon{validate_only}` on the
  * deployment's `content/table-games-walk.yaml` (its key changed so the studio
- * does not refuse it as a reference), the Routines section's groups for
- * `gambler-one` and `gambler-two`. Every statement is the engine's, unedited
- * (kind, subject, sentence, path and connections), nothing re-worded: the rows
- * a game table asks (`routine.row`, `{table, table, row-of}`) say the way each
- * plays, its condition and its weight in one sentence.
+ * does not refuse it as a reference): the Creatures section's `creature.routine`
+ * statements (each creature's binding order, `behaviors[N]`) and the Routines
+ * section's groups for `gambler-one` and `gambler-two`. Every statement is the
+ * engine's, unedited (kind, subject, sentence, path and connections), nothing
+ * re-worded: the rows a game table asks (`routine.row`, `{table, table, row-of}`)
+ * say the way each plays, its condition and its weight in one sentence.
  */
 import { fromJson, type JsonValue } from '@bufbuild/protobuf';
 import {
@@ -14,10 +15,67 @@ import {
   type ReadBack,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/authoring/v1alpha1/service_pb';
 
-const json = {
+export const guardTablesReadBackJson = {
   key: 'table-games-walk',
   name: 'Table games walk',
   sections: [
+    {
+      title: 'Creatures',
+      groups: [
+        {
+          title: 'Off-duty gambler (off-duty-gambler-1)',
+          about: {
+            kind: 'creature',
+            id: 'off-duty-gambler-1',
+          },
+          statements: [
+            {
+              kind: 'creature.routine',
+              about: {
+                kind: 'creature',
+                id: 'off-duty-gambler-1',
+              },
+              sentence:
+                'Off-duty gambler (off-duty-gambler-1) runs the routine `gambler-one` (as `gambler-one`).',
+              path: 'room.room.monsterBindings.off-duty-gambler-1.behaviors[0]',
+              connects: [
+                {
+                  kind: 'routine',
+                  id: 'gambler-one',
+                  role: 'uses',
+                },
+              ],
+            },
+          ],
+        },
+        {
+          title: 'Off-duty gambler (off-duty-gambler-2)',
+          about: {
+            kind: 'creature',
+            id: 'off-duty-gambler-2',
+          },
+          statements: [
+            {
+              kind: 'creature.routine',
+              about: {
+                kind: 'creature',
+                id: 'off-duty-gambler-2',
+              },
+              sentence:
+                'Off-duty gambler (off-duty-gambler-2) runs the routine `gambler-two` (as `gambler-two`).',
+              path: 'room.room.monsterBindings.off-duty-gambler-2.behaviors[0]',
+              connects: [
+                {
+                  kind: 'routine',
+                  id: 'gambler-two',
+                  role: 'uses',
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
     {
       title: 'Routines',
       groups: [
@@ -323,5 +381,8 @@ const json = {
 };
 
 export function guardTablesReadBack(): ReadBack {
-  return fromJson(ReadBackSchema, json as unknown as JsonValue);
+  return fromJson(
+    ReadBackSchema,
+    guardTablesReadBackJson as unknown as JsonValue
+  );
 }

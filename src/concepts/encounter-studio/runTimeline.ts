@@ -36,6 +36,7 @@ import {
   toldIsPrivate,
   untypedWords,
 } from '@/components/session/tables/tableReplay';
+import type { ReadBack } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/authoring/v1alpha1/service_pb';
 import {
   foldRun,
   speechOf,
@@ -45,7 +46,7 @@ import {
   type RunStep,
   type StepSight,
 } from './runView';
-import { isTableAsk, tableAskWords } from './tableAsk';
+import { askRowOf, isTableAsk, tableAskWords, type AskRow } from './tableAsk';
 
 /** What a member did in one step, as the record says it. */
 export interface TimelineDid {
@@ -143,16 +144,31 @@ interface Pick {
   path: string;
   /** A table's ask: the fields that say how it was answered. */
   ask?: Readonly<Record<string, unknown>>;
+  /** The row it took in its routine's own numbering, when the read-back
+   * says it. */
+  askRow?: AskRow | null;
 }
 
-function pickOf(fields: Readonly<Record<string, unknown>>): Pick {
+function pickOf(
+  fields: Readonly<Record<string, unknown>>,
+  readBack: ReadBack | null = null
+): Pick {
   return {
     word: str(fields.word),
     selector: str(fields.selector),
     key: str(fields.key),
     target: str(fields.target),
     path: Array.isArray(fields.path) ? `[${fields.path.join(', ')}]` : '',
-    ...(isTableAsk(fields) ? { ask: fields } : {}),
+    ...(isTableAsk(fields)
+      ? {
+          ask: fields,
+          askRow: askRowOf(
+            readBack,
+            str(fields.creature),
+            typeof fields.entry === 'number' ? fields.entry : -1
+          ),
+        }
+      : {}),
   };
 }
 
@@ -171,7 +187,7 @@ function pickText(pick: Pick): string {
   // A table's ask reads as what happened: the way it played, the numbers it
   // was handed, which row, and that the record alone holds it.
   if (pick.ask) {
-    const said = tableAskWords(pick.ask);
+    const said = tableAskWords(pick.ask, pick.askRow ?? null);
     return `${said.headline} · ${said.detail}`;
   }
   const parts = [pickKind(pick)];
@@ -228,7 +244,8 @@ function didIn(
   rows: readonly RecordRow[],
   from: number,
   to: number,
-  step: RunStep
+  step: RunStep,
+  readBack: ReadBack | null = null
 ): Map<string, TimelineDid> {
   const by = new Map<string, Gathered>();
   const of = (id: string): Gathered => {
@@ -255,7 +272,7 @@ function didIn(
       case 'answered': {
         const id = str(f.creature);
         if (!id) break;
-        const pick = pickOf(f);
+        const pick = pickOf(f, readBack);
         const g = of(id);
         // A table's ask is said by the way it was answered, not by the
         // `play` word every ask shares (its mark is made below).
@@ -350,7 +367,10 @@ function didIn(
 export function timelineOf(
   start: RunStart,
   rows: readonly RecordRow[],
-  names?: ReadonlyMap<string, string>
+  names?: ReadonlyMap<string, string>,
+  /** The engine's read-back, when there is one: it numbers a table ask's row
+   * in its routine, as the Machine tab does. */
+  readBack: ReadBack | null = null
 ): RunTimeline {
   const steps = foldRun(start, rows, 0).steps;
   const order: string[] = [];
@@ -395,7 +415,13 @@ export function timelineOf(
       if (s.gained.length > 0 || s.lost.length > 0)
         stepSight.set(s.observer, s);
     sights.push(stepSight);
-    const did = didIn(rows, stepStartOf(steps, index), step.through, step);
+    const did = didIn(
+      rows,
+      stepStartOf(steps, index),
+      step.through,
+      step,
+      readBack
+    );
     for (const id of did.keys())
       if (!cells.has(id)) {
         cells.set(id, []);

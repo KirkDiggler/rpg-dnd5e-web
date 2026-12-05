@@ -12,6 +12,7 @@
  * by act id) and selects that creature. Arrow keys move along a row.
  */
 import { RECORD_AGED_OUT_NOTICE } from '@/components/session/recordFeed';
+import type { ReadBack } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/authoring/v1alpha1/service_pb';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   roleSegments,
@@ -43,7 +44,11 @@ export function StudioWatchTimeline({
   names,
   refusal,
   onOpenMachine,
+  readBack = null,
 }: {
+  /** The engine's read-back, when there is one: a table ask's row is then
+   * numbered in its routine, as the Machine tab numbers it. */
+  readBack?: ReadBack | null;
   onOpenMachine?: () => void;
   /** The Live step's own refusal or stop sentence (the Move answer). */
   refusal?: string | null;
@@ -72,8 +77,8 @@ export function StudioWatchTimeline({
     [draft.room.monsterDeclarations, draft.room.partyStart, watch.member]
   );
   const timeline = useMemo(
-    () => timelineOf(start, feed.rows, names),
-    [start, feed.rows, names]
+    () => timelineOf(start, feed.rows, names, readBack),
+    [start, feed.rows, names, readBack]
   );
   const creatures = timeline.rows.filter((r) => !r.party).length;
   const [onlyChanged, setOnlyChanged] = useState<boolean | null>(null);

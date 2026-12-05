@@ -6,6 +6,8 @@
  * gamblers of the table games walk, played on rpg-api `dev` 8b1e0f31).
  */
 import type { RecordFeedSnapshot } from '@/components/session/recordFeed';
+import { fromJson, type JsonValue } from '@bufbuild/protobuf';
+import { ReadBackSchema } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/authoring/v1alpha1/service_pb';
 import {
   cleanup,
   fireEvent,
@@ -21,11 +23,15 @@ import {
   GAMBLER_TWO,
   guardTableRunRows,
 } from './fixtures/guardTableRun';
-import { guardTablesReadBack } from './fixtures/guardTablesReadBack';
+import {
+  guardTablesReadBack,
+  guardTablesReadBackJson,
+} from './fixtures/guardTablesReadBack';
 import { timelineOf } from './runTimeline';
 import { useRunFold, type WatchedRun } from './runWatch';
 import { StudioWatch } from './StudioWatch';
 import { StudioWatchTimeline } from './StudioWatchTimeline';
+import { askRowOf } from './tableAsk';
 
 afterEach(cleanup);
 
@@ -47,8 +53,10 @@ function Harness({
   readBack = guardTablesReadBack(),
   refusals,
   unavailable,
+  serverReason,
   shownFeed = feed,
 }: {
+  serverReason?: string | null;
   shownFeed?: RecordFeedSnapshot;
   selected: string;
   readBack?: ReturnType<typeof guardTablesReadBack> | null;
@@ -64,6 +72,7 @@ function Harness({
       readBack={readBack}
       readBackRefusals={refusals}
       readBackUnavailable={unavailable}
+      readBackServerReason={serverReason}
       names={new Map([[GAMBLER_ONE, 'Off-duty gambler']])}
       onStop={vi.fn()}
       onPlayInGame={vi.fn()}
@@ -199,8 +208,8 @@ describe('the timeline says each ask as what happened', () => {
     [GAMBLER_ONE, 'Off-duty gambler'],
     [GAMBLER_TWO, 'Off-duty gambler'],
   ]);
-  const textsOf = (id: string): string[] =>
-    timelineOf(start, guardTableRunRows(), names)
+  const textsOf = (id: string, readBack = guardTablesReadBack()): string[] =>
+    timelineOf(start, guardTableRunRows(), names, readBack)
       .rows.find((r) => r.id === id)!
       .cells.flatMap((c) => (c.did?.text ? [c.did.text] : []));
 
@@ -211,13 +220,21 @@ describe('the timeline says each ask as what happened', () => {
     expect(sober).toBeTruthy();
     expect(sober).toContain('asked how it plays → careful');
     expect(sober).toContain('pot 60, stake 20');
-    expect(sober).toContain('row 4 of its table');
+    expect(sober).toContain('row 4 of `gambler-one`');
     expect(sober).toContain('record only');
     const drunk = texts.join(' ');
     expect(drunk).toContain('asked how it plays → only-threes');
     expect(drunk).toContain('asked how it plays → reckless');
-    expect(drunk).toContain('row 2 of its table');
-    expect(drunk).toContain('row 1 of its table');
+    expect(drunk).toContain('row 2 of `gambler-one`');
+    expect(drunk).toContain('row 1 of `gambler-one`');
+  });
+
+  it('with no read-back (a refused site) it makes no claim about the tab’s numbering', () => {
+    const sober = textsOf(GAMBLER_ONE, null as never).find((t) =>
+      t.includes('→ careful')
+    );
+    expect(sober).toContain('answer 4 of its table rows');
+    expect(sober).not.toContain('row 4 of');
   });
 
   it('tells the two same-named gamblers apart by their own ways', () => {
@@ -241,6 +258,7 @@ describe('the timeline cell reads the ask in visible text', () => {
         run={run}
         draft={draft}
         names={TIMELINE_NAMES}
+        readBack={guardTablesReadBack()}
       />
     );
   }
@@ -273,7 +291,7 @@ describe('the timeline cell reads the ask in visible text', () => {
       .getAllByTestId('timeline-cell')
       .find((c) => c.textContent === '→ careful')!;
     expect(cell.getAttribute('title')).toContain(
-      'asked how it plays → careful · pot 60, stake 20 · row 4 of its table · record only'
+      'asked how it plays → careful · pot 60, stake 20 · row 4 of `gambler-one` · record only'
     );
   });
 });
@@ -322,6 +340,143 @@ describe('a same-named row keeps its number visible', () => {
   });
 });
 
+describe('a table ask’s row is numbered the way the Machine tab numbers it', () => {
+  // Gambler-1 bound to a second routine with table rows after `gambler-one`
+  // (4 rows): `gambler-extra`, a copy of the real `gambler-two` statements
+  // renamed. The beat's entry counts the rows of both, in binding order.
+  const twoRoutines = () => {
+    const json = JSON.parse(JSON.stringify(guardTablesReadBackJson)) as {
+      sections: {
+        groups: { title: string; about: unknown; statements: unknown[] }[];
+      }[];
+    };
+    const creatures = json.sections[0]!.groups.find((g) =>
+      g.title.includes('gambler-1')
+    )!;
+    const bound = creatures.statements[0] as {
+      path: string;
+      sentence: string;
+      connects: { kind: string; id: string; role: string }[];
+    };
+    creatures.statements.push({
+      ...bound,
+      path: bound.path.replace('behaviors[0]', 'behaviors[1]'),
+      sentence: bound.sentence.replaceAll('gambler-one', 'gambler-extra'),
+      connects: [{ kind: 'routine', id: 'gambler-extra', role: 'uses' }],
+    });
+    const two = json.sections[1]!.groups.find(
+      (g) => g.title === 'gambler-two'
+    )!;
+    json.sections[1]!.groups.push(
+      JSON.parse(JSON.stringify(two).replaceAll('gambler-two', 'gambler-extra'))
+    );
+    return fromJson(ReadBackSchema, json as unknown as JsonValue);
+  };
+
+  it('one routine: the entry and the tab agree', () => {
+    expect(askRowOf(guardTablesReadBack(), GAMBLER_ONE, 3)).toEqual({
+      routine: 'gambler-one',
+      row: 4,
+    });
+  });
+
+  it('two routines: an ask landing in the second reads as that routine’s own row 1', () => {
+    const readBack = twoRoutines();
+    // Positive first: an entry in the first routine is unchanged.
+    expect(askRowOf(readBack, GAMBLER_ONE, 3)).toEqual({
+      routine: 'gambler-one',
+      row: 4,
+    });
+    expect(askRowOf(readBack, GAMBLER_ONE, 4)).toEqual({
+      routine: 'gambler-extra',
+      row: 1,
+    });
+    expect(askRowOf(readBack, GAMBLER_ONE, 5)).toEqual({
+      routine: 'gambler-extra',
+      row: 2,
+    });
+    // Past every row: no claim.
+    expect(askRowOf(readBack, GAMBLER_ONE, 6)).toBeNull();
+  });
+
+  it('the timeline says it: entry 4 is row 1 of the second routine, not "row 5"', () => {
+    const rows = guardTableRunRows();
+    const sober = rows.find(
+      (r) =>
+        r.beat === 'answered' &&
+        r.fields?.creature === GAMBLER_ONE &&
+        r.fields?.play === 'careful'
+    )!;
+    const second = {
+      ...sober,
+      fields: { ...sober.fields, entry: 4, path: [4], play: 'watcher' },
+    };
+    const start = {
+      creatures: [{ id: GAMBLER_ONE, cell: { q: -1, r: 0 } }],
+      partyStart: { q: 0, r: 0 },
+      self: WATCH.member,
+    };
+    const text = timelineOf(
+      start,
+      rows.map((r) => (r === sober ? second : r)),
+      new Map([[GAMBLER_ONE, 'Off-duty gambler']]),
+      twoRoutines()
+    )
+      .rows.find((r) => r.id === GAMBLER_ONE)!
+      .cells.flatMap((c) => (c.did?.text ? [c.did.text] : []))
+      .join(' ');
+    expect(text).toContain('row 1 of `gambler-extra`');
+    expect(text).not.toContain('row 5');
+  });
+
+  it('says nothing when the binding order is not in the read-back', () => {
+    const json = JSON.parse(JSON.stringify(guardTablesReadBackJson));
+    json.sections[0].groups[0].statements[0].path = 'somewhere.else';
+    const readBack = fromJson(ReadBackSchema, json as JsonValue);
+    expect(askRowOf(readBack, GAMBLER_ONE, 3)).toBeNull();
+    expect(askRowOf(null, GAMBLER_ONE, 3)).toBeNull();
+  });
+});
+
+describe('the refusal words, set apart', () => {
+  it('several refusals each read as their own sentence', () => {
+    render(
+      <Harness
+        selected={GAMBLER_ONE}
+        readBack={null}
+        refusals={[
+          { place: 'File key', message: 'that key is a reference' },
+          { place: 'Games', message: 'a table has no game' },
+        ]}
+      />
+    );
+    expect(
+      screen.getByText(
+        /File key: that key is a reference · Games: a table has no game/
+      )
+    ).toBeTruthy();
+  });
+
+  it('the server’s reason comes first, then the refusal', () => {
+    render(
+      <Harness
+        selected={GAMBLER_ONE}
+        readBack={null}
+        serverReason="Authoring is off on this server."
+        refusals={[{ place: 'File key', message: 'that key is a reference' }]}
+      />
+    );
+    const text = screen.getByText(
+      /Authoring is off on this server\./
+    ).textContent!;
+    expect(text.indexOf('Authoring is off')).toBe(0);
+    expect(text).toContain(
+      'The site is also refused: File key: that key is a reference'
+    );
+    expect(text).not.toContain('The site is refused, so');
+  });
+});
+
 describe('All decisions counts the table asks', () => {
   it('lists each of gambler-1’s asks, labelled as a table ask', () => {
     render(<Harness selected={GAMBLER_ONE} />);
@@ -334,5 +489,8 @@ describe('All decisions counts the table asks', () => {
     expect(trace.getAllByText(/Table ask/)).toHaveLength(3);
     expect(trace.getByText(/asked how it plays → reckless/)).toBeTruthy();
     expect(trace.getByText(/asked how it plays → careful/)).toBeTruthy();
+    expect(trace.getAllByText(/row 4 of `gambler-one`/).length).toBeGreaterThan(
+      0
+    );
   });
 });

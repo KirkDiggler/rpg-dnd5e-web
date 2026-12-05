@@ -116,6 +116,7 @@ import {
   playUnavailableReason,
   PUBLISH_RUNNING_TITLE,
   publishStatusText,
+  serverUnavailableReason,
   studioReadBackOf,
 } from './studioPublishing';
 import {
@@ -2307,6 +2308,7 @@ function StudioSurface({
                       run={run}
                       timeline={(onOpenMachine) => (
                         <StudioWatchTimeline
+                          readBack={readBack.readBack}
                           onOpenMachine={onOpenMachine}
                           watch={watch}
                           run={run}
@@ -2322,6 +2324,7 @@ function StudioSurface({
                         message: jump.message,
                       }))}
                       readBackUnavailable={readBack.unavailable}
+                      readBackServerReason={serverUnavailableReason(gate.state)}
                       names={watchNames}
                       width={watchWidth}
                       onResize={resizeWatch}

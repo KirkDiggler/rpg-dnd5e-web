@@ -7,10 +7,11 @@ import type {
   RecordFeedSnapshot,
   RecordRow,
 } from '@/components/session/recordFeed';
+import type { ReadBack } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/authoring/v1alpha1/service_pb';
 import { useMemo, useState, type ReactNode } from 'react';
 import { stopsInStep, type FollowStop } from './followGuard';
 import type { RunWatch } from './runWatch';
-import { isTableAsk, tableAskWords } from './tableAsk';
+import { askRowOf, isTableAsk, tableAskWords } from './tableAsk';
 
 type Evidence = Pick<FollowStop, 'step' | 'label' | 'detail' | 'through'>;
 export type TraceView =
@@ -62,8 +63,11 @@ export function DecisionTrace({
   name,
   view,
   onView,
+  readBack = null,
   children,
 }: {
+  /** The engine's read-back, when there is one (a table ask's row number). */
+  readBack?: ReadBack | null;
   run: RunWatch;
   member: string;
   name: string;
@@ -98,7 +102,14 @@ export function DecisionTrace({
         row.fields.creature === member &&
         isTableAsk(row.fields)
       ) {
-        const said = tableAskWords(row.fields);
+        const said = tableAskWords(
+          row.fields,
+          askRowOf(
+            readBack,
+            member,
+            typeof row.fields.entry === 'number' ? row.fields.entry : -1
+          )
+        );
         list.push({
           row,
           evidence: {
@@ -131,7 +142,7 @@ export function DecisionTrace({
       });
     }
     return list.reverse();
-  }, [mode, feed.rows, member, run.view.steps]);
+  }, [mode, feed.rows, member, run.view.steps, readBack]);
   const row = evidence && feed.rows[evidence.through - 1];
   return (
     <section aria-label={`Trace of ${name}`} data-testid="watch-trace">

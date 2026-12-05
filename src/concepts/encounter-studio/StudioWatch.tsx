@@ -64,6 +64,15 @@ import { stopLinesOf } from './watchStop';
 
 const NO_NAMES: ReadonlyMap<string, string> = new Map();
 
+/** The refusals, each as its own sentence, set apart by " · ". */
+function refusalsSaid(
+  refusals: readonly { place: string; message: string }[]
+): string {
+  return refusals
+    .map((r) => (r.place ? `${r.place}: ${r.message}` : r.message))
+    .join(' · ');
+}
+
 export function StudioWatch({
   watch,
   run,
@@ -71,6 +80,7 @@ export function StudioWatch({
   readBack,
   readBackRefusals = [],
   readBackUnavailable = null,
+  readBackServerReason = null,
   names,
   onStop,
   stopping = false,
@@ -97,6 +107,9 @@ export function StudioWatch({
   /** Why there is no read-back when no refusal says (not checked yet, the
    * server off); null says nothing more. */
   readBackUnavailable?: string | null;
+  /** The server's own reason there is no read-back (authoring off): said
+   * first, before any refusal of the draft. */
+  readBackServerReason?: string | null;
   names?: ReadonlyMap<string, string>;
   /** Leaves the run, then stops watching (rpg-project#1008). */
   onStop(): void;
@@ -646,14 +659,16 @@ export function StudioWatch({
                     <p className="es-help">
                       {readBack
                         ? 'The engine says no machine this creature runs.'
-                        : readBackRefusals.length > 0
-                          ? `The site is refused, so the engine has not read the machines back. ${readBackRefusals
-                              .map((r) =>
-                                r.place ? `${r.place}: ${r.message}` : r.message
-                              )
-                              .join(' ')}`
-                          : (readBackUnavailable ??
-                            'The engine has not said the machines yet.')}
+                        : readBackServerReason
+                          ? `${readBackServerReason}${
+                              readBackRefusals.length > 0
+                                ? ` The site is also refused: ${refusalsSaid(readBackRefusals)}`
+                                : ''
+                            }`
+                          : readBackRefusals.length > 0
+                            ? `The site is refused, so the engine has not read the machines back. ${refusalsSaid(readBackRefusals)}`
+                            : (readBackUnavailable ??
+                              'The engine has not said the machines yet.')}
                     </p>
                   )}
                 </details>
@@ -675,6 +690,7 @@ export function StudioWatch({
             content: member ? (
               <DecisionTrace
                 key={member.id}
+                readBack={readBack}
                 name={memberName}
                 member={member.id}
                 run={run}
