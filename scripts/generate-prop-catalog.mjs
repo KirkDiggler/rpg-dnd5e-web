@@ -1,6 +1,16 @@
 #!/usr/bin/env node
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { lstat, readFile, stat, writeFile } from 'node:fs/promises';
+import { closeSync, openSync } from 'node:fs';
+import {
+  lstat,
+  mkdtemp,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { format } from 'prettier';
@@ -388,20 +398,103 @@ export async function buildGeneratedPropCatalog({
   };
 }
 
-async function main() {
-  const check = process.argv.slice(2).includes('--check');
-  const providerRoot = resolve(
-    process.env.RPG_GAME_ASSETS_PATH ||
-      process.env.RPG_GAME_ASSETS_DIR ||
-      join(WEB_ROOT, '..', 'rpg-game-assets')
+/** Check from immutable Git objects without changing the provider checkout. */
+export async function checkPinnedPropCatalog({
+  providerRoot,
+  commit,
+  runtimeRoot,
+  outputPath,
+}) {
+  cleanProviderCommit(providerRoot);
+  requireCondition(
+    typeof commit === 'string' && /^[a-f0-9]{40}$/.test(commit),
+    'exact prop pin required'
   );
-  const result = await buildGeneratedPropCatalog({
-    providerRoot,
-    providerCommit: cleanProviderCommit(providerRoot),
-    runtimeRoot: join(WEB_ROOT, 'public/models/synty'),
-    outputPath: OUTPUT_PATH,
-    check,
-  });
+  const git = (args, options = {}) =>
+    execFileSync('git', ['-C', providerRoot, ...args], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      ...options,
+    });
+  requireCondition(
+    git(['rev-parse', '--verify', `${commit}^{commit}`])
+      .toString()
+      .trim() === commit,
+    'prop pin is not a commit'
+  );
+  const scratch = await mkdtemp(join(tmpdir(), 'prop-catalog-pin-'));
+  try {
+    const paths = [
+      CATALOG_RELATIVE,
+      'harness/models/synty/props',
+      'harness/models/synty/thumbnails/props',
+    ];
+    const inventory = 'harness/catalogs/synty-complete-inventory.json';
+    try {
+      git(['cat-file', '-e', `${commit}:${inventory}`]);
+      paths.push(inventory);
+    } catch {
+      /* Required by generation only for a non-default curated selection. */
+    }
+    const archive = join(scratch, 'source.tar');
+    const fd = openSync(archive, 'wx');
+    try {
+      git(['archive', commit, ...paths], { stdio: ['ignore', fd, 'pipe'] });
+    } finally {
+      closeSync(fd);
+    }
+    execFileSync('tar', ['-xf', archive, '-C', scratch], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    return await buildGeneratedPropCatalog({
+      providerRoot: scratch,
+      providerCommit: commit,
+      runtimeRoot,
+      outputPath,
+      check: true,
+    });
+  } finally {
+    await rm(scratch, { recursive: true, force: true });
+  }
+}
+
+async function main() {
+  const argument = (name, fallback) => {
+    const index = process.argv.indexOf(name);
+    if (index < 0) return fallback;
+    requireCondition(
+      process.argv[index + 1] && !process.argv[index + 1].startsWith('--'),
+      `missing ${name}`
+    );
+    return process.argv[index + 1];
+  };
+  const pin = argument('--check-pin', undefined);
+  const check = process.argv.slice(2).includes('--check') || !!pin;
+  const providerRoot = resolve(
+    argument(
+      '--provider-root',
+      process.env.RPG_GAME_ASSETS_PATH ||
+        process.env.RPG_GAME_ASSETS_DIR ||
+        join(WEB_ROOT, '..', 'rpg-game-assets')
+    )
+  );
+  const runtimeRoot = resolve(
+    argument('--runtime-root', join(WEB_ROOT, 'public/models/synty'))
+  );
+  const outputPath = resolve(argument('--output', OUTPUT_PATH));
+  const result = pin
+    ? await checkPinnedPropCatalog({
+        providerRoot,
+        commit: pin,
+        runtimeRoot,
+        outputPath,
+      })
+    : await buildGeneratedPropCatalog({
+        providerRoot,
+        providerCommit: cleanProviderCommit(providerRoot),
+        runtimeRoot,
+        outputPath,
+        check,
+      });
   const rosterIndex = process.argv.indexOf('--texture-roster');
   if (rosterIndex >= 0) {
     requireCondition(

@@ -103,9 +103,9 @@ export const ROLE_COLOR: Record<PropRole, string> = {
  * because the ref-AND-GLB test is already enforced once, upstream, by
  * `propManifest.ts`'s own `EXPECTED_PROP_KEYS` guard test (every key it
  * lists is verified to resolve to a loadable `.glb`) — this file doesn't
- * re-check that, it just trusts the manifest it imports. Verified by hand
- * for this unit too: all 90 `file:` references across all 44 current keys
- * resolve under `public/models/synty/`. */
+ * re-check that, it just trusts the manifest it imports. Curated legacy
+ * variants retain their established recipes; selected provider recipes
+ * carry model and thumbnail identities verified during generation. */
 const ALL_PROP_KEYS = Object.keys(PROP_KEYS);
 
 /** The palette's own Title Case over the shared reading rule — see

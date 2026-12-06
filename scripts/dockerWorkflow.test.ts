@@ -18,6 +18,7 @@ import { promisify } from 'node:util';
 import { PNG } from 'pngjs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { writePropOwnerFixture } from './propOwnerFixtures';
 import { withoutGitLocalEnvironment } from './testGitEnvironment';
 
 const execFileAsync = promisify(execFile);
@@ -84,6 +85,7 @@ async function makeFixture() {
   await put(join(syntyRoot, 'world-assets', 'crypt-wall.glb'), 'world-runtime');
   await put(join(syntyRoot, 'characters', 'keep.glb'), 'character-runtime');
   await put(join(syntyRoot, 'npcs', 'keep.glb'), 'npc-runtime');
+  await writePropOwnerFixture(providerRoot);
   await put(join(syntyRoot, 'props', 'keep.glb'), 'prop-runtime');
   await put(join(syntyRoot, 'thumbnails/props/keep.png'), 'prop-thumbnail');
   await put(join(syntyRoot, 'source.blend'), 'private-source');
@@ -140,6 +142,7 @@ async function makeFixture() {
   );
   for (const name of [
     'asset-provider-pins.mjs',
+    'generate-prop-catalog.mjs',
     'generate-item-thumbnail-catalog.mjs',
     'generate-world-material-catalog.mjs',
     'generate-world-asset-catalog.mjs',
@@ -169,9 +172,29 @@ async function makeFixture() {
     join(webRoot, 'node_modules'),
     'dir'
   );
-  await put(
-    join(webRoot, 'src/components/hex-grid/generatedPropCatalog.ts'),
-    `export const GENERATED_PROP_PROVIDER = {\n  commit: '${pin}',\n};\n`
+  for (const file of [
+    'propManifest.ts',
+    'propPaletteSelections.ts',
+    'generatedPropCatalog.ts',
+  ]) {
+    const relative = join('src/components/hex-grid', file);
+    await put(
+      join(webRoot, relative),
+      await readFile(join(repoRoot, relative))
+    );
+  }
+  await execFileAsync(
+    process.execPath,
+    [
+      join(webRoot, 'scripts/generate-prop-catalog.mjs'),
+      '--provider-root',
+      providerRoot,
+      '--runtime-root',
+      syntyRoot,
+      '--output',
+      join(webRoot, 'src/components/hex-grid/generatedPropCatalog.ts'),
+    ],
+    { env: gitEnvironment }
   );
   for (const [file, key] of [
     ['characterCustomizationCatalog.ts', 'providerCommit'],

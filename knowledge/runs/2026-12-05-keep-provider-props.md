@@ -1,6 +1,6 @@
 # Run — 2026-12-05 — Keep readiness S2 provider prop exposure
 
-Slice [rpg-project#1581](https://github.com/KirkDiggler/rpg-project/issues/1581) of story [rpg-project#1571](https://github.com/KirkDiggler/rpg-project/issues/1571). Base: Web dev at [38e0fd97](https://github.com/KirkDiggler/rpg-dnd5e-web/commit/38e0fd97b474c55f8ce176d14d8b514d52ab87c3).
+Slice [rpg-project#1581](https://github.com/KirkDiggler/rpg-project/issues/1581) of story [rpg-project#1571](https://github.com/KirkDiggler/rpg-project/issues/1571). Starting baseline: Web dev at [38e0fd97](https://github.com/KirkDiggler/rpg-dnd5e-web/commit/38e0fd97b474c55f8ce176d14d8b514d52ab87c3).
 
 ## Shipped
 
@@ -20,6 +20,8 @@ Slice [rpg-project#1581](https://github.com/KirkDiggler/rpg-project/issues/1581)
 - All 45 prior prop recipes remain identical; six new recipes yield 388 Studio entries with material bindings; Original/apply/undo/redo/reset, same-GLB placement isolation, native Save/Open and captured Play/reload passed with zero page errors, failed requests or preview requests — [S2](https://github.com/KirkDiggler/rpg-project/issues/1581).
 
 ## Mistaken
+
+- Independent review found that preserving the new prop pin also broke the old props:sync adoption command. Added an explicit --props owner mode and pinned-object checks before/after ordinary sync; the real npm entrypoint now adopts changed model filenames, and corrupted images or mismatched committed metadata refuse without silently advancing the pin — [review I-1/M-1](https://github.com/KirkDiggler/rpg-dnd5e-web/pull/1555#pullrequestreview-6207275878).
 
 - A repeated browser run reused a seated test character, and its replacement readiness predicate confused visible button text with the accessible label. Used a fresh seeded cleric, corrected the semantic readiness check and retained per-run reports; the final normal-pinned editor/persistence/Play checks pass without page/network/preview failures — [S2](https://github.com/KirkDiggler/rpg-project/issues/1581).
 

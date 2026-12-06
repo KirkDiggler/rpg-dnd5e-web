@@ -13,6 +13,8 @@
 #   --world-assets --check  validate the world runtime/catalog without changes
 #   --world-materials       mirror only the material subtree and generate its catalog
 #   --world-materials --check validate that catalog and its material resources
+#   --props                 adopt only props + their thumbnails from provider HEAD
+#   --props --check         verify the installed prop unit against its pinned Git object
 #   --ground                mirror only ground and generate its exact provider pin
 #   --ground --check        validate the installed ground unit without writes
 #
@@ -42,6 +44,7 @@ RUNTIME_ASSETS_ONLY=0
 WORLD_ASSETS_ONLY=0
 WORLD_MATERIALS_ONLY=0
 GROUND_ONLY=0
+PROPS_ONLY=0
 CHECK_ONLY=0
 PINNED_RUNTIME=0
 ALLOW_PROVIDER_BUMP=${RPG_ASSETS_ALLOW_PROVIDER_BUMP:-0}
@@ -52,6 +55,7 @@ for ARG in "$@"; do
     --world-assets) WORLD_ASSETS_ONLY=1 ;;
     --world-materials) WORLD_MATERIALS_ONLY=1 ;;
     --ground) GROUND_ONLY=1 ;;
+    --props) PROPS_ONLY=1 ;;
     --check) CHECK_ONLY=1 ;;
     --allow-provider-bump) ALLOW_PROVIDER_BUMP=1 ;;
     *)
@@ -60,6 +64,10 @@ for ARG in "$@"; do
       ;;
   esac
 done
+if [ "$PROPS_ONLY" = "1" ] && { [ "$WORLD_ASSETS_ONLY" = "1" ] || [ "$WORLD_MATERIALS_ONLY" = "1" ] || [ "$GROUND_ONLY" = "1" ] || [ "$RUNTIME_ASSETS_ONLY" = "1" ] || [ "$PINNED_RUNTIME" = "1" ] || [ "$ALLOW_PROVIDER_BUMP" = "1" ]; }; then
+  echo "ERROR: --props is a separate owner mode" >&2
+  exit 2
+fi
 if [ "$WORLD_ASSETS_ONLY" = "1" ] && [ "$WORLD_MATERIALS_ONLY" = "1" ]; then
   echo "ERROR: choose either --world-assets or --world-materials" >&2
   exit 2
@@ -76,8 +84,8 @@ if [ "$PINNED_RUNTIME" = "1" ] && { [ "$WORLD_ASSETS_ONLY" = "1" ] || [ "$WORLD_
   echo "ERROR: --pinned-runtime cannot be combined with other modes" >&2
   exit 2
 fi
-if [ "$CHECK_ONLY" = "1" ] && [ "$WORLD_ASSETS_ONLY" != "1" ] && [ "$WORLD_MATERIALS_ONLY" != "1" ] && [ "$GROUND_ONLY" != "1" ]; then
-  echo "ERROR: --check requires --world-assets, --world-materials or --ground" >&2
+if [ "$CHECK_ONLY" = "1" ] && [ "$WORLD_ASSETS_ONLY" != "1" ] && [ "$WORLD_MATERIALS_ONLY" != "1" ] && [ "$GROUND_ONLY" != "1" ] && [ "$PROPS_ONLY" != "1" ]; then
+  echo "ERROR: --check requires --world-assets, --world-materials, --ground or --props" >&2
   exit 2
 fi
 if [ "$ALLOW_PROVIDER_BUMP" = "1" ] && { [ "$RUNTIME_ASSETS_ONLY" = "1" ] || [ "$PINNED_RUNTIME" = "1" ] || [ "$WORLD_ASSETS_ONLY" = "1" ] || [ "$WORLD_MATERIALS_ONLY" = "1" ] || [ "$GROUND_ONLY" = "1" ] || [ "$CHECK_ONLY" = "1" ]; }; then
@@ -97,6 +105,7 @@ NPC_CATALOG_OUTPUT="$WEB_ROOT/src/generated/npcAppearanceCatalog.ts"
 WORLD_CATALOG_OUTPUT="$WEB_ROOT/src/generated/worldAssetCatalog.ts"
 MATERIAL_CATALOG_OUTPUT="$WEB_ROOT/src/generated/worldMaterialCatalog.ts"
 PROP_CATALOG_OUTPUT="$WEB_ROOT/src/components/hex-grid/generatedPropCatalog.ts"
+PROP_GENERATOR="$SCRIPT_DIR/generate-prop-catalog.mjs"
 MATERIAL_GENERATOR="$SCRIPT_DIR/generate-world-material-catalog.mjs"
 ITEM_CATALOG_OUTPUT="$WEB_ROOT/src/generated/itemThumbnailCatalog.ts"
 ITEM_GENERATOR="$SCRIPT_DIR/generate-item-thumbnail-catalog.mjs"
@@ -216,6 +225,25 @@ sync_runtime_root() {
     --exclude='*/review/' \
     "$SRC/" "$DEST/"
 }
+
+# Prop adoption validates HEAD before mirroring and moves its metadata last.
+if [ "$PROPS_ONLY" = "1" ]; then
+  if [ "$CHECK_ONLY" = "1" ]; then
+    [ -n "$PROP_PIN" ] || { echo 'ERROR: props check requires a committed pin' >&2; exit 1; }
+    node "$PROP_GENERATOR" --provider-root "$ASSETS_DIR" --check-pin "$PROP_PIN" --runtime-root "$WEB_ROOT/public/models/synty" --output "$PROP_CATALOG_OUTPUT"
+    exit 0
+  fi
+  PROP_STAGE=$(mktemp "${TMPDIR:-/tmp}/prop-catalog-adopt.XXXXXX")
+  trap 'rm -f "$PROP_STAGE"' EXIT HUP INT TERM
+  node "$PROP_GENERATOR" --provider-root "$ASSETS_DIR" --runtime-root "$ASSETS_DIR/harness/models/synty" --output "$PROP_STAGE"
+  sync_runtime_root "$ASSETS_DIR/harness/models/synty/props" "$WEB_ROOT/public/models/synty/props"
+  sync_runtime_root "$ASSETS_DIR/harness/models/synty/thumbnails/props" "$WEB_ROOT/public/models/synty/thumbnails/props"
+  node "$PROP_GENERATOR" --provider-root "$ASSETS_DIR" --runtime-root "$WEB_ROOT/public/models/synty" --output "$PROP_STAGE"
+  mkdir -p "$(dirname "$PROP_CATALOG_OUTPUT")"
+  mv "$PROP_STAGE" "$PROP_CATALOG_OUTPUT"
+  echo 'Done. prop models, thumbnails and their generated pin are current.'
+  exit 0
+fi
 
 # Image-owner adoption validates before touching its scoped mirror, then checks
 # installed bytes before moving the tracked pin. Absence owns an empty subtree.
@@ -436,6 +464,12 @@ verify_material_pin() {
     node "$MATERIAL_GENERATOR" --provider-root "$ASSETS_DIR" --check-pin "$MATERIAL_PIN" --runtime-root "$1" --output "$MATERIAL_CATALOG_OUTPUT"
   fi
 }
+verify_prop_pin() {
+  if [ "$RUNTIME_ASSETS_ONLY" != "1" ] && [ -n "$PROP_PIN" ]; then
+    node "$PROP_GENERATOR" --provider-root "$ASSETS_DIR" --check-pin "$PROP_PIN" --runtime-root "$1" --output "$PROP_CATALOG_OUTPUT"
+  fi
+}
+verify_prop_pin "$SYNTY_SRC"
 verify_material_pin "$SYNTY_SRC"
 verify_item_pin() {
   if [ "$RUNTIME_ASSETS_ONLY" != "1" ] && [ -n "$ITEM_PIN" ]; then
@@ -524,6 +558,7 @@ NODE
   # clean provider checkout remains authoritative for these private bytes.
   sync_runtime_root "$SYNTY_SRC" "$SYNTY_DEST"
   sync_runtime_root "$CUSTOM_DICE_SRC" "$CUSTOM_DICE_DEST"
+  verify_prop_pin "$SYNTY_DEST"
   verify_material_pin "$SYNTY_DEST"
   verify_item_pin "$SYNTY_DEST"
   verify_ground_pin "$SYNTY_DEST"
@@ -581,6 +616,7 @@ trap 'rm -f "$CATALOG_STAGE" "$NPC_CATALOG_STAGE"' EXIT HUP INT TERM
 # or delete files in the other.
 sync_runtime_root "$SYNTY_SRC" "$SYNTY_DEST"
 sync_runtime_root "$CUSTOM_DICE_SRC" "$CUSTOM_DICE_DEST"
+verify_prop_pin "$SYNTY_DEST"
 verify_material_pin "$SYNTY_DEST"
 verify_item_pin "$SYNTY_DEST"
 verify_ground_pin "$SYNTY_DEST"
