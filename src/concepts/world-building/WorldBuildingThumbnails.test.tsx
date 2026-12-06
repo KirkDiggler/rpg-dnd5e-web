@@ -62,6 +62,10 @@ describe('World Builder provider thumbnails', () => {
       status: 'ready',
       image: entry.thumbnail,
     });
+    // Search instead of assuming this generated asset is on the first page.
+    fireEvent.change(screen.getByLabelText('Search assets'), {
+      target: { value: entry.ref },
+    });
     const epoch = session!.intentEpoch;
     const document = session!.document;
     const writes = storage.writes;

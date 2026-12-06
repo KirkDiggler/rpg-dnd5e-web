@@ -1,10 +1,22 @@
 #!/usr/bin/env node
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFile, stat, writeFile } from 'node:fs/promises';
+import { closeSync, openSync } from 'node:fs';
+import {
+  lstat,
+  mkdtemp,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { format } from 'prettier';
-import { PROP_KEYS } from '../src/components/hex-grid/propManifest.ts';
+import { LEGACY_PROP_KEYS } from '../src/components/hex-grid/propManifest.ts';
+import { PROVIDER_PROP_PALETTE_REFS } from '../src/components/hex-grid/propPaletteSelections.ts';
+import { cleanProviderCommit } from './generate-world-asset-catalog.mjs';
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const WEB_ROOT = resolve(SCRIPT_DIR, '..');
@@ -64,13 +76,68 @@ async function sha256(path) {
     .digest('hex');
 }
 
+// Same ref-slug bake convention as legacy palette thumbnails, but licensed
+// images stay in the private provider/runtime roots rather than public source.
+async function selectedThumbnail(ref, providerRoot, runtimeRoot) {
+  const file = `thumbnails/props/${ref.split(':').slice(2).join('-')}.png`;
+  const payloads = [];
+  for (const root of [
+    join(providerRoot, 'harness/models/synty'),
+    runtimeRoot,
+  ]) {
+    let path = root;
+    for (const part of file.split('/')) {
+      path = join(path, part);
+      requireCondition(
+        !(await lstat(path)).isSymbolicLink(),
+        `${ref}: thumbnail symlink refused`
+      );
+    }
+    requireCondition(
+      (await lstat(path)).isFile(),
+      `${ref}: thumbnail must be a file`
+    );
+    payloads.push(await readFile(path));
+  }
+  const [bytes, synchronized] = payloads;
+  requireCondition(
+    bytes.length >= 24 &&
+      bytes.length <= 1024 * 1024 &&
+      bytes
+        .subarray(0, 8)
+        .equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) &&
+      bytes.toString('ascii', 12, 16) === 'IHDR',
+    `${ref}: thumbnail must be a bounded PNG`
+  );
+  const width = bytes.readUInt32BE(16),
+    height = bytes.readUInt32BE(20);
+  requireCondition(
+    width > 0 && height > 0 && width <= 512 && height <= 512,
+    `${ref}: thumbnail PNG dimensions invalid`
+  );
+  requireCondition(
+    bytes.equals(synchronized),
+    `${ref}: synchronized thumbnail mismatch`
+  );
+  const digest = createHash('sha256').update(bytes).digest('hex');
+  return {
+    url: `/models/synty/${file}?v=${digest}`,
+    sha256: digest,
+    sizeBytes: bytes.length,
+    width,
+    height,
+  };
+}
+
 async function generatedBytes(
   exactRefs,
+  providerRefs,
   familyDefaults,
   paletteRefs,
-  modelIdentities
+  modelIdentities,
+  provider
 ) {
-  const source = `/** GENERATED FILE — DO NOT EDIT.\n * Source: rpg-game-assets/${CATALOG_RELATIVE}\n */\n\nexport const GENERATED_EXACT_PROP_REFS = ${JSON.stringify(exactRefs, null, 2)} as const;\n\nexport const GENERATED_PROP_FAMILY_DEFAULTS = ${JSON.stringify(familyDefaults, null, 2)} as const;\n\nexport const GENERATED_EXACT_PROP_PALETTE_REFS = ${JSON.stringify(paletteRefs, null, 2)} as const;\n\n/** Geometry identities only; legacy calibration and companions remain owned by PropModel. */\nexport const GENERATED_PROP_MODEL_IDENTITIES = ${JSON.stringify(modelIdentities, null, 2)} as const;\n`;
+  const source = `/** GENERATED FILE — DO NOT EDIT.\n * Source: rpg-game-assets/${CATALOG_RELATIVE}\n */\n\nexport const GENERATED_PROP_PROVIDER = ${JSON.stringify(provider, null, 2)} as const;\n\nexport const GENERATED_EXACT_PROP_REFS = ${JSON.stringify(exactRefs, null, 2)} as const;\n\nexport const GENERATED_PROVIDER_PROP_REFS = ${JSON.stringify(providerRefs, null, 2)} as const;\n\nexport const GENERATED_PROP_FAMILY_DEFAULTS = ${JSON.stringify(familyDefaults, null, 2)} as const;\n\nexport const GENERATED_EXACT_PROP_PALETTE_REFS = ${JSON.stringify(paletteRefs, null, 2)} as const;\n\n/** Geometry identities only; legacy calibration and companions remain owned by PropModel. */\nexport const GENERATED_PROP_MODEL_IDENTITIES = ${JSON.stringify(modelIdentities, null, 2)} as const;\n`;
   return format(source, {
     parser: 'typescript',
     semi: true,
@@ -86,12 +153,22 @@ async function generatedBytes(
 
 export async function buildGeneratedPropCatalog({
   providerRoot,
+  providerCommit,
   runtimeRoot = join(WEB_ROOT, 'public/models/synty'),
   outputPath = OUTPUT_PATH,
   check = false,
 }) {
+  requireCondition(
+    typeof providerCommit === 'string' && /^[a-f0-9]{40}$/.test(providerCommit),
+    'exact provider commit required'
+  );
   const catalogPath = join(providerRoot, CATALOG_RELATIVE);
-  const catalog = JSON.parse(await readFile(catalogPath, 'utf8'));
+  const catalogBytes = await readFile(catalogPath);
+  const catalog = JSON.parse(catalogBytes.toString('utf8'));
+  const provider = {
+    commit: providerCommit,
+    catalogSha256: createHash('sha256').update(catalogBytes).digest('hex'),
+  };
   exactKeys(catalog, TOP_KEYS, 'provider catalog');
   requireCondition(
     catalog.schemaVersion === 1,
@@ -113,6 +190,26 @@ export async function buildGeneratedPropCatalog({
   );
 
   const exactRefs = {};
+  const providerRefs = {};
+  const selectedRefs = new Set(PROVIDER_PROP_PALETTE_REFS);
+  requireCondition(
+    selectedRefs.size === PROVIDER_PROP_PALETTE_REFS.length,
+    'duplicate selected provider prop'
+  );
+  for (const ref of selectedRefs) {
+    requireCondition(
+      /^dnd5e:props:[a-z0-9-]+$/.test(ref),
+      `${ref}: selected provider ref must be generic`
+    );
+    requireCondition(
+      !Object.hasOwn(LEGACY_PROP_KEYS, ref),
+      `${ref}: selected provider ref conflicts with curated recipe`
+    );
+    requireCondition(
+      Object.hasOwn(catalog.refs, ref) && catalog.paletteRefs.includes(ref),
+      `${ref}: selected provider prop is absent from refs/palette`
+    );
+  }
   const modelIdentities = {};
   for (const ref of Object.keys(catalog.refs).sort()) {
     requireCondition(
@@ -178,7 +275,7 @@ export async function buildGeneratedPropCatalog({
     // Generic refs select an existing curated variant in the client. Preserve
     // that selection (including its companions), not the provider's first row.
     const selected = !isExactPropRef(ref)
-      ? PROP_KEYS[ref]?.[0]?.file
+      ? LEGACY_PROP_KEYS[ref]?.[0]?.file
       : undefined;
     if (selected && selected !== row.file) {
       const manifest = JSON.parse(
@@ -227,8 +324,9 @@ export async function buildGeneratedPropCatalog({
         sizeBytes: identity.size,
       };
     }
-    if (!isExactPropRef(ref)) continue;
-    exactRefs[ref] = {
+    if (!isExactPropRef(ref) && !selectedRefs.has(ref)) continue;
+    const recipes = isExactPropRef(ref) ? exactRefs : providerRefs;
+    recipes[ref] = {
       name: row.displayName,
       displayName: row.displayName,
       file: row.file,
@@ -238,6 +336,9 @@ export async function buildGeneratedPropCatalog({
       blocksLoS: row.blocksLoS,
       sizeBytes: row.sizeBytes,
       sha256: row.sha256,
+      ...(selectedRefs.has(ref)
+        ? { thumbnail: await selectedThumbnail(ref, providerRoot, runtimeRoot) }
+        : {}),
     };
   }
 
@@ -265,9 +366,11 @@ export async function buildGeneratedPropCatalog({
 
   const bytes = await generatedBytes(
     exactRefs,
+    providerRefs,
     familyDefaults,
     paletteRefs,
-    modelIdentities
+    modelIdentities,
+    provider
   );
   if (check) {
     const current = await readFile(outputPath, 'utf8').catch(() => '');
@@ -280,12 +383,14 @@ export async function buildGeneratedPropCatalog({
   }
   return {
     exactRefCount: Object.keys(exactRefs).length,
+    providerRefCount: Object.keys(providerRefs).length,
     familyDefaultCount: Object.keys(familyDefaults).length,
     textureRoster: Object.fromEntries(
       Object.keys(modelIdentities)
         .filter(
           (ref) =>
-            (!isExactPropRef(ref) && Object.hasOwn(PROP_KEYS, ref)) ||
+            (!isExactPropRef(ref) && Object.hasOwn(LEGACY_PROP_KEYS, ref)) ||
+            selectedRefs.has(ref) ||
             paletteRefs.includes(ref)
         )
         .map((ref) => [ref, modelIdentities[ref].file])
@@ -293,19 +398,103 @@ export async function buildGeneratedPropCatalog({
   };
 }
 
-async function main() {
-  const check = process.argv.slice(2).includes('--check');
-  const providerRoot = resolve(
-    process.env.RPG_GAME_ASSETS_PATH ||
-      process.env.RPG_GAME_ASSETS_DIR ||
-      join(WEB_ROOT, '..', 'rpg-game-assets')
+/** Check from immutable Git objects without changing the provider checkout. */
+export async function checkPinnedPropCatalog({
+  providerRoot,
+  commit,
+  runtimeRoot,
+  outputPath,
+}) {
+  cleanProviderCommit(providerRoot);
+  requireCondition(
+    typeof commit === 'string' && /^[a-f0-9]{40}$/.test(commit),
+    'exact prop pin required'
   );
-  const result = await buildGeneratedPropCatalog({
-    providerRoot,
-    runtimeRoot: join(WEB_ROOT, 'public/models/synty'),
-    outputPath: OUTPUT_PATH,
-    check,
-  });
+  const git = (args, options = {}) =>
+    execFileSync('git', ['-C', providerRoot, ...args], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      ...options,
+    });
+  requireCondition(
+    git(['rev-parse', '--verify', `${commit}^{commit}`])
+      .toString()
+      .trim() === commit,
+    'prop pin is not a commit'
+  );
+  const scratch = await mkdtemp(join(tmpdir(), 'prop-catalog-pin-'));
+  try {
+    const paths = [
+      CATALOG_RELATIVE,
+      'harness/models/synty/props',
+      'harness/models/synty/thumbnails/props',
+    ];
+    const inventory = 'harness/catalogs/synty-complete-inventory.json';
+    try {
+      git(['cat-file', '-e', `${commit}:${inventory}`]);
+      paths.push(inventory);
+    } catch {
+      /* Required by generation only for a non-default curated selection. */
+    }
+    const archive = join(scratch, 'source.tar');
+    const fd = openSync(archive, 'wx');
+    try {
+      git(['archive', commit, ...paths], { stdio: ['ignore', fd, 'pipe'] });
+    } finally {
+      closeSync(fd);
+    }
+    execFileSync('tar', ['-xf', archive, '-C', scratch], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    return await buildGeneratedPropCatalog({
+      providerRoot: scratch,
+      providerCommit: commit,
+      runtimeRoot,
+      outputPath,
+      check: true,
+    });
+  } finally {
+    await rm(scratch, { recursive: true, force: true });
+  }
+}
+
+async function main() {
+  const argument = (name, fallback) => {
+    const index = process.argv.indexOf(name);
+    if (index < 0) return fallback;
+    requireCondition(
+      process.argv[index + 1] && !process.argv[index + 1].startsWith('--'),
+      `missing ${name}`
+    );
+    return process.argv[index + 1];
+  };
+  const pin = argument('--check-pin', undefined);
+  const check = process.argv.slice(2).includes('--check') || !!pin;
+  const providerRoot = resolve(
+    argument(
+      '--provider-root',
+      process.env.RPG_GAME_ASSETS_PATH ||
+        process.env.RPG_GAME_ASSETS_DIR ||
+        join(WEB_ROOT, '..', 'rpg-game-assets')
+    )
+  );
+  const runtimeRoot = resolve(
+    argument('--runtime-root', join(WEB_ROOT, 'public/models/synty'))
+  );
+  const outputPath = resolve(argument('--output', OUTPUT_PATH));
+  const result = pin
+    ? await checkPinnedPropCatalog({
+        providerRoot,
+        commit: pin,
+        runtimeRoot,
+        outputPath,
+      })
+    : await buildGeneratedPropCatalog({
+        providerRoot,
+        providerCommit: cleanProviderCommit(providerRoot),
+        runtimeRoot,
+        outputPath,
+        check,
+      });
   const rosterIndex = process.argv.indexOf('--texture-roster');
   if (rosterIndex >= 0) {
     requireCondition(

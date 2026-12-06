@@ -6425,6 +6425,10 @@ describe('Studio owner facade', () => {
     });
     const transfer = new TransferStub();
     const palette = render(<>{owner.session.propControls.palette}</>);
+    fireEvent.change(screen.getByLabelText('Search assets'), {
+      target: { value: 'dnd5e:props:dark-fortress:alchemy_tools_01' },
+    });
+    palette.rerender(<>{owner.session.propControls.palette}</>);
     fireEvent.dragStart(
       screen.getByLabelText('Drag Alchemy Tools 01 into scene'),
       { dataTransfer: transfer }
