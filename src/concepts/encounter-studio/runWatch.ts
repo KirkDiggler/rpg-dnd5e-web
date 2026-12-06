@@ -168,11 +168,18 @@ export function machinesRunBy(
   member: RunMember,
   /** The engine's machine words (`useMachineWords`, rpg-project#1015);
    * null draws the ids as before. */
-  words: MachineWords | null = null
+  words: MachineWords | null = null,
+  /** The record is missing beats (the feed says older ones aged out): a
+   * creature with no state of its own on record may have changed state in the
+   * lost window, so its initial state is not claimed. */
+  recordIncomplete = false
 ): {
   routine: string;
   layout: MachineLayout;
   live: string | null;
+  /** No state of this routine's is on record and the record is missing beats:
+   * where its state began is not known (nothing is marked, and it says so). */
+  stateUnknown: boolean;
   /** The rows a game table asks it from (`table`), in the engine's order. */
   tableRows: MachineTableRow[];
   /** How many states the routine has. */
@@ -181,12 +188,12 @@ export function machinesRunBy(
   stateLists: { state: string; list: string }[];
 }[] {
   if (!readBack) return [];
-  const states = new Set(
+  const recorded = new Set(
     [member.state, ...Object.values(member.roles)].filter(
       (s): s is string => !!s
     )
   );
-  return readBack.sections
+  const drawn = readBack.sections
     .flatMap((section) => section.groups)
     .filter(
       (group) =>
@@ -198,34 +205,44 @@ export function machinesRunBy(
     .flatMap((group) => {
       const routine = group.about!.id;
       const view = machineOf(readBack, routine);
-      if (!view) return [];
-      const layout = layoutMachine(view, words);
-      // A creature with no state on record is in its routine's INITIAL state
-      // (the box that "starts here"); only a recorded state the drawing lacks
-      // is a mismatch.
-      const live =
-        layout.boxes.find((box) => states.has(box.state.id))?.id ??
-        (states.size === 0
-          ? (layout.boxes.find((box) => box.state.initial)?.id ?? null)
-          : null);
-      return [
-        {
-          routine,
-          layout,
-          live,
-          // The routine's own `table` list (what a game asks) and any list a
-          // state names; every other list (a gate guard's) is drawn as before,
-          // by the drawing's own "acts from the … list".
-          tableRows: view.tableRows.filter(
-            (r) =>
-              r.key === 'table' ||
-              view.states.some((st) => st.playList === r.key)
-          ),
-          stateCount: view.states.length,
-          stateLists: view.states.flatMap((st) =>
-            st.playList ? [{ state: st.id, list: st.playList }] : []
-          ),
-        },
-      ];
+      return view
+        ? [{ routine, view, layout: layoutMachine(view, words) }]
+        : [];
     });
+  // A recorded state the creature's drawings explain is some routine's own; a
+  // routine none of whose boxes holds one has no state on record (yet). A
+  // recorded state NO drawing has is a real mismatch.
+  const explained = new Set(
+    drawn.flatMap((d) => d.layout.boxes.map((box) => box.state.id))
+  );
+  const unexplained = [...recorded].some((s) => !explained.has(s));
+  return drawn.map(({ routine, view, layout }) => {
+    const matched = layout.boxes.find((box) => recorded.has(box.state.id))?.id;
+    const noStateOfItsOwn = matched === undefined && !unexplained;
+    // With no state of its own on record a routine is in its INITIAL state
+    // (the box that "starts here") when the record is whole; with beats lost
+    // that is not known.
+    const live =
+      matched ??
+      (noStateOfItsOwn && !recordIncomplete
+        ? (layout.boxes.find((box) => box.state.initial)?.id ?? null)
+        : null);
+    return {
+      routine,
+      layout,
+      live,
+      stateUnknown: noStateOfItsOwn && recordIncomplete,
+      // The routine's own `table` list (what a game asks) and any list a
+      // state names; every other list (a gate guard's) is drawn as before,
+      // by the drawing's own "acts from the … list".
+      tableRows: view.tableRows.filter(
+        (r) =>
+          r.key === 'table' || view.states.some((st) => st.playList === r.key)
+      ),
+      stateCount: view.states.length,
+      stateLists: view.states.flatMap((st) =>
+        st.playList ? [{ state: st.id, list: st.playList }] : []
+      ),
+    };
+  });
 }

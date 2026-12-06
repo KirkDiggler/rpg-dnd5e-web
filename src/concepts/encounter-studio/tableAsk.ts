@@ -102,20 +102,46 @@ export function whenShort(when: readonly string[]): string {
     .join(' & ');
 }
 
-/** The row's weight among the rows that were open for the ask: the ask's own
- * `candidates` (the rows whose conditions held) with their weights, "weight 3
- * of 6". Null when the beat carries no such set, so no odds are claimed. */
+/**
+ * The row's share of the draw, from the numbers the engine's draw ran on: each
+ * candidate's `loaded` (its weight × its `percent`, mind/behavior `table.go`)
+ * and the `of` they sum to (`answer.go`'s payload). With every percent at 100
+ * the loaded numbers are the weights ×100, so it reads "weight 3 of 6"; when
+ * any percent differs the draw was not by the weights alone and it says what
+ * it ran on: "150 of 450 (weight 3 at 50%)". A beat with no `loaded` falls
+ * back to the weights (the same thing at 100%); with no candidate set no odds
+ * are claimed (null).
+ */
 function weightWords(fields: Readonly<Record<string, unknown>>): string | null {
   const candidates = Array.isArray(fields.candidates) ? fields.candidates : [];
-  const weights = candidates.flatMap((c) => {
-    const x = c as { entry?: unknown; weight?: unknown };
+  const rows = candidates.flatMap((c) => {
+    const x = c as {
+      entry?: unknown;
+      weight?: unknown;
+      loaded?: unknown;
+      percent?: unknown;
+    };
     return typeof x.entry === 'number' && typeof x.weight === 'number'
-      ? [{ entry: x.entry, weight: x.weight }]
+      ? [
+          {
+            entry: x.entry,
+            weight: x.weight,
+            loaded: typeof x.loaded === 'number' ? x.loaded : null,
+            percent: typeof x.percent === 'number' ? x.percent : 100,
+          },
+        ]
       : [];
   });
-  const mine = weights.find((w) => w.entry === fields.entry);
+  const mine = rows.find((r) => r.entry === fields.entry);
   if (!mine) return null;
-  return `weight ${mine.weight} of ${weights.reduce((sum, w) => sum + w.weight, 0)}`;
+  const loadedAll = rows.every((r) => r.loaded !== null);
+  if (!loadedAll || rows.every((r) => r.percent === 100))
+    return `weight ${mine.weight} of ${rows.reduce((sum, r) => sum + r.weight, 0)}`;
+  const of =
+    typeof fields.of === 'number'
+      ? fields.of
+      : rows.reduce((sum, r) => sum + r.loaded!, 0);
+  return `${mine.loaded} of ${of} (weight ${mine.weight} at ${mine.percent}%)`;
 }
 
 /**

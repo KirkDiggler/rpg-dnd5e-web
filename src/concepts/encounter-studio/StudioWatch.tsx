@@ -175,8 +175,11 @@ export function StudioWatch({
   // (rpg-project#1015): the drawings re-lay when it arrives.
   const { words: machineWords } = useMachineWords();
   const machines = useMemo(
-    () => (member ? machinesRunBy(readBack, member, machineWords) : []),
-    [readBack, member, machineWords]
+    () =>
+      member
+        ? machinesRunBy(readBack, member, machineWords, !!feed.notice)
+        : [],
+    [readBack, member, machineWords, feed.notice]
   );
   /** The ways a creature's table rows name, from the record so far. */
   const waysNamed = (
@@ -652,7 +655,10 @@ export function StudioWatch({
                         Runs <code>{machine.routine}</code>
                         {machine.live
                           ? ''
-                          : ' · its state now is not one of this drawing’s boxes'}
+                          : machine.stateUnknown
+                            ? // Placeholder wording.
+                              ' · the record no longer holds where this routine’s state began'
+                            : ' · its state now is not one of this drawing’s boxes'}
                       </p>
                       <FittedMachine width={machine.layout.width}>
                         <MachineDrawing

@@ -83,6 +83,9 @@ export interface TimelineDid {
     others: string;
     /** The last ask's row conditions, short (`drunk`); '' with none. */
     when: string;
+    /** The machine state it asked under, alone (`drunk`), for the hover: a
+     * state and a status condition look the same in the cell. */
+    state?: string;
   };
 }
 
@@ -367,7 +370,11 @@ function didIn(
         const line = str(f.line);
         const by = nameOf(str(f.actor));
         const offered =
-          offeredStatusOf(readBack, { option, target: id }) ?? undefined;
+          offeredStatusOf(readBack, {
+            option,
+            target: id,
+            beaten: typeof f.beaten === 'boolean' ? f.beaten : undefined,
+          }) ?? undefined;
         g.spokenTo = { by, option, line, ...(offered ? { offered } : {}) };
         g.texts.push(
           `spoken to by ${by}${option ? ` (option ${option})` : ''}${line ? `: “${line}”` : ''}${offered ? `; was offered \`${offered}\` by the line` : ''}`
@@ -441,6 +448,7 @@ function didIn(
             ask: {
               way: g.asks[g.asks.length - 1]!.way,
               more: g.asks.length - 1,
+              state: g.asks[g.asks.length - 1]!.state || undefined,
               when: whenShort([
                 ...(g.asks[g.asks.length - 1]!.state
                   ? [g.asks[g.asks.length - 1]!.state]
@@ -588,6 +596,9 @@ export function timelineOf(
       const change = changes[index]!.get(id);
       if (change) cell.change = change;
       if (did?.ask) {
+        // Compares the LAST ask of each step with the last ask of the step
+        // before (`did.ask.way` is a cell's last ask): a change inside one
+        // step is the cell's `+N` and its own list, not this bar.
         if (lastWay !== '' && lastWay !== did.ask.way)
           cell.askChangedFrom = lastWay;
         lastWay = did.ask.way;

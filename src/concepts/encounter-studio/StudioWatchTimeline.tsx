@@ -466,6 +466,15 @@ function TimelineCellButton({
                 <span
                   className="es-timeline-ask-when"
                   data-testid="timeline-ask-when"
+                  title={
+                    cell.did.ask.state
+                      ? `Asked in the state \`${cell.did.ask.state}\`${
+                          cell.did.ask.when !== cell.did.ask.state
+                            ? ` (${cell.did.ask.when})`
+                            : ''
+                        }`
+                      : undefined
+                  }
                 >
                   {cell.did.ask.when}
                 </span>

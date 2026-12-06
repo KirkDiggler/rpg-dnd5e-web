@@ -22,7 +22,10 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRoomDraft } from '../world-building/roomDraft';
 import { castleMachinesReadBack } from './fixtures/engineReadBack';
-import { guardStatesReadBack } from './fixtures/guardStatesReadBack';
+import {
+  guardStatesReadBack,
+  guardStatesReadBackJson,
+} from './fixtures/guardStatesReadBack';
 import { guardStatesRunRows, STATES_PARTY } from './fixtures/guardStatesRun';
 import {
   GAMBLER_ONE,
@@ -36,11 +39,11 @@ import {
 } from './fixtures/guardTablesReadBack';
 import { gameOfCreature, wayStatementOf } from './gameWays';
 import { timelineOf } from './runTimeline';
-import { useRunFold, type WatchedRun } from './runWatch';
+import { machinesRunBy, useRunFold, type WatchedRun } from './runWatch';
 import { offeredStatusOf } from './spokenTo';
 import { StudioWatch } from './StudioWatch';
 import { StudioWatchTimeline } from './StudioWatchTimeline';
-import { askRowOf } from './tableAsk';
+import { askRowOf, tableAskWords } from './tableAsk';
 
 afterEach(cleanup);
 
@@ -692,6 +695,11 @@ describe('a line said to a creature: spoken to, and nothing claimed about a stat
       status: string;
       role?: string;
       option?: string;
+      /** The branch the grant sits under (default `success`). */
+      branch?: 'success' | 'failure';
+      /** How many rows the branch holds (default 1). */
+      rows?: number;
+      receives?: string;
     }[],
     uses: string[] = ['the-rounds']
   ) => {
@@ -724,11 +732,19 @@ describe('a line said to a creature: spoken to, and nothing claimed about a stat
         title: c.conversation,
         about: { kind: 'shared-lines', id: c.conversation },
         statements: [
+          // The branch's rows, as the walk read-back's `line.row` (no connections).
+          ...Array.from({ length: c.rows ?? 1 }, (_, i) => ({
+            kind: 'line.row',
+            about: { kind: 'shared-lines', id: c.conversation },
+            sentence: 'When the line is said, the carrier answers.',
+            path: `conversations.${c.conversation}.lines[0].${c.branch ?? 'success'}[${i}]`,
+            connects: [],
+          })),
           {
             kind: 'line.grant',
             about: { kind: 'shared-lines', id: c.conversation },
             sentence: `is given the status \`${c.status}\`.`,
-            path: `conversations.${c.conversation}.lines[0].success[0].apply_status`,
+            path: `conversations.${c.conversation}.lines[0].${c.branch ?? 'success'}[0].apply_status`,
             connects: [
               {
                 kind: 'option',
@@ -736,7 +752,7 @@ describe('a line said to a creature: spoken to, and nothing claimed about a stat
                 role: c.role ?? 'of',
               },
               { kind: 'status', id: c.status, role: 'gives' },
-              { kind: 'who', id: 'spoken_to', role: 'receives' },
+              { kind: 'who', id: c.receives ?? 'spoken_to', role: 'receives' },
             ],
           },
         ],
@@ -744,7 +760,7 @@ describe('a line said to a creature: spoken to, and nothing claimed about a stat
     });
     return fromJson(ReadBackSchema, json as JsonValue);
   };
-  const spoke = { option: 'pour', target: GAMBLER_ONE };
+  const spoke = { option: 'pour', target: GAMBLER_ONE, beaten: true };
 
   it('with no connection naming the line the lookup says nothing (today’s read-back)', () => {
     expect(offeredStatusOf(guardTablesReadBack(), spoke)).toBeNull();
@@ -805,6 +821,116 @@ describe('a line said to a creature: spoken to, and nothing claimed about a stat
       ['the-rounds', 'other-rounds']
     );
     expect(offeredStatusOf(readBack, spoke)).toBeNull();
+  });
+
+  // The engine's real counter-case, copied from rpg-toolkit's golden
+  // `readback/testdata/hail-site.readback.json` (porter's line `guest`): the
+  // `line`, its `line.row` and its `line.grant` give `welcomed` to the SPEAKER.
+  const hailReadBack = (receives = 'speaker') =>
+    fromJson(ReadBackSchema, {
+      key: 'hail-site',
+      name: 'Hail site',
+      sections: [
+        {
+          title: 'Creatures',
+          groups: [
+            {
+              title: 'Guard (porter)',
+              about: { kind: 'creature', id: 'porter' },
+              statements: [
+                {
+                  kind: 'line',
+                  about: { kind: 'creature', id: 'porter' },
+                  sentence:
+                    "The speaker can say the line “We're expected.” (`guest`) to Guard (porter).",
+                  path: 'room.room.monsterBindings.porter.options[0]',
+                  connects: [
+                    { kind: 'creature', id: 'porter', role: 'said-to' },
+                    { kind: 'option', id: 'guest', role: 'of' },
+                  ],
+                },
+                {
+                  kind: 'line.row',
+                  about: { kind: 'creature', id: 'porter' },
+                  sentence:
+                    "When the line “We're expected.” (`guest`) is said, Guard (porter) answers “In you go.”",
+                  path: 'room.room.monsterBindings.porter.options[0].success[0]',
+                  connects: [],
+                },
+                {
+                  kind: 'line.grant',
+                  about: { kind: 'creature', id: 'porter' },
+                  sentence:
+                    "When the line “We're expected.” (`guest`) is said, the speaker, whether or not anyone sees them, is given the status “Welcomed” (`welcomed`)",
+                  path: 'room.room.monsterBindings.porter.options[0].success[0].apply_status',
+                  connects: [
+                    { kind: 'status', id: 'welcomed', role: 'gives' },
+                    { kind: 'who', id: receives, role: 'receives' },
+                    { kind: 'option', id: 'guest', role: 'of' },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    } as JsonValue);
+
+  it('a grant to the SPEAKER is not something the one spoken to was offered (the hail site’s porter)', () => {
+    const porter = { option: 'guest', target: 'porter', beaten: true };
+    // Positive first: the same statements, with the receiver the one spoken to, say it.
+    expect(offeredStatusOf(hailReadBack('spoken_to'), porter)).toBe('welcomed');
+    // As the engine wrote them (to the speaker), nothing.
+    expect(offeredStatusOf(hailReadBack(), porter)).toBeNull();
+    // And not to the party in sight: the target is not shown to be among them.
+    expect(offeredStatusOf(hailReadBack('party_in_sight'), porter)).toBeNull();
+  });
+
+  it('the branch the line took: a failure grant is claimed only when it failed', () => {
+    const failureOnly = grantReadBack([
+      { conversation: 'the-rounds', status: 'drunk', branch: 'failure' },
+    ]);
+    // Positive first: it failed, the failure row's grant says it.
+    expect(offeredStatusOf(failureOnly, { ...spoke, beaten: false })).toBe(
+      'drunk'
+    );
+    // It landed: the failure branch is not claimed.
+    expect(offeredStatusOf(failureOnly, { ...spoke, beaten: true })).toBeNull();
+    // And a success grant is not claimed when it failed.
+    const successOnly = grantReadBack([
+      { conversation: 'the-rounds', status: 'drunk' },
+    ]);
+    expect(offeredStatusOf(successOnly, { ...spoke, beaten: true })).toBe(
+      'drunk'
+    );
+    expect(
+      offeredStatusOf(successOnly, { ...spoke, beaten: false })
+    ).toBeNull();
+    // A beat that does not say how it went names no branch: nothing.
+    expect(
+      offeredStatusOf(successOnly, { option: 'pour', target: GAMBLER_ONE })
+    ).toBeNull();
+  });
+
+  it('sibling rows of the landed branch are alternatives: with more than one, nothing is said', () => {
+    // Positive first: one row in the branch says it.
+    expect(
+      offeredStatusOf(
+        grantReadBack([
+          { conversation: 'the-rounds', status: 'drunk', rows: 1 },
+        ]),
+        spoke
+      )
+    ).toBe('drunk');
+    // Two rows: the beat does not record which was picked.
+    expect(
+      offeredStatusOf(
+        grantReadBack([
+          { conversation: 'the-rounds', status: 'drunk', rows: 2 },
+        ]),
+        spoke
+      )
+    ).toBeNull();
   });
 });
 
@@ -1177,6 +1303,149 @@ describe('a state that names a play list (ruling 20, rpg-toolkit#2827), on a rea
     render(<MachineOf selected={GAMBLER_ONE} rows={ghost} />);
     expect(marked()).toEqual([]);
     expect(document.body.textContent).toContain(MISMATCH);
+  });
+
+  it('an ask cell’s hover says the machine state it asked under, apart from a status condition', () => {
+    render(<TimelineOf />);
+    const whens = screen.getAllByTestId('timeline-ask-when');
+    // Positive first: the states fixture has ask cells with a state before the colon.
+    expect(whens.length).toBeGreaterThan(0);
+    const titled = whens.filter((w) => w.getAttribute('title'));
+    expect(titled.length).toBeGreaterThan(0);
+    expect(titled.map((w) => w.getAttribute('title'))).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^Asked in the state `(sober|drunk)`/),
+      ])
+    );
+  });
+
+  it('the odds are the numbers the draw ran on: weights at 100%, loaded and of when a percent differs', () => {
+    const base = (percent: number) => ({
+      play: 'x',
+      entry: 0,
+      of: 3 * percent + 1 * 100,
+      candidates: [
+        { entry: 0, weight: 3, percent, loaded: 3 * percent },
+        { entry: 1, weight: 1, percent: 100, loaded: 100 },
+      ],
+    });
+    // Positive first: every percent 100, the weights are the draw.
+    expect(tableAskWords({ ...base(100) }).detail).toContain('weight 3 of 4');
+    // A percent that differs: the draw ran on the loaded numbers, so it says them.
+    const detail = tableAskWords({ ...base(50) }).detail;
+    expect(detail).toContain('150 of 250 (weight 3 at 50%)');
+    expect(detail).not.toContain('weight 3 of 4');
+  });
+
+  it('with beats lost, no state on record says nothing of where it began; a later state beat still marks', () => {
+    const LOST = 'the record no longer holds where this routine’s state began';
+    const marked = () =>
+      [
+        ...document.querySelectorAll(
+          '[data-machine="gambler-one"] [data-selected]'
+        ),
+      ].map((e) => e.getAttribute('data-state'));
+    const lostFeed = (rows: RecordRow[]): RecordFeedSnapshot => ({
+      rows,
+      notice: 'Older beats aged out of the record.',
+    });
+    function LostMachine({ rows }: { rows: RecordRow[] }): React.JSX.Element {
+      const run = useRunFold(STATES_WATCH, draft, lostFeed(rows));
+      if (run.selected !== GAMBLER_ONE) run.setSelected(GAMBLER_ONE);
+      return (
+        <StudioWatch
+          watch={STATES_WATCH}
+          run={run}
+          readBack={readBack}
+          names={names}
+          onStop={vi.fn()}
+          onPlayInGame={vi.fn()}
+        />
+      );
+    }
+    // Positive first: a whole record marks the initial state (no sentence).
+    const whole = render(
+      <MachineOf selected={GAMBLER_ONE} rows={withoutState} />
+    );
+    expect(marked()).toEqual(['sober']);
+    expect(document.body.textContent).not.toContain(LOST);
+    whole.unmount();
+    // Beats lost and no state on record: nothing marked, and it says so.
+    const lost = render(<LostMachine rows={withoutState} />);
+    expect(
+      document.querySelectorAll('[data-machine="gambler-one"] [data-state]')
+        .length
+    ).toBeGreaterThanOrEqual(2);
+    expect(marked()).toEqual([]);
+    expect(document.body.textContent).toContain(LOST);
+    lost.unmount();
+    // Beats lost but a later state beat is present: that state is marked.
+    render(<LostMachine rows={real} />);
+    expect(marked()).toEqual(['drunk']);
+    expect(document.body.textContent).not.toContain(LOST);
+  });
+
+  it('the initial-state fallback is per routine: a routine with no state of its own on record is in its initial state while the other has one', () => {
+    // A copy of gambler-two's routine, run by gambler-one too (two routines).
+    const json = JSON.parse(JSON.stringify(guardStatesReadBackJson));
+    const copies: unknown[] = [];
+    for (const section of json.sections)
+      for (const g of section.groups)
+        if (g.about?.kind === 'routine' && g.about.id === 'gambler-two')
+          copies.push(
+            JSON.parse(
+              JSON.stringify(g)
+                .replaceAll('gambler-two', 'gambler-three')
+                .replaceAll(GAMBLER_TWO, GAMBLER_ONE)
+            )
+          );
+    expect(copies).toHaveLength(1);
+    json.sections
+      .find((sec: any) =>
+        sec.groups.includes(
+          sec.groups.find((g: any) => g.about?.id === 'gambler-two')
+        )
+      )
+      .groups.push(copies[0]);
+    const two = fromJson(ReadBackSchema, json as JsonValue);
+    const member = (state?: string) => ({
+      id: GAMBLER_ONE,
+      cell: null,
+      party: false,
+      state,
+      roles: {},
+    });
+    const by = (state?: string, incomplete = false) =>
+      Object.fromEntries(
+        machinesRunBy(two, member(state), null, incomplete).map((m) => [
+          m.routine,
+          m,
+        ])
+      );
+    // Positive first: both routines are drawn.
+    expect(Object.keys(by('drunk'))).toEqual(
+      expect.arrayContaining(['gambler-one', 'gambler-three'])
+    );
+    // A state of gambler-one's routine on record: the other routine, with none
+    // of its own, is in ITS initial state, not a mismatch.
+    const withState = by('drunk');
+    expect(withState['gambler-one']!.live).toBe('state:drunk');
+    expect(withState['gambler-three']!.live).not.toBeNull();
+    expect(
+      withState['gambler-three']!.layout.boxes.find(
+        (b) => b.id === withState['gambler-three']!.live
+      )!.state.initial
+    ).toBe(true);
+    // With beats lost the other routine says it does not know instead.
+    const lost = by('drunk', true);
+    expect(lost['gambler-one']!.live).toBe('state:drunk');
+    expect(lost['gambler-three']!.live).toBeNull();
+    expect(lost['gambler-three']!.stateUnknown).toBe(true);
+    // A recorded state NO drawing has is a mismatch for every routine.
+    const ghost = by('ghost');
+    expect(ghost['gambler-one']!.live).toBeNull();
+    expect(ghost['gambler-three']!.live).toBeNull();
+    expect(ghost['gambler-three']!.stateUnknown).toBe(false);
   });
 
   it('gambler-2 is unchanged: one state, his own `table` list, his pot condition', () => {
