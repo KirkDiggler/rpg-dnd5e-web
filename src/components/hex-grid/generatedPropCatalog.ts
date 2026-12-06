@@ -2,6 +2,12 @@
  * Source: rpg-game-assets/harness/catalogs/synty-props-web.json
  */
 
+export const GENERATED_PROP_PROVIDER = {
+  commit: '83596946db4f9e2652488602fa88fce19e80297a',
+  catalogSha256:
+    '23dad0018a983c446913239f4e14ee8395412eb983465f6d4902bcf5c6962ae3',
+} as const;
+
 export const GENERATED_EXACT_PROP_REFS = {
   'dnd5e:props:plushie:skeleton-dog': {
     name: 'Skele Dog Plushie',

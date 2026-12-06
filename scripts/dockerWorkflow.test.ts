@@ -84,6 +84,8 @@ async function makeFixture() {
   await put(join(syntyRoot, 'world-assets', 'crypt-wall.glb'), 'world-runtime');
   await put(join(syntyRoot, 'characters', 'keep.glb'), 'character-runtime');
   await put(join(syntyRoot, 'npcs', 'keep.glb'), 'npc-runtime');
+  await put(join(syntyRoot, 'props', 'keep.glb'), 'prop-runtime');
+  await put(join(syntyRoot, 'thumbnails/props/keep.png'), 'prop-thumbnail');
   await put(join(syntyRoot, 'source.blend'), 'private-source');
   await put(
     join(customDiceRoot, 'original-set', 'Original_D20_Source.glb'),
@@ -166,6 +168,10 @@ async function makeFixture() {
     join(repoRoot, 'node_modules'),
     join(webRoot, 'node_modules'),
     'dir'
+  );
+  await put(
+    join(webRoot, 'src/components/hex-grid/generatedPropCatalog.ts'),
+    `export const GENERATED_PROP_PROVIDER = {\n  commit: '${pin}',\n};\n`
   );
   for (const [file, key] of [
     ['characterCustomizationCatalog.ts', 'providerCommit'],

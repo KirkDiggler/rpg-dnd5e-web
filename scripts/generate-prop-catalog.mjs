@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { format } from 'prettier';
 import { LEGACY_PROP_KEYS } from '../src/components/hex-grid/propManifest.ts';
 import { PROVIDER_PROP_PALETTE_REFS } from '../src/components/hex-grid/propPaletteSelections.ts';
+import { cleanProviderCommit } from './generate-world-asset-catalog.mjs';
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const WEB_ROOT = resolve(SCRIPT_DIR, '..');
@@ -123,9 +124,10 @@ async function generatedBytes(
   providerRefs,
   familyDefaults,
   paletteRefs,
-  modelIdentities
+  modelIdentities,
+  provider
 ) {
-  const source = `/** GENERATED FILE — DO NOT EDIT.\n * Source: rpg-game-assets/${CATALOG_RELATIVE}\n */\n\nexport const GENERATED_EXACT_PROP_REFS = ${JSON.stringify(exactRefs, null, 2)} as const;\n\nexport const GENERATED_PROVIDER_PROP_REFS = ${JSON.stringify(providerRefs, null, 2)} as const;\n\nexport const GENERATED_PROP_FAMILY_DEFAULTS = ${JSON.stringify(familyDefaults, null, 2)} as const;\n\nexport const GENERATED_EXACT_PROP_PALETTE_REFS = ${JSON.stringify(paletteRefs, null, 2)} as const;\n\n/** Geometry identities only; legacy calibration and companions remain owned by PropModel. */\nexport const GENERATED_PROP_MODEL_IDENTITIES = ${JSON.stringify(modelIdentities, null, 2)} as const;\n`;
+  const source = `/** GENERATED FILE — DO NOT EDIT.\n * Source: rpg-game-assets/${CATALOG_RELATIVE}\n */\n\nexport const GENERATED_PROP_PROVIDER = ${JSON.stringify(provider, null, 2)} as const;\n\nexport const GENERATED_EXACT_PROP_REFS = ${JSON.stringify(exactRefs, null, 2)} as const;\n\nexport const GENERATED_PROVIDER_PROP_REFS = ${JSON.stringify(providerRefs, null, 2)} as const;\n\nexport const GENERATED_PROP_FAMILY_DEFAULTS = ${JSON.stringify(familyDefaults, null, 2)} as const;\n\nexport const GENERATED_EXACT_PROP_PALETTE_REFS = ${JSON.stringify(paletteRefs, null, 2)} as const;\n\n/** Geometry identities only; legacy calibration and companions remain owned by PropModel. */\nexport const GENERATED_PROP_MODEL_IDENTITIES = ${JSON.stringify(modelIdentities, null, 2)} as const;\n`;
   return format(source, {
     parser: 'typescript',
     semi: true,
@@ -141,12 +143,22 @@ async function generatedBytes(
 
 export async function buildGeneratedPropCatalog({
   providerRoot,
+  providerCommit,
   runtimeRoot = join(WEB_ROOT, 'public/models/synty'),
   outputPath = OUTPUT_PATH,
   check = false,
 }) {
+  requireCondition(
+    typeof providerCommit === 'string' && /^[a-f0-9]{40}$/.test(providerCommit),
+    'exact provider commit required'
+  );
   const catalogPath = join(providerRoot, CATALOG_RELATIVE);
-  const catalog = JSON.parse(await readFile(catalogPath, 'utf8'));
+  const catalogBytes = await readFile(catalogPath);
+  const catalog = JSON.parse(catalogBytes.toString('utf8'));
+  const provider = {
+    commit: providerCommit,
+    catalogSha256: createHash('sha256').update(catalogBytes).digest('hex'),
+  };
   exactKeys(catalog, TOP_KEYS, 'provider catalog');
   requireCondition(
     catalog.schemaVersion === 1,
@@ -347,7 +359,8 @@ export async function buildGeneratedPropCatalog({
     providerRefs,
     familyDefaults,
     paletteRefs,
-    modelIdentities
+    modelIdentities,
+    provider
   );
   if (check) {
     const current = await readFile(outputPath, 'utf8').catch(() => '');
@@ -384,6 +397,7 @@ async function main() {
   );
   const result = await buildGeneratedPropCatalog({
     providerRoot,
+    providerCommit: cleanProviderCommit(providerRoot),
     runtimeRoot: join(WEB_ROOT, 'public/models/synty'),
     outputPath: OUTPUT_PATH,
     check,

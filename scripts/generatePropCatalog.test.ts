@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -6,7 +7,18 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { format } from 'prettier';
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildGeneratedPropCatalog } from './generate-prop-catalog.mjs';
+import { buildGeneratedPropCatalog as buildCatalog } from './generate-prop-catalog.mjs';
+const TEST_PROVIDER = 'a'.repeat(40);
+function buildGeneratedPropCatalog(
+  options: Omit<Parameters<typeof buildCatalog>[0], 'providerCommit'> & {
+    providerCommit?: string;
+  }
+) {
+  return buildCatalog({
+    ...options,
+    providerCommit: options.providerCommit ?? TEST_PROVIDER,
+  });
+}
 
 const roots: string[] = [];
 const thumbnail = Buffer.from(
@@ -152,6 +164,16 @@ describe('generate prop catalog', () => {
     const paths = await fixture();
     const report = await buildGeneratedPropCatalog(paths);
     const generated = await generatedModule(paths.outputPath);
+    expect(generated.GENERATED_PROP_PROVIDER).toEqual({
+      commit: TEST_PROVIDER,
+      catalogSha256: createHash('sha256')
+        .update(
+          await readFile(
+            join(paths.providerRoot, 'harness/catalogs/synty-props-web.json')
+          )
+        )
+        .digest('hex'),
+    });
     expect(Object.keys(generated.GENERATED_PROVIDER_PROP_REFS ?? {})).toEqual(
       Object.keys(selectedProps)
         .map((key) => `dnd5e:props:${key}`)
@@ -189,6 +211,15 @@ describe('generate prop catalog', () => {
       generated.GENERATED_PROP_MODEL_IDENTITIES['dnd5e:props:d6']
     ).toBeDefined();
     expect(report.textureRoster['dnd5e:props:d6']).toBeUndefined();
+  });
+
+  it('refuses an incomplete provider commit', async () => {
+    await expect(
+      buildGeneratedPropCatalog({
+        ...(await fixture()),
+        providerCommit: 'short',
+      })
+    ).rejects.toThrow(/provider commit/);
   });
 
   it('refuses a changed synchronized thumbnail or malformed provider PNG', async () => {

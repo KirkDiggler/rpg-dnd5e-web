@@ -96,6 +96,7 @@ CATALOG_OUTPUT="$WEB_ROOT/src/generated/characterCustomizationCatalog.ts"
 NPC_CATALOG_OUTPUT="$WEB_ROOT/src/generated/npcAppearanceCatalog.ts"
 WORLD_CATALOG_OUTPUT="$WEB_ROOT/src/generated/worldAssetCatalog.ts"
 MATERIAL_CATALOG_OUTPUT="$WEB_ROOT/src/generated/worldMaterialCatalog.ts"
+PROP_CATALOG_OUTPUT="$WEB_ROOT/src/components/hex-grid/generatedPropCatalog.ts"
 MATERIAL_GENERATOR="$SCRIPT_DIR/generate-world-material-catalog.mjs"
 ITEM_CATALOG_OUTPUT="$WEB_ROOT/src/generated/itemThumbnailCatalog.ts"
 ITEM_GENERATOR="$SCRIPT_DIR/generate-item-thumbnail-catalog.mjs"
@@ -169,6 +170,11 @@ WORLD_PIN=$(catalog_commit "$WORLD_CATALOG_OUTPUT")
 MATERIAL_PIN=$(catalog_commit "$MATERIAL_CATALOG_OUTPUT")
 ITEM_PIN=$(catalog_commit "$ITEM_CATALOG_OUTPUT")
 GROUND_PIN=$(catalog_commit "$GROUND_CATALOG_OUTPUT")
+PROP_PIN=$(catalog_commit "$PROP_CATALOG_OUTPUT")
+if [ -f "$PROP_CATALOG_OUTPUT" ] && [ -z "$PROP_PIN" ]; then
+  echo "ERROR: prop catalog must carry an exact provider pin" >&2
+  exit 1
+fi
 if [ -f "$GROUND_CATALOG_OUTPUT" ] && [ -z "$GROUND_PIN" ]; then
   echo "ERROR: ground catalog must carry an exact provider pin" >&2
   exit 1
@@ -182,8 +188,8 @@ if [ -f "$MATERIAL_CATALOG_OUTPUT" ] && [ -z "$MATERIAL_PIN" ]; then
   exit 1
 fi
 echo "Resolved clean rpg-game-assets provider checkout at $ASSETS_HEAD"
-if [ -n "$CHARACTER_PIN$NPC_PIN$WORLD_PIN$MATERIAL_PIN$GROUND_PIN" ]; then
-  echo "Committed catalogs pin provider: customization ${CHARACTER_PIN:-none}, NPC appearance ${NPC_PIN:-none}, world ${WORLD_PIN:-none}, materials ${MATERIAL_PIN:-none}, ground ${GROUND_PIN:-none}"
+if [ -n "$CHARACTER_PIN$NPC_PIN$WORLD_PIN$MATERIAL_PIN$GROUND_PIN$PROP_PIN" ]; then
+  echo "Committed catalogs pin provider: customization ${CHARACTER_PIN:-none}, NPC appearance ${NPC_PIN:-none}, world ${WORLD_PIN:-none}, materials ${MATERIAL_PIN:-none}, ground ${GROUND_PIN:-none}, props ${PROP_PIN:-none}"
 else
   echo "Committed catalogs carry no provider pin yet"
 fi
@@ -341,8 +347,8 @@ PINNED_MIRROR_ROOT=
 # describe. Each catalog governs its own subtree, so the mirror is a union:
 # pinned subtrees from their own commits and everything else from the clean
 # provider checkout. Nothing here touches the provider worktree or its HEAD.
-if [ "$PINNED_RUNTIME" = "1" ] || { [ "$RUNTIME_ASSETS_ONLY" != "1" ] && [ -n "$MATERIAL_PIN$ITEM_PIN$GROUND_PIN" ]; }; then
-  if [ -z "$CHARACTER_PIN$NPC_PIN$WORLD_PIN$MATERIAL_PIN$ITEM_PIN$GROUND_PIN" ]; then
+if [ "$PINNED_RUNTIME" = "1" ] || { [ "$RUNTIME_ASSETS_ONLY" != "1" ] && [ -n "$MATERIAL_PIN$ITEM_PIN$GROUND_PIN$PROP_PIN" ]; }; then
+  if [ -z "$CHARACTER_PIN$NPC_PIN$WORLD_PIN$MATERIAL_PIN$ITEM_PIN$GROUND_PIN$PROP_PIN" ]; then
     echo "ERROR: --pinned-runtime needs a committed catalog that pins a provider commit" >&2
     echo "       Establish one deliberately with: npm run assets:sync:bump" >&2
     exit 1
@@ -366,9 +372,9 @@ if [ "$PINNED_RUNTIME" = "1" ] || { [ "$RUNTIME_ASSETS_ONLY" != "1" ] && [ -n "$
   # Default customization/NPC adoption still owns only those catalogs; preserve
   # separately adopted material/item/ground pins rather than copying HEAD bytes
   # behind unchanged metadata. Explicit --runtime-assets retains its HEAD meaning.
-  UNION_PINS="$MATERIAL_PIN $ITEM_PIN $GROUND_PIN"
+  UNION_PINS="$MATERIAL_PIN $ITEM_PIN $GROUND_PIN $PROP_PIN"
   if [ "$PINNED_RUNTIME" = "1" ]; then
-    UNION_PINS="$CHARACTER_PIN $NPC_PIN $WORLD_PIN $MATERIAL_PIN $ITEM_PIN $GROUND_PIN"
+    UNION_PINS="$CHARACTER_PIN $NPC_PIN $WORLD_PIN $MATERIAL_PIN $ITEM_PIN $GROUND_PIN $PROP_PIN"
   fi
   NEEDS_UNION=0
   for PIN in $UNION_PINS; do
@@ -403,8 +409,9 @@ if [ "$PINNED_RUNTIME" = "1" ] || { [ "$RUNTIME_ASSETS_ONLY" != "1" ] && [ -n "$
 
     # Catalog-to-subtree contract: customization and NPC appearance each own one
     # subtree; the world catalog owns world-assets and its thumbnails. Material,
-    # item-thumbnail and ground owners retain their independent pins in either
-    # catalog-sync mode. Other entries and custom dice stay at provider HEAD.
+    # item-thumbnail, ground and generic-prop owners retain their independent
+    # pins in either catalog-sync mode. Other entries and the separate custom
+    # dice root stay at provider HEAD.
     if [ "$PINNED_RUNTIME" = "1" ]; then
       overlay_pinned_subtree "$CHARACTER_PIN" characters
       overlay_pinned_subtree "$NPC_PIN" npcs
@@ -414,6 +421,8 @@ if [ "$PINNED_RUNTIME" = "1" ] || { [ "$RUNTIME_ASSETS_ONLY" != "1" ] && [ -n "$
     overlay_pinned_subtree "$MATERIAL_PIN" world-materials 1
     overlay_pinned_subtree "$ITEM_PIN" thumbnails/items
     overlay_pinned_subtree "$GROUND_PIN" ground 1
+    overlay_pinned_subtree "$PROP_PIN" props
+    overlay_pinned_subtree "$PROP_PIN" thumbnails/props 1
   fi
 fi
 

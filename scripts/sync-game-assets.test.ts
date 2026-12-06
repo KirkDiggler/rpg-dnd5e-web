@@ -378,6 +378,66 @@ afterEach(async () => {
 });
 
 describe('private game asset sync boundary', () => {
+  it.each(['pinned', 'default'])(
+    'reproduces the newer prop unit from an older HEAD during %s sync',
+    async (mode) => {
+      const f = await makeFixture();
+      await put(join(f.syntySource, 'props/book.glb'), 'pinned-book');
+      await put(join(f.syntySource, 'props/flame.glb'), 'pinned-companion');
+      await put(
+        join(f.syntySource, 'thumbnails/props/book.png'),
+        'pinned-thumbnail'
+      );
+      await put(join(f.customDiceSource, 'd20.glb'), 'newer-custom-dice');
+      await commitFixture(f.assetsRoot, 'new prop publication');
+      const { stdout } = await execFileAsync('git', ['rev-parse', 'HEAD'], {
+        cwd: f.assetsRoot,
+        env: gitEnvironment,
+      });
+      const pin = stdout.trim();
+      await execFileAsync('git', ['checkout', '--detach', f.providerHead], {
+        cwd: f.assetsRoot,
+        env: gitEnvironment,
+      });
+      const metadata = `export const GENERATED_PROP_PROVIDER = {\n  commit: '${pin}',\n};\n`;
+      const catalog = join(
+        f.webRoot,
+        'src/components/hex-grid/generatedPropCatalog.ts'
+      );
+      await put(catalog, metadata);
+      if (mode === 'pinned')
+        await runPinnedRuntimeSync(f.assetsRoot, f.webRoot);
+      else await runSync(f.assetsRoot, f.webRoot, f.fakeGenerator);
+      expect(
+        await readFile(join(f.syntyDestination, 'props/book.glb'), 'utf8')
+      ).toBe('pinned-book');
+      expect(
+        await readFile(join(f.syntyDestination, 'props/flame.glb'), 'utf8')
+      ).toBe('pinned-companion');
+      expect(
+        await readFile(
+          join(f.syntyDestination, 'thumbnails/props/book.png'),
+          'utf8'
+        )
+      ).toBe('pinned-thumbnail');
+      expect(
+        await readFile(join(f.customDiceDestination, 'd20.glb'), 'utf8')
+      ).toBe('custom-d20-runtime');
+      expect(await readFile(catalog, 'utf8')).toBe(metadata);
+    }
+  );
+
+  it('refuses an existing prop catalog without a full pin', async () => {
+    const f = await makeFixture();
+    await put(
+      join(f.webRoot, 'src/components/hex-grid/generatedPropCatalog.ts'),
+      "export const GENERATED_PROP_PROVIDER = { commit: 'short' };\n"
+    );
+    await expect(runPinnedRuntimeSync(f.assetsRoot, f.webRoot)).rejects.toThrow(
+      /prop catalog.*exact provider pin/
+    );
+  });
+
   it('packages both production runtime roots and the manifest-referenced d20 without regenerating catalogs', async () => {
     const fixture = await makeFixture();
     await put(join(fixture.syntyDestination, 'stale-synty.glb'), 'stale');

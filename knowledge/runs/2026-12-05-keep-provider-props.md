@@ -8,16 +8,20 @@ Slice [rpg-project#1581](https://github.com/KirkDiggler/rpg-project/issues/1581)
 
 ## Decided
 
+- Pin the generic prop unit through its existing generated catalog, because thumbnails exposed the old HEAD dependency; the separate custom-dice root retains its existing ownership — [R1 approval and task contract](https://github.com/KirkDiggler/rpg-project/issues/1581#issuecomment-7448000589).
+
 - Keep curated variants/companions and rendering ownership unchanged because the gap is provider-to-palette projection, not model conversion; specialized lightning dice and extra variants remain outside this slice — [checked plan](https://github.com/KirkDiggler/rpg-project/issues/1581).
 - Kirk accepted the owned early view before normal integration and review, preserving the visual-choice boundary — [acceptance](https://github.com/KirkDiggler/rpg-project/issues/1581#issuecomment-7446720631).
 
 ## Found
 
-- Ordinary pinned sync overlays characters/NPCs/world/materials/items/ground, but deliberately leaves generic props and their thumbnails at provider HEAD. An older clean provider checkout therefore loses the new thumbnail directory despite the new material pin; final delivery is blocked pending a prop-owner pin decision, not solved by the explicit local provider override — [S2](https://github.com/KirkDiggler/rpg-project/issues/1581).
+- Ordinary pinned sync overlays characters/NPCs/world/materials/items/ground, but deliberately leaves generic props and their thumbnails at provider HEAD. An older clean provider checkout therefore loses the new thumbnail directory despite the new material pin; R1 was approved and the existing generated prop owner now pins models/companions/thumbnails together. An actual older-HEAD sync and 50 focused generator/packaging/sync tests prove delivery without an explicit provider override — [S2](https://github.com/KirkDiggler/rpg-project/issues/1581).
 
 - All 45 prior prop recipes remain identical; six new recipes yield 388 Studio entries with material bindings; Original/apply/undo/redo/reset, same-GLB placement isolation, native Save/Open and captured Play/reload passed with zero page errors, failed requests or preview requests — [S2](https://github.com/KirkDiggler/rpg-project/issues/1581).
 
 ## Mistaken
+
+- A repeated browser run reused a seated test character, and its replacement readiness predicate confused visible button text with the accessible label. Used a fresh seeded cleric, corrected the semantic readiness check and retained per-run reports; the final normal-pinned editor/persistence/Play checks pass without page/network/preview failures — [S2](https://github.com/KirkDiggler/rpg-project/issues/1581).
 
 - The initial plan missed required palette thumbnails; the full gate found six missing images plus two tests assuming their target appeared on the first page. Added verified private-provider thumbnail projection and actual search setup without relaxing assertions; 172 focused tests pass — [gap and checked-plan correction](https://github.com/KirkDiggler/rpg-project/issues/1581#issuecomment-7447210448).
 

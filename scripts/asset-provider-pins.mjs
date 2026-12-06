@@ -8,6 +8,7 @@ const SOURCES = [
   ['worldMaterialCatalog.ts', 'commit'],
   ['itemThumbnailCatalog.ts', 'commit'],
   ['groundCatalogProvider.ts', 'commit'],
+  ['../components/hex-grid/generatedPropCatalog.ts', 'commit'],
 ];
 /** Packaging fetches exactly the provider commits all generated asset owners
  * describe. Missing/malformed pins refuse; never fall back to provider HEAD. */
