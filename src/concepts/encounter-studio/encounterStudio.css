@@ -3650,3 +3650,39 @@ li.es-machine-step[data-refused],
 .es-said-again {
   opacity: 0.6;
 }
+
+/* Play lists: the state's "Plays from" and the rows of its list. */
+.es-machine-plays {
+  margin-bottom: 12px;
+}
+.es-play-row-list {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+}
+.es-play-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  padding: 8px;
+  margin-bottom: 6px;
+  border: 1px solid var(--wb-border);
+  border-radius: 6px;
+}
+.es-play-row-head {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+}
+.es-play-row .es-play-kept {
+  width: 100%;
+  margin: 0;
+}
+.es-play-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+}

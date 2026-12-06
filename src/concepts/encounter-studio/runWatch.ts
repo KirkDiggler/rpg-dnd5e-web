@@ -11,6 +11,7 @@ import type { RoomHexCell } from '../world-building/workspaceGeometry';
 import { layoutMachine, type MachineLayout } from './machineLayout';
 import { machineOf, type MachineTableRow } from './machineView';
 import type { MachineWords } from './machineWords';
+import { playListsSourceOf } from './playLists';
 import { foldRun, stepStartOf, type RunMember, type RunView } from './runView';
 
 export const WATCH_DEV_ONLY_SENTENCE =
@@ -183,11 +184,9 @@ export function machinesRunBy(
   /** Its state name is a box in more than one of the creature's routines and
    * the `state` beat names no routine: nothing is marked. */
   stateAmbiguous: boolean;
-  /** The rows a game table asks it from (`table`), in the engine's order. */
+  /** The play-list sections' source (`MachinePlayLists`). */
   tableRows: MachineTableRow[];
-  /** How many states the routine has. */
   stateCount: number;
-  /** The list each state plays from, for the states that name one. */
   stateLists: { state: string; list: string }[];
 }[] {
   if (!readBack) return [];
@@ -257,17 +256,7 @@ export function machinesRunBy(
       live,
       stateUnknown: noStateOfItsOwn && recordIncomplete,
       stateAmbiguous,
-      // The routine's own `table` list (what a game asks) and any list a
-      // state names; every other list (a gate guard's) is drawn as before,
-      // by the drawing's own "acts from the … list".
-      tableRows: view.tableRows.filter(
-        (r) =>
-          r.key === 'table' || view.states.some((st) => st.playList === r.key)
-      ),
-      stateCount: view.states.length,
-      stateLists: view.states.flatMap((st) =>
-        st.playList ? [{ state: st.id, list: st.playList }] : []
-      ),
+      ...playListsSourceOf(view),
     };
   });
 }

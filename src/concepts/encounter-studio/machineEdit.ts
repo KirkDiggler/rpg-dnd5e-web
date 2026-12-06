@@ -343,3 +343,138 @@ export const machineStepKey = (id: string, state: string, index: number) => ({
   id: `${id}|${state}`,
   part: `transitions[${index}]`,
 });
+
+// ---------------------------------------------------------------------------
+// PLAY LISTS (rpg-project#1458, ruling 20): a state's `play: <list>` and the
+// rows of a list a game table's ask is answered from, `{play: <way>, weight: N,
+// when: …}`. The studio sets the state's `play`, and a play row's way and
+// weight; a row's `when` and any other key ride along as written.
+// ---------------------------------------------------------------------------
+
+/** The list a state plays from (`play:`), or null when it names none. */
+export function playKeyOf(definition: Node, state: string): string | null {
+  const node = statesNode(definition)[state];
+  return mapping(node) && typeof node.play === 'string' && node.play !== ''
+    ? node.play
+    : null;
+}
+
+/** The order a state writes its keys in: `play` leads its steps. */
+const STATE_ORDER = ['play', 'transitions'];
+
+/** The definition with the state playing from `list`, or from none (null
+ * removes `play`). Throws for a state the recipe does not declare. Every other
+ * key of the state, and every other state, is kept as written. */
+export function withStatePlay(
+  definition: Node,
+  state: string,
+  list: string | null
+): Node {
+  const recipe = definition.recipe;
+  const states = statesNode(definition);
+  const node = states[state];
+  if (!mapping(recipe) || !mapping(node))
+    throw new Error(
+      `recipe.states.${state}: the recipe declares no such state`
+    );
+  return {
+    ...definition,
+    recipe: {
+      ...recipe,
+      states: {
+        ...states,
+        [state]: withKey(node, 'play', list ?? undefined, STATE_ORDER),
+      },
+    },
+  };
+}
+
+/** A row that plays a way: it has a `play` key. */
+export const isPlayRow = (row: unknown): row is Node & { play: unknown } =>
+  mapping(row) && Object.hasOwn(row, 'play');
+
+/**
+ * WHICH LISTS ARE PLAY LISTS. A list is a play list when
+ *  - a state names it with `play:`; or
+ *  - its key is `table` (the list a game table asks a routine without
+ *    states); or
+ *  - it holds at least one row, every row plays a way, and no step picks it
+ *    (a list a step does one of is a combat list).
+ * A play list is never edited with the combat row form.
+ */
+export function playListKeysOf(definition: Node): string[] {
+  const named = new Set(
+    statesOf(definition).flatMap((s) => playKeyOf(definition, s) ?? [])
+  );
+  const picked = new Set(
+    statesOf(definition).flatMap((state) =>
+      transitionsOf(definition, state).flatMap((step) =>
+        mapping(step) && Array.isArray(step.do)
+          ? step.do.flatMap((act) =>
+              mapping(act) && typeof act.pick === 'string' ? [act.pick] : []
+            )
+          : []
+      )
+    )
+  );
+  return tableKeysOf(definition).filter((key) => {
+    if (named.has(key) || key === 'table') return true;
+    const rows = tableRowsOf(definition, key);
+    return rows.length > 0 && rows.every(isPlayRow) && !picked.has(key);
+  });
+}
+
+/** What the form shows of one row of a play list. */
+export interface PlayRowView {
+  /** The row has a `play` key whose value is a way's name. */
+  drawable: boolean;
+  way: string;
+  /** The weight as written; null when the row writes none (it counts as 1). */
+  weight: number | null;
+  /** The row's condition as written, kept and not edited; undefined when it
+   * has none. */
+  when: unknown;
+}
+
+export function playRowOf(row: unknown): PlayRowView {
+  const node = mapping(row) ? row : {};
+  return {
+    drawable: isPlayRow(row) && typeof row.play === 'string',
+    way: typeof node.play === 'string' ? node.play : '',
+    weight: typeof node.weight === 'number' ? node.weight : null,
+    when: node.when,
+  };
+}
+
+const PLAY_ROW_ORDER = ['when', 'play', 'weight'];
+
+/** The row playing `way`; every other key is kept. */
+export function withPlayRowWay(row: unknown, way: string): Node {
+  return withKey(stepNode(row), 'play', way, PLAY_ROW_ORDER);
+}
+
+/** The row with weight `weight`; null removes the key (it counts as 1). */
+export function withPlayRowWeight(row: unknown, weight: number | null): Node {
+  return withKey(stepNode(row), 'weight', weight ?? undefined, PLAY_ROW_ORDER);
+}
+
+/** A new play row: the way and nothing else. */
+export const newPlayRow = (way: string): Node => ({ play: way });
+
+/** The row's share of the draw among the drawable rows, counting a row with
+ * no weight as 1: "3 of 6". Null for a row that is not drawable. `eligible`
+ * is false when some row has a `when`, so not every row is open at once. */
+export function playShareOf(
+  rows: readonly unknown[],
+  index: number
+): { mine: number; of: number; allOpen: boolean } | null {
+  const views = rows.map(playRowOf);
+  const me = views[index];
+  if (!me || !me.drawable) return null;
+  const weightOf = (v: PlayRowView) => v.weight ?? 1;
+  return {
+    mine: weightOf(me),
+    of: views.filter((v) => v.drawable).reduce((n, v) => n + weightOf(v), 0),
+    allOpen: views.every((v) => v.when === undefined),
+  };
+}
