@@ -200,8 +200,14 @@ export function machinesRunBy(
       const view = machineOf(readBack, routine);
       if (!view) return [];
       const layout = layoutMachine(view, words);
+      // A creature with no state on record is in its routine's INITIAL state
+      // (the box that "starts here"); only a recorded state the drawing lacks
+      // is a mismatch.
       const live =
-        layout.boxes.find((box) => states.has(box.state.id))?.id ?? null;
+        layout.boxes.find((box) => states.has(box.state.id))?.id ??
+        (states.size === 0
+          ? (layout.boxes.find((box) => box.state.initial)?.id ?? null)
+          : null);
       return [
         {
           routine,

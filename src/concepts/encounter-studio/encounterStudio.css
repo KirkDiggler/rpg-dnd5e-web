@@ -2728,6 +2728,7 @@ li.es-machine-step[data-refused],
   white-space: pre;
 }
 .es-timeline-ask-others,
+.es-timeline-ask-colon,
 .es-timeline-spoken,
 .es-timeline-ask-more,
 .es-timeline-ask-sees {

@@ -467,8 +467,13 @@ function TimelineCellButton({
                   className="es-timeline-ask-when"
                   data-testid="timeline-ask-when"
                 >
-                  {cell.did.ask.when}{' '}
+                  {cell.did.ask.when}
                 </span>
+              )}
+              {cell.did.ask.when && (
+                // A colon between what he was asked under and how he answered:
+                // the arrow is for a change of state only. Placeholder.
+                <span className="es-timeline-ask-colon">: </span>
               )}
             </span>
             <span className="es-timeline-ask-line2">
@@ -481,7 +486,7 @@ function TimelineCellButton({
                 className={`es-timeline-ask-way${cell.askChangedFrom ? ' es-timeline-ask-way-changed' : ''}`}
                 data-testid="timeline-ask-way"
               >
-                → {cell.did.ask.way}
+                {cell.did.ask.way}
               </span>
               {cell.did.ask.more > 0 && (
                 <span

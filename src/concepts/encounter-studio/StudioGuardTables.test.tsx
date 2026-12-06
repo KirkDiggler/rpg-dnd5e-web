@@ -289,7 +289,7 @@ describe('the timeline cell reads the ask in visible text', () => {
     render(<TimelineHarness />);
     const texts = cellTexts(GAMBLER_ONE);
     // Positive first: the cell has text, and it names the sober way.
-    expect(texts).toContain('not drunk → careful');
+    expect(texts).toContain('not drunk: careful');
     expect(texts).not.toContain('play');
   });
 
@@ -298,17 +298,17 @@ describe('the timeline cell reads the ask in visible text', () => {
     // gambler-1 was asked twice in one step and answered only-threes, then reckless.
     // (his cell also says he was spoken to: the line was said in that step)
     expect(
-      cellTexts(GAMBLER_ONE).some((t) => t.endsWith('drunk → reckless +1'))
+      cellTexts(GAMBLER_ONE).some((t) => t.endsWith('drunk: reckless +1'))
     ).toBe(true);
     // gambler-2 was asked best-two, then watcher.
-    expect(cellTexts(GAMBLER_TWO)).toContain('pot at least 40 → watcher +1');
+    expect(cellTexts(GAMBLER_TWO)).toContain('pot at least 40: watcher +1');
   });
 
   it('the hover still carries the full line', () => {
     render(<TimelineHarness />);
     const cell = screen
       .getAllByTestId('timeline-cell')
-      .find((c) => c.textContent === 'not drunk → careful')!;
+      .find((c) => c.textContent === 'not drunk: careful')!;
     expect(cell.getAttribute('title')).toContain(
       "asked how it plays → careful · pot 60, stake 20 · row 4 of `gambler-one` · when not status drunk · weight 1 of 1 · Lady's Favor has a way of playing named `careful`"
     );
@@ -472,7 +472,7 @@ describe('the cell’s "+N", and what counts as a change', () => {
     const way = screen.getByTestId('timeline-ask-way');
     const more = screen.getByTestId('timeline-ask-more');
     // Positive first: the long way is drawn whole in the DOM (the cell's CSS cuts it).
-    expect(way.textContent).toBe('→ only-threes');
+    expect(way.textContent).toBe('only-threes');
     expect(more.textContent).toBe(' +1');
     // The count is its own element, outside the way, and does not shrink.
     expect(way.contains(more)).toBe(false);
@@ -511,14 +511,14 @@ describe('why the guard answered as he did: the row’s conditions, its weight, 
     // Positive first: rows with conditions show them, apart from the way.
     const whens = screen.getAllByTestId('timeline-ask-when');
     expect(whens.map((w) => w.textContent)).toEqual(
-      expect.arrayContaining(['not drunk ', 'drunk '])
+      expect.arrayContaining(['not drunk', 'drunk'])
     );
-    const drunk = whens.find((w) => w.textContent === 'drunk ')!;
+    const drunk = whens.find((w) => w.textContent === 'drunk')!;
     const cell = drunk.closest('[data-testid=timeline-cell]')!;
-    expect(cell.textContent).toContain('drunk → reckless');
+    expect(cell.textContent).toContain('drunk: reckless');
     expect(
       within(cell as HTMLElement).getByTestId('timeline-ask-way').textContent
-    ).toBe('→ reckless');
+    ).toBe('reckless');
   });
 
   it('with no conditions on record the cell reads as it did: the way alone', () => {
@@ -572,7 +572,7 @@ describe('why the guard answered as he did: the row’s conditions, its weight, 
     const when = within(cell).getByTestId('timeline-ask-when');
     expect(when.textContent!.trim()).toBe('drunk');
     expect(cell.textContent).not.toMatch(/[≠!]/);
-    expect(cell.textContent).toContain('drunk → reckless');
+    expect(cell.textContent).toContain('drunk: reckless');
     // The way is bold by class, the marker is its own element.
     expect(within(cell).getByTestId('timeline-ask-way').className).toContain(
       'es-timeline-ask-way-changed'
@@ -581,7 +581,7 @@ describe('why the guard answered as he did: the row’s conditions, its weight, 
     // An unchanged cell has neither.
     const sober = screen
       .getAllByTestId('timeline-cell')
-      .find((c) => c.textContent === 'not drunk → careful')!;
+      .find((c) => c.textContent === 'not drunk: careful')!;
     expect(
       sober.querySelector('[data-testid=timeline-ask-changed]')
     ).toBeNull();
@@ -1145,22 +1145,38 @@ describe('a state that names a play list (ruling 20, rpg-toolkit#2827), on a rea
     expect(screen.queryByTestId('machine-one-state')).toBeNull();
   });
 
-  it('the Machine tab marks the state he is in now: none before the state beat, `drunk` after', () => {
-    const { unmount } = render(
+  it('the Machine tab marks the state he is in: his initial state before any state beat, the new one after, and the mismatch only for a recorded state it lacks', () => {
+    const marked = () =>
+      [
+        ...document.querySelectorAll(
+          '[data-machine="gambler-one"] [data-selected]'
+        ),
+      ].map((e) => e.getAttribute('data-state'));
+    const MISMATCH = 'its state now is not one of this drawing’s boxes';
+    // No state beat on record: he is in his routine's initial state.
+    const first = render(
       <MachineOf selected={GAMBLER_ONE} rows={withoutState} />
     );
-    // Positive first: the drawing is there, and no box is marked.
-    expect(document.querySelector('[data-machine="gambler-one"]')).toBeTruthy();
+    // Positive first: the drawing is there with its two boxes.
     expect(
-      document.querySelector('[data-machine="gambler-one"] [data-selected]')
-    ).toBeNull();
-    unmount();
-    render(<MachineOf selected={GAMBLER_ONE} />);
-    expect(
-      document
-        .querySelector('[data-machine="gambler-one"] [data-selected]')
-        ?.getAttribute('data-state')
-    ).toBe('drunk');
+      document.querySelectorAll('[data-machine="gambler-one"] [data-state]')
+        .length
+    ).toBeGreaterThanOrEqual(2);
+    expect(marked()).toEqual(['sober']);
+    expect(document.body.textContent).not.toContain(MISMATCH);
+    first.unmount();
+    // After the state beat: the new state, and the initial one no longer.
+    const second = render(<MachineOf selected={GAMBLER_ONE} />);
+    expect(marked()).toEqual(['drunk']);
+    expect(document.body.textContent).not.toContain(MISMATCH);
+    second.unmount();
+    // A recorded state the drawing lacks is a real mismatch: said, nothing marked.
+    const ghost = real.map((r) =>
+      r.beat === 'state' ? { ...r, fields: { ...r.fields, to: 'ghost' } } : r
+    );
+    render(<MachineOf selected={GAMBLER_ONE} rows={ghost} />);
+    expect(marked()).toEqual([]);
+    expect(document.body.textContent).toContain(MISMATCH);
   });
 
   it('gambler-2 is unchanged: one state, his own `table` list, his pot condition', () => {
@@ -1211,8 +1227,8 @@ describe('a state that names a play list (ruling 20, rpg-toolkit#2827), on a rea
       .getAllByTestId('timeline-cell')
       .map((c) => c.textContent ?? '');
     // Positive first: the sober ask, in its state.
-    expect(texts.some((t) => t.endsWith('sober → careful'))).toBe(true);
-    expect(texts.some((t) => t.endsWith('drunk → reckless +2'))).toBe(true);
+    expect(texts.some((t) => t.endsWith('sober: careful'))).toBe(true);
+    expect(texts.some((t) => t.endsWith('drunk: reckless +2'))).toBe(true);
   });
 
   it('a `state` beat is a band with words: "sober → drunk", and the authored reason on hover', () => {
