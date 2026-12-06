@@ -699,6 +699,8 @@ describe('a line said to a creature: spoken to, and nothing claimed about a stat
       branch?: 'success' | 'failure';
       /** How many rows the branch holds (default 1). */
       rows?: number;
+      /** Also a one-row success branch (so only the branch rule can refuse). */
+      otherBranchRow?: boolean;
       receives?: string;
     }[],
     uses: string[] = ['the-rounds']
@@ -732,6 +734,17 @@ describe('a line said to a creature: spoken to, and nothing claimed about a stat
         title: c.conversation,
         about: { kind: 'shared-lines', id: c.conversation },
         statements: [
+          ...(c.otherBranchRow
+            ? [
+                {
+                  kind: 'line.row',
+                  about: { kind: 'shared-lines', id: c.conversation },
+                  sentence: 'When the line is said, the carrier answers.',
+                  path: `conversations.${c.conversation}.lines[0].${c.branch === 'failure' ? 'success' : 'failure'}[0]`,
+                  connects: [],
+                },
+              ]
+            : []),
           // The branch's rows, as the walk read-back's `line.row` (no connections).
           ...Array.from({ length: c.rows ?? 1 }, (_, i) => ({
             kind: 'line.row',
@@ -888,7 +901,12 @@ describe('a line said to a creature: spoken to, and nothing claimed about a stat
 
   it('the branch the line took: a failure grant is claimed only when it failed', () => {
     const failureOnly = grantReadBack([
-      { conversation: 'the-rounds', status: 'drunk', branch: 'failure' },
+      {
+        conversation: 'the-rounds',
+        status: 'drunk',
+        branch: 'failure',
+        otherBranchRow: true,
+      },
     ]);
     // Positive first: it failed, the failure row's grant says it.
     expect(offeredStatusOf(failureOnly, { ...spoke, beaten: false })).toBe(
@@ -1338,7 +1356,8 @@ describe('a state that names a play list (ruling 20, rpg-toolkit#2827), on a rea
   });
 
   it('with beats lost, no state on record says nothing of where it began; a later state beat still marks', () => {
-    const LOST = 'the record no longer holds where this routine’s state began';
+    const LOST =
+      'the record is incomplete, so this routine’s state is not known';
     const marked = () =>
       [
         ...document.querySelectorAll(
@@ -1446,6 +1465,55 @@ describe('a state that names a play list (ruling 20, rpg-toolkit#2827), on a rea
     expect(ghost['gambler-one']!.live).toBeNull();
     expect(ghost['gambler-three']!.live).toBeNull();
     expect(ghost['gambler-three']!.stateUnknown).toBe(false);
+  });
+
+  it('a state name shared by two of his routines is not marked from a state beat that names no routine', () => {
+    const json = JSON.parse(JSON.stringify(guardStatesReadBackJson));
+    // A copy of gambler-one's routine under another id: the same state names.
+    for (const section of json.sections) {
+      const g = section.groups.find(
+        (x: any) => x.about?.kind === 'routine' && x.about.id === 'gambler-one'
+      );
+      if (g) {
+        section.groups.push(
+          JSON.parse(
+            JSON.stringify(g).replaceAll('gambler-one', 'gambler-copy')
+          )
+        );
+        break;
+      }
+    }
+    const shared = fromJson(ReadBackSchema, json as JsonValue);
+    const member = (state?: string) => ({
+      id: GAMBLER_ONE,
+      cell: null,
+      party: false,
+      state,
+      roles: {},
+    });
+    const by = (rb: typeof shared, state?: string) =>
+      Object.fromEntries(
+        machinesRunBy(rb, member(state)).map((m) => [m.routine, m])
+      );
+    // Positive first: with one routine owning the name it is marked as before.
+    const single = by(readBack, 'drunk');
+    expect(single['gambler-one']!.live).toBe('state:drunk');
+    expect(single['gambler-one']!.stateAmbiguous).toBe(false);
+    // Two routines drawing `drunk`: neither is marked, and it says which is unknown.
+    const both = by(shared, 'drunk');
+    expect(Object.keys(both)).toEqual(
+      expect.arrayContaining(['gambler-one', 'gambler-copy'])
+    );
+    for (const id of ['gambler-one', 'gambler-copy']) {
+      expect(both[id]!.live).toBeNull();
+      expect(both[id]!.stateAmbiguous).toBe(true);
+    }
+    // A role state naming a role still marks (it names whose it is).
+    const roled = machinesRunBy(shared, {
+      ...member(undefined),
+      roles: { r: 'drunk' },
+    });
+    expect(roled.map((m) => m.live)).toEqual(['state:drunk', 'state:drunk']);
   });
 
   it('gambler-2 is unchanged: one state, his own `table` list, his pot condition', () => {

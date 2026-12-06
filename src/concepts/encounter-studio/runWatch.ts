@@ -180,6 +180,9 @@ export function machinesRunBy(
   /** No state of this routine's is on record and the record is missing beats:
    * where its state began is not known (nothing is marked, and it says so). */
   stateUnknown: boolean;
+  /** Its state name is a box in more than one of the creature's routines and
+   * the `state` beat names no routine: nothing is marked. */
+  stateAmbiguous: boolean;
   /** The rows a game table asks it from (`table`), in the engine's order. */
   tableRows: MachineTableRow[];
   /** How many states the routine has. */
@@ -216,9 +219,30 @@ export function machinesRunBy(
     drawn.flatMap((d) => d.layout.boxes.map((box) => box.state.id))
   );
   const unexplained = [...recorded].some((s) => !explained.has(s));
+  // A `state` beat names a state and no routine: when that name is a box in
+  // more than one of the creature's routines, it is not known whose change it
+  // was, so none of them is marked from it (`role_state` beats name a role and
+  // stay as they are).
+  const sharedName =
+    member.state !== undefined &&
+    drawn.filter((d) => d.layout.boxes.some((b) => b.state.id === member.state))
+      .length > 1
+      ? member.state
+      : undefined;
   return drawn.map(({ routine, view, layout }) => {
-    const matched = layout.boxes.find((box) => recorded.has(box.state.id))?.id;
-    const noStateOfItsOwn = matched === undefined && !unexplained;
+    const own = new Set(
+      [
+        ...(member.state !== sharedName ? [member.state] : []),
+        ...Object.values(member.roles),
+      ].filter((s): s is string => !!s)
+    );
+    const stateAmbiguous =
+      sharedName !== undefined &&
+      layout.boxes.some((b) => b.state.id === sharedName) &&
+      !layout.boxes.some((box) => own.has(box.state.id));
+    const matched = layout.boxes.find((box) => own.has(box.state.id))?.id;
+    const noStateOfItsOwn =
+      matched === undefined && !unexplained && !stateAmbiguous;
     // With no state of its own on record a routine is in its INITIAL state
     // (the box that "starts here") when the record is whole; with beats lost
     // that is not known.
@@ -232,6 +256,7 @@ export function machinesRunBy(
       layout,
       live,
       stateUnknown: noStateOfItsOwn && recordIncomplete,
+      stateAmbiguous,
       // The routine's own `table` list (what a game asks) and any list a
       // state names; every other list (a gate guard's) is drawn as before,
       // by the drawing's own "acts from the … list".

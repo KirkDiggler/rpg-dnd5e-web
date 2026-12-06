@@ -655,10 +655,13 @@ export function StudioWatch({
                         Runs <code>{machine.routine}</code>
                         {machine.live
                           ? ''
-                          : machine.stateUnknown
+                          : machine.stateAmbiguous
                             ? // Placeholder wording.
-                              ' · the record no longer holds where this routine’s state began'
-                            : ' · its state now is not one of this drawing’s boxes'}
+                              ' · the record does not say which routine this state change belongs to'
+                            : machine.stateUnknown
+                              ? // Placeholder wording; true for any notice.
+                                ' · the record is incomplete, so this routine’s state is not known'
+                              : ' · its state now is not one of this drawing’s boxes'}
                       </p>
                       <FittedMachine width={machine.layout.width}>
                         <MachineDrawing
