@@ -95,3 +95,47 @@ export function waysNamedBy(
   }
   return [];
 }
+
+/** One way a game has, with the engine's sentence for it. */
+export interface GameWay {
+  way: string;
+  /** What the way does, in the engine's words; null when more than one game
+   * has a way of this name and the sentences differ. */
+  sentence: string | null;
+  /** The engine's built-in ways are said for every game. */
+  builtIn: boolean;
+}
+
+/** The ways the read-back says, authored and built in, once each by name
+ * (`game.way` statements, `{game-way, <name>, is | is-built-in}`), in the
+ * engine's order. `game` limits them to one game's authored ways (and the
+ * built-in ones) when known. */
+export function gameWaysOf(
+  readBack: ReadBack | null,
+  game: string | null = null
+): GameWay[] {
+  if (!readBack) return [];
+  const found = new Map<string, { sentences: Set<string>; builtIn: boolean }>();
+  for (const section of readBack.sections)
+    for (const group of section.groups)
+      for (const st of group.statements) {
+        if (st.kind !== 'game.way') continue;
+        for (const c of st.connects) {
+          if (c.kind !== 'game-way') continue;
+          if (c.role !== 'is' && c.role !== 'is-built-in') continue;
+          if (c.role === 'is' && game !== null && st.about?.id !== game)
+            continue;
+          const entry = found.get(c.id) ?? {
+            sentences: new Set<string>(),
+            builtIn: c.role === 'is-built-in',
+          };
+          entry.sentences.add(st.sentence);
+          found.set(c.id, entry);
+        }
+      }
+  return [...found].map(([way, { sentences, builtIn }]) => ({
+    way,
+    sentence: sentences.size === 1 ? [...sentences][0]! : null,
+    builtIn,
+  }));
+}

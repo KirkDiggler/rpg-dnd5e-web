@@ -50,9 +50,11 @@ import {
   pieceName,
   statementsOfMark,
 } from './machineLayout';
+import { MachinePlayLists } from './MachinePlayLists';
 import { MachineStateEdit, type DefinitionEdit } from './MachineStateEdit';
 import { machineOf } from './machineView';
 import type { MachineWords } from './machineWords';
+import { playListsSourceOf } from './playLists';
 import { ReadBack, STALE_READ_BACK_SENTENCE } from './ReadBack';
 import type { RefusalTarget } from './refusalJump';
 import { StudioListDetail } from './StudioListDetail';
@@ -97,7 +99,11 @@ export function StudioBehaviours({
     const view = machineOf(said, focus);
     if (!view) return null;
     const layout = layoutMachine(view, machineWords);
-    return { layout, markOf: markOfStatement(layout) };
+    return {
+      layout,
+      markOf: markOfStatement(layout),
+      plays: playListsSourceOf(view),
+    };
   }, [said, focus, machineWords]);
   // The mark belongs to the behaviour it was made on; another behaviour
   // starts unmarked.
@@ -251,6 +257,19 @@ export function StudioBehaviours({
           onSelect={(id) => markIt(id, 'drawing')}
           refused={markRefusals}
           onOpenRefused={openRefused}
+        />
+      )}
+      {machine && focus && (
+        <MachinePlayLists
+          machine={machine.plays}
+          ways={[
+            ...new Set(
+              machine.plays.tableRows.flatMap((row) =>
+                row.way ? [row.way] : []
+              )
+            ),
+          ]}
+          readBack={said}
         />
       )}
       <StudioListDetail

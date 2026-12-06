@@ -22,11 +22,14 @@ import type { AnswerEntryShape } from '../world-building/answerTableShape';
 import { isUseEntry } from '../world-building/answerTableShape';
 import { STATE_BEATS } from '../world-building/creatureStates';
 import { AnswerEntryRow, EntryList } from '../world-building/SitePolicies';
+import { gameWaysOf, type GameWay } from './gameWays';
 import {
   firstPickAt,
   machineStepKey,
   newNameRefusal,
   newStep,
+  playKeyOf,
+  playListKeysOf,
   statesOf,
   stepOf,
   tableKeysOf,
@@ -35,6 +38,7 @@ import {
   transitionsOf,
   withListAdded,
   withStateAdded,
+  withStatePlay,
   withStepOn,
   withStepPick,
   withStepReason,
@@ -52,6 +56,7 @@ import {
 } from './MachineStepWords';
 import { beatLabel, machineOf, stayLabel } from './machineView';
 import type { MachineWords } from './machineWords';
+import { PlayRowsEditor } from './PlayRowsEditor';
 import type { RefusalTarget } from './refusalJump';
 import { RevealLi } from './RevealDiv';
 import { stepChoicesOf } from './stepWords';
@@ -121,9 +126,21 @@ export function MachineStateEdit({
     () => (readBack && readBackIsCurrent ? machineOf(readBack, routine) : null),
     [readBack, readBackIsCurrent, routine]
   );
+  const ways = useMemo(() => gameWaysOf(readBack), [readBack]);
+  const rowSentences = (key: string): Map<number, string> =>
+    new Map(
+      (view?.tableRows ?? [])
+        .filter((row) => row.key === key)
+        .map((row) => [row.index, row.sentence])
+    );
+  const lists = tableKeysOf(definition);
+  const playKeys = playListKeysOf(definition);
+  const playsFrom = playKeyOf(definition, state);
+  // The list a game table asks from while he is in this state: the one it
+  // names, else the routine's own `table` list.
+  const shownList = playsFrom ?? (lists.includes('table') ? 'table' : null);
   const steps = transitionsOf(definition, state);
   const states = statesOf(definition);
-  const lists = tableKeysOf(definition);
   const [listOpen, setListOpen] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const setSteps = (edit: (steps: unknown[]) => unknown[]): boolean =>
@@ -132,6 +149,63 @@ export function MachineStateEdit({
     setSteps((all) => all.map((s, i) => (i === index ? step : s)));
   return (
     <div ref={root} className="es-machine-edit" data-state={state}>
+      <section className="es-machine-plays" data-plays-from={playsFrom ?? ''}>
+        <h3>Plays from</h3>
+        <label>
+          <span>The list he plays from in {state}</span>
+          <select
+            aria-label={`The list ${state} plays from`}
+            value={playsFrom ?? NONE}
+            onChange={(e) =>
+              onCommit((d) =>
+                withStatePlay(
+                  d,
+                  state,
+                  e.target.value === NONE ? null : e.target.value
+                )
+              )
+            }
+          >
+            <option value={NONE}>none</option>
+            {[...new Set([...lists, ...(playsFrom ? [playsFrom] : [])])].map(
+              (key) => (
+                <option key={key} value={key}>
+                  {key}
+                </option>
+              )
+            )}
+          </select>
+        </label>
+        <NewName
+          what="list"
+          label="New list to play from"
+          taken={lists}
+          onAdd={(name) =>
+            onCommit((d) => withStatePlay(withListAdded(d, name), state, name))
+          }
+        />
+        {shownList !== null && (
+          <>
+            {playsFrom === null && (
+              <p className="es-help" data-play-default="">
+                {/* Placeholder wording. */}
+                No state names a list, so a game table asks from the list `
+                {shownList}`.
+              </p>
+            )}
+            <PlayRowsEditor
+              routine={routine}
+              listKey={shownList}
+              rows={tableRowsOf(definition, shownList)}
+              ways={ways}
+              rowSentences={rowSentences(shownList)}
+              onCommitRows={(next) =>
+                onCommit((d) => withTableRows(d, shownList, next))
+              }
+            />
+          </>
+        )}
+      </section>
       <h3>Steps in {state}</h3>
       {steps.length === 0 && (
         <p className="es-help">No steps yet: it stays in {state}.</p>
@@ -386,6 +460,9 @@ export function MachineStateEdit({
           onChoose={setListOpen}
           onClose={() => setListOpen(null)}
           onJump={onJump}
+          playKeys={playKeys}
+          ways={ways}
+          rowSentences={rowSentences}
           host={root.current?.closest(`.${STUDIO_ROOT}`) ?? null}
         />
       )}
@@ -430,7 +507,10 @@ function NewName({
   what,
   taken,
   onAdd,
+  label,
 }: {
+  /** The label of the field, when it is not "New <what>". */
+  label?: string;
   what: 'state' | 'list';
   taken: readonly string[];
   onAdd(name: string): boolean;
@@ -441,10 +521,10 @@ function NewName({
   const id = useId();
   return (
     <div className="es-machine-new" data-new={what}>
-      <label htmlFor={id}>New {what}</label>
+      <label htmlFor={id}>{label ?? `New ${what}`}</label>
       <input
         id={id}
-        aria-label={`New ${what} name`}
+        aria-label={label ? `${label} name` : `New ${what} name`}
         aria-invalid={tried && refusal !== null}
         value={name}
         onChange={(e) => setName(e.target.value)}
@@ -480,8 +560,15 @@ function ListDialog({
   onChoose,
   onClose,
   onJump,
+  playKeys,
+  ways,
+  rowSentences,
   host,
 }: {
+  /** The routine's play lists: never edited with the combat row form. */
+  playKeys: readonly string[];
+  ways: readonly GameWay[];
+  rowSentences(key: string): ReadonlyMap<number, string>;
   routine: string;
   /** The list shown; empty when there is none yet to show. */
   listKey: string;
@@ -556,7 +643,19 @@ function ListDialog({
             Close
           </button>
         </header>
-        {listKey !== '' && (
+        {listKey !== '' && playKeys.includes(listKey) && (
+          <div className={`es-dialog-body ${PANEL}`}>
+            <PlayRowsEditor
+              routine={routine}
+              listKey={listKey}
+              rows={rows}
+              ways={ways}
+              rowSentences={rowSentences(listKey)}
+              onCommitRows={commitRows}
+            />
+          </div>
+        )}
+        {listKey !== '' && !playKeys.includes(listKey) && (
           <div className={`es-dialog-body ${PANEL}`}>
             {rows.length === 0 && (
               <p className="es-help">No items yet. Add one.</p>
