@@ -12,6 +12,7 @@
  * by act id) and selects that creature. Arrow keys move along a row.
  */
 import { RECORD_AGED_OUT_NOTICE } from '@/components/session/recordFeed';
+import type { ReadBack } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/authoring/v1alpha1/service_pb';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   roleSegments,
@@ -43,7 +44,11 @@ export function StudioWatchTimeline({
   names,
   refusal,
   onOpenMachine,
+  readBack = null,
 }: {
+  /** The engine's read-back, when there is one: a table ask's row is then
+   * numbered in its routine, as the Machine tab numbers it. */
+  readBack?: ReadBack | null;
   onOpenMachine?: () => void;
   /** The Live step's own refusal or stop sentence (the Move answer). */
   refusal?: string | null;
@@ -72,8 +77,8 @@ export function StudioWatchTimeline({
     [draft.room.monsterDeclarations, draft.room.partyStart, watch.member]
   );
   const timeline = useMemo(
-    () => timelineOf(start, feed.rows, names),
-    [start, feed.rows, names]
+    () => timelineOf(start, feed.rows, names, readBack),
+    [start, feed.rows, names, readBack]
   );
   const creatures = timeline.rows.filter((r) => !r.party).length;
   const [onlyChanged, setOnlyChanged] = useState<boolean | null>(null);
@@ -211,10 +216,10 @@ export function StudioWatchTimeline({
                       onOpenMachine();
                     }}
                   >
-                    {rowName(row)}
+                    <RowName name={rowName(row)} />
                   </button>
                 ) : (
-                  rowName(row)
+                  <RowName name={rowName(row)} />
                 )}
               </div>
               <div className="es-timeline-track" style={{ width }}>
@@ -228,11 +233,18 @@ export function StudioWatchTimeline({
                         width: seg.length * TIMELINE_CELL,
                         background: stateColour(seg.state),
                       }}
-                      title={`state ${seg.state}`}
+                      title={`state ${seg.state}${seg.change?.reason ? `: ${seg.change.reason}` : ''}`}
                       data-testid="timeline-band"
                       data-state={seg.state}
+                      data-change={
+                        seg.change
+                          ? `${seg.change.from} → ${seg.change.to}`
+                          : undefined
+                      }
                     >
-                      {seg.state}
+                      {seg.change
+                        ? `${seg.change.from} → ${seg.change.to}`
+                        : seg.state}
                     </div>
                   )
                 )}
@@ -298,6 +310,28 @@ export function StudioWatchTimeline({
   );
 }
 
+/**
+ * A row's name, its number kept apart: two same-named members are told apart
+ * by a trailing " (2)", so that part never shrinks. The name before it is
+ * what the row's width cuts (with an ellipsis), never the number.
+ */
+function RowName({ name }: { name: string }): React.JSX.Element {
+  const match = /^(.*\S)( \(\d+\))$/.exec(name);
+  if (!match) return <>{name}</>;
+  return (
+    <span className="es-timeline-name-parts">
+      <span className="es-timeline-name-head">{match[1]}</span>
+      <span
+        className="es-timeline-name-tail"
+        data-testid="timeline-name-tail"
+        style={{ flex: '0 0 auto' }}
+      >
+        {match[2]}
+      </span>
+    </span>
+  );
+}
+
 function TimelineCellButton({
   cell,
   id,
@@ -344,6 +378,9 @@ function TimelineCellButton({
         cell.did
           ? `did: ${cell.did.text}${cell.didChanged ? ' (changed)' : ''}`
           : 'did nothing recorded',
+        ...(cell.askChangedFrom
+          ? [`changed from \`${cell.askChangedFrom}\``]
+          : []),
         ...(cell.sight ? [`sight: ${sightTextOf(cell.sight, names)}`] : []),
       ].join('; ');
   const mark = [cell.did?.mark, cell.sight ? 'sees' : '']
@@ -353,6 +390,16 @@ function TimelineCellButton({
   if (cell.stateChanged) classes.push('es-timeline-cell-state-edge');
   if (cell.didChanged) classes.push('es-timeline-cell-did-edge');
   if (current) classes.push('es-timeline-cell-current');
+  const spokenTo = cell.did?.spokenTo;
+  const spoken = spokenTo ? (
+    <span
+      className="es-timeline-spoken"
+      data-testid="timeline-spoken-to"
+      title={`spoken to by ${spokenTo.by}${spokenTo.option ? ` (option ${spokenTo.option})` : ''}${spokenTo.line ? `: “${spokenTo.line}”` : ''}${spokenTo.offered ? `; was offered \`${spokenTo.offered}\` by the line` : ''}`}
+    >
+      spoken to{' '}
+    </span>
+  ) : null;
   const words = isTable ? cell.did?.table : undefined;
   if (words) classes.push('es-timeline-cell-table');
   if (words?.private) classes.push('es-timeline-cell-private');
@@ -397,8 +444,80 @@ function TimelineCellButton({
             </span>
           )}
         </>
+      ) : cell.did?.ask ? (
+        // With no state band above it a cell has two lines: what he was
+        // asked under (the change mark and the row's conditions) and how he
+        // answered (the way and the count). With a band it is one line, the
+        // conditions cut first.
+        <>
+          {cell.askChangedFrom && (
+            <span
+              className="es-timeline-ask-changed"
+              data-testid="timeline-ask-changed"
+              title={`changed from \`${cell.askChangedFrom}\``}
+            />
+          )}
+          <span
+            className={`es-timeline-ask ${cell.state === undefined ? 'es-timeline-ask-stacked' : 'es-timeline-ask-banded'}`}
+          >
+            <span className="es-timeline-ask-line1">
+              {spoken}
+              {cell.did.ask.when && (
+                <span
+                  className="es-timeline-ask-when"
+                  data-testid="timeline-ask-when"
+                  title={
+                    cell.did.ask.state
+                      ? `Asked in the state \`${cell.did.ask.state}\`${
+                          cell.did.ask.when !== cell.did.ask.state
+                            ? ` (${cell.did.ask.when})`
+                            : ''
+                        }`
+                      : undefined
+                  }
+                >
+                  {cell.did.ask.when}
+                </span>
+              )}
+              {cell.did.ask.when && (
+                // A colon between what he was asked under and how he answered:
+                // the arrow is for a change of state only. Placeholder.
+                <span className="es-timeline-ask-colon">: </span>
+              )}
+            </span>
+            <span className="es-timeline-ask-line2">
+              {cell.did.ask.others && (
+                <span className="es-timeline-ask-others">
+                  {cell.did.ask.others}+
+                </span>
+              )}
+              <span
+                className={`es-timeline-ask-way${cell.askChangedFrom ? ' es-timeline-ask-way-changed' : ''}`}
+                data-testid="timeline-ask-way"
+              >
+                {cell.did.ask.way}
+              </span>
+              {cell.did.ask.more > 0 && (
+                <span
+                  className="es-timeline-ask-more"
+                  data-testid="timeline-ask-more"
+                  style={{ flex: '0 0 auto' }}
+                >
+                  {' '}
+                  +{cell.did.ask.more}
+                </span>
+              )}
+              {cell.sight && (
+                <span className="es-timeline-ask-sees"> sees</span>
+              )}
+            </span>
+          </span>
+        </>
       ) : (
-        mark
+        <>
+          {spoken}
+          {mark}
+        </>
       )}
     </button>
   );

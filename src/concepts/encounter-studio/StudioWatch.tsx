@@ -38,11 +38,13 @@ import { RecordPanel } from '@/components/session/combat-experience/RecordPanel'
 import { type RecordFeedSnapshot } from '@/components/session/recordFeed';
 import { TableReplay } from '@/components/session/tables/TableReplay';
 import type { ReadBack } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/authoring/v1alpha1/service_pb';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { DecisionTrace, type TraceView } from './DecisionTrace';
 import { firedMark, stopsInStep } from './followGuard';
 import { FollowGuardPanel } from './FollowGuardPanel';
+import { gameOfCreature, waysNamedBy, wayStatementOf } from './gameWays';
 import { MachineDrawing } from './MachineDrawing';
+import type { MachineTableRow } from './machineView';
 import { ReplayPanels } from './ReplayPanels';
 import { shortHash, type RunIdentity } from './runIdentity';
 import { runSpeechLine } from './runSpeech';
@@ -64,11 +66,48 @@ import { stopLinesOf } from './watchStop';
 
 const NO_NAMES: ReadonlyMap<string, string> = new Map();
 
+/** The lists a routine answers a game's ask from, each with its rows in the
+ * engine's order and its heading: the routine's own `table` list (as before),
+ * then every list a state names, headed by the state(s) that play from it. */
+function playListsOf(machine: {
+  tableRows: readonly MachineTableRow[];
+  stateLists: readonly { state: string; list: string }[];
+}): { key: string; heading: string; rows: MachineTableRow[] }[] {
+  const keys = [...new Set(machine.tableRows.map((r) => r.key))];
+  return keys.map((key) => {
+    const states = machine.stateLists
+      .filter((s) => s.list === key)
+      .map((s) => `\`${s.state}\``);
+    return {
+      key,
+      heading:
+        key === 'table'
+          ? 'His play list: how he plays at a game table'
+          : states.length > 0
+            ? `His play list \`${key}\`: how he plays at a game table while he is ${states.join(' or ')}`
+            : `His play list \`${key}\``,
+      rows: machine.tableRows.filter((r) => r.key === key),
+    };
+  });
+}
+
+/** The refusals, each as its own sentence, set apart by " · ". */
+function refusalsSaid(
+  refusals: readonly { place: string; message: string }[]
+): string {
+  return refusals
+    .map((r) => (r.place ? `${r.place}: ${r.message}` : r.message))
+    .join(' · ');
+}
+
 export function StudioWatch({
   watch,
   run,
   stepping,
   readBack,
+  readBackRefusals = [],
+  readBackUnavailable = null,
+  readBackServerReason = null,
   names,
   onStop,
   stopping = false,
@@ -89,6 +128,15 @@ export function StudioWatch({
   /** One step from the Layout; absent offers none. */
   stepping?: Pick<StudioStep, 'busy' | 'refusal' | 'fight'>;
   readBack: ReadBack | null;
+  /** The site's refusals, in the engine's words, when it is refused: the
+   * cause of there being no read-back, so the Machine tab says it. */
+  readBackRefusals?: readonly { place: string; message: string }[];
+  /** Why there is no read-back when no refusal says (not checked yet, the
+   * server off); null says nothing more. */
+  readBackUnavailable?: string | null;
+  /** The server's own reason there is no read-back (authoring off): said
+   * first, before any refusal of the draft. */
+  readBackServerReason?: string | null;
   names?: ReadonlyMap<string, string>;
   /** Leaves the run, then stops watching (rpg-project#1008). */
   onStop(): void;
@@ -127,9 +175,27 @@ export function StudioWatch({
   // (rpg-project#1015): the drawings re-lay when it arrives.
   const { words: machineWords } = useMachineWords();
   const machines = useMemo(
-    () => (member ? machinesRunBy(readBack, member, machineWords) : []),
-    [readBack, member, machineWords]
+    () =>
+      member
+        ? machinesRunBy(readBack, member, machineWords, !!feed.notice)
+        : [],
+    [readBack, member, machineWords, feed.notice]
   );
+  /** The ways a creature's table rows name, from the record so far. */
+  const waysNamed = (
+    tableRows: readonly { way: string | null }[],
+    creature: string
+  ): string[] => {
+    // The rows name their ways themselves (`{game-way, <name>, plays}`), so the
+    // list is there before any run; an older engine's rows do not, and the
+    // record's own `table` beat says them once an ask has been answered.
+    const named = [
+      ...new Set(tableRows.flatMap((r) => (r.way ? [r.way] : []))),
+    ];
+    return named.length > 0 || tableRows.length === 0
+      ? named
+      : waysNamedBy(feed.rows, upTo, creature);
+  };
   const stop = follow?.active;
   const transition = useMemo(() => {
     if (stop?.edge || !selected) return stop?.edge ? stop : undefined;
@@ -589,7 +655,13 @@ export function StudioWatch({
                         Runs <code>{machine.routine}</code>
                         {machine.live
                           ? ''
-                          : ' · its state now is not one of this drawing’s boxes'}
+                          : machine.stateAmbiguous
+                            ? // Placeholder wording.
+                              ' · the record does not say which routine this state change belongs to'
+                            : machine.stateUnknown
+                              ? // Placeholder wording; true for any notice.
+                                ' · the record is incomplete, so this routine’s state is not known'
+                              : ' · its state now is not one of this drawing’s boxes'}
                       </p>
                       <FittedMachine width={machine.layout.width}>
                         <MachineDrawing
@@ -610,6 +682,58 @@ export function StudioWatch({
                           }}
                         />
                       </FittedMachine>
+                      {machine.tableRows.length > 0 && (
+                        <div data-testid="machine-table-rows">
+                          {machine.stateCount === 1 && (
+                            <p
+                              className="es-help"
+                              data-testid="machine-one-state"
+                            >
+                              {/* Placeholder wording. */}
+                              One state: this routine never changes what it is
+                              doing. Its choices are in its lists below.
+                            </p>
+                          )}
+                          {playListsOf(machine).map((list) => (
+                            <Fragment key={list.key}>
+                              {/* Placeholder headings. */}
+                              <p className="es-help">
+                                <strong>{list.heading}</strong>
+                              </p>
+                              <ul className="es-help" data-play-list={list.key}>
+                                {list.rows.map((r) => (
+                                  <li key={r.path || r.index}>{r.sentence}</li>
+                                ))}
+                              </ul>
+                            </Fragment>
+                          ))}
+                          {waysNamed(machine.tableRows, member.id).length >
+                            0 && (
+                            <div data-testid="machine-ways">
+                              <p className="es-help">
+                                <strong>What these ways do</strong>
+                              </p>
+                              <ul className="es-help">
+                                {waysNamed(machine.tableRows, member.id).map(
+                                  (way) => {
+                                    const said = wayStatementOf(
+                                      readBack,
+                                      way,
+                                      gameOfCreature(readBack, member.id)
+                                    );
+                                    return (
+                                      <li key={way}>
+                                        {said ??
+                                          `\`${way}\`: the read-back does not yet say what this way does.`}
+                                      </li>
+                                    );
+                                  }
+                                )}
+                              </ul>
+                            </div>
+                          )}
+                        </div>
+                      )}
                       {fired?.routine === machine.routine && (
                         <button
                           type="button"
@@ -624,7 +748,16 @@ export function StudioWatch({
                     <p className="es-help">
                       {readBack
                         ? 'The engine says no machine this creature runs.'
-                        : 'The engine has not said the machines yet.'}
+                        : readBackServerReason
+                          ? `${readBackServerReason}${
+                              readBackRefusals.length > 0
+                                ? ` The site is also refused: ${refusalsSaid(readBackRefusals)}`
+                                : ''
+                            }`
+                          : readBackRefusals.length > 0
+                            ? `The site is refused, so the engine has not read the machines back. ${refusalsSaid(readBackRefusals)}`
+                            : (readBackUnavailable ??
+                              'The engine has not said the machines yet.')}
                     </p>
                   )}
                 </details>
@@ -646,6 +779,7 @@ export function StudioWatch({
             content: member ? (
               <DecisionTrace
                 key={member.id}
+                readBack={readBack}
                 name={memberName}
                 member={member.id}
                 run={run}

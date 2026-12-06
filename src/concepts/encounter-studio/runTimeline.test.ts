@@ -163,8 +163,19 @@ describe('timelineOf', () => {
     expect(stateSegments(rowOf('gate-1').cells)).toEqual([
       { state: undefined, from: 0, length: 1 },
       { state: 'posted', from: 1, length: 1 },
-      { state: 'alert', from: 2, length: 1 },
-      { state: 'posted', from: 3, length: 1 },
+      {
+        state: 'alert',
+        from: 2,
+        length: 1,
+        // A band that began at a `state` beat says the change it began with.
+        change: { from: 'posted', to: 'alert', reason: 'heard a step' },
+      },
+      {
+        state: 'posted',
+        from: 3,
+        length: 1,
+        change: { from: 'alert', to: 'posted', reason: 'nothing found' },
+      },
     ]);
   });
 

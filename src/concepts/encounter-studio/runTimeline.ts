@@ -36,6 +36,8 @@ import {
   toldIsPrivate,
   untypedWords,
 } from '@/components/session/tables/tableReplay';
+import type { ReadBack } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/authoring/v1alpha1/service_pb';
+import { gameOfCreature, wayStatementOf } from './gameWays';
 import {
   foldRun,
   speechOf,
@@ -45,6 +47,15 @@ import {
   type RunStep,
   type StepSight,
 } from './runView';
+import { offeredStatusOf } from './spokenTo';
+import {
+  askRowOfBeat,
+  askWhenOf,
+  isTableAsk,
+  tableAskWords,
+  whenShort,
+  type AskRow,
+} from './tableAsk';
 
 /** What a member did in one step, as the record says it. */
 export interface TimelineDid {
@@ -58,6 +69,24 @@ export interface TimelineDid {
   /** A game table's cell, said at cell width: who did what in this step, and
    * how much more sits behind it. */
   table?: TableCellWords;
+  /** The step held game-table asks: the last way answered with, how many
+   * OTHER asks the step held, and the rest of the mark (other kinds of
+   * doing). The cell draws the way and the count apart, so a narrow cell
+   * cuts the way and never the count. */
+  /** A line was said to this creature in the step: who said it, which
+   * option and its words, and the status the read-back says it gives, if the
+   * read-back names the line. Claims no status was held. */
+  spokenTo?: { by: string; option: string; line: string; offered?: string };
+  ask?: {
+    way: string;
+    more: number;
+    others: string;
+    /** The last ask's row conditions, short (`drunk`); '' with none. */
+    when: string;
+    /** The machine state it asked under, alone (`drunk`), for the hover: a
+     * state and a status condition look the same in the cell. */
+    state?: string;
+  };
 }
 
 /** What a table's cell shows: its headline step as an actor and an act. */
@@ -85,6 +114,12 @@ export interface TimelineCell {
   stateChanged: boolean;
   /** What it did differs in kind from the last step it did something. */
   didChanged: boolean;
+  /** A `state` beat moved this creature in the step: from, to and why, as
+   * the record's own beat says it. */
+  change?: { from: string; to: string; reason: string };
+  /** A table ask whose way differs from the creature's previous table ask:
+   * the way it was then (`careful`); absent when it is the same or the first. */
+  askChangedFrom?: string;
   /** Each other role's state in force when the step ended, by role id
    * (`role_state`, rpg-project#1016); absent when it has none. */
   roles?: Readonly<Record<string, string>>;
@@ -140,15 +175,40 @@ interface Pick {
   key: string;
   target: string;
   path: string;
+  /** A table's ask: the fields that say how it was answered. */
+  ask?: Readonly<Record<string, unknown>>;
+  /** The row it took in its routine's own numbering, when the read-back
+   * says it. */
+  askRow?: AskRow | null;
+  /** The conditions of the row it took, from the record's `table` beat. */
+  askWhen?: string[] | null;
+  /** What the way does, the engine's sentence, when the read-back has it. */
+  askWayDoes?: string | null;
 }
 
-function pickOf(fields: Readonly<Record<string, unknown>>): Pick {
+function pickOf(
+  fields: Readonly<Record<string, unknown>>,
+  readBack: ReadBack | null = null,
+  askWhen: string[] | null = null
+): Pick {
   return {
     word: str(fields.word),
     selector: str(fields.selector),
     key: str(fields.key),
     target: str(fields.target),
     path: Array.isArray(fields.path) ? `[${fields.path.join(', ')}]` : '',
+    ...(isTableAsk(fields)
+      ? {
+          ask: fields,
+          askWhen,
+          askWayDoes: wayStatementOf(
+            readBack,
+            str(fields.play),
+            gameOfCreature(readBack, str(fields.creature))
+          ),
+          askRow: askRowOfBeat(readBack, fields),
+        }
+      : {}),
   };
 }
 
@@ -164,6 +224,17 @@ function pickKind(pick: Pick): string {
 }
 
 function pickText(pick: Pick): string {
+  // A table's ask reads as what happened: the way it played, the numbers it
+  // was handed, which row, and that the record alone holds it.
+  if (pick.ask) {
+    const said = tableAskWords(
+      pick.ask,
+      pick.askRow ?? null,
+      pick.askWhen ?? null,
+      pick.askWayDoes ?? null
+    );
+    return `${said.headline} · ${said.detail}`;
+  }
   const parts = [pickKind(pick)];
   if (pick.target) parts.push(`at ${pick.target}`);
   if (pick.key) parts.push(`row ${tableKeyOf(pick.key)}`);
@@ -209,6 +280,10 @@ interface Gathered {
   kinds: string[];
   texts: string[];
   moved: boolean;
+  spokenTo?: { by: string; option: string; line: string; offered?: string };
+  /** The ways a game table's asks were answered here, in order, each with
+   * the conditions of the row it took (null: the record does not say). */
+  asks: { way: string; when: string[] | null; state: string }[];
 }
 
 /** What each member did in rows [from, to). */
@@ -216,13 +291,15 @@ function didIn(
   rows: readonly RecordRow[],
   from: number,
   to: number,
-  step: RunStep
+  step: RunStep,
+  readBack: ReadBack | null = null,
+  nameOf: (id: string) => string = (id) => id
 ): Map<string, TimelineDid> {
   const by = new Map<string, Gathered>();
   const of = (id: string): Gathered => {
     let g = by.get(id);
     if (!g) {
-      g = { kinds: [], texts: [], moved: false };
+      g = { kinds: [], texts: [], moved: false, asks: [] };
       by.set(id, g);
     }
     return g;
@@ -243,9 +320,22 @@ function didIn(
       case 'answered': {
         const id = str(f.creature);
         if (!id) break;
-        const pick = pickOf(f);
+        const pick = pickOf(
+          f,
+          readBack,
+          isTableAsk(f) ? askWhenOf(rows, i, f) : null
+        );
         const g = of(id);
-        kind(g, pickKind(pick));
+        // A table's ask is said by the way it was answered, not by the
+        // `play` word every ask shares (its mark is made below).
+        if (pick.ask)
+          g.asks.push({
+            way: str(pick.ask.play),
+            when: pick.askWhen ?? null,
+            // The state he answered in, when it named the list (rpg-toolkit#2827).
+            state: pick.askRow?.list ? (pick.askRow.state ?? '') : '',
+          });
+        else kind(g, pickKind(pick));
         g.texts.push(pickText(pick));
         break;
       }
@@ -268,6 +358,27 @@ function didIn(
         if (!id || !status || status === 'selected') break;
         const reason = str(f.reason);
         of(id).texts.push(`work ${status}${reason ? `: ${reason}` : ''}`);
+        break;
+      }
+      case 'spoke': {
+        // A line said to this creature: it is spoken to, and nothing more is
+        // claimed (the record writes no status the line may then give).
+        const id = str(f.target);
+        if (!id) break;
+        const g = of(id);
+        const option = str(f.option);
+        const line = str(f.line);
+        const by = nameOf(str(f.actor));
+        const offered =
+          offeredStatusOf(readBack, {
+            option,
+            target: id,
+            beaten: typeof f.beaten === 'boolean' ? f.beaten : undefined,
+          }) ?? undefined;
+        g.spokenTo = { by, option, line, ...(offered ? { offered } : {}) };
+        g.texts.push(
+          `spoken to by ${by}${option ? ` (option ${option})` : ''}${line ? `: “${line}”` : ''}${offered ? `; was offered \`${offered}\` by the line` : ''}`
+        );
         break;
       }
       case 'moved': {
@@ -297,6 +408,15 @@ function didIn(
   }
   const out = new Map<string, TimelineDid>();
   for (const [id, g] of by) {
+    // The cell says the last way a table's ask was answered with (`→ careful`)
+    // and, when several were asked in the step, how many others (`+3`): the
+    // arrow stands for "asked how it plays", said in full in the text. The
+    // kind that decides whether the doing changed is the way alone.
+    const askKind =
+      g.asks.length > 0 ? `→ ${g.asks[g.asks.length - 1]!.way}` : '';
+    const askMark =
+      g.asks.length > 1 ? `${askKind} +${g.asks.length - 1}` : askKind;
+    if (askKind) g.kinds.push(askKind);
     if (g.kinds.length === 0 && g.moved) {
       g.kinds.push('moved');
       g.texts.push('moved');
@@ -304,15 +424,47 @@ function didIn(
     if (g.kinds.length === 0) {
       // Only a work result or a stay: said in full, no kind of its own.
       if (g.texts.length > 0)
-        out.set(id, { kind: '', mark: '', text: g.texts.join('; ') });
+        out.set(id, {
+          kind: '',
+          mark: '',
+          text: g.texts.join('; '),
+          ...(g.spokenTo ? { spokenTo: g.spokenTo } : {}),
+        });
       continue;
     }
     out.set(id, {
       kind: g.kinds.join(' + '),
-      mark: [...new Set(g.kinds.map((k) => k.replace(/ \(.*\)$/, '')))].join(
-        '+'
-      ),
+      mark: [
+        ...new Set(
+          g.kinds.map((k) =>
+            k === askKind ? askMark : k.replace(/ \(.*\)$/, '')
+          )
+        ),
+      ].join('+'),
       text: g.texts.join('; '),
+      ...(g.spokenTo ? { spokenTo: g.spokenTo } : {}),
+      ...(askKind
+        ? {
+            ask: {
+              way: g.asks[g.asks.length - 1]!.way,
+              more: g.asks.length - 1,
+              state: g.asks[g.asks.length - 1]!.state || undefined,
+              when: whenShort([
+                ...(g.asks[g.asks.length - 1]!.state
+                  ? [g.asks[g.asks.length - 1]!.state]
+                  : []),
+                ...(g.asks[g.asks.length - 1]!.when ?? []),
+              ]),
+              others: [
+                ...new Set(
+                  g.kinds
+                    .filter((k) => k !== askKind)
+                    .map((k) => k.replace(/ \(.*\)$/, ''))
+                ),
+              ].join('+'),
+            },
+          }
+        : {}),
     });
   }
   return out;
@@ -323,7 +475,10 @@ function didIn(
 export function timelineOf(
   start: RunStart,
   rows: readonly RecordRow[],
-  names?: ReadonlyMap<string, string>
+  names?: ReadonlyMap<string, string>,
+  /** The engine's read-back, when there is one: it numbers a table ask's row
+   * in its routine, as the Machine tab does. */
+  readBack: ReadBack | null = null
 ): RunTimeline {
   const steps = foldRun(start, rows, 0).steps;
   const order: string[] = [];
@@ -334,6 +489,9 @@ export function timelineOf(
   /** Members a `state` beat moved in each step: a recorded transition is a
    * change even when no earlier state was known. */
   const transitions: Set<string>[] = [];
+  /** What each member's `state` beat said in each step. */
+  const changes: Map<string, { from: string; to: string; reason: string }>[] =
+    [];
   /** Each step's other roles' states, and the roles moved in it. */
   const roleStates: Map<string, Record<string, string>>[] = [];
   const roleMoves: Map<string, string[]>[] = [];
@@ -368,7 +526,14 @@ export function timelineOf(
       if (s.gained.length > 0 || s.lost.length > 0)
         stepSight.set(s.observer, s);
     sights.push(stepSight);
-    const did = didIn(rows, stepStartOf(steps, index), step.through, step);
+    const did = didIn(
+      rows,
+      stepStartOf(steps, index),
+      step.through,
+      step,
+      readBack,
+      (id) => names?.get(id) ?? id
+    );
     for (const id of did.keys())
       if (!cells.has(id)) {
         cells.set(id, []);
@@ -376,11 +541,23 @@ export function timelineOf(
       }
     dids.push(did);
     const moved = new Set<string>();
+    const changeOf = new Map<
+      string,
+      { from: string; to: string; reason: string }
+    >();
     const roleMoved = new Map<string, string[]>();
     for (let i = stepStartOf(steps, index); i < step.through; i++) {
       const r = rows[i]!;
       const id = str(r.fields?.member);
-      if (r.beat === 'state' && id && str(r.fields?.to)) moved.add(id);
+      if (r.beat === 'state' && id && str(r.fields?.to)) {
+        moved.add(id);
+        const before = changeOf.get(id);
+        changeOf.set(id, {
+          from: before?.from ?? str(r.fields?.from),
+          to: str(r.fields?.to),
+          reason: str(r.fields?.reason),
+        });
+      }
       const role = str(r.fields?.role);
       if (r.beat === 'role_state' && id && role && str(r.fields?.to)) {
         const list = roleMoved.get(id) ?? [];
@@ -389,10 +566,13 @@ export function timelineOf(
       }
     }
     transitions.push(moved);
+    changes.push(changeOf);
     roleMoves.push(roleMoved);
   });
   const timelineRows: TimelineRow[] = order.map((id) => {
     let lastKind = '';
+    /** The way of this creature's previous table ask, for `askChanged`. */
+    let lastWay = '';
     let changed = false;
     const row: TimelineCell[] = steps.map((_, index) => {
       const state = states[index]!.get(id);
@@ -413,6 +593,16 @@ export function timelineOf(
         stateChanged,
         didChanged,
       };
+      const change = changes[index]!.get(id);
+      if (change) cell.change = change;
+      if (did?.ask) {
+        // Compares the LAST ask of each step with the last ask of the step
+        // before (`did.ask.way` is a cell's last ask): a change inside one
+        // step is the cell's `+N` and its own list, not this bar.
+        if (lastWay !== '' && lastWay !== did.ask.way)
+          cell.askChangedFrom = lastWay;
+        lastWay = did.ask.way;
+      }
       const roles = roleStates[index]!.get(id);
       if (roles) cell.roles = roles;
       const rolesChanged = roleMoves[index]!.get(id);
@@ -635,10 +825,18 @@ export interface StateSegment {
   state: string | undefined;
   from: number;
   length: number;
+  /** The `state` beat that began this run, when one did: "sober → drunk". */
+  change?: { from: string; to: string; reason: string };
 }
 
 export function stateSegments(cells: readonly TimelineCell[]): StateSegment[] {
-  return segmentsBy(cells, (cell) => cell.state);
+  const segments = segmentsBy(cells, (cell) => cell.state);
+  // A band that begins at a `state` beat says the change it began with.
+  for (const seg of segments) {
+    const change = cells[seg.from]?.change;
+    if (change && change.to === seg.state) seg.change = change;
+  }
+  return segments;
 }
 
 /** One other role's band along a row (rpg-project#1016): a new segment

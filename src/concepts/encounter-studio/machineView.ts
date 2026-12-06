@@ -60,6 +60,8 @@ const ROUTINE = 'routine';
 const KIND_ROUTINE = 'routine';
 const KIND_STATE = 'routine.state';
 const KIND_WAKE = 'routine.wake';
+const KIND_ROW = 'routine.row';
+const ROLE_ROW_OF = 'row-of';
 /** A flag the routine remembers (encounter v0.228.0): `{flag, <name>,
  * declares, is}`. */
 const KIND_FLAG = 'routine.flag';
@@ -67,7 +69,7 @@ const ROUTINE_KINDS = new Set([
   KIND_ROUTINE,
   KIND_STATE,
   KIND_WAKE,
-  'routine.row',
+  KIND_ROW,
   KIND_FLAG,
 ]);
 const underRoutine = (path: string, routineId: string): boolean => {
@@ -196,6 +198,10 @@ export interface MachineState {
    * `to` other than it. A fact of the drawn graph, apart from `final`;
    * never said of a machine's only state, where it tells nothing. */
   noWayOut: boolean;
+  /** The list a game's ask is answered from while he is in this state, as the
+   * engine says it (`{table, <list>, answers-from}` on the state's own
+   * statement, rpg-toolkit#2827); null when the state names none. */
+  playList: string | null;
   /** Steps from this state that stay in it, in the engine's order. */
   stays: MachineStep[];
   holds: MachineHold[];
@@ -218,6 +224,23 @@ export interface MachineEdge {
   steps: MachineStep[];
 }
 
+/** One row of a table the routine answers from, as the engine says it:
+ * `routine.row`, `{table, <key>, row-of}`. The sentence carries the row's
+ * condition, the way it plays and its weight, in the engine's words. */
+export interface MachineTableRow {
+  /** The table the row is in (`table`: asked by a game table; `time`: the
+   * routine's own time). */
+  key: string;
+  /** The row's place in its table, from 0, in the engine's order. */
+  index: number;
+  sentence: string;
+  path: string;
+  /** The way the row plays, named by the engine's own connection
+   * `{game-way, <name>, plays}` on the row; null when the read-back has none (an
+   * older engine). */
+  way: string | null;
+}
+
 export interface MachineView {
   routine: string;
   initial: string;
@@ -230,6 +253,9 @@ export interface MachineView {
   /** What the machine remembers, in the engine's order; empty when it
    * declares no flag. */
   flags: MachineFlag[];
+  /** The rows of every table the routine answers from, in the engine's
+   * order. */
+  tableRows: MachineTableRow[];
 }
 
 const connected = (
@@ -240,6 +266,27 @@ const connected = (
   statement.connects
     .filter((c) => c.kind === kind && c.role === role)
     .map((c) => c.id);
+
+/** The rows the routine's tables hold, each with its place in its table. */
+function tableRowsOf(own: readonly ReadBackStatement[]): MachineTableRow[] {
+  const counts = new Map<string, number>();
+  return own.flatMap((statement) => {
+    if (statement.kind !== KIND_ROW) return [];
+    const key = connected(statement, 'table', ROLE_ROW_OF)[0];
+    if (key === undefined) return [];
+    const index = counts.get(key) ?? 0;
+    counts.set(key, index + 1);
+    return [
+      {
+        key,
+        index,
+        sentence: statement.sentence,
+        path: statement.path,
+        way: connected(statement, 'game-way', 'plays')[0] ?? null,
+      },
+    ];
+  });
+}
 
 /** The routine's machine, or null when the read-back does not say its
  * shape. */
@@ -276,6 +323,7 @@ export function machineOf(
       initial: id === initial,
       final: connected(statement, STATE, ROLE_FINAL).includes(id),
       noWayOut: true,
+      playList: connected(statement, 'table', 'answers-from')[0] ?? null,
       stays: [],
       holds: [],
     });
@@ -365,6 +413,7 @@ export function machineOf(
     states: [...states.values()],
     steps,
     edges: edgesOf(steps),
+    tableRows: tableRowsOf(own),
     flags: own.flatMap((statement) => {
       if (statement.kind !== KIND_FLAG) return [];
       const c = statement.connects.find(
