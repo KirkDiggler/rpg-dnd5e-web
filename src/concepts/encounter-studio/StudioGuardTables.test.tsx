@@ -22,6 +22,8 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRoomDraft } from '../world-building/roomDraft';
 import { castleMachinesReadBack } from './fixtures/engineReadBack';
+import { guardStatesReadBack } from './fixtures/guardStatesReadBack';
+import { guardStatesRunRows, STATES_PARTY } from './fixtures/guardStatesRun';
 import {
   GAMBLER_ONE,
   GAMBLER_TWO,
@@ -1030,213 +1032,82 @@ describe('what a way does, said where it is named', () => {
   });
 });
 
-function TimelineWith({
-  rows,
-  readBack,
-}: {
-  rows: RecordRow[];
-  readBack: ReturnType<typeof guardTablesReadBack>;
-}): React.JSX.Element {
-  const run = useRunFold(WATCH, draft, { rows, notice: undefined });
-  return (
-    <StudioWatchTimeline
-      watch={WATCH}
-      run={run}
-      draft={draft}
-      names={new Map([[GAMBLER_ONE, 'Off-duty gambler']])}
-      readBack={readBack}
-    />
-  );
-}
-
-describe('a state that names a play list (ruling 20, rpg-toolkit#2827)', () => {
-  // ENGINE-SHAPED, not recorded: no live run with states exists yet. The
-  // read-back is the real `gambler-one` statements rebuilt as two states
-  // (`sober` plays from `steady`, `drunk` from `wild`: the engine's
-  // `{table, <list>, answers-from}` on a state, its rows as `{table, <list>,
-  // row-of}`; shapes from rpg-toolkit#2827's `readback/state_play_test.go`),
-  // the row sentences the real ones with the list's name in place of `table`.
-  // The beats are the real `table` and `answered` beats with the fields
-  // `answer_state_lists_internal_test.go` pins added (`routine`, `state`,
-  // `list`, `from`; `lists` on the `table` beat) and the `state` beat shape
-  // {member, from, to, reason}.
-  const real = guardTableRunRows();
-  const statesReadBack = () => {
-    const json = JSON.parse(JSON.stringify(guardTablesReadBackJson));
-    const group = json.sections
-      .find((sec: any) => sec.title === 'Routines')
-      .groups.find((g: any) => g.title === 'gambler-one');
-    const ready = group.statements.find(
-      (st: any) => st.kind === 'routine.state'
-    );
-    const rowsOf = group.statements.filter(
-      (st: any) =>
-        st.kind === 'routine.row' &&
-        st.connects.some((c: any) => c.id === 'table')
-    );
-    const byWay = (way: string) =>
-      rowsOf.find((st: any) =>
-        st.connects.some((c: any) => c.kind === 'game-way' && c.id === way)
-      );
-    const listRow = (list: string, n: number, way: string, weight?: number) => {
-      const src = byWay(way);
-      return {
-        ...src,
-        path: `behaviorDefinitions.gambler-one.table.${list}[${n}]`,
-        sentence: src.sentence
-          .replace(/`table` row \d+/, `\`${list}\` row ${n + 1}`)
-          .replace(/if (not|NOT)?.*?, /i, '')
-          .replace(/\(weight \d+\)/, weight ? `(weight ${weight})` : ''),
-        connects: [
-          { kind: 'table', id: list, role: 'row-of' },
-          { kind: 'game-way', id: way, role: 'plays' },
-        ],
-      };
-    };
-    const state = (id: string, list: string) => ({
-      ...ready,
-      path: ready.path.replace('.ready', `.${id}`),
-      sentence: `In the state \`${id}\`, Off-duty gambler listens for 1 beat. When a game asks how it plays, it rolls the list \`${list}\`.`,
-      connects: [
-        { kind: 'state', id, role: 'is' },
-        { kind: 'table', id: list, role: 'answers-from' },
-      ],
-    });
-    group.statements = group.statements.filter(
-      (st: any) => st.kind !== 'routine.state' && !rowsOf.includes(st)
-    );
-    // The routine starts in `sober`; its one wake is from `sober`.
-    const head = group.statements.find((st: any) => st.kind === 'routine');
-    head.connects = head.connects.map((c: any) =>
-      c.role === 'starts' ? { ...c, id: 'sober' } : c
-    );
-    for (const st of group.statements)
-      if (st.kind === 'routine.wake')
-        st.connects = st.connects.map((c: any) =>
-          c.role === 'from' ? { ...c, id: 'sober' } : c
-        );
-    group.statements.push(
-      state('sober', 'steady'),
-      state('drunk', 'wild'),
-      listRow('steady', 0, 'careful'),
-      listRow('wild', 0, 'reckless', 3),
-      listRow('wild', 1, 'only-threes', 2),
-      listRow('wild', 2, 'best-two')
-    );
-    return fromJson(ReadBackSchema, json as JsonValue);
-  };
-  const askOf = (play: string): RecordRow =>
-    real.find(
-      (r) =>
-        r.beat === 'answered' &&
-        r.fields?.creature === GAMBLER_ONE &&
-        r.fields?.play === play
-    )!;
-  const tableBeat = real.find(
-    (r) => r.beat === 'table' && r.fields?.creature === GAMBLER_ONE
-  )!;
-  const party = real.find(
-    (r) => r.beat === 'table_step' && r.fields?.actor === WATCH.member
-  )!;
-  const joined = real.filter((r) => r.beat === 'joined');
-  let n = 0;
-  const step = (act: string, rows: RecordRow[]) =>
-    [...rows, party].map((r) => ({
-      ...r,
-      id: `X${String(n++).padStart(4, '0')}`,
-      act: `table_move:${act}`,
-    }));
-  /** The `table` beat as it is written when a state names a list. */
-  const listBeat = (state: string, list: string, ways: [string, number][]) => ({
-    ...tableBeat,
-    fields: {
-      ...tableBeat.fields,
-      rows: ways.map(([play, weight], entry) => ({
-        entry,
-        play,
-        weight,
-        when: [],
-        word: 'play',
-        fact: '',
-        loudness: 'speak',
-        say: '',
-        search: null,
-        selector: '',
-        speaks: false,
-      })),
-      lists: [
-        { routine: 'gambler-one', state, list, from: 0, count: ways.length },
-      ],
-    },
-  });
-  /** An `answered` beat with the fields the engine adds. */
-  const answered = (
-    play: string,
-    entry: number,
-    state: string,
-    list: string,
-    from = 0
-  ) => ({
-    ...askOf(play),
-    fields: {
-      ...askOf(play).fields,
-      entry,
-      routine: 'gambler-one',
-      state,
-      list,
-      from,
-    },
-  });
-  const stateBeat = (from: string, to: string, reason: string): RecordRow => ({
-    id: 'W0001',
-    at: 0n,
-    act: 'speak:01M923JBH764BV3BCPYQ4G0QVV',
-    beat: 'state',
-    fields: { beat: 'state', member: GAMBLER_ONE, from, to, reason },
-  });
-  const runRows = (): RecordRow[] => [
-    ...joined,
-    ...step('A', [
-      listBeat('sober', 'steady', [['careful', 1]]),
-      answered('careful', 0, 'sober', 'steady'),
-    ]),
-    ...step('B', [stateBeat('sober', 'drunk', 'was told: drunk')]),
-    ...step('C', [
-      listBeat('drunk', 'wild', [
-        ['reckless', 3],
-        ['only-threes', 2],
-        ['best-two', 1],
-      ]),
-      answered('only-threes', 1, 'drunk', 'wild'),
-      answered('reckless', 0, 'drunk', 'wild'),
-    ]),
-  ];
+describe('a state that names a play list (ruling 20, rpg-toolkit#2827), on a real run', () => {
+  // THE LIVE STATES SITE (encounter v0.324.0, 2026-12-06): gambler-1 is two
+  // states, `sober` (plays from `steady`) and `drunk` (from `wild`), moved by
+  // the topic `had-a-drink`. The read-back and the record are the real ones
+  // (fixtures/guardStatesReadBack.ts, fixtures/guardStatesRun.ts).
+  const STATES_WATCH: WatchedRun = { session: 'run-2', member: STATES_PARTY };
+  const real = guardStatesRunRows();
+  const readBack = guardStatesReadBack();
+  const names = new Map([
+    [GAMBLER_ONE, 'Off-duty gambler'],
+    [STATES_PARTY, 'Toolkit Sandbox Fighter'],
+  ]);
+  const withoutState = real.filter((r) => r.beat !== 'state');
   const feedOf = (rows: RecordRow[]): RecordFeedSnapshot => ({
     rows,
     notice: undefined,
   });
-  const startOf = {
-    creatures: [{ id: GAMBLER_ONE, cell: { q: -1, r: 0 } }],
-    partyStart: { q: 0, r: 0 },
-    self: WATCH.member,
-  };
-  const names = new Map([[GAMBLER_ONE, 'Off-duty gambler']]);
-  const cellsOf = (
-    rows: RecordRow[],
-    readBack: ReturnType<typeof statesReadBack> | null = statesReadBack()
-  ) =>
-    timelineOf(startOf, rows, names, readBack).rows.find(
-      (r) => r.id === GAMBLER_ONE
-    )!.cells;
-
-  it('the Machine tab: each state names its list on its box, and each list is drawn under the drawing headed by its state', () => {
-    render(
-      <Harness
-        selected={GAMBLER_ONE}
-        readBack={statesReadBack()}
-        shownFeed={feedOf(runRows())}
+  function MachineOf({
+    selected,
+    rows = real,
+  }: {
+    selected: string;
+    rows?: RecordRow[];
+  }): React.JSX.Element {
+    const run = useRunFold(STATES_WATCH, draft, feedOf(rows));
+    if (run.selected !== selected) run.setSelected(selected);
+    return (
+      <StudioWatch
+        watch={STATES_WATCH}
+        run={run}
+        readBack={readBack}
+        names={names}
+        onStop={vi.fn()}
+        onPlayInGame={vi.fn()}
       />
     );
+  }
+  function TimelineOf({
+    rows = real,
+    withReadBack = true,
+  }: {
+    rows?: RecordRow[];
+    withReadBack?: boolean;
+  }): React.JSX.Element {
+    const run = useRunFold(STATES_WATCH, draft, feedOf(rows));
+    return (
+      <StudioWatchTimeline
+        watch={STATES_WATCH}
+        run={run}
+        draft={draft}
+        names={names}
+        readBack={withReadBack ? readBack : null}
+      />
+    );
+  }
+  const startOf = {
+    creatures: [
+      { id: GAMBLER_ONE, cell: { q: -1, r: 0 } },
+      { id: GAMBLER_TWO, cell: { q: 1, r: 0 } },
+    ],
+    partyStart: { q: 0, r: 0 },
+    self: STATES_PARTY,
+  };
+  const cellsOf = (
+    rows: RecordRow[] = real,
+    rb: typeof readBack | null = readBack
+  ) =>
+    timelineOf(startOf, rows, names, rb).rows.find((r) => r.id === GAMBLER_ONE)!
+      .cells;
+  const textsOf = (rows?: RecordRow[], rb?: typeof readBack | null) =>
+    cellsOf(rows, rb)
+      .flatMap((c) => (c.did?.text ? [c.did.text] : []))
+      .join(' ');
+
+  it('the Machine tab: each state names its list on its box, and each list is drawn under the drawing headed by its state', () => {
+    render(<MachineOf selected={GAMBLER_ONE} />);
     // Positive first: both states are drawn as boxes.
     const drawing = document.querySelector('[data-machine="gambler-one"]')!;
     expect(drawing).toBeTruthy();
@@ -1244,115 +1115,143 @@ describe('a state that names a play list (ruling 20, rpg-toolkit#2827)', () => {
     expect(drawing.textContent).toContain('plays from `wild`');
     const steady = document.querySelector('ul[data-play-list="steady"]')!;
     const wild = document.querySelector('ul[data-play-list="wild"]')!;
-    expect(
-      [...steady.querySelectorAll('li')].map((l) => l.textContent)
-    ).toHaveLength(1);
-    expect(
-      [...wild.querySelectorAll('li')].map((l) => l.textContent)
-    ).toHaveLength(3);
+    expect(steady.querySelectorAll('li')).toHaveLength(1);
+    expect(wild.querySelectorAll('li')).toHaveLength(3);
     expect(wild.querySelector('li')!.textContent).toContain(
       'plays the way “reckless”'
     );
     expect(
-      screen.getByText(/His play list `wild`.*while he is `drunk`/)
+      screen.getByText(
+        'His play list `wild`: how he plays at a game table while he is `drunk`'
+      )
     ).toBeTruthy();
     expect(
-      screen.getByText(/His play list `steady`.*while he is `sober`/)
+      screen.getByText(
+        'His play list `steady`: how he plays at a game table while he is `sober`'
+      )
     ).toBeTruthy();
-    // The ways of every list are said, once each.
+    // The ways of every list are said, once each, with the engine's words.
     const ways = [
       ...screen.getByTestId('machine-ways').querySelectorAll('li'),
     ].map((l) => l.textContent);
     expect(ways).toHaveLength(4);
+    expect(ways.join(' ')).toContain(
+      'named `careful`, built into the table rules'
+    );
+    expect(ways.join(' ')).toContain(
+      'named `only-threes`: it keeps every die showing 3'
+    );
     // Two states: no "one state" line.
     expect(screen.queryByTestId('machine-one-state')).toBeNull();
   });
 
-  it('a creature whose states name no list draws as before', () => {
-    render(<Harness selected={GAMBLER_TWO} />);
-    // Positive first: its play list is drawn, under the old heading only.
+  it('the Machine tab marks the state he is in now: none before the state beat, `drunk` after', () => {
+    const { unmount } = render(
+      <MachineOf selected={GAMBLER_ONE} rows={withoutState} />
+    );
+    // Positive first: the drawing is there, and no box is marked.
+    expect(document.querySelector('[data-machine="gambler-one"]')).toBeTruthy();
+    expect(
+      document.querySelector('[data-machine="gambler-one"] [data-selected]')
+    ).toBeNull();
+    unmount();
+    render(<MachineOf selected={GAMBLER_ONE} />);
+    expect(
+      document
+        .querySelector('[data-machine="gambler-one"] [data-selected]')
+        ?.getAttribute('data-state')
+    ).toBe('drunk');
+  });
+
+  it('gambler-2 is unchanged: one state, his own `table` list, his pot condition', () => {
+    render(<MachineOf selected={GAMBLER_TWO} />);
     expect(
       screen.getByText('His play list: how he plays at a game table')
     ).toBeTruthy();
     expect(document.querySelectorAll('[data-play-list]')).toHaveLength(1);
     expect(document.querySelector('[data-play-list="table"]')).toBeTruthy();
+    expect(screen.getByTestId('machine-one-state')).toBeTruthy();
     expect(document.querySelector('[data-machine]')!.textContent).not.toContain(
       'plays from'
     );
+    expect(
+      document.querySelector('[data-play-list="table"] li')!.textContent
+    ).toContain("the asker's `pot` is at least 40");
   });
 
-  it('the row is named from the beat: row 2 of `wild` (state `drunk`) of `gambler-one`, not by binding order', () => {
-    const texts = cellsOf(runRows())
-      .flatMap((c) => (c.did?.text ? [c.did.text] : []))
-      .join(' ');
-    // Positive first: the sober ask in its own list.
+  it('the row is named from the beat: row 3 of `wild` (state `drunk`) of `gambler-one`, not by binding order', () => {
+    const texts = textsOf();
+    // Positive first: the sober ask, in its own list.
     expect(texts).toContain(
       'row 1 of `steady` (state `sober`) of `gambler-one`'
     );
+    expect(texts).toContain('row 3 of `wild` (state `drunk`) of `gambler-one`');
     expect(texts).toContain('row 2 of `wild` (state `drunk`) of `gambler-one`');
     expect(texts).toContain('row 1 of `wild` (state `drunk`) of `gambler-one`');
-    // The beat's own `from` (a second routine's list starting at 4), whatever
-    // the binding-order count would say, and with no read-back at all.
-    const second = [
-      ...joined,
-      ...step('Z', [answered('reckless', 4, 'drunk', 'wild', 4)]),
-    ];
-    const text = cellsOf(second, null)
-      .flatMap((c) => (c.did?.text ? [c.did.text] : []))
-      .join(' ');
-    expect(text).toContain('row 1 of `wild` (state `drunk`) of `gambler-one`');
-    expect(text).not.toContain('answer 5');
+    // With no read-back at all the beat still names its row.
+    expect(textsOf(real, null)).toContain(
+      'row 3 of `wild` (state `drunk`) of `gambler-one`'
+    );
+    // The beat's own `from` (a second routine's list starting at 4: the real
+    // ask with its `from` edited), whatever a binding-order count would say.
+    const shifted = real.map((r) =>
+      r.beat === 'answered' && r.fields?.list === 'wild' && r.fields.entry === 0
+        ? { ...r, fields: { ...r.fields, entry: 4, from: 4 } }
+        : r
+    );
+    expect(textsOf(shifted)).toContain(
+      'row 1 of `wild` (state `drunk`) of `gambler-one`'
+    );
+    expect(textsOf(shifted)).not.toContain('answer 5');
   });
 
-  it('an older beat (no routine) keeps the binding-order count', () => {
-    const old = [...joined, ...step('Y', [askOf('careful')])];
-    const text = cellsOf(old, guardTablesReadBack())
-      .flatMap((c) => (c.did?.text ? [c.did.text] : []))
-      .join(' ');
-    expect(text).toContain('row 4 of `gambler-one`');
-  });
-
-  it('the ask cell shows the state where it showed the conditions: "drunk → reckless"', () => {
-    render(<TimelineWith rows={runRows()} readBack={statesReadBack()} />);
+  it('the ask cell shows the state where it showed the conditions', () => {
+    render(<TimelineOf />);
     const texts = screen
       .getAllByTestId('timeline-cell')
-      .map((c) => c.textContent);
+      .map((c) => c.textContent ?? '');
     // Positive first: the sober ask, in its state.
-    expect(texts.some((t) => t?.endsWith('sober → careful'))).toBe(true);
-    expect(texts.some((t) => t?.endsWith('drunk → reckless +1'))).toBe(true);
-    // A creature with no list keeps its conditions: still "not drunk → careful".
-    const ask = cellsOf([
-      ...joined,
-      ...step('Q', [tableBeat, askOf('careful')]),
-    ]).find((c) => c.did?.ask)!;
-    expect(ask.did!.ask!.when).toBe('not drunk');
+    expect(texts.some((t) => t.endsWith('sober → careful'))).toBe(true);
+    expect(texts.some((t) => t.endsWith('drunk → reckless +2'))).toBe(true);
   });
 
-  it('a `state` beat is a band with words: "sober → drunk", and its reason on hover', () => {
-    render(<TimelineWith rows={runRows()} readBack={statesReadBack()} />);
+  it('a `state` beat is a band with words: "sober → drunk", and the authored reason on hover', () => {
+    render(<TimelineOf />);
     const bands = screen.getAllByTestId('timeline-band');
     // Positive first: a band is drawn.
     expect(bands.length).toBeGreaterThan(0);
     const band = bands.find((b) => b.dataset.change === 'sober → drunk')!;
     expect(band.textContent).toBe('sober → drunk');
-    expect(band.getAttribute('title')).toBe('state drunk: was told: drunk');
-    // A band no state beat began says only its state.
+    expect(band.getAttribute('title')).toBe('state drunk: he has had a drink');
     for (const b of bands.filter((x) => x !== band))
       expect(b.dataset.change).toBeUndefined();
   });
 
-  it('while watching, the Machine tab marks the state he is in now', () => {
-    render(
-      <Harness
-        selected={GAMBLER_ONE}
-        readBack={statesReadBack()}
-        shownFeed={feedOf(runRows())}
-      />
+  it('the line is "spoken to" on his row, claiming no status (the line only tells a topic)', () => {
+    render(<TimelineOf />);
+    const marks = screen.getAllByTestId('timeline-spoken-to');
+    expect(marks).toHaveLength(1);
+    expect(marks[0]!.getAttribute('title')).toBe(
+      'spoken to by Toolkit Sandbox Fighter (option pour): “Have one on the house.”'
     );
-    const live = document.querySelector(
-      '[data-machine="gambler-one"] [data-selected]'
-    );
-    expect(live?.getAttribute('data-state')).toBe('drunk');
+  });
+
+  it('an older beat (no routine) keeps the binding-order count', () => {
+    const old = guardTableRunRows();
+    const text = timelineOf(
+      {
+        creatures: [{ id: GAMBLER_ONE, cell: { q: -1, r: 0 } }],
+        partyStart: { q: 0, r: 0 },
+        self: WATCH.member,
+      },
+      old,
+      names,
+      guardTablesReadBack()
+    )
+      .rows.find((r) => r.id === GAMBLER_ONE)!
+      .cells.flatMap((c) => (c.did?.text ? [c.did.text] : []))
+      .join(' ');
+    expect(text).toContain('row 4 of `gambler-one`');
   });
 });
 
