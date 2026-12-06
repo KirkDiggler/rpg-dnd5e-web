@@ -233,11 +233,18 @@ export function StudioWatchTimeline({
                         width: seg.length * TIMELINE_CELL,
                         background: stateColour(seg.state),
                       }}
-                      title={`state ${seg.state}`}
+                      title={`state ${seg.state}${seg.change?.reason ? `: ${seg.change.reason}` : ''}`}
                       data-testid="timeline-band"
                       data-state={seg.state}
+                      data-change={
+                        seg.change
+                          ? `${seg.change.from} → ${seg.change.to}`
+                          : undefined
+                      }
                     >
-                      {seg.state}
+                      {seg.change
+                        ? `${seg.change.from} → ${seg.change.to}`
+                        : seg.state}
                     </div>
                   )
                 )}

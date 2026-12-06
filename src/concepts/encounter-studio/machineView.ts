@@ -198,6 +198,10 @@ export interface MachineState {
    * `to` other than it. A fact of the drawn graph, apart from `final`;
    * never said of a machine's only state, where it tells nothing. */
   noWayOut: boolean;
+  /** The list a game's ask is answered from while he is in this state, as the
+   * engine says it (`{table, <list>, answers-from}` on the state's own
+   * statement, rpg-toolkit#2827); null when the state names none. */
+  playList: string | null;
   /** Steps from this state that stay in it, in the engine's order. */
   stays: MachineStep[];
   holds: MachineHold[];
@@ -319,6 +323,7 @@ export function machineOf(
       initial: id === initial,
       final: connected(statement, STATE, ROLE_FINAL).includes(id),
       noWayOut: true,
+      playList: connected(statement, 'table', 'answers-from')[0] ?? null,
       stays: [],
       holds: [],
     });

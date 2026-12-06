@@ -38,12 +38,13 @@ import { RecordPanel } from '@/components/session/combat-experience/RecordPanel'
 import { type RecordFeedSnapshot } from '@/components/session/recordFeed';
 import { TableReplay } from '@/components/session/tables/TableReplay';
 import type { ReadBack } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/authoring/v1alpha1/service_pb';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { DecisionTrace, type TraceView } from './DecisionTrace';
 import { firedMark, stopsInStep } from './followGuard';
 import { FollowGuardPanel } from './FollowGuardPanel';
 import { gameOfCreature, waysNamedBy, wayStatementOf } from './gameWays';
 import { MachineDrawing } from './MachineDrawing';
+import type { MachineTableRow } from './machineView';
 import { ReplayPanels } from './ReplayPanels';
 import { shortHash, type RunIdentity } from './runIdentity';
 import { runSpeechLine } from './runSpeech';
@@ -64,6 +65,31 @@ import { SIGHT_LINES_SHOWN, sightLinesOf, sightTextOf } from './watchSight';
 import { stopLinesOf } from './watchStop';
 
 const NO_NAMES: ReadonlyMap<string, string> = new Map();
+
+/** The lists a routine answers a game's ask from, each with its rows in the
+ * engine's order and its heading: the routine's own `table` list (as before),
+ * then every list a state names, headed by the state(s) that play from it. */
+function playListsOf(machine: {
+  tableRows: readonly MachineTableRow[];
+  stateLists: readonly { state: string; list: string }[];
+}): { key: string; heading: string; rows: MachineTableRow[] }[] {
+  const keys = [...new Set(machine.tableRows.map((r) => r.key))];
+  return keys.map((key) => {
+    const states = machine.stateLists
+      .filter((s) => s.list === key)
+      .map((s) => `\`${s.state}\``);
+    return {
+      key,
+      heading:
+        key === 'table'
+          ? 'His play list: how he plays at a game table'
+          : states.length > 0
+            ? `His play list \`${key}\`: how he plays at a game table while he is ${states.join(' or ')}`
+            : `His play list \`${key}\``,
+      rows: machine.tableRows.filter((r) => r.key === key),
+    };
+  });
+}
 
 /** The refusals, each as its own sentence, set apart by " · ". */
 function refusalsSaid(
@@ -659,17 +685,19 @@ export function StudioWatch({
                               doing. Its choices are in its lists below.
                             </p>
                           )}
-                          {/* Placeholder heading. */}
-                          <p className="es-help">
-                            <strong>
-                              His play list: how he plays at a game table
-                            </strong>
-                          </p>
-                          <ul className="es-help">
-                            {machine.tableRows.map((r) => (
-                              <li key={r.path || r.index}>{r.sentence}</li>
-                            ))}
-                          </ul>
+                          {playListsOf(machine).map((list) => (
+                            <Fragment key={list.key}>
+                              {/* Placeholder headings. */}
+                              <p className="es-help">
+                                <strong>{list.heading}</strong>
+                              </p>
+                              <ul className="es-help" data-play-list={list.key}>
+                                {list.rows.map((r) => (
+                                  <li key={r.path || r.index}>{r.sentence}</li>
+                                ))}
+                              </ul>
+                            </Fragment>
+                          ))}
                           {waysNamed(machine.tableRows, member.id).length >
                             0 && (
                             <div data-testid="machine-ways">

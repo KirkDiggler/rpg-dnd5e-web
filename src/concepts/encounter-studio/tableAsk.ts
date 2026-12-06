@@ -21,6 +21,37 @@ const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 export interface AskRow {
   routine: string;
   row: number;
+  /** The list the row is in, when a state named it (`wild`); absent for the
+   * routine's own `table`. */
+  list?: string;
+  /** The state he was in, when it named that list. */
+  state?: string;
+}
+
+/**
+ * The row an ask took, from the beat's own words when it carries them
+ * (rpg-toolkit#2827: `routine`, `state`, `list` and `from`, where `from` is
+ * where the chosen routine's list starts among the joined rows, so the row
+ * within its list is `entry − from`); the older binding-order count
+ * (`askRowOf`) for a beat that does not.
+ */
+export function askRowOfBeat(
+  readBack: ReadBack | null,
+  fields: Readonly<Record<string, unknown>>
+): AskRow | null {
+  const entry = fields.entry;
+  if (typeof entry !== 'number') return null;
+  const routine = str(fields.routine);
+  if (routine === '') return askRowOf(readBack, str(fields.creature), entry);
+  const from = typeof fields.from === 'number' ? fields.from : 0;
+  if (entry < from) return null;
+  const list = str(fields.list);
+  const named = list !== '' && list !== 'table';
+  return {
+    routine,
+    row: entry - from + 1,
+    ...(named ? { list, state: str(fields.state) } : {}),
+  };
 }
 
 const BEHAVIOR_PLACE = /\.behaviors\[(\d+)\]$/;
@@ -169,7 +200,9 @@ export function tableAskWords(
     typeof entry !== 'number'
       ? ''
       : row
-        ? `row ${row.row} of \`${row.routine}\``
+        ? row.list
+          ? `row ${row.row} of \`${row.list}\`${row.state ? ` (state \`${row.state}\`)` : ''} of \`${row.routine}\``
+          : `row ${row.row} of \`${row.routine}\``
         : `answer ${entry + 1} of its table rows`;
   return {
     headline: `asked how it plays → ${str(fields.play)}`,

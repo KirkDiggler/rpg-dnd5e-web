@@ -49,7 +49,7 @@ import {
 } from './runView';
 import { offeredStatusOf } from './spokenTo';
 import {
-  askRowOf,
+  askRowOfBeat,
   askWhenOf,
   isTableAsk,
   tableAskWords,
@@ -111,6 +111,9 @@ export interface TimelineCell {
   stateChanged: boolean;
   /** What it did differs in kind from the last step it did something. */
   didChanged: boolean;
+  /** A `state` beat moved this creature in the step: from, to and why, as
+   * the record's own beat says it. */
+  change?: { from: string; to: string; reason: string };
   /** A table ask whose way differs from the creature's previous table ask:
    * the way it was then (`careful`); absent when it is the same or the first. */
   askChangedFrom?: string;
@@ -200,11 +203,7 @@ function pickOf(
             str(fields.play),
             gameOfCreature(readBack, str(fields.creature))
           ),
-          askRow: askRowOf(
-            readBack,
-            str(fields.creature),
-            typeof fields.entry === 'number' ? fields.entry : -1
-          ),
+          askRow: askRowOfBeat(readBack, fields),
         }
       : {}),
   };
@@ -281,7 +280,7 @@ interface Gathered {
   spokenTo?: { by: string; option: string; line: string; offered?: string };
   /** The ways a game table's asks were answered here, in order, each with
    * the conditions of the row it took (null: the record does not say). */
-  asks: { way: string; when: string[] | null }[];
+  asks: { way: string; when: string[] | null; state: string }[];
 }
 
 /** What each member did in rows [from, to). */
@@ -330,6 +329,8 @@ function didIn(
           g.asks.push({
             way: str(pick.ask.play),
             when: pick.askWhen ?? null,
+            // The state he answered in, when it named the list (rpg-toolkit#2827).
+            state: pick.askRow?.list ? (pick.askRow.state ?? '') : '',
           });
         else kind(g, pickKind(pick));
         g.texts.push(pickText(pick));
@@ -440,7 +441,12 @@ function didIn(
             ask: {
               way: g.asks[g.asks.length - 1]!.way,
               more: g.asks.length - 1,
-              when: whenShort(g.asks[g.asks.length - 1]!.when ?? []),
+              when: whenShort([
+                ...(g.asks[g.asks.length - 1]!.state
+                  ? [g.asks[g.asks.length - 1]!.state]
+                  : []),
+                ...(g.asks[g.asks.length - 1]!.when ?? []),
+              ]),
               others: [
                 ...new Set(
                   g.kinds
@@ -475,6 +481,9 @@ export function timelineOf(
   /** Members a `state` beat moved in each step: a recorded transition is a
    * change even when no earlier state was known. */
   const transitions: Set<string>[] = [];
+  /** What each member's `state` beat said in each step. */
+  const changes: Map<string, { from: string; to: string; reason: string }>[] =
+    [];
   /** Each step's other roles' states, and the roles moved in it. */
   const roleStates: Map<string, Record<string, string>>[] = [];
   const roleMoves: Map<string, string[]>[] = [];
@@ -524,11 +533,23 @@ export function timelineOf(
       }
     dids.push(did);
     const moved = new Set<string>();
+    const changeOf = new Map<
+      string,
+      { from: string; to: string; reason: string }
+    >();
     const roleMoved = new Map<string, string[]>();
     for (let i = stepStartOf(steps, index); i < step.through; i++) {
       const r = rows[i]!;
       const id = str(r.fields?.member);
-      if (r.beat === 'state' && id && str(r.fields?.to)) moved.add(id);
+      if (r.beat === 'state' && id && str(r.fields?.to)) {
+        moved.add(id);
+        const before = changeOf.get(id);
+        changeOf.set(id, {
+          from: before?.from ?? str(r.fields?.from),
+          to: str(r.fields?.to),
+          reason: str(r.fields?.reason),
+        });
+      }
       const role = str(r.fields?.role);
       if (r.beat === 'role_state' && id && role && str(r.fields?.to)) {
         const list = roleMoved.get(id) ?? [];
@@ -537,6 +558,7 @@ export function timelineOf(
       }
     }
     transitions.push(moved);
+    changes.push(changeOf);
     roleMoves.push(roleMoved);
   });
   const timelineRows: TimelineRow[] = order.map((id) => {
@@ -563,6 +585,8 @@ export function timelineOf(
         stateChanged,
         didChanged,
       };
+      const change = changes[index]!.get(id);
+      if (change) cell.change = change;
       if (did?.ask) {
         if (lastWay !== '' && lastWay !== did.ask.way)
           cell.askChangedFrom = lastWay;
@@ -790,10 +814,18 @@ export interface StateSegment {
   state: string | undefined;
   from: number;
   length: number;
+  /** The `state` beat that began this run, when one did: "sober → drunk". */
+  change?: { from: string; to: string; reason: string };
 }
 
 export function stateSegments(cells: readonly TimelineCell[]): StateSegment[] {
-  return segmentsBy(cells, (cell) => cell.state);
+  const segments = segmentsBy(cells, (cell) => cell.state);
+  // A band that begins at a `state` beat says the change it began with.
+  for (const seg of segments) {
+    const change = cells[seg.from]?.change;
+    if (change && change.to === seg.state) seg.change = change;
+  }
+  return segments;
 }
 
 /** One other role's band along a row (rpg-project#1016): a new segment

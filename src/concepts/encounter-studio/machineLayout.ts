@@ -312,6 +312,19 @@ export function layoutMachine(
         statement: hold.statement,
       };
     });
+    // A state that names the list a game's ask is answered from says so
+    // (rpg-toolkit#2827). Placeholder wording.
+    const plays: DraftLine[] = state.playList
+      ? [
+          {
+            text: `plays from \`${state.playList}\``,
+            full: `plays from \`${state.playList}\``,
+            indent: 0,
+            muted: false,
+            statement: state.statement,
+          },
+        ]
+      : [];
     const titleW =
       estimate(state.id, CHAR.title) +
       pills.reduce((sum, pill) => sum + pill.w + 8, 0);
@@ -328,6 +341,7 @@ export function layoutMachine(
       };
     };
     const whole = formOf([
+      ...plays,
       ...holds,
       ...state.stays.map((step) => {
         const text = stayLabel(step, words);
@@ -341,6 +355,7 @@ export function layoutMachine(
       }),
     ]);
     const split = formOf([
+      ...plays,
       ...holds,
       ...state.stays.flatMap((step) => {
         const full = stayLabel(step, words);

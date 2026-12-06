@@ -12,7 +12,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { stopsInStep, type FollowStop } from './followGuard';
 import { gameOfCreature, wayStatementOf } from './gameWays';
 import type { RunWatch } from './runWatch';
-import { askRowOf, askWhenOf, isTableAsk, tableAskWords } from './tableAsk';
+import { askRowOfBeat, askWhenOf, isTableAsk, tableAskWords } from './tableAsk';
 
 type Evidence = Pick<FollowStop, 'step' | 'label' | 'detail' | 'through'>;
 export type TraceView =
@@ -105,11 +105,7 @@ export function DecisionTrace({
       ) {
         const said = tableAskWords(
           row.fields,
-          askRowOf(
-            readBack,
-            member,
-            typeof row.fields.entry === 'number' ? row.fields.entry : -1
-          ),
+          askRowOfBeat(readBack, { creature: member, ...row.fields }),
           askWhenOf(feed.rows, index, row.fields),
           wayStatementOf(
             readBack,

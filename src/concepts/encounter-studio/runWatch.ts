@@ -177,6 +177,8 @@ export function machinesRunBy(
   tableRows: MachineTableRow[];
   /** How many states the routine has. */
   stateCount: number;
+  /** The list each state plays from, for the states that name one. */
+  stateLists: { state: string; list: string }[];
 }[] {
   if (!readBack) return [];
   const states = new Set(
@@ -205,8 +207,18 @@ export function machinesRunBy(
           routine,
           layout,
           live,
-          tableRows: view.tableRows.filter((r) => r.key === 'table'),
+          // The routine's own `table` list (what a game asks) and any list a
+          // state names; every other list (a gate guard's) is drawn as before,
+          // by the drawing's own "acts from the … list".
+          tableRows: view.tableRows.filter(
+            (r) =>
+              r.key === 'table' ||
+              view.states.some((st) => st.playList === r.key)
+          ),
           stateCount: view.states.length,
+          stateLists: view.states.flatMap((st) =>
+            st.playList ? [{ state: st.id, list: st.playList }] : []
+          ),
         },
       ];
     });
