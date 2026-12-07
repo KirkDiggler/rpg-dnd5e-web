@@ -86,6 +86,20 @@ export function conditionWordOf(
   return lookUp(words.conditions, id);
 }
 
+/** The moment a step wakes on, in the engine's words: its `label` (the beat's
+ * own id when the words are not served or do not have it) and the `sender`
+ * when the words say it is a sender's moment (empty for the world's). */
+export function momentWordsOf(
+  words: MachineWords | null,
+  beat: string
+): { label: string; sender: string } {
+  const found = words ? beatWordOf(words, beat) : null;
+  return {
+    label: found?.word.label || beat,
+    sender: found?.word.sender ?? '',
+  };
+}
+
 /** A beat's plain words: its `label`, its open part filled; or, given the
  * thing the step's beat is about (`thing`, from the engine's `wakes-on`
  * connection of the beat's own kind), its `label_with` filled with it. Null

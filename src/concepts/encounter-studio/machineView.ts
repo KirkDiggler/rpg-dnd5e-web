@@ -60,6 +60,8 @@ const ROUTINE = 'routine';
 const KIND_ROUTINE = 'routine';
 const KIND_STATE = 'routine.state';
 const KIND_WAKE = 'routine.wake';
+const KIND_ROW = 'routine.row';
+const ROLE_ROW_OF = 'row-of';
 /** A flag the routine remembers (encounter v0.228.0): `{flag, <name>,
  * declares, is}`. */
 const KIND_FLAG = 'routine.flag';
@@ -67,7 +69,7 @@ const ROUTINE_KINDS = new Set([
   KIND_ROUTINE,
   KIND_STATE,
   KIND_WAKE,
-  'routine.row',
+  KIND_ROW,
   KIND_FLAG,
 ]);
 const underRoutine = (path: string, routineId: string): boolean => {
@@ -218,6 +220,19 @@ export interface MachineEdge {
   steps: MachineStep[];
 }
 
+/** One row of a list the routine picks from, as the engine says it:
+ * `routine.row`, `{table, <key>, row-of}`. The sentence carries the row's
+ * condition and what it does, in the engine's words. */
+export interface MachineTableRow {
+  /** The list the row is in (`time`, `drunk-hand`). */
+  key: string;
+  /** The row's place in its list, from 0, as the statement's own path serves
+   * it (the trailing `[N]`); null when the path serves none: never counted. */
+  index: number | null;
+  sentence: string;
+  path: string;
+}
+
 export interface MachineView {
   routine: string;
   initial: string;
@@ -230,6 +245,8 @@ export interface MachineView {
   /** What the machine remembers, in the engine's order; empty when it
    * declares no flag. */
   flags: MachineFlag[];
+  /** The rows of every list the routine holds, in the engine's order. */
+  tableRows: MachineTableRow[];
 }
 
 const connected = (
@@ -240,6 +257,18 @@ const connected = (
   statement.connects
     .filter((c) => c.kind === kind && c.role === role)
     .map((c) => c.id);
+
+/** The rows the routine's lists hold, each with the place its own path serves. */
+function tableRowsOf(own: readonly ReadBackStatement[]): MachineTableRow[] {
+  return own.flatMap((statement) => {
+    if (statement.kind !== KIND_ROW) return [];
+    const key = connected(statement, 'table', ROLE_ROW_OF)[0];
+    if (key === undefined) return [];
+    const served = /\[(\d+)\]$/.exec(statement.path);
+    const index = served ? Number(served[1]) : null;
+    return [{ key, index, sentence: statement.sentence, path: statement.path }];
+  });
+}
 
 /** The routine's machine, or null when the read-back does not say its
  * shape. */
@@ -365,6 +394,7 @@ export function machineOf(
     states: [...states.values()],
     steps,
     edges: edgesOf(steps),
+    tableRows: tableRowsOf(own),
     flags: own.flatMap((statement) => {
       if (statement.kind !== KIND_FLAG) return [];
       const c = statement.connects.find(
