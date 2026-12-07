@@ -43,6 +43,7 @@ import { DecisionTrace, type TraceView } from './DecisionTrace';
 import { firedMark, stopsInStep } from './followGuard';
 import { FollowGuardPanel } from './FollowGuardPanel';
 import { MachineDrawing } from './MachineDrawing';
+import { MachinePicks } from './MachinePicks';
 import { ReplayPanels } from './ReplayPanels';
 import { shortHash, type RunIdentity } from './runIdentity';
 import { runSpeechLine } from './runSpeech';
@@ -619,6 +620,7 @@ export function StudioWatch({
                           }}
                         />
                       </FittedMachine>
+                      <MachinePicks view={machine.view} words={machineWords} />
                       {fired?.routine === machine.routine && (
                         <button
                           type="button"
