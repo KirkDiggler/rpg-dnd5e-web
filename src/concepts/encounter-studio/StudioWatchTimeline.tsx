@@ -14,6 +14,7 @@
 import { RECORD_AGED_OUT_NOTICE } from '@/components/session/recordFeed';
 import type { ReadBack } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/authoring/v1alpha1/service_pb';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { MachineWords } from './machineWords';
 import {
   roleSegments,
   shownTimelineRows,
@@ -45,7 +46,10 @@ export function StudioWatchTimeline({
   refusal,
   onOpenMachine,
   readBack = null,
+  machineWords = null,
 }: {
+  /** The engine's machine words, when served: a moment's label and sender. */
+  machineWords?: MachineWords | null;
   /** The engine's read-back, when there is one: it names the status a line
    * said to a creature offers. */
   readBack?: ReadBack | null;
@@ -77,8 +81,8 @@ export function StudioWatchTimeline({
     [draft.room.monsterDeclarations, draft.room.partyStart, watch.member]
   );
   const timeline = useMemo(
-    () => timelineOf(start, feed.rows, names, readBack),
-    [start, feed.rows, names, readBack]
+    () => timelineOf(start, feed.rows, names, readBack, machineWords),
+    [start, feed.rows, names, readBack, machineWords]
   );
   const creatures = timeline.rows.filter((r) => !r.party).length;
   const [onlyChanged, setOnlyChanged] = useState<boolean | null>(null);
@@ -422,7 +426,42 @@ function TimelineCellButton({
       ) : (
         <>
           {spoken}
-          {mark}
+          {cell.did?.pick ? (
+            // A sender's pick: its row and what it is a row of; the cell
+            // keeps "+N" apart, so a narrow cell cuts the name and not the
+            // count. The words and the numbers are in the hover.
+            <span className="es-timeline-pick" data-testid="timeline-pick">
+              <span className="es-timeline-pick-row">{cell.did.pick.row}</span>
+              <span className="es-timeline-pick-line2">
+                <span
+                  className="es-timeline-pick-of"
+                  data-testid="timeline-pick-of"
+                >
+                  {cell.did.pick.of}
+                </span>
+                {cell.did.pick.more > 0 && (
+                  <span
+                    className="es-timeline-pick-more"
+                    data-testid="timeline-pick-more"
+                    style={{ flex: '0 0 auto' }}
+                  >
+                    {' '}
+                    +{cell.did.pick.more}
+                  </span>
+                )}
+              </span>
+            </span>
+          ) : cell.did?.noAnswer ? (
+            <span
+              className="es-timeline-no-answer"
+              data-testid="timeline-no-answer"
+              data-result={cell.did.noAnswer.result}
+            >
+              no answer
+            </span>
+          ) : (
+            mark
+          )}
         </>
       )}
     </button>

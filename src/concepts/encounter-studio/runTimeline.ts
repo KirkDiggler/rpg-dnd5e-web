@@ -38,6 +38,13 @@ import {
 } from '@/components/session/tables/tableReplay';
 import type { ReadBack } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/authoring/v1alpha1/service_pb';
 import {
+  isSenderPick,
+  noAnswerOf,
+  senderPickOf,
+  tableBeatsOf,
+} from './answeredRow';
+import type { MachineWords } from './machineWords';
+import {
   foldRun,
   speechOf,
   stepSightOf,
@@ -64,6 +71,13 @@ export interface TimelineDid {
    * option and its words, and the status the read-back says it gives, if the
    * read-back names the line. Claims no status was held. */
   spokenTo?: { by: string; option: string; line: string; offered?: string };
+  /** The step held picks a sender asked for (`answered` beats naming their
+   * sender, moment, list and path): the last one's row, where it is, and how
+   * many other picks the step held. The full words are `text`. */
+  pick?: { row: string; of: string; more: number };
+  /** A landing the creature did not answer (a `behavior_decision` beat's own
+   * result): the engine's result word, as served. */
+  noAnswer?: { result: string };
 }
 
 /** What a table's cell shows: its headline step as an actor and an act. */
@@ -219,6 +233,9 @@ interface Gathered {
   texts: string[];
   moved: boolean;
   spokenTo?: { by: string; option: string; line: string; offered?: string };
+  /** The sender picks of the step, in order. */
+  picks: { list: string; row: string; of: string }[];
+  noAnswers: string[];
 }
 
 /** What each member did in rows [from, to). */
@@ -228,13 +245,15 @@ function didIn(
   to: number,
   step: RunStep,
   readBack: ReadBack | null = null,
-  nameOf: (id: string) => string = (id) => id
+  nameOf: (id: string) => string = (id) => id,
+  words: MachineWords | null = null,
+  tables: ReadonlyMap<string, Readonly<Record<string, unknown>>> = new Map()
 ): Map<string, TimelineDid> {
   const by = new Map<string, Gathered>();
   const of = (id: string): Gathered => {
     let g = by.get(id);
     if (!g) {
-      g = { kinds: [], texts: [], moved: false };
+      g = { kinds: [], texts: [], moved: false, picks: [], noAnswers: [] };
       by.set(id, g);
     }
     return g;
@@ -255,6 +274,15 @@ function didIn(
       case 'answered': {
         const id = str(f.creature);
         if (!id) break;
+        // A sender's pick says itself from this beat alone (and the list's
+        // `table` beat); a beat without those fields is drawn as before.
+        if (isSenderPick(f)) {
+          const said = senderPickOf(f, tables, words);
+          const g = of(id);
+          g.picks.push({ list: said.list, row: said.row, of: said.of });
+          g.texts.push(said.text);
+          break;
+        }
         const pick = pickOf(f);
         const g = of(id);
         kind(g, pickKind(pick));
@@ -265,6 +293,12 @@ function didIn(
         // The pick rides inline only when no `answered` beat was written
         // for it (`pick_record` empty): never counted twice.
         const id = str(f.member);
+        // A landing no one answered is its own `landing` and the step's reason.
+        const none = id ? noAnswerOf(f, words) : null;
+        if (none) {
+          of(id).noAnswers.push(none.result);
+          of(id).texts.push(none.text);
+        }
         const sel = f.selection;
         if (!id || str(f.pick_record) || typeof sel !== 'object' || !sel) break;
         const pick = pickOf(sel as Record<string, unknown>);
@@ -330,6 +364,11 @@ function didIn(
   }
   const out = new Map<string, TimelineDid>();
   for (const [id, g] of by) {
+    // The step's sender picks: the cell says the last one's place, and how
+    // many others the step held (a guard's every re-roll is a pick).
+    const lastPick = g.picks[g.picks.length - 1];
+    if (lastPick) g.kinds.push(`picked ${lastPick.list}`);
+    if (g.noAnswers.length > 0 && !lastPick) g.kinds.push('no answer');
     if (g.kinds.length === 0 && g.moved) {
       g.kinds.push('moved');
       g.texts.push('moved');
@@ -352,6 +391,18 @@ function didIn(
       ),
       text: g.texts.join('; '),
       ...(g.spokenTo ? { spokenTo: g.spokenTo } : {}),
+      ...(lastPick
+        ? {
+            pick: {
+              row: lastPick.row,
+              of: lastPick.of,
+              more: g.picks.length - 1,
+            },
+          }
+        : {}),
+      ...(g.noAnswers.length > 0 && !lastPick
+        ? { noAnswer: { result: g.noAnswers[g.noAnswers.length - 1]! } }
+        : {}),
     });
   }
   return out;
@@ -365,9 +416,12 @@ export function timelineOf(
   names?: ReadonlyMap<string, string>,
   /** The engine's read-back, when there is one: it names the status a line
    * said to a creature offers. */
-  readBack: ReadBack | null = null
+  readBack: ReadBack | null = null,
+  /** The engine's machine words, when served: a moment's label and sender. */
+  words: MachineWords | null = null
 ): RunTimeline {
   const steps = foldRun(start, rows, 0).steps;
+  const tables = tableBeatsOf(rows);
   const order: string[] = [];
   const party = new Set<string>();
   const cells = new Map<string, TimelineCell[]>();
@@ -419,7 +473,9 @@ export function timelineOf(
       step.through,
       step,
       readBack,
-      (id) => names?.get(id) ?? id
+      (id) => names?.get(id) ?? id,
+      words,
+      tables
     );
     for (const id of did.keys())
       if (!cells.has(id)) {

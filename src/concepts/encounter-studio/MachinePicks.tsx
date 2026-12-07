@@ -10,20 +10,7 @@
  * served the line shows the engine's id for it; nothing is guessed.
  */
 import type { MachineView } from './machineView';
-import { beatWordOf, type MachineWords } from './machineWords';
-
-/** The moment a step wakes on, in the engine's words: its label, and the
- * sender when the words say it is a sender's moment. */
-export function momentWords(
-  words: MachineWords | null,
-  beat: string
-): { label: string; sender: string } {
-  const found = words ? beatWordOf(words, beat) : null;
-  return {
-    label: found?.word.label || beat,
-    sender: found?.word.sender ?? '',
-  };
-}
+import { momentWordsOf, type MachineWords } from './machineWords';
 
 export function MachinePicks({
   view,
@@ -41,7 +28,7 @@ export function MachinePicks({
           step.picks.map((list) => ({
             beat: step.beat,
             list,
-            ...momentWords(words, step.beat),
+            ...momentWordsOf(words, step.beat),
           }))
         ),
     }))

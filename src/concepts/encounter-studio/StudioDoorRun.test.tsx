@@ -15,9 +15,11 @@ import { ReadBackSchema } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/aut
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRoomDraft } from '../world-building/roomDraft';
+import { doorMachineWords } from './fixtures/doorMachineWords';
 import { doorReadBack, doorReadBackJson } from './fixtures/doorReadBack';
 import { DOOR_PARTY, doorRunRows } from './fixtures/doorRun';
 import { machineOf } from './machineView';
+import { timelineOf } from './runTimeline';
 import { machinesRunBy, useRunFold, type WatchedRun } from './runWatch';
 import { offeredStatusOf } from './spokenTo';
 import { StudioWatch } from './StudioWatch';
@@ -70,8 +72,11 @@ function MachineOf({
 }
 function TimelineOf({
   rows = real,
+  withWords = true,
 }: {
   rows?: RecordRow[];
+  /** The engine's machine words, as served. */
+  withWords?: boolean;
 }): React.JSX.Element {
   const run = useRunFold(WATCH, draft, feedOf(rows));
   return (
@@ -81,6 +86,7 @@ function TimelineOf({
       draft={draft}
       names={names}
       readBack={readBack}
+      machineWords={withWords ? doorMachineWords() : null}
     />
   );
 }
@@ -638,5 +644,197 @@ describe('the state a creature is in, on its machine and in its row', () => {
       roles: { r: 'drunk' },
     });
     expect(roled.map((m) => m.live)).toEqual(['state:drunk', 'state:drunk']);
+  });
+});
+
+describe('the timeline says a sender’s row pick, and a landing no one answered', () => {
+  const cellsOfRow = (id: string) =>
+    [...document.querySelectorAll('[data-testid=timeline-cell]')].filter(
+      (c) => (c as HTMLElement).dataset.member === id
+    ) as HTMLElement[];
+  const pickCells = (id: string) =>
+    cellsOfRow(id).filter((c) =>
+      c.querySelector('[data-testid=timeline-pick]')
+    );
+
+  it('a pick cell names the row and what it is a row of; the hover says the words, why, what he read and how the draw went', () => {
+    render(<TimelineOf />);
+    // Positive first: gambler-one has pick cells, and a cell without a pick has no pick element.
+    const picks = pickCells(GAMBLER_ONE);
+    expect(picks.length).toBeGreaterThan(0);
+    expect(
+      cellsOfRow(GAMBLER_ONE).some(
+        (c) => !c.querySelector('[data-testid=timeline-pick]')
+      )
+    ).toBe(true);
+    // The cell shows the LAST pick of its step (his keep of the best die: row 3 of
+    // the bundle), with the others counted; the hover says every pick of the step.
+    const drunkCell = picks.find(
+      (c) =>
+        c.querySelector('[data-testid=timeline-pick-of]')!.textContent ===
+        'wild-gambler'
+    )!;
+    expect(drunkCell.querySelector('.es-timeline-pick-row')!.textContent).toBe(
+      'row 3'
+    );
+    const hover = drunkCell.getAttribute('aria-label')!;
+    expect(hover).toContain(
+      'sees the roll (the table): picked row 2 of `wild-gambler`: turns the worst die, because showing.3 at most 0 and turns_left at least 1'
+    );
+    expect(hover).toContain('he read: ');
+    expect(hover).toContain('row 1: not held');
+    expect(hover).toContain('the die drew ');
+  });
+
+  it('several picks in one step: the last one’s place, and "+N" apart from the name', () => {
+    render(<TimelineOf />);
+    const withMore = pickCells(GAMBLER_ONE).filter((c) =>
+      c.querySelector('[data-testid=timeline-pick-more]')
+    );
+    expect(withMore.length).toBeGreaterThan(0);
+    const more = withMore[0]!.querySelector(
+      '[data-testid=timeline-pick-more]'
+    ) as HTMLElement;
+    expect(more.textContent!.trim()).toMatch(/^\+\d+$/);
+    // The count is not inside the element the name is cut in.
+    expect(
+      withMore[0]!
+        .querySelector('[data-testid=timeline-pick-of]')!
+        .contains(more)
+    ).toBe(false);
+    expect(more.style.flex).toBe('0 0 auto');
+  });
+
+  it('the pick is said from the answered beat ALONE: without any decision beat it is the same', () => {
+    const noDecisions = real.filter((r) => r.beat !== 'behavior_decision');
+    // Positive first: with them, the pick is there; and the two runs say the same picks.
+    const texts = (rows: RecordRow[]) =>
+      timelineOf(
+        {
+          creatures: [
+            { id: GAMBLER_ONE, cell: { q: -1, r: 0 } },
+            { id: GAMBLER_TWO, cell: { q: 1, r: 0 } },
+          ],
+          partyStart: { q: 0, r: 0 },
+          self: DOOR_PARTY,
+        },
+        rows,
+        names,
+        readBack,
+        doorMachineWords()
+      )
+        .rows.find((r) => r.id === GAMBLER_ONE)!
+        .cells.flatMap((c) => (c.did?.pick ? [c.did.pick] : []));
+    expect(texts(real).length).toBeGreaterThan(0);
+    expect(texts(noDecisions)).toEqual(texts(real));
+  });
+
+  it('a landing no one answered is its own cell, from the decision beat alone, with the engine’s result word', () => {
+    const noAnswer = (d: RecordRow) =>
+      (d.fields as { landing?: { result?: string } }).landing?.result ===
+        'no_step_picked' && d.fields?.member === GAMBLER_ONE;
+    const decision = real.find(
+      (r) => r.beat === 'behavior_decision' && noAnswer(r)
+    )!;
+    // Positive first: a run of the members and that decision alone draws the cell.
+    const alone = [
+      ...real.filter((r) => r.beat === 'joined' || r.beat === 'joined_at'),
+      decision,
+    ];
+    render(<TimelineOf rows={alone} />);
+    const none = screen.getAllByTestId('timeline-no-answer');
+    expect(none).toHaveLength(1);
+    expect(none[0]!.textContent).toBe('no answer');
+    expect(none[0]!.dataset.result).toBe('no_step_picked');
+    const cell = none[0]!.closest('[data-testid=timeline-cell]')!;
+    expect(cell.getAttribute('aria-label')).toContain(
+      'dealt a hand (the table): no answer (no_step_picked): state sober does not listen for dealt'
+    );
+    // And no pick is made up beside it.
+    expect(screen.queryAllByTestId('timeline-pick')).toHaveLength(0);
+  });
+
+  it('a step that holds both a pick and a no-answer shows the pick, and the hover says both', () => {
+    render(<TimelineOf />);
+    const cell = pickCells(GAMBLER_ONE).find((c) =>
+      c.getAttribute('aria-label')!.includes('no answer (no_step_picked)')
+    )!;
+    expect(cell).toBeTruthy();
+    expect(cell.querySelector('[data-testid=timeline-no-answer]')).toBeNull();
+    expect(cell.getAttribute('aria-label')).toContain('picked row');
+  });
+
+  it('a moment his state does not listen for, and an answered landing, draw no no-answer cell', () => {
+    render(<TimelineOf />);
+    const labels = [
+      ...document.querySelectorAll('[data-testid=timeline-cell]'),
+    ].map((c) => c.getAttribute('aria-label')!);
+    // Positive first: the run holds such landings (each is a decision beat).
+    expect(
+      real.some(
+        (r) =>
+          r.beat === 'behavior_decision' &&
+          JSON.stringify(r.fields).includes('does not listen for table-turn')
+      )
+    ).toBe(true);
+    expect(
+      labels.some((l) => l.includes('does not listen for table-turn'))
+    ).toBe(false);
+    expect(labels.some((l) => l.includes('no answer (answered)'))).toBe(false);
+  });
+
+  it('an answered beat without the new fields (the hold row) is not drawn as a pick', () => {
+    const hold = real.filter(
+      (r) =>
+        r.beat === 'answered' && !(r.fields as Record<string, unknown>).sender
+    );
+    expect(hold).toHaveLength(1);
+    const run = timelineOf(
+      {
+        creatures: [{ id: GAMBLER_ONE, cell: { q: -1, r: 0 } }],
+        partyStart: { q: 0, r: 0 },
+        self: DOOR_PARTY,
+      },
+      [
+        ...real.filter((r) => r.beat === 'joined' || r.beat === 'joined_at'),
+        ...hold,
+      ],
+      names,
+      readBack,
+      doorMachineWords()
+    );
+    const cells = run.rows.find((r) => r.id === GAMBLER_ONE)!.cells;
+    expect(cells.flatMap((c) => (c.did ? [c.did] : [])).length).toBeGreaterThan(
+      0
+    );
+    expect(cells.every((c) => !c.did?.pick)).toBe(true);
+  });
+
+  it('with no machine words the moment is the engine’s id, and no "(the table)" is made up', () => {
+    render(<TimelineOf withWords={false} />);
+    const labels = [
+      ...document.querySelectorAll('[data-testid=timeline-cell]'),
+    ].map((c) => c.getAttribute('aria-label')!);
+    expect(labels.some((l) => l.includes('rolled: picked row'))).toBe(true);
+    expect(labels.some((l) => l.includes('(the table)'))).toBe(false);
+  });
+});
+
+describe('the run view reads no word of the old table', () => {
+  it('no game-way, play or plays-from reader is left in the studio', async () => {
+    const { readdirSync, readFileSync } = await import('node:fs');
+    const dir = `${process.cwd()}/src/concepts/encounter-studio/`;
+    const files = readdirSync(dir).filter(
+      (f) =>
+        /\.(ts|tsx)$/.test(f) &&
+        !/\.test\./.test(f) &&
+        !f.startsWith('fixtures')
+    );
+    // Positive first: it does read the studio's files.
+    expect(files).toContain('answeredRow.ts');
+    const hits = files.filter((f) =>
+      /game-?way|'play'|\bplays from\b/.test(readFileSync(dir + f, 'utf8'))
+    );
+    expect(hits).toEqual([]);
   });
 });

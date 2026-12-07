@@ -44,6 +44,7 @@ import { firedMark, stopsInStep } from './followGuard';
 import { FollowGuardPanel } from './FollowGuardPanel';
 import { MachineDrawing } from './MachineDrawing';
 import { MachinePicks } from './MachinePicks';
+import type { MachineWords } from './machineWords';
 import { ReplayPanels } from './ReplayPanels';
 import { shortHash, type RunIdentity } from './runIdentity';
 import { runSpeechLine } from './runSpeech';
@@ -84,7 +85,12 @@ export function StudioWatch({
   identity,
   timeline,
 }: {
-  timeline?: (onOpenMachine: () => void) => React.ReactNode;
+  /** The Timeline tab: given the machine words the Machine tab reads, so a
+   * moment's label and sender are said the same on both. */
+  timeline?: (
+    onOpenMachine: () => void,
+    machineWords: MachineWords | null
+  ) => React.ReactNode;
   watch: WatchedRun;
   run: RunWatch;
   /** One step from the Layout; absent offers none. */
@@ -647,7 +653,7 @@ export function StudioWatch({
                   id: 'timeline',
                   label: 'Timeline',
                   content: (open: (id: string) => void) =>
-                    timeline(() => open('machine')),
+                    timeline(() => open('machine'), machineWords),
                 },
               ]
             : []),

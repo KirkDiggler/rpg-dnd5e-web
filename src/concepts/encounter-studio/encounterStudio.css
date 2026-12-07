@@ -3578,3 +3578,33 @@ li.es-machine-step[data-refused],
 .es-timeline-spoken {
   white-space: pre;
 }
+
+/* A sender's pick in a timeline cell: its row, and what it is a row of. */
+.es-timeline-pick {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
+}
+.es-timeline-pick-row {
+  font-weight: 700;
+  white-space: pre;
+}
+.es-timeline-pick-line2 {
+  display: flex;
+  min-width: 0;
+}
+.es-timeline-pick-of {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.es-timeline-pick-more {
+  flex: 0 0 auto;
+  white-space: pre;
+}
+.es-timeline-no-answer {
+  font-style: italic;
+}
