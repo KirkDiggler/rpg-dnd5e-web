@@ -3,7 +3,7 @@
  */
 
 export const GENERATED_PROP_PROVIDER = {
-  commit: '83596946db4f9e2652488602fa88fce19e80297a',
+  commit: 'd7b34d456821dff1f8fc6b679314073671588712',
   catalogSha256:
     '23dad0018a983c446913239f4e14ee8395412eb983465f6d4902bcf5c6962ae3',
 } as const;
