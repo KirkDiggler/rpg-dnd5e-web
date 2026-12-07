@@ -131,6 +131,17 @@ export function StudioWatchTimeline({
   // A game table's row reads "Table: <name>"; a creature's is its name.
   const rowName = (row: { id: string; table?: { name: string } }): string =>
     row.table ? `Table: ${row.table.name}` : name(row.id);
+  // The selected creature's landings at the cursor's step, each in record
+  // order: the list the pick cell opens (the Timeline's own panel under the
+  // grid; it follows the selected creature and the cursor).
+  const landingsRow = rows.find((row) => row.id === selected);
+  const landingsPanel = (() => {
+    const landings = landingsRow?.cells.find((c) => c.step === at)?.did
+      ?.landings;
+    return landingsRow && landings && landings.length > 0
+      ? { id: landingsRow.id, name: rowName(landingsRow), landings }
+      : null;
+  })();
   const width = timeline.steps.length * TIMELINE_CELL;
   return (
     <section
@@ -285,6 +296,7 @@ export function StudioWatchTimeline({
                     names={names}
                     roleCount={row.roles.length}
                     current={cell.step === at}
+                    chosen={cell.step === at && row.id === selected}
                     stepLabel={
                       cell.step === 0
                         ? agedOut
@@ -310,6 +322,37 @@ export function StudioWatchTimeline({
           ))}
         </div>
       </div>
+      {landingsPanel && (
+        <section
+          className="es-timeline-landings"
+          aria-label={`Landings of ${landingsPanel.name}, step ${at}`}
+          data-testid="timeline-landings"
+          data-member={landingsPanel.id}
+          data-step={at}
+        >
+          <h4>
+            {landingsPanel.name}, step {at}: {landingsPanel.landings.length}{' '}
+            {landingsPanel.landings.length === 1 ? 'landing' : 'landings'}
+          </h4>
+          <ol>
+            {landingsPanel.landings.map((l, i) => (
+              <li
+                key={i}
+                data-testid="timeline-landing"
+                data-kind={l.kind}
+                data-result={l.result}
+              >
+                <span className="es-timeline-landing-says">{l.headline}</span>
+                {l.detail.length > 0 && (
+                  <span className="es-timeline-landing-detail es-help">
+                    {l.detail.join(' · ')}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
     </section>
   );
 }
@@ -322,10 +365,14 @@ function TimelineCellButton({
   names,
   roleCount,
   current,
+  chosen = false,
   stepLabel,
   onPick,
   onArrow,
 }: {
+  /** The selected creature's cell at the cursor's step: the one whose
+   * landings the panel under the timeline lists. */
+  chosen?: boolean;
   cell: TimelineCell;
   id: string;
   name: string;
@@ -379,6 +426,7 @@ function TimelineCellButton({
   if (cell.stateChanged) classes.push('es-timeline-cell-state-edge');
   if (cell.didChanged) classes.push('es-timeline-cell-did-edge');
   if (current) classes.push('es-timeline-cell-current');
+  if (chosen) classes.push('es-timeline-cell-selected');
   const words = isTable ? cell.did?.table : undefined;
   if (words) classes.push('es-timeline-cell-table');
   if (words?.private) classes.push('es-timeline-cell-private');
@@ -395,12 +443,19 @@ function TimelineCellButton({
       tabIndex={current ? 0 : -1}
       aria-label={label}
       aria-current={current ? 'step' : undefined}
+      aria-selected={chosen}
       title={label}
       data-member={id}
       data-step={cell.step}
       data-testid="timeline-cell"
       onClick={onPick}
       onKeyDown={(event) => {
+        // Enter selects the cell as a click does (and is not also a click).
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          onPick();
+          return;
+        }
         const by =
           event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
         if (!by) return;
@@ -427,29 +482,11 @@ function TimelineCellButton({
         <>
           {spoken}
           {cell.did?.pick ? (
-            // A sender's pick: its row and what it is a row of; the cell
-            // keeps "+N" apart, so a narrow cell cuts the name and not the
-            // count. The words and the numbers are in the hover.
+            // A sender's picks in the step: how many, on one line that fits.
+            // The list of them is the panel under the timeline.
             <span className="es-timeline-pick" data-testid="timeline-pick">
-              <span className="es-timeline-pick-row">{cell.did.pick.row}</span>
-              <span className="es-timeline-pick-line2">
-                <span
-                  className="es-timeline-pick-of"
-                  data-testid="timeline-pick-of"
-                >
-                  {cell.did.pick.of}
-                </span>
-                {cell.did.pick.more > 0 && (
-                  <span
-                    className="es-timeline-pick-more"
-                    data-testid="timeline-pick-more"
-                    style={{ flex: '0 0 auto' }}
-                  >
-                    {' '}
-                    +{cell.did.pick.more}
-                  </span>
-                )}
-              </span>
+              {cell.did.pick.count}{' '}
+              {cell.did.pick.count === 1 ? 'pick' : 'picks'}
             </span>
           ) : cell.did?.noAnswer ? (
             <span
@@ -457,7 +494,9 @@ function TimelineCellButton({
               data-testid="timeline-no-answer"
               data-result={cell.did.noAnswer.result}
             >
+              {cell.did.noAnswer.count > 1 ? `${cell.did.noAnswer.count} ` : ''}
               no answer
+              {cell.did.noAnswer.count > 1 ? 's' : ''}
             </span>
           ) : (
             mark

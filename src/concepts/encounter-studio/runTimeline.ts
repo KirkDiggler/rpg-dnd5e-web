@@ -71,13 +71,28 @@ export interface TimelineDid {
    * option and its words, and the status the read-back says it gives, if the
    * read-back names the line. Claims no status was held. */
   spokenTo?: { by: string; option: string; line: string; offered?: string };
-  /** The step held picks a sender asked for (`answered` beats naming their
-   * sender, moment, list and path): the last one's row, where it is, and how
-   * many other picks the step held. The full words are `text`. */
-  pick?: { row: string; of: string; more: number };
+  /** How many picks a sender asked of this creature in the step (`answered`
+   * beats naming their sender, moment, list and path). Each is a line of
+   * `landings`. */
+  pick?: { count: number };
   /** A landing the creature did not answer (a `behavior_decision` beat's own
-   * result): the engine's result word, as served. */
-  noAnswer?: { result: string };
+   * result): how many, and the engine's result word of the last, as served. */
+  noAnswer?: { count: number; result: string };
+  /** Every landing of this creature in the step, in record order: a sender's
+   * pick (its sentence, and what he read as a quieter second line) or a
+   * landing no one answered (its result word and the engine's reason). */
+  landings?: Landing[];
+}
+
+/** One landing in a step, as a line of the step's list. */
+export interface Landing {
+  kind: 'pick' | 'no-answer';
+  /** The line: the sentence, the same for the hover's first line. */
+  headline: string;
+  /** The quieter second line, in pieces; empty for a landing no one answered. */
+  detail: string[];
+  /** A landing no one answered: the engine's result word. */
+  result?: string;
 }
 
 /** What a table's cell shows: its headline step as an actor and an act. */
@@ -234,8 +249,8 @@ interface Gathered {
   moved: boolean;
   spokenTo?: { by: string; option: string; line: string; offered?: string };
   /** The sender picks of the step, in order. */
-  picks: { list: string; row: string; of: string }[];
-  noAnswers: string[];
+  /** Every landing of the step, in record order. */
+  landings: Landing[];
 }
 
 /** What each member did in rows [from, to). */
@@ -253,7 +268,7 @@ function didIn(
   const of = (id: string): Gathered => {
     let g = by.get(id);
     if (!g) {
-      g = { kinds: [], texts: [], moved: false, picks: [], noAnswers: [] };
+      g = { kinds: [], texts: [], moved: false, landings: [] };
       by.set(id, g);
     }
     return g;
@@ -279,8 +294,11 @@ function didIn(
         if (isSenderPick(f)) {
           const said = senderPickOf(f, tables, words);
           const g = of(id);
-          g.picks.push({ list: said.list, row: said.row, of: said.of });
-          g.texts.push(said.text);
+          g.landings.push({
+            kind: 'pick',
+            headline: said.headline,
+            detail: said.detail,
+          });
           break;
         }
         const pick = pickOf(f);
@@ -296,8 +314,12 @@ function didIn(
         // A landing no one answered is its own `landing` and the step's reason.
         const none = id ? noAnswerOf(f, words) : null;
         if (none) {
-          of(id).noAnswers.push(none.result);
-          of(id).texts.push(none.text);
+          of(id).landings.push({
+            kind: 'no-answer',
+            headline: none.text,
+            detail: [],
+            result: none.result,
+          });
         }
         const sel = f.selection;
         if (!id || str(f.pick_record) || typeof sel !== 'object' || !sel) break;
@@ -364,11 +386,16 @@ function didIn(
   }
   const out = new Map<string, TimelineDid>();
   for (const [id, g] of by) {
-    // The step's sender picks: the cell says the last one's place, and how
-    // many others the step held (a guard's every re-roll is a pick).
-    const lastPick = g.picks[g.picks.length - 1];
-    if (lastPick) g.kinds.push(`picked ${lastPick.list}`);
-    if (g.noAnswers.length > 0 && !lastPick) g.kinds.push('no answer');
+    // The step's landings: the cell counts the picks; the hover says how many
+    // and the first; the Timeline's list says each, in record order.
+    const picks = g.landings.filter((l) => l.kind === 'pick');
+    const nones = g.landings.filter((l) => l.kind === 'no-answer');
+    if (picks.length > 0) g.kinds.push(`picked ×${picks.length}`);
+    else if (nones.length > 0) g.kinds.push('no answer');
+    if (g.landings.length > 0)
+      g.texts.push(
+        `${g.landings.length} landing${g.landings.length === 1 ? '' : 's'}, the first: ${g.landings[0]!.headline}`
+      );
     if (g.kinds.length === 0 && g.moved) {
       g.kinds.push('moved');
       g.texts.push('moved');
@@ -391,17 +418,15 @@ function didIn(
       ),
       text: g.texts.join('; '),
       ...(g.spokenTo ? { spokenTo: g.spokenTo } : {}),
-      ...(lastPick
+      ...(g.landings.length > 0 ? { landings: g.landings } : {}),
+      ...(picks.length > 0 ? { pick: { count: picks.length } } : {}),
+      ...(picks.length === 0 && nones.length > 0
         ? {
-            pick: {
-              row: lastPick.row,
-              of: lastPick.of,
-              more: g.picks.length - 1,
+            noAnswer: {
+              count: nones.length,
+              result: nones[nones.length - 1]!.result ?? '',
             },
           }
-        : {}),
-      ...(g.noAnswers.length > 0 && !lastPick
-        ? { noAnswer: { result: g.noAnswers[g.noAnswers.length - 1]! } }
         : {}),
     });
   }

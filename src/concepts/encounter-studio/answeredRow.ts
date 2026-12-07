@@ -58,7 +58,12 @@ export interface SenderPick {
   row: string;
   /** What it is a row of: the bundle's name, else the list's. */
   of: string;
-  /** The whole sentence, for the hover and the aria label. */
+  /** The sentence: what it picked and why (the first line of its landing). */
+  headline: string;
+  /** What he read, which rows were held and how the draw went (the quieter
+   * second line of its landing), each as its own piece. */
+  detail: string[];
+  /** Both, joined, for a plain-text reading. */
   text: string;
 }
 
@@ -91,7 +96,7 @@ export function senderPickOf(
   const words_ = str(f.words);
   const because = when.length > 0 ? `, because ${when.join(' and ')}` : '';
   const head = `${said}: picked ${where}${words_ ? `: ${words_}` : ''}${because}`;
-  const parts = [head];
+  const parts: string[] = [];
   const numbers = list(f.numbers).flatMap((n) => {
     const x = obj(n);
     return str(x.name) !== '' && typeof x.value === 'number'
@@ -116,7 +121,9 @@ export function senderPickOf(
     list: listName,
     row: `row ${row + 1}`,
     of: nested ? bundle || listName : listName,
-    text: parts.join(' · '),
+    headline: head,
+    detail: parts,
+    text: [head, ...parts].join(' · '),
   };
 }
 
@@ -128,6 +135,7 @@ const NOT_A_NO_ANSWER = new Set(['answered', 'stepped', 'no_step']);
 
 export interface NoAnswer {
   result: string;
+  /** Its landing's line: the moment, the result word and the engine's reason. */
   text: string;
 }
 
