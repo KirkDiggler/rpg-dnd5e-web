@@ -127,8 +127,11 @@ export function StudioWatch({
   // (rpg-project#1015): the drawings re-lay when it arrives.
   const { words: machineWords } = useMachineWords();
   const machines = useMemo(
-    () => (member ? machinesRunBy(readBack, member, machineWords) : []),
-    [readBack, member, machineWords]
+    () =>
+      member
+        ? machinesRunBy(readBack, member, machineWords, !!feed.notice)
+        : [],
+    [readBack, member, machineWords, feed.notice]
   );
   const stop = follow?.active;
   const transition = useMemo(() => {
@@ -589,7 +592,13 @@ export function StudioWatch({
                         Runs <code>{machine.routine}</code>
                         {machine.live
                           ? ''
-                          : ' · its state now is not one of this drawing’s boxes'}
+                          : machine.stateAmbiguous
+                            ? // Placeholder wording.
+                              ' · the record does not say which routine this state change belongs to'
+                            : machine.stateUnknown
+                              ? // Placeholder wording; true for any notice.
+                                ' · the record is incomplete, so this routine’s state is not known'
+                              : ' · its state now is not one of this drawing’s boxes'}
                       </p>
                       <FittedMachine width={machine.layout.width}>
                         <MachineDrawing

@@ -2307,6 +2307,7 @@ function StudioSurface({
                       run={run}
                       timeline={(onOpenMachine) => (
                         <StudioWatchTimeline
+                          readBack={readBack.readBack}
                           onOpenMachine={onOpenMachine}
                           watch={watch}
                           run={run}

@@ -12,6 +12,7 @@
  * by act id) and selects that creature. Arrow keys move along a row.
  */
 import { RECORD_AGED_OUT_NOTICE } from '@/components/session/recordFeed';
+import type { ReadBack } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/authoring/v1alpha1/service_pb';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   roleSegments,
@@ -43,7 +44,11 @@ export function StudioWatchTimeline({
   names,
   refusal,
   onOpenMachine,
+  readBack = null,
 }: {
+  /** The engine's read-back, when there is one: it names the status a line
+   * said to a creature offers. */
+  readBack?: ReadBack | null;
   onOpenMachine?: () => void;
   /** The Live step's own refusal or stop sentence (the Move answer). */
   refusal?: string | null;
@@ -72,8 +77,8 @@ export function StudioWatchTimeline({
     [draft.room.monsterDeclarations, draft.room.partyStart, watch.member]
   );
   const timeline = useMemo(
-    () => timelineOf(start, feed.rows, names),
-    [start, feed.rows, names]
+    () => timelineOf(start, feed.rows, names, readBack),
+    [start, feed.rows, names, readBack]
   );
   const creatures = timeline.rows.filter((r) => !r.party).length;
   const [onlyChanged, setOnlyChanged] = useState<boolean | null>(null);
@@ -228,11 +233,18 @@ export function StudioWatchTimeline({
                         width: seg.length * TIMELINE_CELL,
                         background: stateColour(seg.state),
                       }}
-                      title={`state ${seg.state}`}
+                      title={`state ${seg.state}${seg.change?.reason ? `: ${seg.change.reason}` : ''}`}
                       data-testid="timeline-band"
                       data-state={seg.state}
+                      data-change={
+                        seg.change
+                          ? `${seg.change.from} → ${seg.change.to}`
+                          : undefined
+                      }
                     >
-                      {seg.state}
+                      {seg.change
+                        ? `${seg.change.from} → ${seg.change.to}`
+                        : seg.state}
                     </div>
                   )
                 )}
@@ -346,6 +358,16 @@ function TimelineCellButton({
           : 'did nothing recorded',
         ...(cell.sight ? [`sight: ${sightTextOf(cell.sight, names)}`] : []),
       ].join('; ');
+  const spokenTo = cell.did?.spokenTo;
+  const spoken = spokenTo ? (
+    <span
+      className="es-timeline-spoken"
+      data-testid="timeline-spoken-to"
+      title={`spoken to by ${spokenTo.by}${spokenTo.option ? ` (option ${spokenTo.option})` : ''}${spokenTo.line ? `: “${spokenTo.line}”` : ''}${spokenTo.offered ? `; was offered \`${spokenTo.offered}\` by the line` : ''}`}
+    >
+      spoken to{' '}
+    </span>
+  ) : null;
   const mark = [cell.did?.mark, cell.sight ? 'sees' : '']
     .filter(Boolean)
     .join(' ');
@@ -398,7 +420,10 @@ function TimelineCellButton({
           )}
         </>
       ) : (
-        mark
+        <>
+          {spoken}
+          {mark}
+        </>
       )}
     </button>
   );

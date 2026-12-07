@@ -9,7 +9,11 @@ import type { ReadBack } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/auth
 import { useEffect, useMemo, useState } from 'react';
 import type { RoomHexCell } from '../world-building/workspaceGeometry';
 import { layoutMachine, type MachineLayout } from './machineLayout';
-import { machineOf } from './machineView';
+import {
+  machineOf,
+  type MachineTableRow,
+  type MachineView,
+} from './machineView';
 import type { MachineWords } from './machineWords';
 import { foldRun, stepStartOf, type RunMember, type RunView } from './runView';
 
@@ -168,15 +172,33 @@ export function machinesRunBy(
   member: RunMember,
   /** The engine's machine words (`useMachineWords`, rpg-project#1015);
    * null draws the ids as before. */
-  words: MachineWords | null = null
-): { routine: string; layout: MachineLayout; live: string | null }[] {
+  words: MachineWords | null = null,
+  /** The record is missing beats (the feed says older ones aged out): a
+   * creature with no state of its own on record may have changed state in the
+   * lost window, so its initial state is not claimed. */
+  recordIncomplete = false
+): {
+  routine: string;
+  layout: MachineLayout;
+  live: string | null;
+  /** No state of this routine's is on record and the record is missing beats:
+   * where its state began is not known (nothing is marked, and it says so). */
+  stateUnknown: boolean;
+  /** Its state name is a box in more than one of the creature's routines and
+   * the `state` beat names no routine: nothing is marked. */
+  stateAmbiguous: boolean;
+  /** The rows of every list of the routine, as the engine says each. */
+  tableRows: MachineTableRow[];
+  /** The machine as the read-back says it: its states and their steps. */
+  view: MachineView;
+}[] {
   if (!readBack) return [];
-  const states = new Set(
+  const recorded = new Set(
     [member.state, ...Object.values(member.roles)].filter(
       (s): s is string => !!s
     )
   );
-  return readBack.sections
+  const drawn = readBack.sections
     .flatMap((section) => section.groups)
     .filter(
       (group) =>
@@ -188,10 +210,57 @@ export function machinesRunBy(
     .flatMap((group) => {
       const routine = group.about!.id;
       const view = machineOf(readBack, routine);
-      if (!view) return [];
-      const layout = layoutMachine(view, words);
-      const live =
-        layout.boxes.find((box) => states.has(box.state.id))?.id ?? null;
-      return [{ routine, layout, live }];
+      return view
+        ? [{ routine, view, layout: layoutMachine(view, words) }]
+        : [];
     });
+  // A recorded state the creature's drawings explain is some routine's own; a
+  // routine none of whose boxes holds one has no state on record (yet). A
+  // recorded state NO drawing has is a real mismatch.
+  const explained = new Set(
+    drawn.flatMap((d) => d.layout.boxes.map((box) => box.state.id))
+  );
+  const unexplained = [...recorded].some((s) => !explained.has(s));
+  // A `state` beat names a state and no routine: when that name is a box in
+  // more than one of the creature's routines, it is not known whose change it
+  // was, so none of them is marked from it (`role_state` beats name a role and
+  // stay as they are).
+  const sharedName =
+    member.state !== undefined &&
+    drawn.filter((d) => d.layout.boxes.some((b) => b.state.id === member.state))
+      .length > 1
+      ? member.state
+      : undefined;
+  return drawn.map(({ routine, view, layout }) => {
+    const own = new Set(
+      [
+        ...(member.state !== sharedName ? [member.state] : []),
+        ...Object.values(member.roles),
+      ].filter((s): s is string => !!s)
+    );
+    const stateAmbiguous =
+      sharedName !== undefined &&
+      layout.boxes.some((b) => b.state.id === sharedName) &&
+      !layout.boxes.some((box) => own.has(box.state.id));
+    const matched = layout.boxes.find((box) => own.has(box.state.id))?.id;
+    const noStateOfItsOwn =
+      matched === undefined && !unexplained && !stateAmbiguous;
+    // With no state of its own on record a routine is in its INITIAL state
+    // (the box that "starts here") when the record is whole; with beats lost
+    // that is not known.
+    const live =
+      matched ??
+      (noStateOfItsOwn && !recordIncomplete
+        ? (layout.boxes.find((box) => box.state.initial)?.id ?? null)
+        : null);
+    return {
+      routine,
+      layout,
+      live,
+      stateUnknown: noStateOfItsOwn && recordIncomplete,
+      stateAmbiguous,
+      tableRows: view.tableRows,
+      view,
+    };
+  });
 }

@@ -36,6 +36,7 @@ import {
   toldIsPrivate,
   untypedWords,
 } from '@/components/session/tables/tableReplay';
+import type { ReadBack } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/authoring/v1alpha1/service_pb';
 import {
   foldRun,
   speechOf,
@@ -45,6 +46,7 @@ import {
   type RunStep,
   type StepSight,
 } from './runView';
+import { offeredStatusOf } from './spokenTo';
 
 /** What a member did in one step, as the record says it. */
 export interface TimelineDid {
@@ -58,6 +60,10 @@ export interface TimelineDid {
   /** A game table's cell, said at cell width: who did what in this step, and
    * how much more sits behind it. */
   table?: TableCellWords;
+  /** A line was said to this creature in the step: who said it, which
+   * option and its words, and the status the read-back says it gives, if the
+   * read-back names the line. Claims no status was held. */
+  spokenTo?: { by: string; option: string; line: string; offered?: string };
 }
 
 /** What a table's cell shows: its headline step as an actor and an act. */
@@ -85,6 +91,9 @@ export interface TimelineCell {
   stateChanged: boolean;
   /** What it did differs in kind from the last step it did something. */
   didChanged: boolean;
+  /** A `state` beat moved this creature in the step: from, to and why, as
+   * the record's own beat says it. */
+  change?: { from: string; to: string; reason: string };
   /** Each other role's state in force when the step ended, by role id
    * (`role_state`, rpg-project#1016); absent when it has none. */
   roles?: Readonly<Record<string, string>>;
@@ -209,6 +218,7 @@ interface Gathered {
   kinds: string[];
   texts: string[];
   moved: boolean;
+  spokenTo?: { by: string; option: string; line: string; offered?: string };
 }
 
 /** What each member did in rows [from, to). */
@@ -216,7 +226,9 @@ function didIn(
   rows: readonly RecordRow[],
   from: number,
   to: number,
-  step: RunStep
+  step: RunStep,
+  readBack: ReadBack | null = null,
+  nameOf: (id: string) => string = (id) => id
 ): Map<string, TimelineDid> {
   const by = new Map<string, Gathered>();
   const of = (id: string): Gathered => {
@@ -270,6 +282,27 @@ function didIn(
         of(id).texts.push(`work ${status}${reason ? `: ${reason}` : ''}`);
         break;
       }
+      case 'spoke': {
+        // A line said to this creature: it is spoken to, and nothing more is
+        // claimed (the record writes no status the line may then give).
+        const id = str(f.target);
+        if (!id) break;
+        const g = of(id);
+        const option = str(f.option);
+        const line = str(f.line);
+        const by = nameOf(str(f.actor));
+        const offered =
+          offeredStatusOf(readBack, {
+            option,
+            target: id,
+            beaten: typeof f.beaten === 'boolean' ? f.beaten : undefined,
+          }) ?? undefined;
+        g.spokenTo = { by, option, line, ...(offered ? { offered } : {}) };
+        g.texts.push(
+          `spoken to by ${by}${option ? ` (option ${option})` : ''}${line ? `: “${line}”` : ''}${offered ? `; was offered \`${offered}\` by the line` : ''}`
+        );
+        break;
+      }
       case 'moved': {
         const id = str(f.member);
         if (id) of(id).moved = true;
@@ -304,7 +337,12 @@ function didIn(
     if (g.kinds.length === 0) {
       // Only a work result or a stay: said in full, no kind of its own.
       if (g.texts.length > 0)
-        out.set(id, { kind: '', mark: '', text: g.texts.join('; ') });
+        out.set(id, {
+          kind: '',
+          mark: '',
+          text: g.texts.join('; '),
+          ...(g.spokenTo ? { spokenTo: g.spokenTo } : {}),
+        });
       continue;
     }
     out.set(id, {
@@ -313,6 +351,7 @@ function didIn(
         '+'
       ),
       text: g.texts.join('; '),
+      ...(g.spokenTo ? { spokenTo: g.spokenTo } : {}),
     });
   }
   return out;
@@ -323,7 +362,10 @@ function didIn(
 export function timelineOf(
   start: RunStart,
   rows: readonly RecordRow[],
-  names?: ReadonlyMap<string, string>
+  names?: ReadonlyMap<string, string>,
+  /** The engine's read-back, when there is one: it names the status a line
+   * said to a creature offers. */
+  readBack: ReadBack | null = null
 ): RunTimeline {
   const steps = foldRun(start, rows, 0).steps;
   const order: string[] = [];
@@ -334,6 +376,9 @@ export function timelineOf(
   /** Members a `state` beat moved in each step: a recorded transition is a
    * change even when no earlier state was known. */
   const transitions: Set<string>[] = [];
+  /** What each member's `state` beat said in each step. */
+  const changes: Map<string, { from: string; to: string; reason: string }>[] =
+    [];
   /** Each step's other roles' states, and the roles moved in it. */
   const roleStates: Map<string, Record<string, string>>[] = [];
   const roleMoves: Map<string, string[]>[] = [];
@@ -368,7 +413,14 @@ export function timelineOf(
       if (s.gained.length > 0 || s.lost.length > 0)
         stepSight.set(s.observer, s);
     sights.push(stepSight);
-    const did = didIn(rows, stepStartOf(steps, index), step.through, step);
+    const did = didIn(
+      rows,
+      stepStartOf(steps, index),
+      step.through,
+      step,
+      readBack,
+      (id) => names?.get(id) ?? id
+    );
     for (const id of did.keys())
       if (!cells.has(id)) {
         cells.set(id, []);
@@ -376,11 +428,23 @@ export function timelineOf(
       }
     dids.push(did);
     const moved = new Set<string>();
+    const changeOf = new Map<
+      string,
+      { from: string; to: string; reason: string }
+    >();
     const roleMoved = new Map<string, string[]>();
     for (let i = stepStartOf(steps, index); i < step.through; i++) {
       const r = rows[i]!;
       const id = str(r.fields?.member);
-      if (r.beat === 'state' && id && str(r.fields?.to)) moved.add(id);
+      if (r.beat === 'state' && id && str(r.fields?.to)) {
+        moved.add(id);
+        const before = changeOf.get(id);
+        changeOf.set(id, {
+          from: before?.from ?? str(r.fields?.from),
+          to: str(r.fields?.to),
+          reason: str(r.fields?.reason),
+        });
+      }
       const role = str(r.fields?.role);
       if (r.beat === 'role_state' && id && role && str(r.fields?.to)) {
         const list = roleMoved.get(id) ?? [];
@@ -389,6 +453,7 @@ export function timelineOf(
       }
     }
     transitions.push(moved);
+    changes.push(changeOf);
     roleMoves.push(roleMoved);
   });
   const timelineRows: TimelineRow[] = order.map((id) => {
@@ -413,6 +478,8 @@ export function timelineOf(
         stateChanged,
         didChanged,
       };
+      const change = changes[index]!.get(id);
+      if (change) cell.change = change;
       const roles = roleStates[index]!.get(id);
       if (roles) cell.roles = roles;
       const rolesChanged = roleMoves[index]!.get(id);
@@ -635,10 +702,18 @@ export interface StateSegment {
   state: string | undefined;
   from: number;
   length: number;
+  /** The `state` beat that began this run, when one did: "sober → drunk". */
+  change?: { from: string; to: string; reason: string };
 }
 
 export function stateSegments(cells: readonly TimelineCell[]): StateSegment[] {
-  return segmentsBy(cells, (cell) => cell.state);
+  const segments = segmentsBy(cells, (cell) => cell.state);
+  // A band that begins at a `state` beat says the change it began with.
+  for (const seg of segments) {
+    const change = cells[seg.from]?.change;
+    if (change && change.to === seg.state) seg.change = change;
+  }
+  return segments;
 }
 
 /** One other role's band along a row (rpg-project#1016): a new segment

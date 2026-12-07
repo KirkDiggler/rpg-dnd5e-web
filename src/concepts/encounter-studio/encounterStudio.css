@@ -3574,3 +3574,7 @@ li.es-machine-step[data-refused],
 .es-said-again {
   opacity: 0.6;
 }
+
+.es-timeline-spoken {
+  white-space: pre;
+}
