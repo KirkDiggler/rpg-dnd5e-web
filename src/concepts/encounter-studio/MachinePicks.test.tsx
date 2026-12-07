@@ -108,9 +108,16 @@ describe('what each state picks from, on the Machine tab', () => {
     const fold = within(line).getByTestId(
       'machine-pick-rows'
     ) as HTMLDetailsElement;
-    // A fold, closed until asked.
+    // A fold: open for the state he is in (drunk), closed until asked for the other.
     expect(fold.tagName).toBe('DETAILS');
-    expect(fold.open).toBe(false);
+    expect(fold.open).toBe(true);
+    expect(
+      (
+        within(lineOf('sober', 'rolled>sober-hand').closest('li')!).getByTestId(
+          'machine-pick-rows'
+        ) as HTMLDetailsElement
+      ).open
+    ).toBe(false);
     const said = machineOf(readBack, 'gambler-one')!.tableRows.filter(
       (r) => r.key === 'drunk-hand'
     );
@@ -161,6 +168,19 @@ describe('the state he is in is marked among the lists of every state', () => {
     expect(within(stateBlock('drunk')).getByTestId('picks-now')).toBeTruthy();
     expect(within(stateBlock('sober')).queryByTestId('picks-now')).toBeNull();
     expect(open('drunk')).toBe(true);
+  });
+
+  it('on the Machine tab the state in force at the step is the one marked, by its id and not the drawing’s `state:` mark', () => {
+    servedWords = doorMachineWords();
+    render(<Tab creature="off-duty-gambler-1" />);
+    // Positive first: the drawing has its live state.
+    const live = document
+      .querySelector('[data-live-state]')!
+      .getAttribute('data-live-state');
+    expect(live).toBe('state:drunk');
+    expect(within(stateBlock('drunk')).getByTestId('picks-now')).toBeTruthy();
+    expect(within(stateBlock('sober')).queryByTestId('picks-now')).toBeNull();
+    expect(stateBlock('drunk').getAttribute('data-current')).toBe('true');
   });
 
   it('with no state in force nothing is marked now', () => {

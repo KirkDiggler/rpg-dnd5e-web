@@ -2665,7 +2665,15 @@ li.es-machine-step[data-refused],
 }
 .es-timeline-scroll {
   overflow: auto;
-  min-height: 0;
+  /* Never squeezed by the landing panel: the grid keeps its rows, and the
+     whole timeline scrolls when the panel opens under it. */
+  flex: 0 0 auto;
+}
+.es-timeline {
+  overflow-y: auto;
+}
+.es-timeline:has(.es-timeline-landings) {
+  max-height: 75vh;
 }
 .es-timeline-grid {
   position: relative;
@@ -3605,7 +3613,8 @@ li.es-machine-step[data-refused],
 }
 .es-timeline-landings {
   /* Long lists scroll inside the panel (and the panel takes the keyboard). */
-  max-height: 45vh;
+  max-height: 40vh;
+  flex: 0 0 auto;
   overflow-y: auto;
   margin-top: 8px;
   padding: 8px;

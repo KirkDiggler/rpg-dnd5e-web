@@ -629,7 +629,11 @@ export function StudioWatch({
                       <MachinePicks
                         view={machine.view}
                         words={machineWords}
-                        current={machine.live ?? undefined}
+                        current={
+                          machine.layout.boxes.find(
+                            (b) => b.id === machine.live
+                          )?.state.id
+                        }
                       />
                       {fired?.routine === machine.routine && (
                         <button
