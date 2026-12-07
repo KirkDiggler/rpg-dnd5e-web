@@ -122,7 +122,7 @@ export interface TimelineCell {
   didChanged: boolean;
   /** A `state` beat moved this creature in the step: from, to and why, as
    * the record's own beat says it. */
-  change?: { from: string; to: string; reason: string };
+  change?: { from: string; to: string; reason: string; about?: string };
   /** Each other role's state in force when the step ended, by role id
    * (`role_state`, rpg-project#1016); absent when it has none. */
   roles?: Readonly<Record<string, string>>;
@@ -456,8 +456,10 @@ export function timelineOf(
    * change even when no earlier state was known. */
   const transitions: Set<string>[] = [];
   /** What each member's `state` beat said in each step. */
-  const changes: Map<string, { from: string; to: string; reason: string }>[] =
-    [];
+  const changes: Map<
+    string,
+    { from: string; to: string; reason: string; about?: string }
+  >[] = [];
   /** Each step's other roles' states, and the roles moved in it. */
   const roleStates: Map<string, Record<string, string>>[] = [];
   const roleMoves: Map<string, string[]>[] = [];
@@ -511,12 +513,27 @@ export function timelineOf(
     const moved = new Set<string>();
     const changeOf = new Map<
       string,
-      { from: string; to: string; reason: string }
+      { from: string; to: string; reason: string; about?: string }
     >();
     const roleMoved = new Map<string, string[]>();
+    /** Who a sender's moment that moved a creature's state was about, as the
+     * landing says it (`landing.about` on a `stepped` decision), by creature
+     * and the state it moved him to. */
+    const steppedAbout = new Map<string, string>();
     for (let i = stepStartOf(steps, index); i < step.through; i++) {
       const r = rows[i]!;
       const id = str(r.fields?.member);
+      if (r.beat === 'behavior_decision' && id) {
+        const landing = r.fields?.landing as
+          | { result?: unknown; about?: unknown }
+          | undefined;
+        const about = str(landing?.about);
+        if (landing && str(landing.result) === 'stepped' && about)
+          for (const o of Array.isArray(r.fields?.outcomes)
+            ? (r.fields.outcomes as { after?: unknown }[])
+            : [])
+            if (str(o.after)) steppedAbout.set(`${id}|${str(o.after)}`, about);
+      }
       if (r.beat === 'state' && id && str(r.fields?.to)) {
         moved.add(id);
         const before = changeOf.get(id);
@@ -532,6 +549,10 @@ export function timelineOf(
         if (!list.includes(role)) list.push(role);
         roleMoved.set(id, list);
       }
+    }
+    for (const [id, change] of changeOf) {
+      const about = steppedAbout.get(`${id}|${change.to}`);
+      if (about) change.about = about;
     }
     transitions.push(moved);
     changes.push(changeOf);
@@ -784,7 +805,7 @@ export interface StateSegment {
   from: number;
   length: number;
   /** The `state` beat that began this run, when one did: "sober → drunk". */
-  change?: { from: string; to: string; reason: string };
+  change?: { from: string; to: string; reason: string; about?: string };
 }
 
 export function stateSegments(cells: readonly TimelineCell[]): StateSegment[] {

@@ -474,6 +474,8 @@ describe('the state a creature is in, on its machine and in its row', () => {
     const band = bands.find((b) => b.dataset.change === 'sober → drunk')!;
     expect(band.textContent).toBe('sober → drunk');
     expect(band.getAttribute('title')).toBe('state drunk: he has had a drink');
+    // A change no sender's moment moved (a line he was told) says nothing of whom it was about.
+    expect(band.getAttribute('title')).not.toContain('about');
     // The other creature's own change is said the same way; every other band says none.
     expect(
       bands.filter((b) => b.dataset.change).map((b) => b.dataset.change)
@@ -482,7 +484,7 @@ describe('the state a creature is in, on its machine and in its row', () => {
       bands
         .find((b) => b.dataset.change === 'ready → wary')!
         .getAttribute('title')
-    ).toBe('state wary: he caught a cheat');
+    ).toBe('state wary: he caught a cheat (about Off-duty gambler)');
   });
 
   it('with beats lost, no state on record says nothing of where it began; a later state beat still marks', () => {
@@ -768,6 +770,89 @@ describe('the timeline says a sender’s picks as a count, and lists the step’
     expect(two.join(' ')).toContain('keep-hand');
     expect(two.join(' ')).not.toContain('wild-gambler');
     expect(two.join(' ')).not.toContain('steady-gambler');
+  });
+
+  it('the catch says whom it was about, as the landing serves it, on the band; another member’s landing does not', () => {
+    render(<TimelineOf />);
+    const wary = screen
+      .getAllByTestId('timeline-band')
+      .find((x) => x.dataset.change === 'ready → wary')!;
+    expect(wary.getAttribute('title')).toBe(
+      'state wary: he caught a cheat (about Off-duty gambler)'
+    );
+    // Not served for that beat: the same record with the stepped landing's `about` taken away.
+    cleanup();
+    const noAbout = real.map((r) =>
+      r.beat === 'behavior_decision' &&
+      (r.fields as { landing?: { result?: string } }).landing?.result ===
+        'stepped'
+        ? {
+            ...r,
+            fields: {
+              ...r.fields,
+              landing: {
+                ...(r.fields as { landing: object }).landing,
+                about: '',
+              },
+            },
+          }
+        : r
+    );
+    render(<TimelineOf rows={noAbout} />);
+    const bandTitle = () =>
+      screen
+        .getAllByTestId('timeline-band')
+        .find((x) => x.dataset.change === 'ready → wary')!
+        .getAttribute('title');
+    expect(bandTitle()).toBe('state wary: he caught a cheat');
+    // A stepped landing of ANOTHER member (the same states) is not his.
+    cleanup();
+    render(
+      <TimelineOf
+        rows={real.map((r) =>
+          r.beat === 'behavior_decision' &&
+          (r.fields as { landing?: { result?: string } }).landing?.result ===
+            'stepped'
+            ? { ...r, fields: { ...r.fields, member: GAMBLER_ONE } }
+            : r
+        )}
+      />
+    );
+    expect(bandTitle()).toBe('state wary: he caught a cheat');
+    expect(
+      screen
+        .getAllByTestId('timeline-band')
+        .find((x) => x.dataset.change === 'ready → wary')!
+        .getAttribute('title')
+    ).toBe('state wary: he caught a cheat');
+  });
+
+  it('the list is an ordered list, numbered, and is brought into view when it opens', () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    try {
+      render(<TimelineOf />);
+      expect(scrolled).not.toHaveBeenCalled();
+      fireEvent.click(cellWith(GAMBLER_ONE, '7 picks'));
+      const list = panel()!.querySelector('ol')!;
+      expect(list.tagName).toBe('OL');
+      expect(list.querySelectorAll(':scope > li')).toHaveLength(8);
+      // It takes the keyboard, so a long list can be scrolled by key.
+      expect(panel()!.getAttribute('tabindex')).toBe('0');
+      expect(scrolled).toHaveBeenCalledTimes(1);
+      // The same selection again does not move the page.
+      fireEvent.click(cellWith(GAMBLER_ONE, '7 picks'));
+      expect(scrolled).toHaveBeenCalledTimes(1);
+      // Another creature's step opens another list, and is brought into view.
+      fireEvent.click(
+        cellsOfRow(GAMBLER_TWO).find((c) =>
+          /picks?$/.test(c.textContent!.trim())
+        )!
+      );
+      expect(scrolled).toHaveBeenCalledTimes(2);
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
   });
 
   it('Enter on a focused cell selects it as a click does', () => {

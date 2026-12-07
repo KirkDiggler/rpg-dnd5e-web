@@ -142,6 +142,12 @@ export function StudioWatchTimeline({
       ? { id: landingsRow.id, name: rowName(landingsRow), landings }
       : null;
   })();
+  // When the list opens (another creature or step), it is brought into view.
+  const panelRef = useRef<HTMLElement>(null);
+  const panelKey = landingsPanel ? `${landingsPanel.id}|${at}` : '';
+  useEffect(() => {
+    if (panelKey) panelRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [panelKey]);
   const width = timeline.steps.length * TIMELINE_CELL;
   return (
     <section
@@ -248,7 +254,7 @@ export function StudioWatchTimeline({
                         width: seg.length * TIMELINE_CELL,
                         background: stateColour(seg.state),
                       }}
-                      title={`state ${seg.state}${seg.change?.reason ? `: ${seg.change.reason}` : ''}`}
+                      title={`state ${seg.state}${seg.change?.reason ? `: ${seg.change.reason}` : ''}${seg.change?.about ? ` (about ${name(seg.change.about)})` : ''}`}
                       data-testid="timeline-band"
                       data-state={seg.state}
                       data-change={
@@ -324,6 +330,8 @@ export function StudioWatchTimeline({
       </div>
       {landingsPanel && (
         <section
+          ref={panelRef}
+          tabIndex={0}
           className="es-timeline-landings"
           aria-label={`Landings of ${landingsPanel.name}, step ${at}`}
           data-testid="timeline-landings"
