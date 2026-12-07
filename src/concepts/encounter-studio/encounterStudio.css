@@ -3632,3 +3632,57 @@ li.es-machine-step[data-refused],
   font-size: 11px;
   opacity: 0.8;
 }
+
+/* A list's rows, each a stacked block (no hover-only content); the pick is
+   marked in words and by an edge. */
+.es-list-rows {
+  margin: 4px 0 0;
+  padding-left: 0;
+  list-style: none;
+}
+.es-list-row {
+  display: block;
+  margin: 0 0 4px;
+  padding: 3px 6px;
+  border-left: 3px solid transparent;
+  font-size: 12px;
+}
+.es-list-rows .es-list-rows {
+  margin-left: 12px;
+}
+.es-list-row-picked {
+  border-left-color: var(--wb-accent, #d9a441);
+  background: rgba(217, 164, 65, 0.12);
+}
+.es-list-row-holds {
+  border-left-color: rgba(217, 164, 65, 0.5);
+}
+.es-list-row-head,
+.es-list-row-text {
+  display: block;
+}
+.es-list-row-flag,
+.es-list-row-state {
+  margin-left: 8px;
+  padding: 0 5px;
+  border: 1px solid var(--wb-border);
+  border-radius: 8px;
+  font-size: 10px;
+}
+.es-list-row-flag {
+  border-color: var(--wb-accent, #d9a441);
+}
+.es-picks-current {
+  border-left: 3px solid var(--wb-accent, #d9a441);
+  padding-left: 6px;
+}
+.es-timeline-list {
+  margin-top: 4px;
+}
+.es-timeline-landings .es-list-rows {
+  padding-left: 0;
+  list-style: none;
+}
+.es-timeline-landings .es-list-row {
+  margin-bottom: 4px;
+}

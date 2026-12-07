@@ -115,9 +115,9 @@ describe('what each state picks from, on the Machine tab', () => {
       (r) => r.key === 'drunk-hand'
     );
     expect(said.length).toBeGreaterThan(0);
-    expect([...fold.querySelectorAll('li')].map((l) => l.textContent)).toEqual(
-      said.map((r) => r.sentence)
-    );
+    expect(
+      [...fold.querySelectorAll('.es-list-row-text')].map((l) => l.textContent)
+    ).toEqual(said.map((r) => r.sentence));
     // The other list's rows are not under this line.
     expect(fold.textContent).not.toContain('steady-gambler');
   });
@@ -131,6 +131,42 @@ describe('what each state picks from, on the Machine tab', () => {
     expect(lineOf('wary', 'dealt>watch-hand').textContent).toBe(
       'dealt a hand (the table): picks from `watch-hand`'
     );
+  });
+});
+
+describe('the state he is in is marked among the lists of every state', () => {
+  const stateBlock = (state: string) =>
+    document.querySelector(`[data-picks-state="${state}"]`) as HTMLElement;
+
+  it('only the state in force is marked "now", and its lists are open; the other state’s are closed', () => {
+    servedWords = doorMachineWords();
+    const view = machineOf(readBack, 'gambler-one')!;
+    const { rerender } = render(
+      <MachinePicks view={view} words={servedWords} current="sober" />
+    );
+    // Positive first: both states list their picks.
+    expect(stateBlock('sober')).toBeTruthy();
+    expect(stateBlock('drunk')).toBeTruthy();
+    expect(within(stateBlock('sober')).getByTestId('picks-now')).toBeTruthy();
+    expect(within(stateBlock('drunk')).queryByTestId('picks-now')).toBeNull();
+    const open = (state: string) =>
+      (
+        within(stateBlock(state)).getAllByTestId(
+          'machine-pick-rows'
+        )[0] as HTMLDetailsElement
+      ).open;
+    expect(open('sober')).toBe(true);
+    expect(open('drunk')).toBe(false);
+    rerender(<MachinePicks view={view} words={servedWords} current="drunk" />);
+    expect(within(stateBlock('drunk')).getByTestId('picks-now')).toBeTruthy();
+    expect(within(stateBlock('sober')).queryByTestId('picks-now')).toBeNull();
+    expect(open('drunk')).toBe(true);
+  });
+
+  it('with no state in force nothing is marked now', () => {
+    const view = machineOf(readBack, 'gambler-one')!;
+    render(<MachinePicks view={view} words={doorMachineWords()} />);
+    expect(screen.queryAllByTestId('picks-now')).toHaveLength(0);
   });
 });
 

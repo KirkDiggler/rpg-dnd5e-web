@@ -839,17 +839,21 @@ describe('the timeline says a sender’s picks as a count, and lists the step’
       expect(list.querySelectorAll(':scope > li')).toHaveLength(8);
       // It takes the keyboard, so a long list can be scrolled by key.
       expect(panel()!.getAttribute('tabindex')).toBe('0');
-      expect(scrolled).toHaveBeenCalledTimes(1);
+      // The panel is brought into view, then the selected cell (it wins).
+      expect(scrolled).toHaveBeenCalledTimes(2);
+      expect(scrolled.mock.contexts.at(-1)).toBe(
+        cellWith(GAMBLER_ONE, '7 picks')
+      );
       // The same selection again does not move the page.
       fireEvent.click(cellWith(GAMBLER_ONE, '7 picks'));
-      expect(scrolled).toHaveBeenCalledTimes(1);
+      expect(scrolled).toHaveBeenCalledTimes(2);
       // Another creature's step opens another list, and is brought into view.
       fireEvent.click(
         cellsOfRow(GAMBLER_TWO).find((c) =>
           /picks?$/.test(c.textContent!.trim())
         )!
       );
-      expect(scrolled).toHaveBeenCalledTimes(2);
+      expect(scrolled).toHaveBeenCalledTimes(4);
     } finally {
       delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
     }

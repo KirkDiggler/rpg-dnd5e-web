@@ -40,9 +40,12 @@ import type { ReadBack } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/auth
 import {
   isSenderPick,
   noAnswerOf,
+  pickedListOf,
   senderPickOf,
   tableBeatsOf,
+  type PickedList,
 } from './answeredRow';
+import { machineOf } from './machineView';
 import type { MachineWords } from './machineWords';
 import {
   foldRun,
@@ -93,6 +96,8 @@ export interface Landing {
   detail: string[];
   /** A landing no one answered: the engine's result word. */
   result?: string;
+  /** A sender's pick: the whole list it picked from, every row as served. */
+  list?: PickedList;
 }
 
 /** What a table's cell shows: its headline step as an actor and an act. */
@@ -273,6 +278,19 @@ function didIn(
     }
     return g;
   };
+  // The engine's sentence for each row of a list, from the read-back.
+  const machines = new Map<string, ReturnType<typeof machineOf>>();
+  const sentencesOf = (routine: string, listName: string): string[] => {
+    if (!readBack || !routine) return [];
+    if (!machines.has(routine))
+      machines.set(routine, machineOf(readBack, routine));
+    return (
+      machines
+        .get(routine)
+        ?.tableRows.filter((r) => r.key === listName)
+        .map((r) => r.sentence) ?? []
+    );
+  };
   const kind = (g: Gathered, k: string): void => {
     if (!g.kinds.includes(k)) g.kinds.push(k);
   };
@@ -298,6 +316,12 @@ function didIn(
             kind: 'pick',
             headline: said.headline,
             detail: said.detail,
+            list: pickedListOf(
+              f,
+              tables,
+              words,
+              sentencesOf(str(f.routine), str(f.list))
+            ),
           });
           break;
         }

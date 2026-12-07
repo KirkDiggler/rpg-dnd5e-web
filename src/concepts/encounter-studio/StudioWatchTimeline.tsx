@@ -14,6 +14,7 @@
 import { RECORD_AGED_OUT_NOTICE } from '@/components/session/recordFeed';
 import type { ReadBack } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/authoring/v1alpha1/service_pb';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ListRowLine } from './ListRows';
 import type { MachineWords } from './machineWords';
 import {
   roleSegments,
@@ -146,7 +147,13 @@ export function StudioWatchTimeline({
   const panelRef = useRef<HTMLElement>(null);
   const panelKey = landingsPanel ? `${landingsPanel.id}|${at}` : '';
   useEffect(() => {
-    if (panelKey) panelRef.current?.scrollIntoView?.({ block: 'nearest' });
+    if (!panelKey) return;
+    panelRef.current?.scrollIntoView?.({ block: 'nearest' });
+    // The panel never pushes the selected cell out of sight: the cell is
+    // brought back last, so when both cannot fit the cell wins.
+    scroller.current
+      ?.querySelector<HTMLElement>('.es-timeline-cell-selected')
+      ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [panelKey]);
   const width = timeline.steps.length * TIMELINE_CELL;
   return (
@@ -355,6 +362,27 @@ export function StudioWatchTimeline({
                   <span className="es-timeline-landing-detail es-help">
                     {l.detail.join(' · ')}
                   </span>
+                )}
+                {l.list && (
+                  <div
+                    className="es-timeline-list"
+                    data-testid="timeline-list"
+                    data-list={l.list.name}
+                  >
+                    <p className="es-help">
+                      The list <code>{l.list.name}</code>
+                      {l.list.moment
+                        ? `, asked at “${l.list.moment}”${l.list.sender ? ` by the ${l.list.sender}` : ''}`
+                        : ''}
+                      : {l.list.rows.length}{' '}
+                      {l.list.rows.length === 1 ? 'row' : 'rows'}
+                    </p>
+                    <ol className="es-list-rows">
+                      {l.list.rows.map((row) => (
+                        <ListRowLine key={row.place} row={row} />
+                      ))}
+                    </ol>
+                  </div>
                 )}
               </li>
             ))}

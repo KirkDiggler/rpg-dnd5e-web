@@ -626,7 +626,11 @@ export function StudioWatch({
                           }}
                         />
                       </FittedMachine>
-                      <MachinePicks view={machine.view} words={machineWords} />
+                      <MachinePicks
+                        view={machine.view}
+                        words={machineWords}
+                        current={machine.live ?? undefined}
+                      />
                       {fired?.routine === machine.routine && (
                         <button
                           type="button"

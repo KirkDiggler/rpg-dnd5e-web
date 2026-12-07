@@ -9,13 +9,19 @@
  * read-back's own `routine.row` sentences, unchanged. Where a piece is not
  * served the line shows the engine's id for it; nothing is guessed.
  */
+import { plainRow } from './answeredRow';
+import { ListRowLine } from './ListRows';
 import type { MachineView } from './machineView';
 import { momentWordsOf, type MachineWords } from './machineWords';
 
 export function MachinePicks({
   view,
   words,
+  current,
 }: {
+  /** The state the creature is in at the step being looked at (the drawing's
+   * own `live` state): that state's lists are marked and open. */
+  current?: string;
   view: MachineView;
   words: MachineWords | null;
 }): React.JSX.Element | null {
@@ -37,10 +43,20 @@ export function MachinePicks({
   return (
     <div data-testid="machine-picks">
       {states.map(({ state, lines }) => (
-        <div key={state} data-picks-state={state}>
+        <div
+          key={state}
+          data-picks-state={state}
+          data-current={state === current ? 'true' : undefined}
+          className={state === current ? 'es-picks-current' : undefined}
+        >
           {/* Placeholder wording. */}
           <p className="es-help">
             <strong>In `{state}`</strong>
+            {state === current && (
+              <span className="es-list-row-flag" data-testid="picks-now">
+                now
+              </span>
+            )}
           </p>
           <ul className="es-help">
             {lines.map(({ beat, list, label, sender }) => (
@@ -49,15 +65,21 @@ export function MachinePicks({
                   {label}
                   {sender ? ` (the ${sender})` : ''}: picks from `{list}`
                 </span>
-                <details data-testid="machine-pick-rows">
+                <details
+                  data-testid="machine-pick-rows"
+                  open={state === current || undefined}
+                >
                   <summary>Rows of `{list}`</summary>
-                  <ul>
+                  <ol className="es-list-rows">
                     {view.tableRows
                       .filter((row) => row.key === list)
                       .map((row) => (
-                        <li key={row.path || row.index}>{row.sentence}</li>
+                        <ListRowLine
+                          key={row.path || row.index}
+                          row={plainRow(`row ${row.index + 1}`, row.sentence)}
+                        />
                       ))}
-                  </ul>
+                  </ol>
                 </details>
               </li>
             ))}

@@ -51,6 +51,132 @@ export function tableBeatsOf(
   return by;
 }
 
+/** One row of the list a pick was drawn from, as served. */
+export interface ListRow {
+  /** "row 2": its place, from 1, in its list or its bundle. */
+  place: string;
+  /** What the row says: the engine's own sentence for it when the read-back
+   * has one, else its conditions (the table beat's `when`), and for the row
+   * picked its `words` too. */
+  text: string;
+  /** The served conditions (`when`), as phrases. */
+  needs: string[];
+  /** The bundle an entry places, when it places one. */
+  bundle?: string;
+  /** The engine's whole sentence for an entry that places a bundle: it says
+   * every row of the bundle. */
+  whole?: string;
+  /** The draw's own `held` for this row, when the answered beat has one. */
+  held?: boolean;
+  /** The draw's own `loaded` share, when the answered beat has one. */
+  loaded?: number;
+  /** This is the row the pick landed on. */
+  picked: boolean;
+  /** This entry holds the row picked (it is a bundle, and the pick is in it). */
+  holdsPick: boolean;
+  /** The rows of the bundle an entry places, when the table beat has them. */
+  rows?: ListRow[];
+}
+
+/** The whole list a pick was drawn from. */
+export interface PickedList {
+  name: string;
+  /** The moment label and, when served, who sent it. */
+  moment: string;
+  sender: string;
+  rows: ListRow[];
+}
+
+/** A plain row said only by its sentence (the Machine tab's lists): no draw,
+ * so no mark. */
+export function plainRow(place: string, text: string): ListRow {
+  return { place, text, needs: [], picked: false, holdsPick: false };
+}
+
+/** Each row of `rows` the draw judged, by its `entry` number. */
+function judgedBy(rows: unknown, entry: number): Fields | undefined {
+  return list(rows)
+    .map(obj)
+    .find((r) => r.entry === entry);
+}
+
+/** The whole list a pick was drawn from: every entry of the list's `table`
+ * beat in order, each with the draw's own `held` and `loaded` (the answered
+ * beat's `rows`, matched by `entry`), the row the pick landed on marked, and
+ * the engine's sentence for an entry when the read-back's `sentences` say it
+ * (index = entry). The web decides nothing here: a `held` that is not served
+ * is left out, never worked out from the numbers. */
+export function pickedListOf(
+  f: Fields,
+  tables: ReadonlyMap<string, Fields>,
+  words: MachineWords | null,
+  sentences: readonly string[] = []
+): PickedList {
+  const path = (f.path as number[]).map(Number);
+  const table = tables.get(`${str(f.creature)}|${str(f.key)}`);
+  const moment = momentWordsOf(words, str(f.moment));
+  const said = str(f.words);
+  const needsOf = (row: Fields): string[] =>
+    list(row.when).filter(
+      (w): w is string => typeof w === 'string' && w !== ''
+    );
+  const mark = (
+    row: Fields,
+    judged: Fields | undefined,
+    index: number
+  ): Pick<ListRow, 'place' | 'needs' | 'held' | 'loaded'> => ({
+    place: `row ${index + 1}`,
+    needs: needsOf(row),
+    ...(typeof judged?.held === 'boolean' ? { held: judged.held } : {}),
+    ...(typeof judged?.loaded === 'number' ? { loaded: judged.loaded } : {}),
+  });
+  const conditionsText = (needs: string[]): string =>
+    needs.length > 0 ? `needs ${needs.join(' and ')}` : 'no conditions';
+  const entries = list(table?.rows).map(obj);
+  const rows: ListRow[] = entries.map((entry, i) => {
+    const at = typeof entry.entry === 'number' ? entry.entry : i;
+    const judged = judgedBy(f.rows, at);
+    const bundle = str(entry.from);
+    const inner = list(entry.rows).map(obj);
+    const holdsPick = path.length > 1 && path[0] === at;
+    const pickedHere = path.length === 1 && path[0] === at;
+    const base = mark(entry, judged, at);
+    const sentence = sentences[at] ?? '';
+    const innerRows: ListRow[] | undefined =
+      bundle && inner.length > 0
+        ? inner.map((row, j) => {
+            const k = typeof row.entry === 'number' ? row.entry : j;
+            const mine = holdsPick && path[1] === k;
+            const own = mark(row, judgedBy(judged?.rows, k), k);
+            return {
+              ...own,
+              text: `${conditionsText(own.needs)}${mine && said ? `: ${said}` : ''}`,
+              picked: mine,
+              holdsPick: false,
+            };
+          })
+        : undefined;
+    return {
+      ...base,
+      text: bundle
+        ? `places the bundle \`${bundle}\``
+        : sentence ||
+          `${conditionsText(base.needs)}${pickedHere && said ? `: ${said}` : ''}`,
+      ...(bundle ? { bundle } : {}),
+      ...(bundle && sentence ? { whole: sentence } : {}),
+      picked: pickedHere,
+      holdsPick,
+      ...(innerRows ? { rows: innerRows } : {}),
+    };
+  });
+  return {
+    name: str(f.list),
+    moment: moment.label,
+    sender: moment.sender,
+    rows,
+  };
+}
+
 export interface SenderPick {
   /** The list it picked from. */
   list: string;
