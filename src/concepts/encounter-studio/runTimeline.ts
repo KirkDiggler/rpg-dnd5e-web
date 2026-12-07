@@ -253,7 +253,6 @@ interface Gathered {
   texts: string[];
   moved: boolean;
   spokenTo?: { by: string; option: string; line: string; offered?: string };
-  /** The sender picks of the step, in order. */
   /** Every landing of the step, in record order. */
   landings: Landing[];
 }
@@ -280,16 +279,17 @@ function didIn(
   };
   // The engine's sentence for each row of a list, from the read-back.
   const machines = new Map<string, ReturnType<typeof machineOf>>();
-  const sentencesOf = (routine: string, listName: string): string[] => {
-    if (!readBack || !routine) return [];
+  const sentencesOf = (
+    routine: string,
+    listName: string
+  ): Map<number, string> => {
+    const by = new Map<number, string>();
+    if (!readBack || !routine) return by;
     if (!machines.has(routine))
       machines.set(routine, machineOf(readBack, routine));
-    return (
-      machines
-        .get(routine)
-        ?.tableRows.filter((r) => r.key === listName)
-        .map((r) => r.sentence) ?? []
-    );
+    for (const r of machines.get(routine)?.tableRows ?? [])
+      if (r.key === listName && r.index !== null) by.set(r.index, r.sentence);
+    return by;
   };
   const kind = (g: Gathered, k: string): void => {
     if (!g.kinds.includes(k)) g.kinds.push(k);

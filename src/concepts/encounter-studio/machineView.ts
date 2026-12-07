@@ -226,8 +226,9 @@ export interface MachineEdge {
 export interface MachineTableRow {
   /** The list the row is in (`time`, `drunk-hand`). */
   key: string;
-  /** The row's place in its list, from 0, in the engine's order. */
-  index: number;
+  /** The row's place in its list, from 0, as the statement's own path serves
+   * it (the trailing `[N]`); null when the path serves none: never counted. */
+  index: number | null;
   sentence: string;
   path: string;
 }
@@ -257,15 +258,14 @@ const connected = (
     .filter((c) => c.kind === kind && c.role === role)
     .map((c) => c.id);
 
-/** The rows the routine's lists hold, each with its place in its list. */
+/** The rows the routine's lists hold, each with the place its own path serves. */
 function tableRowsOf(own: readonly ReadBackStatement[]): MachineTableRow[] {
-  const counts = new Map<string, number>();
   return own.flatMap((statement) => {
     if (statement.kind !== KIND_ROW) return [];
     const key = connected(statement, 'table', ROLE_ROW_OF)[0];
     if (key === undefined) return [];
-    const index = counts.get(key) ?? 0;
-    counts.set(key, index + 1);
+    const served = /\[(\d+)\]$/.exec(statement.path);
+    const index = served ? Number(served[1]) : null;
     return [{ key, index, sentence: statement.sentence, path: statement.path }];
   });
 }

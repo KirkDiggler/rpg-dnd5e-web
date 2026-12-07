@@ -9,6 +9,8 @@ import type {
   RecordFeedSnapshot,
   RecordRow,
 } from '@/components/session/recordFeed';
+import { fromJson, type JsonValue } from '@bufbuild/protobuf';
+import { ReadBackSchema } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/authoring/v1alpha1/service_pb';
 import {
   cleanup,
   fireEvent,
@@ -20,7 +22,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createRoomDraft } from '../world-building/roomDraft';
 import { pickedListOf, tableBeatsOf } from './answeredRow';
 import { doorMachineWords } from './fixtures/doorMachineWords';
-import { doorReadBack } from './fixtures/doorReadBack';
+import { doorReadBack, doorReadBackJson } from './fixtures/doorReadBack';
 import { DOOR_PARTY, doorRunRows } from './fixtures/doorRun';
 import { machineOf } from './machineView';
 import { useRunFold, type WatchedRun } from './runWatch';
@@ -119,29 +121,137 @@ describe('the whole list, built from the beats', () => {
       'turns_left at least 1',
     ]);
     expect(entry.rows![1]!.text).toBe(
-      'needs showing.3 at most 0 and turns_left at least 1: turns the worst die'
+      'when: showing.3 at most 0 and turns_left at least 1 · turns the worst die'
     );
     // The words of a row he did not pick are not served: they are not invented.
-    expect(entry.rows![0]!.text).toBe('needs showing.3 at least 2');
+    expect(entry.rows![0]!.text).toBe('when: showing.3 at least 2');
   });
 
   it('a list of one row still draws, flat, with its row picked and the engine’s sentence', () => {
     const deal = answered.find((f) => f.list === 'deal-hand')!;
-    const sentences = machineOf(readBack, 'gambler-two')!
-      .tableRows.filter((r) => r.key === 'deal-hand')
-      .map((r) => r.sentence);
-    expect(sentences).toHaveLength(1);
+    const sentences = new Map(
+      machineOf(readBack, 'gambler-two')!
+        .tableRows.filter((r) => r.key === 'deal-hand')
+        .map((r) => [r.index!, r.sentence] as const)
+    );
+    expect(sentences.size).toBe(1);
     const list = pickedListOf(deal, tables, words, sentences);
+    expect(list.rowsOnRecord).toBe(true);
     expect(list.rows).toHaveLength(1);
     expect(list.rows[0]!.picked).toBe(true);
-    expect(list.rows[0]!.text).toBe(sentences[0]);
+    expect(list.rows[0]!.text).toBe(sentences.get(0));
     expect(list.rows[0]!.held).toBe(true);
   });
 
-  it('without a table beat or sentence nothing is made up: no rows', () => {
-    expect(pickedListOf(turns, new Map(), words).rows).toEqual([]);
+  it('without the list’s table beat it says so, and draws only what the answered beat serves', () => {
+    // Positive first: with the table beat the rows are on record.
+    expect(pickedListOf(turns, tables, words).rowsOnRecord).toBe(true);
+    const list = pickedListOf(turns, new Map(), words);
+    expect(list.rowsOnRecord).toBe(false);
+    // The entries the beat judged, the pick marked from its path, the served held.
+    const inner = list.rows[0]!.rows!;
+    expect(inner.map((r) => r.picked)).toEqual([false, true, false, false]);
+    expect(inner.map((r) => r.held)).toEqual([false, true, false, false]);
+    expect(inner[1]!.text).toBe('turns the worst die');
+    // Nothing is made up: no bundle name, no conditions.
+    expect(list.rows[0]!.bundle).toBeUndefined();
+    expect(inner.every((r) => r.needs.length === 0)).toBe(true);
   });
 });
+
+describe('a row’s sentence is joined by the index its path serves, never by counting', () => {
+  // Two plain rows of deal-hand, the read-back stating row 1 before row 0.
+  const json = JSON.parse(JSON.stringify(doorReadBackJson));
+  const group = json.sections
+    .flatMap((sec: { groups: unknown[] }) => sec.groups)
+    .find(
+      (g: { about?: { id?: string } }) => g.about?.id === 'gambler-two'
+    ) as { statements: { kind: string; path: string; sentence: string }[] };
+  const at = group.statements.findIndex(
+    (st) => st.kind === 'routine.row' && st.path.endsWith('deal-hand[0]')
+  );
+  const zero = group.statements[at]!;
+  const one = {
+    ...JSON.parse(JSON.stringify(zero)),
+    path: zero.path.replace('[0]', '[1]'),
+    sentence: 'SECOND ROW',
+  };
+  const reversed = [one, { ...zero, sentence: 'FIRST ROW' }];
+  const dealRows = (statements: unknown[]) => {
+    const copy = JSON.parse(JSON.stringify(json));
+    const g = copy.sections
+      .flatMap((sec: { groups: unknown[] }) => sec.groups)
+      .find((x: { about?: { id?: string } }) => x.about?.id === 'gambler-two');
+    g.statements.splice(at, 1, ...statements);
+    return machineOf(
+      fromJson(ReadBackSchema, copy as JsonValue),
+      'gambler-two'
+    )!.tableRows.filter((r) => r.key === 'deal-hand');
+  };
+
+  it('each row is keyed by its path’s [N] whatever order the statements come in', () => {
+    const rows = dealRows(reversed);
+    // Positive first: both rows are there.
+    expect(rows).toHaveLength(2);
+    expect(rows.map((r) => [r.index, r.sentence])).toEqual([
+      [1, 'SECOND ROW'],
+      [0, 'FIRST ROW'],
+    ]);
+  });
+
+  it('the list draws each entry with the sentence of its own index (fails if the join counts)', () => {
+    const deal = answered0();
+    const sentences = new Map(
+      dealRows(reversed).map((r) => [r.index!, r.sentence] as const)
+    );
+    const list = pickedListOf(deal, twoRowTable(), words, sentences);
+    expect(list.rows.map((r) => r.text)).toEqual(['FIRST ROW', 'SECOND ROW']);
+  });
+
+  it('a row whose path serves no index has no sentence rather than a guessed one', () => {
+    const rows = dealRows([
+      { ...zero, path: 'behaviorDefinitions.gambler-two.table.deal-hand' },
+    ]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.index).toBeNull();
+    const sentences = new Map(
+      rows
+        .filter((r) => r.index !== null)
+        .map((r) => [r.index!, r.sentence] as const)
+    );
+    expect(sentences.size).toBe(0);
+    const list = pickedListOf(answered0(), twoRowTable(), words, sentences);
+    expect(list.rows[0]!.text).toBe('no conditions');
+  });
+});
+
+function answered0(): F {
+  const f = doorRunRows()
+    .map((r) => r.fields as F)
+    .find((x) => x.list === 'deal-hand')!;
+  return {
+    ...f,
+    path: [1],
+    rows: [
+      { entry: 0, held: false, loaded: 0 },
+      { entry: 1, held: true, loaded: 100 },
+    ],
+  };
+}
+function twoRowTable(): Map<string, F> {
+  const f = answered0();
+  return new Map([
+    [
+      `${f.creature}|${f.key}`,
+      {
+        rows: [
+          { entry: 0, when: [] },
+          { entry: 1, when: [] },
+        ],
+      },
+    ],
+  ]);
+}
 
 describe('the Timeline panel draws the list a pick was drawn from', () => {
   it('under the picked row’s sentence: the list name, who asked, every row, the pick marked in words', () => {
@@ -153,7 +263,7 @@ describe('the Timeline panel draws the list a pick was drawn from', () => {
     // The one-line summary stays as the heading of its landing.
     expect(
       line.querySelector('.es-timeline-landing-says')!.textContent
-    ).toContain('picked row 2 of `wild-gambler`: turns the worst die');
+    ).toContain('picked row 2 of wild-gambler: turns the worst die');
     const list = within(line).getByTestId('timeline-list');
     expect(list.textContent).toContain('drunk-hand');
     expect(list.textContent).toContain('asked at “sees the roll” by the table');
@@ -172,7 +282,7 @@ describe('the Timeline panel draws the list a pick was drawn from', () => {
   });
 
   it('held and loaded are the served ones, even where they disagree with the numbers', () => {
-    // He read showing.3 = 0, so row 1 (needs showing.3 at least 2) could not hold:
+    // The numbers read: showing.3 = 0, so row 1 (needs showing.3 at least 2) could not hold:
     // the record is made to serve it held, and row 2 not held.
     const rows = withServed((f) => {
       const entry = (f.rows as F[])[0]!;
@@ -191,13 +301,41 @@ describe('the Timeline panel draws the list a pick was drawn from', () => {
     const stateOf = (r: HTMLElement) =>
       within(r).getAllByTestId('list-row-state')[0]!.textContent;
     const row1 = inner.find((r) =>
-      r.textContent!.includes('needs showing.3 at least 2')
+      r.textContent!.includes('when: showing.3 at least 2')
     )!;
     const row2 = inner.find((r) => r.dataset.picked === 'true')!;
     expect(stateOf(row1)).toBe('held, loaded 77');
     expect(stateOf(row2)).toBe('not held');
     // The same served value; no row shows a share the record did not serve.
     expect(row2.textContent).not.toContain('loaded');
+  });
+
+  it('with the list’s table beat gone the panel says the rows are not on this record and gives no count', () => {
+    // Positive first: with the table beat the count is shown.
+    const { unmount } = render(<TimelineOf rows={doorRunRows()} />);
+    fireEvent.click(drunkCell());
+    expect(
+      within(pickLanding('turns the worst die')).getByTestId('timeline-list')
+        .textContent
+    ).toContain(': 1 row');
+    unmount();
+    render(
+      <TimelineOf rows={doorRunRows().filter((r) => r.beat !== 'table')} />
+    );
+    fireEvent.click(drunkCell());
+    const list = within(pickLanding('turns the worst die')).getByTestId(
+      'timeline-list'
+    );
+    expect(list.textContent).toContain('not on this record');
+    expect(list.textContent).not.toMatch(/\d+ rows?\b/);
+    // The rows the pick itself served are drawn, the pick marked.
+    expect(within(list).getAllByTestId('list-row-picked')).toHaveLength(1);
+    expect(leavesOf(list).map((r) => r.dataset.held)).toEqual([
+      'false',
+      'true',
+      'false',
+      'false',
+    ]);
   });
 
   it('a held that is not served is not shown at all', () => {

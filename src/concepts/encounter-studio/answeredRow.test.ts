@@ -45,7 +45,7 @@ describe('which answered beats are a sender’s pick', () => {
 });
 
 describe('what a pick says, from the beat and the list’s table beat', () => {
-  it('the drunk gambler with no 3 and turns left: row 2 of `wild-gambler`, his words, why, what he read', () => {
+  it('the drunk gambler with no 3 and turns left: row 2 of `wild-gambler`, his words, why, what numbers read', () => {
     const f = drunk('turns the worst die');
     expect(f.path).toEqual([0, 1]);
     const said = senderPickOf(f, tables, words);
@@ -54,10 +54,10 @@ describe('what a pick says, from the beat and the list’s table beat', () => {
     expect(said.list).toBe('drunk-hand');
     const [head, ...rest] = said.text.split(' · ');
     expect(head).toBe(
-      'sees the roll (the table): picked row 2 of `wild-gambler`: turns the worst die, because showing.3 at most 0 and turns_left at least 1'
+      'sees the roll (the table): picked row 2 of wild-gambler: turns the worst die; when: showing.3 at most 0 and turns_left at least 1'
     );
     const text = rest.join(' · ');
-    expect(text).toContain('he read: ');
+    expect(text).toContain('numbers read: ');
     expect(text).toContain('showing.3 0');
     expect(text).toContain('turns_left 3');
     // The other rows of the bundle: held or not, and the share of those held.
@@ -67,12 +67,12 @@ describe('what a pick says, from the beat and the list’s table beat', () => {
     expect(text).toContain(`the die drew ${String(f.roll)} of ${String(f.of)}`);
   });
 
-  it('rolling two 3s: row 1 of the same bundle, because showing.3 at least 2', () => {
+  it('rolling two 3s: row 1 of the same bundle; when: showing.3 at least 2', () => {
     const f = drunk('keeps every die showing 3');
     expect(f.path).toEqual([0, 0]);
     const said = senderPickOf(f, tables, words);
     expect(said.text.split(' · ')[0]).toBe(
-      'sees the roll (the table): picked row 1 of `wild-gambler`: keeps every die showing 3, because showing.3 at least 2'
+      'sees the roll (the table): picked row 1 of wild-gambler: keeps every die showing 3; when: showing.3 at least 2'
     );
     expect(said.text).toContain('row 1: held, loaded 100; row 2: not held');
   });
@@ -85,7 +85,7 @@ describe('what a pick says, from the beat and the list’s table beat', () => {
     const said = senderPickOf(f, tables, words);
     expect(said.of).toBe('deal-hand');
     expect(said.text.split(' · ')[0]).toBe(
-      'dealt a hand (the table): picked row 1 of `deal-hand`: watches the hand, because pot at least 40'
+      'dealt a hand (the table): picked row 1 of deal-hand: watches the hand; when: pot at least 40'
     );
   });
 
@@ -113,7 +113,7 @@ describe('what a pick says, from the beat and the list’s table beat', () => {
     const f = drunk('turns the worst die');
     const said = senderPickOf(f, new Map(), words);
     expect(said.text.split(' · ')[0]).toBe(
-      'sees the roll (the table): picked row 2 of entry 1 of `drunk-hand`: turns the worst die'
+      'sees the roll (the table): picked row 2 of entry 1 of drunk-hand: turns the worst die'
     );
     // What the beat itself carries is still said.
     expect(said.text).toContain('showing.3 0');
@@ -128,14 +128,14 @@ describe('what a pick says, from the beat and the list’s table beat', () => {
     const said = senderPickOf(f, tables, words);
     // The moment's label is the served one for `time`, and it has no sender.
     expect(said.text.split(' · ')[0]).toBe(
-      'time passes: picked row 2 of `wild-gambler`: turns the worst die, because showing.3 at most 0 and turns_left at least 1'
+      'time passes: picked row 2 of wild-gambler: turns the worst die; when: showing.3 at most 0 and turns_left at least 1'
     );
   });
 
   it('with no machine words the moment is the engine’s id', () => {
     const said = senderPickOf(drunk('turns the worst die'), tables, null);
     expect(said.text.split(' · ')[0]).toMatch(
-      /^rolled: picked row 2 of `wild-gambler`/
+      /^rolled: picked row 2 of wild-gambler/
     );
   });
 });

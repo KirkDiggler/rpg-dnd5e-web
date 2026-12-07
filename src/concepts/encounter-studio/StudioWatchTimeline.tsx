@@ -374,8 +374,9 @@ export function StudioWatchTimeline({
                       {l.list.moment
                         ? `, asked at “${l.list.moment}”${l.list.sender ? ` by the ${l.list.sender}` : ''}`
                         : ''}
-                      : {l.list.rows.length}{' '}
-                      {l.list.rows.length === 1 ? 'row' : 'rows'}
+                      {l.list.rowsOnRecord
+                        ? `: ${l.list.rows.length} ${l.list.rows.length === 1 ? 'row' : 'rows'}`
+                        : '. The list’s own rows are not on this record; these are the rows this pick judged.'}
                     </p>
                     <ol className="es-list-rows">
                       {l.list.rows.map((row) => (

@@ -51,7 +51,9 @@ export function MachinePicks({
         >
           {/* Placeholder wording. */}
           <p className="es-help">
-            <strong>In `{state}`</strong>
+            <strong>
+              In <code>{state}</code>
+            </strong>
             {state === current && (
               <span className="es-list-row-flag" data-testid="picks-now">
                 now
@@ -63,20 +65,26 @@ export function MachinePicks({
               <li key={`${beat}>${list}`} data-pick-line={`${beat}>${list}`}>
                 <span data-testid="machine-pick-says">
                   {label}
-                  {sender ? ` (the ${sender})` : ''}: picks from `{list}`
+                  {sender ? ` (the ${sender})` : ''}: picks from{' '}
+                  <code>{list}</code>
                 </span>
                 <details
                   data-testid="machine-pick-rows"
                   open={state === current || undefined}
                 >
-                  <summary>Rows of `{list}`</summary>
+                  <summary>
+                    Rows of <code>{list}</code>
+                  </summary>
                   <ol className="es-list-rows">
                     {view.tableRows
                       .filter((row) => row.key === list)
                       .map((row) => (
                         <ListRowLine
-                          key={row.path || row.index}
-                          row={plainRow(`row ${row.index + 1}`, row.sentence)}
+                          key={row.path || row.sentence}
+                          row={plainRow(
+                            row.index === null ? '' : `row ${row.index + 1}`,
+                            row.sentence
+                          )}
                         />
                       ))}
                   </ol>

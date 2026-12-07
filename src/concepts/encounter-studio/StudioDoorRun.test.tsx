@@ -3,7 +3,7 @@
  * WHAT SURVIVES FROM THE OLD RUN VIEW (rpg-project#1583, slice S8): the state a
  * creature is in, marked on its machine; the change of state as a band with
  * words; "spoken to" with the status a line offers; and the rows a routine's
- * lists hold. The read-back, the machine words and the record are the real
+ * lists hold. Tnumbers read-back, the machine words and the record are the real
  * ones of the one-door engine (fixtures/door*.ts).
  */
 import type {
@@ -677,9 +677,9 @@ describe('the timeline says a sender’s picks as a count, and lists the step’
     expect(hover).toContain(
       '8 landings, the first: dealt a hand (the table): no answer (no_step_picked): state drunk does not listen for dealt'
     );
-    // Not the rest: no second landing's words, nothing he read.
+    // Not the rest: no second landing's words, nothing numbers read.
     expect(hover).not.toContain('turns the worst die');
-    expect(hover).not.toContain('he read');
+    expect(hover).not.toContain('numbers read');
   });
 
   it('selecting a pick cell lists that step’s landings for that creature, in record order, one per line; the cell is marked', () => {
@@ -697,11 +697,11 @@ describe('the timeline says a sender’s picks as a count, and lists the step’
     expect(got).toHaveLength(8);
     // The sentence of each pick, exactly as the hover used to say it.
     expect(says(got[1]!)).toBe(
-      'sees the roll (the table): picked row 2 of `wild-gambler`: turns the worst die, because showing.3 at most 0 and turns_left at least 1'
+      'sees the roll (the table): picked row 2 of wild-gambler: turns the worst die; when: showing.3 at most 0 and turns_left at least 1'
     );
-    // The quieter second line: what he read, the rows held or not, the draw.
+    // The quieter second line: what numbers read, the rows held or not, the draw.
     const detail = got[1]!.querySelector('.es-timeline-landing-detail')!;
-    expect(detail.textContent).toContain('he read: ');
+    expect(detail.textContent).toContain('numbers read: ');
     expect(detail.textContent).toContain('showing.3 0');
     expect(detail.textContent).toContain(
       'row 1: not held; row 2: held, loaded 100'

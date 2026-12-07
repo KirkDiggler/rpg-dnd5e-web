@@ -1,10 +1,10 @@
 /**
  * A SENDER'S ROW PICK AS THE RECORD SAYS IT (rpg-project#1583, slice S8).
  *
- * When a sender (the table, today) lands a moment on a creature and his machine
+ * When a sender (the table, today) lands a moment on a creature and its machine
  * picks a row, the record writes an `answered` beat that names the `sender`,
  * the `moment`, the `list` and the `path` of the picked row, and carries the
- * picked row's own `words`, the `numbers` he read, and each row's `held` and
+ * picked row's own `words`, the `numbers` read, and each row's `held` and
  * `loaded`. The beat alone says the pick; the list's `table` beat (the same
  * creature and `key`) says each row's `from` bundle and its `when` phrases, in
  * the engine's words. Nothing here is the web's: a piece the record does not
@@ -84,6 +84,10 @@ export interface PickedList {
   /** The moment label and, when served, who sent it. */
   moment: string;
   sender: string;
+  /** The list's `table` beat is on this record (the engine writes it once, the
+   * first time the list answers). When it is not, `rows` are only what the
+   * answered beat itself serves: the entries it judged and which one it picked. */
+  rowsOnRecord: boolean;
   rows: ListRow[];
 }
 
@@ -93,24 +97,30 @@ export function plainRow(place: string, text: string): ListRow {
   return { place, text, needs: [], picked: false, holdsPick: false };
 }
 
-/** Each row of `rows` the draw judged, by its `entry` number. */
+/** A row of `rows` by its served `entry` number, never by its position. */
+function byEntry(rows: unknown, entry: number): Fields {
+  return (
+    list(rows)
+      .map(obj)
+      .find((r) => r.entry === entry) ?? {}
+  );
+}
 function judgedBy(rows: unknown, entry: number): Fields | undefined {
-  return list(rows)
-    .map(obj)
-    .find((r) => r.entry === entry);
+  const found = byEntry(rows, entry);
+  return found.entry === entry ? found : undefined;
 }
 
 /** The whole list a pick was drawn from: every entry of the list's `table`
  * beat in order, each with the draw's own `held` and `loaded` (the answered
  * beat's `rows`, matched by `entry`), the row the pick landed on marked, and
  * the engine's sentence for an entry when the read-back's `sentences` say it
- * (index = entry). The web decides nothing here: a `held` that is not served
+ * (keyed by the index the statement's own path serves). The web decides nothing here: a `held` that is not served
  * is left out, never worked out from the numbers. */
 export function pickedListOf(
   f: Fields,
   tables: ReadonlyMap<string, Fields>,
   words: MachineWords | null,
-  sentences: readonly string[] = []
+  sentences: ReadonlyMap<number, string> = new Map()
 ): PickedList {
   const path = (f.path as number[]).map(Number);
   const table = tables.get(`${str(f.creature)}|${str(f.key)}`);
@@ -131,26 +141,33 @@ export function pickedListOf(
     ...(typeof judged?.loaded === 'number' ? { loaded: judged.loaded } : {}),
   });
   const conditionsText = (needs: string[]): string =>
-    needs.length > 0 ? `needs ${needs.join(' and ')}` : 'no conditions';
-  const entries = list(table?.rows).map(obj);
+    needs.length > 0 ? `when: ${needs.join(' and ')}` : 'no conditions';
+  // The list's own rows are on the record only when its `table` beat is; else
+  // what the answered beat itself serves (its rows' entry, held, loaded) is drawn.
+  const onRecord = Array.isArray(table?.rows);
+  const entries = list(onRecord ? table?.rows : f.rows).map(obj);
   const rows: ListRow[] = entries.map((entry, i) => {
     const at = typeof entry.entry === 'number' ? entry.entry : i;
     const judged = judgedBy(f.rows, at);
-    const bundle = str(entry.from);
+    const bundle = onRecord ? str(entry.from) : '';
     const inner = list(entry.rows).map(obj);
     const holdsPick = path.length > 1 && path[0] === at;
     const pickedHere = path.length === 1 && path[0] === at;
     const base = mark(entry, judged, at);
-    const sentence = sentences[at] ?? '';
+    const sentence = sentences.get(at) ?? '';
     const innerRows: ListRow[] | undefined =
-      bundle && inner.length > 0
+      (bundle || !onRecord) && inner.length > 0
         ? inner.map((row, j) => {
             const k = typeof row.entry === 'number' ? row.entry : j;
             const mine = holdsPick && path[1] === k;
             const own = mark(row, judgedBy(judged?.rows, k), k);
             return {
               ...own,
-              text: `${conditionsText(own.needs)}${mine && said ? `: ${said}` : ''}`,
+              text: onRecord
+                ? `${conditionsText(own.needs)}${mine && said ? ` · ${said}` : ''}`
+                : mine
+                  ? said
+                  : '',
               picked: mine,
               holdsPick: false,
             };
@@ -159,9 +176,13 @@ export function pickedListOf(
     return {
       ...base,
       text: bundle
-        ? `places the bundle \`${bundle}\``
+        ? `places the bundle ${bundle}`
         : sentence ||
-          `${conditionsText(base.needs)}${pickedHere && said ? `: ${said}` : ''}`,
+          (onRecord
+            ? `${conditionsText(base.needs)}${pickedHere && said ? ` · ${said}` : ''}`
+            : pickedHere
+              ? said
+              : ''),
       ...(bundle ? { bundle } : {}),
       ...(bundle && sentence ? { whole: sentence } : {}),
       picked: pickedHere,
@@ -173,6 +194,7 @@ export function pickedListOf(
     name: str(f.list),
     moment: moment.label,
     sender: moment.sender,
+    rowsOnRecord: onRecord,
     rows,
   };
 }
@@ -184,9 +206,9 @@ export interface SenderPick {
   row: string;
   /** What it is a row of: the bundle's name, else the list's. */
   of: string;
-  /** The sentence: what it picked and why (the first line of its landing). */
+  /** The sentence: what it picked, and the picked row's served conditions (the first line of its landing). */
   headline: string;
-  /** What he read, which rows were held and how the draw went (the quieter
+  /** The numbers read, which rows were held and how the draw went (the quieter
    * second line of its landing), each as its own piece. */
   detail: string[];
   /** Both, joined, for a plain-text reading. */
@@ -205,23 +227,23 @@ export function senderPickOf(
   const moment = momentWordsOf(words, str(f.moment));
   const said = `${moment.label}${moment.sender ? ` (the ${moment.sender})` : ''}`;
   const table = tables.get(`${str(f.creature)}|${str(f.key)}`);
-  const entry = obj(list(table?.rows)[path[0]!]);
+  const entry = byEntry(table?.rows, path[0]!);
   const nested = path.length > 1;
   const bundle = nested ? str(entry.from) : '';
   const row = nested ? path[1]! : path[0]!;
   const of = nested
-    ? bundle || `entry ${path[0]! + 1} of \`${listName}\``
+    ? bundle || `entry ${path[0]! + 1} of ${listName}`
     : listName;
-  const rowOf = nested && !bundle ? of : `\`${nested ? bundle : listName}\``;
+  const rowOf = nested && !bundle ? of : nested ? bundle : listName;
   const where = `row ${row + 1} of ${rowOf}`;
   // The held row's own conditions, as the table beat says them.
-  const pickedRow = nested ? obj(list(entry.rows)[path[1]!]) : entry;
+  const pickedRow = nested ? byEntry(entry.rows, path[1]!) : entry;
   const when = list(pickedRow.when).filter(
     (w): w is string => typeof w === 'string' && w !== ''
   );
   const words_ = str(f.words);
-  const because = when.length > 0 ? `, because ${when.join(' and ')}` : '';
-  const head = `${said}: picked ${where}${words_ ? `: ${words_}` : ''}${because}`;
+  const asked = when.length > 0 ? `; when: ${when.join(' and ')}` : '';
+  const head = `${said}: picked ${where}${words_ ? `: ${words_}` : ''}${asked}`;
   const parts: string[] = [];
   const numbers = list(f.numbers).flatMap((n) => {
     const x = obj(n);
@@ -229,9 +251,9 @@ export function senderPickOf(
       ? [`${str(x.name)} ${x.value}`]
       : [];
   });
-  if (numbers.length > 0) parts.push(`he read: ${numbers.join(', ')}`);
+  if (numbers.length > 0) parts.push(`numbers read: ${numbers.join(', ')}`);
   // Each row of the list or bundle he drew from: held or not, and its share.
-  const level = nested ? list(obj(list(f.rows)[path[0]!]).rows) : list(f.rows);
+  const level = nested ? list(byEntry(f.rows, path[0]!).rows) : list(f.rows);
   const rowsSaid = level.flatMap((q) => {
     const x = obj(q);
     if (typeof x.entry !== 'number' || typeof x.held !== 'boolean') return [];

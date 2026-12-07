@@ -24,7 +24,7 @@ export function ListRowLine({ row }: { row: ListRow }): React.JSX.Element {
       data-held={row.held === undefined ? undefined : String(row.held)}
     >
       <span className="es-list-row-head">
-        <strong>{row.place}</strong>
+        {row.place && <strong>{row.place}</strong>}
         {row.picked && (
           <span className="es-list-row-flag" data-testid="list-row-picked">
             picked
@@ -41,7 +41,13 @@ export function ListRowLine({ row }: { row: ListRow }): React.JSX.Element {
           </span>
         )}
       </span>
-      <span className="es-list-row-text">{row.text}</span>
+      {row.bundle ? (
+        <span className="es-list-row-text">
+          places the bundle <code>{row.bundle}</code>
+        </span>
+      ) : (
+        row.text && <span className="es-list-row-text">{row.text}</span>
+      )}
       {row.whole && (
         <details>
           <summary>The engine’s sentence for it, whole</summary>

@@ -1,7 +1,7 @@
 /**
  * WHAT EACH STATE PICKS FROM (rpg-project#1583, slice S8): under a routine's
  * drawing, a line per picking step built only from what the engine serves, and
- * the list's own rows behind a fold. The read-back and the machine words are
+ * the list's own rows behind a fold. Tnumbers read-back and the machine words are
  * the real ones of the one-door engine (fixtures/door*.ts).
  */
 import type { RecordFeedSnapshot } from '@/components/session/recordFeed';
@@ -69,14 +69,14 @@ describe('what each state picks from, on the Machine tab', () => {
       )
     ).toEqual(['sober', 'drunk']);
     expect(lineOf('sober', 'rolled>sober-hand').textContent).toBe(
-      'sees the roll (the table): picks from `sober-hand`'
+      'sees the roll (the table): picks from sober-hand'
     );
     expect(lineOf('drunk', 'rolled>drunk-hand').textContent).toBe(
-      'sees the roll (the table): picks from `drunk-hand`'
+      'sees the roll (the table): picks from drunk-hand'
     );
     // The world's own moment says no sender, so no "(the …)" is added.
     expect(lineOf('drunk', 'time>time').textContent).toBe(
-      'time passes: picks from `time`'
+      'time passes: picks from time'
     );
   });
 
@@ -87,7 +87,7 @@ describe('what each state picks from, on the Machine tab', () => {
     render(<Tab creature="off-duty-gambler-1" />);
     // Positive first: the line is still drawn, with its served label.
     expect(lineOf('drunk', 'rolled>drunk-hand').textContent).toBe(
-      'sees the roll: picks from `drunk-hand`'
+      'sees the roll: picks from drunk-hand'
     );
     expect(document.body.textContent).not.toContain('(the table)');
   });
@@ -96,12 +96,12 @@ describe('what each state picks from, on the Machine tab', () => {
     servedWords = null;
     render(<Tab creature="off-duty-gambler-1" />);
     expect(lineOf('drunk', 'rolled>drunk-hand').textContent).toBe(
-      'rolled: picks from `drunk-hand`'
+      'rolled: picks from drunk-hand'
     );
     expect(document.body.textContent).not.toContain('(the table)');
   });
 
-  it('the list’s rows are the read-back’s sentences, unchanged, behind a fold', () => {
+  it('the list’s rows are tnumbers read-back’s sentences, unchanged, behind a fold', () => {
     servedWords = doorMachineWords();
     render(<Tab creature="off-duty-gambler-1" />);
     const line = lineOf('drunk', 'rolled>drunk-hand').closest('li')!;
@@ -133,10 +133,10 @@ describe('what each state picks from, on the Machine tab', () => {
     servedWords = doorMachineWords();
     render(<Tab creature="off-duty-gambler-2" />);
     expect(lineOf('ready', 'dealt>deal-hand').textContent).toBe(
-      'dealt a hand (the table): picks from `deal-hand`'
+      'dealt a hand (the table): picks from deal-hand'
     );
     expect(lineOf('wary', 'dealt>watch-hand').textContent).toBe(
-      'dealt a hand (the table): picks from `watch-hand`'
+      'dealt a hand (the table): picks from watch-hand'
     );
   });
 });
