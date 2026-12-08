@@ -10,6 +10,7 @@ import {
   InfluenceKind,
   Loudness,
   PartyKind,
+  PerceivedSchema,
   RelocateEnd,
   RollSchema,
   Sense,
@@ -1277,5 +1278,227 @@ describe('a hand-over’s log label (rpg-project#1517)', () => {
     const pickUp = describeAct(hold(alice), context)!;
     expect(pickUp.eyebrow).toBe('Hold');
     expect(pickUp.headline).toBe('Alice holds the iron key');
+  });
+});
+
+describe('a status that is given reads as a condition (rpg-project#1604)', () => {
+  const carol = { kind: PartyKind.MEMBER, id: 'carol' };
+  const bob = { kind: PartyKind.MEMBER, id: 'bob' };
+  const names = {
+    alice: 'Alice',
+    bob: 'Bob',
+    carol: 'Carol',
+    'gate-1': 'Gate Guard',
+  };
+  const aliceView = { viewerMember: 'alice', memberNames: names };
+  const carolView = { viewerMember: 'carol', memberNames: names };
+
+  const given = (target: typeof alice, name: string, detail = '') =>
+    act(Family.ACT, {
+      case: 'activate',
+      value: {
+        by: target,
+        ability: {},
+        results: [
+          {
+            kind: 'condition-applied',
+            target,
+            ref: 'dnd5e:conditions:linked-effects',
+            name,
+            sourceId: `status:${name}:${target.id}`,
+            detail,
+          },
+        ],
+      },
+    });
+
+  it('a line gives a status, on the holder’s page', () => {
+    const line = describeAct(given(alice, 'Drunk'), aliceView);
+    expect(line).toMatchObject({
+      eyebrow: 'Condition',
+      headline: 'Drunk is on Alice',
+      detail: '',
+      text: 'Drunk is on Alice',
+    });
+  });
+
+  it('the same entry on a friend’s page keeps its through mark', () => {
+    const entry = given(alice, 'Drunk');
+    entry.perceived = create(PerceivedSchema, { via: [alice, bob] });
+    expect(describeAct(entry, carolView)).toMatchObject({
+      eyebrow: 'Condition · through Alice and Bob',
+      headline: 'Drunk is on Alice',
+      detail: '',
+    });
+  });
+
+  it('a used thing gives a status: the user’s second line reads as a condition', () => {
+    const use = create(ActSchema, {
+      id: 'id-use',
+      family: Family.ACT,
+      body: {
+        case: 'activate',
+        value: {
+          by: carol,
+          ability: { name: 'Bull’s strength · Quick tonic' },
+        },
+      },
+    });
+    expect(describeAct(use, carolView)).toMatchObject({
+      eyebrow: 'Activate · Bull’s strength · Quick tonic',
+      headline: 'Carol uses Bull’s strength · Quick tonic',
+    });
+    expect(
+      describeAct(given(carol, 'Bull’s strength'), carolView)
+    ).toMatchObject({
+      eyebrow: 'Condition',
+      headline: 'Bull’s strength is on Carol',
+      detail: '',
+    });
+  });
+
+  it('a used thing gives a status: the friend’s copy folded under the ability is unchanged', () => {
+    const folded = create(ActSchema, {
+      id: 'id-fold',
+      family: Family.ACT,
+      perceived: { via: [carol] },
+      body: {
+        case: 'activate',
+        value: {
+          by: carol,
+          ability: { name: 'Bull’s strength · Quick tonic' },
+          results: [
+            {
+              kind: 'condition-applied',
+              target: carol,
+              name: 'Bull’s strength',
+              sourceId: 'status:bulls-strength:carol',
+            },
+          ],
+        },
+      },
+    });
+    expect(describeAct(folded, aliceView)).toMatchObject({
+      eyebrow: 'Activate · Bull’s strength · Quick tonic · through Carol',
+      headline: 'Carol uses Bull’s strength · Quick tonic',
+      detail: 'Bull’s strength on Carol',
+    });
+  });
+
+  it('a second giving that starts over says so, in the result’s own words', () => {
+    expect(
+      describeAct(given(carol, 'Bull’s strength', 'starts over'), carolView)
+    ).toMatchObject({
+      eyebrow: 'Condition',
+      headline: 'Bull’s strength is on Carol',
+      detail: 'starts over',
+      text: 'Bull’s strength is on Carol — starts over',
+    });
+  });
+
+  it('several given statuses read as several condition lines', () => {
+    const two = create(ActSchema, {
+      id: 'id-two',
+      family: Family.ACT,
+      body: {
+        case: 'activate',
+        value: {
+          by: alice,
+          ability: {},
+          results: [
+            { kind: 'condition-applied', target: alice, name: 'Drunk' },
+            {
+              kind: 'condition-applied',
+              target: alice,
+              name: 'Dizzy',
+              detail: 'starts over',
+            },
+          ],
+        },
+      },
+    });
+    expect(describeAct(two, aliceView)).toMatchObject({
+      eyebrow: 'Condition',
+      headline: 'Drunk is on Alice; Dizzy is on Alice',
+      detail: 'starts over',
+    });
+  });
+
+  it('an ending reads as it did (for comparison)', () => {
+    const ends = create(ActSchema, {
+      id: 'id-end',
+      family: Family.STATE,
+      body: {
+        case: 'state',
+        value: {
+          party: alice,
+          change: StateKind.CONDITION_REMOVED,
+          condition: { name: 'Bull’s strength', reason: 'rested' },
+        },
+      },
+    });
+    expect(describeAct(ends, aliceView)).toMatchObject({
+      eyebrow: 'Condition',
+      headline: 'Bull’s strength ends on Alice',
+      detail: 'rested',
+    });
+  });
+
+  it('an activation WITH an ability reads as today even when its result is a condition', () => {
+    const withAbility = create(ActSchema, {
+      id: 'id-with',
+      family: Family.ACT,
+      body: {
+        case: 'activate',
+        value: {
+          by: alice,
+          ability: { name: 'Second Wind' },
+          results: [
+            { kind: 'condition-applied', target: alice, name: 'Inspired' },
+          ],
+        },
+      },
+    });
+    expect(describeAct(withAbility, aliceView)).toMatchObject({
+      eyebrow: 'Activate · Second Wind',
+      headline: 'Alice uses Second Wind',
+      detail: 'Inspired on Alice',
+    });
+  });
+
+  it('an activation with no ability and another kind of result reads as today', () => {
+    const healed = create(ActSchema, {
+      id: 'id-heal',
+      family: Family.ACT,
+      body: {
+        case: 'activate',
+        value: {
+          by: alice,
+          ability: {},
+          results: [
+            { kind: 'healed', target: alice, name: 'Cure', amount: 4 },
+            { kind: 'condition-applied', target: alice, name: 'Drunk' },
+          ],
+        },
+      },
+    });
+    expect(describeAct(healed, aliceView)).toMatchObject({
+      eyebrow: 'Activate · Ability',
+      headline: 'Alice uses an ability',
+      detail: 'Cure on Alice (4); Drunk on Alice',
+    });
+  });
+
+  it('an activation with no ability and no results reads as today', () => {
+    const bare = create(ActSchema, {
+      id: 'id-bare',
+      family: Family.ACT,
+      body: { case: 'activate', value: { by: alice, ability: {} } },
+    });
+    expect(describeAct(bare, aliceView)).toMatchObject({
+      eyebrow: 'Activate · Ability',
+      headline: 'Alice uses an ability',
+      detail: '',
+    });
   });
 });

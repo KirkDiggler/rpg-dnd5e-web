@@ -197,3 +197,31 @@ describe('a change of hands says so (rpg-project#1517)', () => {
     });
   });
 });
+describe('a status that is given (rpg-project#1604)', () => {
+  it('is a given effect, not an ability (rpg-project#1604)', () => {
+    const activation = (results: object[], abilityName = '') =>
+      create(ActSchema, {
+        family: Family.ACT,
+        body: {
+          case: 'activate',
+          value: {
+            by: member('player'),
+            ability: abilityName ? { name: abilityName } : {},
+            results,
+          },
+        },
+      });
+    const applied = {
+      kind: 'condition-applied',
+      target: member('player'),
+      name: 'Drunk',
+    };
+    expect(recentEventIdentity(activation([applied]), context)).toMatchObject({
+      what: 'Effect given',
+      who: 'Aldric',
+    });
+    expect(
+      recentEventIdentity(activation([applied], 'Second Wind'), context)
+    ).toMatchObject({ what: 'Ability', who: 'Aldric' });
+  });
+});

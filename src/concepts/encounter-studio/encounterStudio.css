@@ -2665,7 +2665,15 @@ li.es-machine-step[data-refused],
 }
 .es-timeline-scroll {
   overflow: auto;
-  min-height: 0;
+  /* Never squeezed by the landing panel: the grid keeps its rows, and the
+     whole timeline scrolls when the panel opens under it. */
+  flex: 0 0 auto;
+}
+.es-timeline {
+  overflow-y: auto;
+}
+.es-timeline:has(.es-timeline-landings) {
+  max-height: 75vh;
 }
 .es-timeline-grid {
   position: relative;
@@ -3573,4 +3581,117 @@ li.es-machine-step[data-refused],
 }
 .es-said-again {
   opacity: 0.6;
+}
+
+.es-timeline-spoken {
+  white-space: pre;
+}
+
+/* A sender's picks in a timeline cell: a count on one line; the cell the
+   panel lists is marked. */
+.es-timeline-pick,
+.es-timeline-no-answer {
+  display: block;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.es-timeline-no-answer {
+  font-style: italic;
+}
+.es-timeline .es-timeline-cell-selected {
+  outline: 2px solid var(--wb-accent);
+  outline-offset: -2px;
+}
+.es-timeline .es-timeline-cell.es-timeline-cell-selected,
+.es-timeline .es-timeline-cell.es-timeline-cell-selected:hover,
+.es-timeline .es-timeline-cell.es-timeline-cell-selected:focus-visible {
+  /* The selected cell keeps its mark under hover and keyboard focus. */
+  outline: 2px solid var(--wb-accent);
+  outline-offset: -2px;
+}
+.es-timeline-landings {
+  /* Long lists scroll inside the panel (and the panel takes the keyboard). */
+  max-height: 40vh;
+  flex: 0 0 auto;
+  overflow-y: auto;
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--wb-border);
+  border-radius: 6px;
+}
+.es-timeline-landings h4 {
+  margin: 0 0 6px;
+  font-size: 12px;
+}
+.es-timeline-landings ol {
+  margin: 0;
+  padding-left: 26px;
+  list-style: decimal outside;
+}
+.es-timeline-landings li {
+  margin-bottom: 6px;
+}
+.es-timeline-landing-says,
+.es-timeline-landing-detail {
+  display: block;
+}
+.es-timeline-landing-detail {
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+/* A list's rows, each a stacked block (no hover-only content); the pick is
+   marked in words and by an edge. */
+.es-list-rows {
+  margin: 4px 0 0;
+  padding-left: 0;
+  list-style: none;
+}
+.es-list-row {
+  display: block;
+  margin: 0 0 4px;
+  padding: 3px 6px;
+  border-left: 3px solid transparent;
+  font-size: 12px;
+}
+.es-list-rows .es-list-rows {
+  margin-left: 12px;
+}
+.es-list-row-picked {
+  border-left-color: var(--wb-accent, #d9a441);
+  background: rgba(217, 164, 65, 0.12);
+}
+.es-list-row-holds {
+  border-left-color: rgba(217, 164, 65, 0.5);
+}
+.es-list-row-head,
+.es-list-row-text {
+  display: block;
+}
+.es-list-row-flag,
+.es-list-row-state {
+  margin-left: 8px;
+  padding: 0 5px;
+  border: 1px solid var(--wb-border);
+  border-radius: 8px;
+  font-size: 10px;
+}
+.es-list-row-flag {
+  border-color: var(--wb-accent, #d9a441);
+}
+.es-picks-current {
+  border-left: 3px solid var(--wb-accent, #d9a441);
+  padding-left: 6px;
+}
+.es-timeline-list {
+  margin-top: 4px;
+}
+.es-timeline-landings .es-list-rows {
+  padding-left: 0;
+  list-style: none;
+}
+.es-timeline-landings .es-list-row {
+  margin-bottom: 4px;
 }

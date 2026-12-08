@@ -12,7 +12,10 @@
  * by act id) and selects that creature. Arrow keys move along a row.
  */
 import { RECORD_AGED_OUT_NOTICE } from '@/components/session/recordFeed';
+import type { ReadBack } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/authoring/v1alpha1/service_pb';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ListRowLine } from './ListRows';
+import type { MachineWords } from './machineWords';
 import {
   roleSegments,
   shownTimelineRows,
@@ -43,7 +46,14 @@ export function StudioWatchTimeline({
   names,
   refusal,
   onOpenMachine,
+  readBack = null,
+  machineWords = null,
 }: {
+  /** The engine's machine words, when served: a moment's label and sender. */
+  machineWords?: MachineWords | null;
+  /** The engine's read-back, when there is one: it names the status a line
+   * said to a creature offers. */
+  readBack?: ReadBack | null;
   onOpenMachine?: () => void;
   /** The Live step's own refusal or stop sentence (the Move answer). */
   refusal?: string | null;
@@ -72,8 +82,8 @@ export function StudioWatchTimeline({
     [draft.room.monsterDeclarations, draft.room.partyStart, watch.member]
   );
   const timeline = useMemo(
-    () => timelineOf(start, feed.rows, names),
-    [start, feed.rows, names]
+    () => timelineOf(start, feed.rows, names, readBack, machineWords),
+    [start, feed.rows, names, readBack, machineWords]
   );
   const creatures = timeline.rows.filter((r) => !r.party).length;
   const [onlyChanged, setOnlyChanged] = useState<boolean | null>(null);
@@ -122,6 +132,29 @@ export function StudioWatchTimeline({
   // A game table's row reads "Table: <name>"; a creature's is its name.
   const rowName = (row: { id: string; table?: { name: string } }): string =>
     row.table ? `Table: ${row.table.name}` : name(row.id);
+  // The selected creature's landings at the cursor's step, each in record
+  // order: the list the pick cell opens (the Timeline's own panel under the
+  // grid; it follows the selected creature and the cursor).
+  const landingsRow = rows.find((row) => row.id === selected);
+  const landingsPanel = (() => {
+    const landings = landingsRow?.cells.find((c) => c.step === at)?.did
+      ?.landings;
+    return landingsRow && landings && landings.length > 0
+      ? { id: landingsRow.id, name: rowName(landingsRow), landings }
+      : null;
+  })();
+  // When the list opens (another creature or step), it is brought into view.
+  const panelRef = useRef<HTMLElement>(null);
+  const panelKey = landingsPanel ? `${landingsPanel.id}|${at}` : '';
+  useEffect(() => {
+    if (!panelKey) return;
+    panelRef.current?.scrollIntoView?.({ block: 'nearest' });
+    // The panel never pushes the selected cell out of sight: the cell is
+    // brought back last, so when both cannot fit the cell wins.
+    scroller.current
+      ?.querySelector<HTMLElement>('.es-timeline-cell-selected')
+      ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [panelKey]);
   const width = timeline.steps.length * TIMELINE_CELL;
   return (
     <section
@@ -228,11 +261,18 @@ export function StudioWatchTimeline({
                         width: seg.length * TIMELINE_CELL,
                         background: stateColour(seg.state),
                       }}
-                      title={`state ${seg.state}`}
+                      title={`state ${seg.state}${seg.change?.reason ? `: ${seg.change.reason}` : ''}${seg.change?.about ? ` (about ${name(seg.change.about)})` : ''}`}
                       data-testid="timeline-band"
                       data-state={seg.state}
+                      data-change={
+                        seg.change
+                          ? `${seg.change.from} → ${seg.change.to}`
+                          : undefined
+                      }
                     >
-                      {seg.state}
+                      {seg.change
+                        ? `${seg.change.from} → ${seg.change.to}`
+                        : seg.state}
                     </div>
                   )
                 )}
@@ -269,6 +309,7 @@ export function StudioWatchTimeline({
                     names={names}
                     roleCount={row.roles.length}
                     current={cell.step === at}
+                    chosen={cell.step === at && row.id === selected}
                     stepLabel={
                       cell.step === 0
                         ? agedOut
@@ -294,6 +335,61 @@ export function StudioWatchTimeline({
           ))}
         </div>
       </div>
+      {landingsPanel && (
+        <section
+          ref={panelRef}
+          tabIndex={0}
+          className="es-timeline-landings"
+          aria-label={`Landings of ${landingsPanel.name}, step ${at}`}
+          data-testid="timeline-landings"
+          data-member={landingsPanel.id}
+          data-step={at}
+        >
+          <h4>
+            {landingsPanel.name}, step {at}: {landingsPanel.landings.length}{' '}
+            {landingsPanel.landings.length === 1 ? 'landing' : 'landings'}
+          </h4>
+          <ol>
+            {landingsPanel.landings.map((l, i) => (
+              <li
+                key={i}
+                data-testid="timeline-landing"
+                data-kind={l.kind}
+                data-result={l.result}
+              >
+                <span className="es-timeline-landing-says">{l.headline}</span>
+                {l.detail.length > 0 && (
+                  <span className="es-timeline-landing-detail es-help">
+                    {l.detail.join(' · ')}
+                  </span>
+                )}
+                {l.list && (
+                  <div
+                    className="es-timeline-list"
+                    data-testid="timeline-list"
+                    data-list={l.list.name}
+                  >
+                    <p className="es-help">
+                      The list <code>{l.list.name}</code>
+                      {l.list.moment
+                        ? `, asked at “${l.list.moment}”${l.list.sender ? ` by the ${l.list.sender}` : ''}`
+                        : ''}
+                      {l.list.rowsOnRecord
+                        ? `: ${l.list.rows.length} ${l.list.rows.length === 1 ? 'row' : 'rows'}`
+                        : '. The list’s own rows are not on this record; these are the rows this pick judged.'}
+                    </p>
+                    <ol className="es-list-rows">
+                      {l.list.rows.map((row) => (
+                        <ListRowLine key={row.place} row={row} />
+                      ))}
+                    </ol>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
     </section>
   );
 }
@@ -306,10 +402,14 @@ function TimelineCellButton({
   names,
   roleCount,
   current,
+  chosen = false,
   stepLabel,
   onPick,
   onArrow,
 }: {
+  /** The selected creature's cell at the cursor's step: the one whose
+   * landings the panel under the timeline lists. */
+  chosen?: boolean;
   cell: TimelineCell;
   id: string;
   name: string;
@@ -346,6 +446,16 @@ function TimelineCellButton({
           : 'did nothing recorded',
         ...(cell.sight ? [`sight: ${sightTextOf(cell.sight, names)}`] : []),
       ].join('; ');
+  const spokenTo = cell.did?.spokenTo;
+  const spoken = spokenTo ? (
+    <span
+      className="es-timeline-spoken"
+      data-testid="timeline-spoken-to"
+      title={`spoken to by ${spokenTo.by}${spokenTo.option ? ` (option ${spokenTo.option})` : ''}${spokenTo.line ? `: “${spokenTo.line}”` : ''}${spokenTo.offered ? `; was offered \`${spokenTo.offered}\` by the line` : ''}`}
+    >
+      spoken to{' '}
+    </span>
+  ) : null;
   const mark = [cell.did?.mark, cell.sight ? 'sees' : '']
     .filter(Boolean)
     .join(' ');
@@ -353,6 +463,7 @@ function TimelineCellButton({
   if (cell.stateChanged) classes.push('es-timeline-cell-state-edge');
   if (cell.didChanged) classes.push('es-timeline-cell-did-edge');
   if (current) classes.push('es-timeline-cell-current');
+  if (chosen) classes.push('es-timeline-cell-selected');
   const words = isTable ? cell.did?.table : undefined;
   if (words) classes.push('es-timeline-cell-table');
   if (words?.private) classes.push('es-timeline-cell-private');
@@ -369,12 +480,19 @@ function TimelineCellButton({
       tabIndex={current ? 0 : -1}
       aria-label={label}
       aria-current={current ? 'step' : undefined}
+      aria-selected={chosen}
       title={label}
       data-member={id}
       data-step={cell.step}
       data-testid="timeline-cell"
       onClick={onPick}
       onKeyDown={(event) => {
+        // Enter selects the cell as a click does (and is not also a click).
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          onPick();
+          return;
+        }
         const by =
           event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
         if (!by) return;
@@ -398,7 +516,29 @@ function TimelineCellButton({
           )}
         </>
       ) : (
-        mark
+        <>
+          {spoken}
+          {cell.did?.pick ? (
+            // A sender's picks in the step: how many, on one line that fits.
+            // The list of them is the panel under the timeline.
+            <span className="es-timeline-pick" data-testid="timeline-pick">
+              {cell.did.pick.count}{' '}
+              {cell.did.pick.count === 1 ? 'pick' : 'picks'}
+            </span>
+          ) : cell.did?.noAnswer ? (
+            <span
+              className="es-timeline-no-answer"
+              data-testid="timeline-no-answer"
+              data-result={cell.did.noAnswer.result}
+            >
+              {cell.did.noAnswer.count > 1 ? `${cell.did.noAnswer.count} ` : ''}
+              no answer
+              {cell.did.noAnswer.count > 1 ? 's' : ''}
+            </span>
+          ) : (
+            mark
+          )}
+        </>
       )}
     </button>
   );

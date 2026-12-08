@@ -2305,8 +2305,10 @@ function StudioSurface({
                     <StudioWatch
                       watch={watch}
                       run={run}
-                      timeline={(onOpenMachine) => (
+                      timeline={(onOpenMachine, machineWords) => (
                         <StudioWatchTimeline
+                          readBack={readBack.readBack}
+                          machineWords={machineWords}
                           onOpenMachine={onOpenMachine}
                           watch={watch}
                           run={run}
@@ -2337,9 +2339,10 @@ function StudioSurface({
                     <StudioWatch
                       watch={savedRun.watch}
                       run={shownRun}
-                      timeline={(onOpenMachine) =>
+                      timeline={(onOpenMachine, machineWords) =>
                         savedRun.watch && (
                           <StudioWatchTimeline
+                            machineWords={machineWords}
                             onOpenMachine={onOpenMachine}
                             watch={savedRun.watch}
                             run={shownRun}

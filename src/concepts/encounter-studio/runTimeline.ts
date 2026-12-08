@@ -36,6 +36,17 @@ import {
   toldIsPrivate,
   untypedWords,
 } from '@/components/session/tables/tableReplay';
+import type { ReadBack } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/authoring/v1alpha1/service_pb';
+import {
+  isSenderPick,
+  noAnswerOf,
+  pickedListOf,
+  senderPickOf,
+  tableBeatsOf,
+  type PickedList,
+} from './answeredRow';
+import { machineOf } from './machineView';
+import type { MachineWords } from './machineWords';
 import {
   foldRun,
   speechOf,
@@ -45,6 +56,7 @@ import {
   type RunStep,
   type StepSight,
 } from './runView';
+import { offeredStatusOf } from './spokenTo';
 
 /** What a member did in one step, as the record says it. */
 export interface TimelineDid {
@@ -58,6 +70,34 @@ export interface TimelineDid {
   /** A game table's cell, said at cell width: who did what in this step, and
    * how much more sits behind it. */
   table?: TableCellWords;
+  /** A line was said to this creature in the step: who said it, which
+   * option and its words, and the status the read-back says it gives, if the
+   * read-back names the line. Claims no status was held. */
+  spokenTo?: { by: string; option: string; line: string; offered?: string };
+  /** How many picks a sender asked of this creature in the step (`answered`
+   * beats naming their sender, moment, list and path). Each is a line of
+   * `landings`. */
+  pick?: { count: number };
+  /** A landing the creature did not answer (a `behavior_decision` beat's own
+   * result): how many, and the engine's result word of the last, as served. */
+  noAnswer?: { count: number; result: string };
+  /** Every landing of this creature in the step, in record order: a sender's
+   * pick (its sentence, and what he read as a quieter second line) or a
+   * landing no one answered (its result word and the engine's reason). */
+  landings?: Landing[];
+}
+
+/** One landing in a step, as a line of the step's list. */
+export interface Landing {
+  kind: 'pick' | 'no-answer';
+  /** The line: the sentence, the same for the hover's first line. */
+  headline: string;
+  /** The quieter second line, in pieces; empty for a landing no one answered. */
+  detail: string[];
+  /** A landing no one answered: the engine's result word. */
+  result?: string;
+  /** A sender's pick: the whole list it picked from, every row as served. */
+  list?: PickedList;
 }
 
 /** What a table's cell shows: its headline step as an actor and an act. */
@@ -85,6 +125,9 @@ export interface TimelineCell {
   stateChanged: boolean;
   /** What it did differs in kind from the last step it did something. */
   didChanged: boolean;
+  /** A `state` beat moved this creature in the step: from, to and why, as
+   * the record's own beat says it. */
+  change?: { from: string; to: string; reason: string; about?: string };
   /** Each other role's state in force when the step ended, by role id
    * (`role_state`, rpg-project#1016); absent when it has none. */
   roles?: Readonly<Record<string, string>>;
@@ -209,6 +252,9 @@ interface Gathered {
   kinds: string[];
   texts: string[];
   moved: boolean;
+  spokenTo?: { by: string; option: string; line: string; offered?: string };
+  /** Every landing of the step, in record order. */
+  landings: Landing[];
 }
 
 /** What each member did in rows [from, to). */
@@ -216,16 +262,34 @@ function didIn(
   rows: readonly RecordRow[],
   from: number,
   to: number,
-  step: RunStep
+  step: RunStep,
+  readBack: ReadBack | null = null,
+  nameOf: (id: string) => string = (id) => id,
+  words: MachineWords | null = null,
+  tables: ReadonlyMap<string, Readonly<Record<string, unknown>>> = new Map()
 ): Map<string, TimelineDid> {
   const by = new Map<string, Gathered>();
   const of = (id: string): Gathered => {
     let g = by.get(id);
     if (!g) {
-      g = { kinds: [], texts: [], moved: false };
+      g = { kinds: [], texts: [], moved: false, landings: [] };
       by.set(id, g);
     }
     return g;
+  };
+  // The engine's sentence for each row of a list, from the read-back.
+  const machines = new Map<string, ReturnType<typeof machineOf>>();
+  const sentencesOf = (
+    routine: string,
+    listName: string
+  ): Map<number, string> => {
+    const by = new Map<number, string>();
+    if (!readBack || !routine) return by;
+    if (!machines.has(routine))
+      machines.set(routine, machineOf(readBack, routine));
+    for (const r of machines.get(routine)?.tableRows ?? [])
+      if (r.key === listName && r.index !== null) by.set(r.index, r.sentence);
+    return by;
   };
   const kind = (g: Gathered, k: string): void => {
     if (!g.kinds.includes(k)) g.kinds.push(k);
@@ -243,6 +307,24 @@ function didIn(
       case 'answered': {
         const id = str(f.creature);
         if (!id) break;
+        // A sender's pick says itself from this beat alone (and the list's
+        // `table` beat); a beat without those fields is drawn as before.
+        if (isSenderPick(f)) {
+          const said = senderPickOf(f, tables, words);
+          const g = of(id);
+          g.landings.push({
+            kind: 'pick',
+            headline: said.headline,
+            detail: said.detail,
+            list: pickedListOf(
+              f,
+              tables,
+              words,
+              sentencesOf(str(f.routine), str(f.list))
+            ),
+          });
+          break;
+        }
         const pick = pickOf(f);
         const g = of(id);
         kind(g, pickKind(pick));
@@ -253,6 +335,16 @@ function didIn(
         // The pick rides inline only when no `answered` beat was written
         // for it (`pick_record` empty): never counted twice.
         const id = str(f.member);
+        // A landing no one answered is its own `landing` and the step's reason.
+        const none = id ? noAnswerOf(f, words) : null;
+        if (none) {
+          of(id).landings.push({
+            kind: 'no-answer',
+            headline: none.text,
+            detail: [],
+            result: none.result,
+          });
+        }
         const sel = f.selection;
         if (!id || str(f.pick_record) || typeof sel !== 'object' || !sel) break;
         const pick = pickOf(sel as Record<string, unknown>);
@@ -268,6 +360,27 @@ function didIn(
         if (!id || !status || status === 'selected') break;
         const reason = str(f.reason);
         of(id).texts.push(`work ${status}${reason ? `: ${reason}` : ''}`);
+        break;
+      }
+      case 'spoke': {
+        // A line said to this creature: it is spoken to, and nothing more is
+        // claimed (the record writes no status the line may then give).
+        const id = str(f.target);
+        if (!id) break;
+        const g = of(id);
+        const option = str(f.option);
+        const line = str(f.line);
+        const by = nameOf(str(f.actor));
+        const offered =
+          offeredStatusOf(readBack, {
+            option,
+            target: id,
+            beaten: typeof f.beaten === 'boolean' ? f.beaten : undefined,
+          }) ?? undefined;
+        g.spokenTo = { by, option, line, ...(offered ? { offered } : {}) };
+        g.texts.push(
+          `spoken to by ${by}${option ? ` (option ${option})` : ''}${line ? `: “${line}”` : ''}${offered ? `; was offered \`${offered}\` by the line` : ''}`
+        );
         break;
       }
       case 'moved': {
@@ -297,6 +410,16 @@ function didIn(
   }
   const out = new Map<string, TimelineDid>();
   for (const [id, g] of by) {
+    // The step's landings: the cell counts the picks; the hover says how many
+    // and the first; the Timeline's list says each, in record order.
+    const picks = g.landings.filter((l) => l.kind === 'pick');
+    const nones = g.landings.filter((l) => l.kind === 'no-answer');
+    if (picks.length > 0) g.kinds.push(`picked ×${picks.length}`);
+    else if (nones.length > 0) g.kinds.push('no answer');
+    if (g.landings.length > 0)
+      g.texts.push(
+        `${g.landings.length} landing${g.landings.length === 1 ? '' : 's'}, the first: ${g.landings[0]!.headline}`
+      );
     if (g.kinds.length === 0 && g.moved) {
       g.kinds.push('moved');
       g.texts.push('moved');
@@ -304,7 +427,12 @@ function didIn(
     if (g.kinds.length === 0) {
       // Only a work result or a stay: said in full, no kind of its own.
       if (g.texts.length > 0)
-        out.set(id, { kind: '', mark: '', text: g.texts.join('; ') });
+        out.set(id, {
+          kind: '',
+          mark: '',
+          text: g.texts.join('; '),
+          ...(g.spokenTo ? { spokenTo: g.spokenTo } : {}),
+        });
       continue;
     }
     out.set(id, {
@@ -313,6 +441,17 @@ function didIn(
         '+'
       ),
       text: g.texts.join('; '),
+      ...(g.spokenTo ? { spokenTo: g.spokenTo } : {}),
+      ...(g.landings.length > 0 ? { landings: g.landings } : {}),
+      ...(picks.length > 0 ? { pick: { count: picks.length } } : {}),
+      ...(picks.length === 0 && nones.length > 0
+        ? {
+            noAnswer: {
+              count: nones.length,
+              result: nones[nones.length - 1]!.result ?? '',
+            },
+          }
+        : {}),
     });
   }
   return out;
@@ -323,9 +462,15 @@ function didIn(
 export function timelineOf(
   start: RunStart,
   rows: readonly RecordRow[],
-  names?: ReadonlyMap<string, string>
+  names?: ReadonlyMap<string, string>,
+  /** The engine's read-back, when there is one: it names the status a line
+   * said to a creature offers. */
+  readBack: ReadBack | null = null,
+  /** The engine's machine words, when served: a moment's label and sender. */
+  words: MachineWords | null = null
 ): RunTimeline {
   const steps = foldRun(start, rows, 0).steps;
+  const tables = tableBeatsOf(rows);
   const order: string[] = [];
   const party = new Set<string>();
   const cells = new Map<string, TimelineCell[]>();
@@ -334,6 +479,11 @@ export function timelineOf(
   /** Members a `state` beat moved in each step: a recorded transition is a
    * change even when no earlier state was known. */
   const transitions: Set<string>[] = [];
+  /** What each member's `state` beat said in each step. */
+  const changes: Map<
+    string,
+    { from: string; to: string; reason: string; about?: string }
+  >[] = [];
   /** Each step's other roles' states, and the roles moved in it. */
   const roleStates: Map<string, Record<string, string>>[] = [];
   const roleMoves: Map<string, string[]>[] = [];
@@ -368,7 +518,16 @@ export function timelineOf(
       if (s.gained.length > 0 || s.lost.length > 0)
         stepSight.set(s.observer, s);
     sights.push(stepSight);
-    const did = didIn(rows, stepStartOf(steps, index), step.through, step);
+    const did = didIn(
+      rows,
+      stepStartOf(steps, index),
+      step.through,
+      step,
+      readBack,
+      (id) => names?.get(id) ?? id,
+      words,
+      tables
+    );
     for (const id of did.keys())
       if (!cells.has(id)) {
         cells.set(id, []);
@@ -376,11 +535,38 @@ export function timelineOf(
       }
     dids.push(did);
     const moved = new Set<string>();
+    const changeOf = new Map<
+      string,
+      { from: string; to: string; reason: string; about?: string }
+    >();
     const roleMoved = new Map<string, string[]>();
+    /** Who a sender's moment that moved a creature's state was about, as the
+     * landing says it (`landing.about` on a `stepped` decision), by creature
+     * and the state it moved him to. */
+    const steppedAbout = new Map<string, string>();
     for (let i = stepStartOf(steps, index); i < step.through; i++) {
       const r = rows[i]!;
       const id = str(r.fields?.member);
-      if (r.beat === 'state' && id && str(r.fields?.to)) moved.add(id);
+      if (r.beat === 'behavior_decision' && id) {
+        const landing = r.fields?.landing as
+          | { result?: unknown; about?: unknown }
+          | undefined;
+        const about = str(landing?.about);
+        if (landing && str(landing.result) === 'stepped' && about)
+          for (const o of Array.isArray(r.fields?.outcomes)
+            ? (r.fields.outcomes as { after?: unknown }[])
+            : [])
+            if (str(o.after)) steppedAbout.set(`${id}|${str(o.after)}`, about);
+      }
+      if (r.beat === 'state' && id && str(r.fields?.to)) {
+        moved.add(id);
+        const before = changeOf.get(id);
+        changeOf.set(id, {
+          from: before?.from ?? str(r.fields?.from),
+          to: str(r.fields?.to),
+          reason: str(r.fields?.reason),
+        });
+      }
       const role = str(r.fields?.role);
       if (r.beat === 'role_state' && id && role && str(r.fields?.to)) {
         const list = roleMoved.get(id) ?? [];
@@ -388,7 +574,12 @@ export function timelineOf(
         roleMoved.set(id, list);
       }
     }
+    for (const [id, change] of changeOf) {
+      const about = steppedAbout.get(`${id}|${change.to}`);
+      if (about) change.about = about;
+    }
     transitions.push(moved);
+    changes.push(changeOf);
     roleMoves.push(roleMoved);
   });
   const timelineRows: TimelineRow[] = order.map((id) => {
@@ -413,6 +604,8 @@ export function timelineOf(
         stateChanged,
         didChanged,
       };
+      const change = changes[index]!.get(id);
+      if (change) cell.change = change;
       const roles = roleStates[index]!.get(id);
       if (roles) cell.roles = roles;
       const rolesChanged = roleMoves[index]!.get(id);
@@ -635,10 +828,18 @@ export interface StateSegment {
   state: string | undefined;
   from: number;
   length: number;
+  /** The `state` beat that began this run, when one did: "sober → drunk". */
+  change?: { from: string; to: string; reason: string; about?: string };
 }
 
 export function stateSegments(cells: readonly TimelineCell[]): StateSegment[] {
-  return segmentsBy(cells, (cell) => cell.state);
+  const segments = segmentsBy(cells, (cell) => cell.state);
+  // A band that begins at a `state` beat says the change it began with.
+  for (const seg of segments) {
+    const change = cells[seg.from]?.change;
+    if (change && change.to === seg.state) seg.change = change;
+  }
+  return segments;
 }
 
 /** One other role's band along a row (rpg-project#1016): a new segment
