@@ -32,7 +32,7 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react';
-import { partyName, type DescribeContext } from './describeAct';
+import { isGivenStatus, partyName, type DescribeContext } from './describeAct';
 import { relocateEyebrow } from './relocateLine';
 import { actorOf } from './toastPolicy';
 
@@ -65,7 +65,11 @@ export function recentEventIdentity(
     case 'cast':
       return result('Cast', Sparkles);
     case 'activate':
-      return result('Ability', Zap);
+      // A status given is the mirror of "Effect ended", not an ability used
+      // (rpg-project#1604); the same test as the story line's.
+      return isGivenStatus(body.value)
+        ? result('Effect given', Sparkles)
+        : result('Ability', Zap);
     // RETIRED (rpg-project#934, #989): a `speak` or `arrest` body is no
     // longer sent.
     case 'speak':
