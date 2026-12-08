@@ -21,6 +21,8 @@ Slice [rpg-project#1581](https://github.com/KirkDiggler/rpg-project/issues/1581)
 
 ## Mistaken
 
+- Final-pin CI exposed a 15s packaging-test timeout: the directory/ignore-rule check unnecessarily performed a full workflow before its own full sync. Removed that duplicated preparation, added an initially failing cold-runtime assertion, and preserved all metadata/resource checks and the timeout; measured local duration fell from 7.873s to 4.591s, with the independent full-workflow test still passing — [catch-up and timing evidence](https://github.com/KirkDiggler/rpg-project/issues/1581#issuecomment-7533530616).
+
 - Independent review found that preserving the new prop pin also broke the old props:sync adoption command. Added an explicit --props owner mode and pinned-object checks before/after ordinary sync; the real npm entrypoint now adopts changed model filenames, and corrupted images or mismatched committed metadata refuse without silently advancing the pin — [review I-1/M-1](https://github.com/KirkDiggler/rpg-dnd5e-web/pull/1555#pullrequestreview-6207275878).
 
 - A repeated browser run reused a seated test character, and its replacement readiness predicate confused visible button text with the accessible label. Used a fresh seeded cleric, corrected the semantic readiness check and retained per-run reports; the final normal-pinned editor/persistence/Play checks pass without page/network/preview failures — [S2](https://github.com/KirkDiggler/rpg-project/issues/1581).

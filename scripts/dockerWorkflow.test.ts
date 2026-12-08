@@ -431,11 +431,14 @@ afterEach(async () => {
 describe('production Docker private runtime packaging', () => {
   it('checks generated pins independently of the calling directory and its ignore rules', async () => {
     const fixture = await makeFixture();
-    await runAssetStep(await assetStepScript(), fixture, 'fixture-token');
+    // The end-to-end workflow is exercised below. This check must start cold:
+    // pre-running that workflow repeats every sync/validation without testing
+    // the calling-directory contract and hides a dependency on warmed assets.
     const metadata = await readFile(
       join(fixture.webRoot, 'src/generated/groundCatalogProvider.ts')
     );
     const outside = dirname(fixture.webRoot);
+    expect(await exists(join(fixture.webRoot, 'public/models'))).toBe(false);
     await put(join(outside, '.prettierignore'), 'web/**\n');
     await execFileAsync(
       'sh',
