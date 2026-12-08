@@ -349,6 +349,25 @@ function describedLine(d: Omit<DescribedAct, 'text' | 'outcome'>): string {
   return d.detail ? `${d.headline} — ${d.detail}` : d.headline;
 }
 
+/**
+ * An activation that is a status given (rpg-project#1604): no ability named
+ * (the server sends an empty ability message, not none) and at least one
+ * result, every one an applied condition. Anything else (an ability, any
+ * other kind of result, no results) is not a giving and reads as an
+ * activation.
+ */
+export function isGivenStatus(a: {
+  ability?: { name?: string; ref?: string };
+  results: readonly { kind: string }[];
+}): boolean {
+  return (
+    !a.ability?.name &&
+    !a.ability?.ref &&
+    a.results.length > 0 &&
+    a.results.every((r) => r.kind === 'condition-applied')
+  );
+}
+
 function describeWith(
   act: Act,
   context: DescribeContext,
@@ -449,6 +468,25 @@ function describeWith(
     }
     case 'activate': {
       const a = body.value;
+      // A STATUS THAT IS GIVEN (rpg-project#1604): an activation naming no
+      // ability whose every result is an applied condition is not someone
+      // using an ability; a line, a thing or a creature put the condition
+      // on. It reads as the mirror of "<name> ends on <who>": one clause
+      // per result, the result's own detail ("starts over") as written.
+      if (isGivenStatus(a)) {
+        const clauses = a.results.map((r) =>
+          `${r.name || 'A condition'} is on ${name(r.target)}`.trim()
+        );
+        return {
+          eyebrow: 'Condition',
+          headline: clauses.join('; '),
+          detail: a.results
+            .map((r) => r.detail)
+            .filter(Boolean)
+            .join('; '),
+          tone: 'neutral',
+        };
+      }
       const results = a.results.map((r) => {
         const what = r.name || authoredWords(r.kind);
         const on = r.target ? ` on ${name(r.target)}` : '';
