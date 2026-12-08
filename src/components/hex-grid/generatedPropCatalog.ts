@@ -2,6 +2,12 @@
  * Source: rpg-game-assets/harness/catalogs/synty-props-web.json
  */
 
+export const GENERATED_PROP_PROVIDER = {
+  commit: 'd7b34d456821dff1f8fc6b679314073671588712',
+  catalogSha256:
+    '23dad0018a983c446913239f4e14ee8395412eb983465f6d4902bcf5c6962ae3',
+} as const;
+
 export const GENERATED_EXACT_PROP_REFS = {
   'dnd5e:props:plushie:skeleton-dog': {
     name: 'Skele Dog Plushie',
@@ -13,6 +19,123 @@ export const GENERATED_EXACT_PROP_REFS = {
     blocksLoS: false,
     sizeBytes: 573232,
     sha256: 'ee4ca9f336e4613c19784c4f21c45ca80fc157e0526853ec1485044884b35e3a',
+  },
+} as const;
+
+export const GENERATED_PROVIDER_PROP_REFS = {
+  'dnd5e:props:book': {
+    name: 'Book',
+    displayName: 'Book',
+    file: 'props/SM_Prop_Book_01.glb',
+    role: 'decor',
+    footprintHexes: 1,
+    blocksMovement: false,
+    blocksLoS: false,
+    sizeBytes: 359372,
+    sha256: '7927dbdccc737afc4e4ef96e5b35e4b0ee60bc514652393688b53ee2748f461e',
+    thumbnail: {
+      url: '/models/synty/thumbnails/props/book.png?v=1049c43ec079b0409b97315a0f0ea98f3647e35dab396b152fa99fd2cb49fd8e',
+      sha256:
+        '1049c43ec079b0409b97315a0f0ea98f3647e35dab396b152fa99fd2cb49fd8e',
+      sizeBytes: 4197,
+      width: 256,
+      height: 256,
+    },
+  },
+  'dnd5e:props:book-stand': {
+    name: 'Book Stand',
+    displayName: 'Book Stand',
+    file: 'props/SM_Prop_Book_Stand_01.glb',
+    role: 'decor',
+    footprintHexes: 1,
+    blocksMovement: false,
+    blocksLoS: true,
+    sizeBytes: 379804,
+    sha256: '72ca913f5f70747e53a45be3a9bacf473bfde00e9299cfaee3f49313f51800f2',
+    thumbnail: {
+      url: '/models/synty/thumbnails/props/book-stand.png?v=d9baf2466425c9e67a5747229c6282445d5193fa4184435e1534b7011eb5dd08',
+      sha256:
+        'd9baf2466425c9e67a5747229c6282445d5193fa4184435e1534b7011eb5dd08',
+      sizeBytes: 7086,
+      width: 256,
+      height: 256,
+    },
+  },
+  'dnd5e:props:candle-skull': {
+    name: 'Candle Skull',
+    displayName: 'Candle Skull',
+    file: 'props/SM_Prop_Candle_Skull_01.glb',
+    role: 'decor',
+    footprintHexes: 1,
+    blocksMovement: false,
+    blocksLoS: false,
+    sizeBytes: 290136,
+    sha256: '2395bd53678db60c6146ea150a3af33d608e8fc488f173584f165d44bce8dd40',
+    thumbnail: {
+      url: '/models/synty/thumbnails/props/candle-skull.png?v=5d42630e977dada873c35303d963eb8238ee2c4b5da89d7bfa2f8e68e6cb1aed',
+      sha256:
+        '5d42630e977dada873c35303d963eb8238ee2c4b5da89d7bfa2f8e68e6cb1aed',
+      sizeBytes: 9618,
+      width: 256,
+      height: 256,
+    },
+  },
+  'dnd5e:props:cauldron': {
+    name: 'Cauldron',
+    displayName: 'Cauldron',
+    file: 'props/SM_Prop_Cauldron_01.glb',
+    role: 'cover',
+    footprintHexes: 1,
+    blocksMovement: true,
+    blocksLoS: false,
+    sizeBytes: 277000,
+    sha256: 'b7b0afd537e296ab9d5b4208e268c413a81b6a6974004c1ef0beb1078cf5efa2',
+    thumbnail: {
+      url: '/models/synty/thumbnails/props/cauldron.png?v=cb02fb3064d214205b6aae767879ecb5e5afba0180260eaec30161b183adf672',
+      sha256:
+        'cb02fb3064d214205b6aae767879ecb5e5afba0180260eaec30161b183adf672',
+      sizeBytes: 7704,
+      width: 256,
+      height: 256,
+    },
+  },
+  'dnd5e:props:chandelier': {
+    name: 'Chandelier',
+    displayName: 'Chandelier',
+    file: 'props/SM_Prop_Candle_Chandelier_01.glb',
+    role: 'decor',
+    footprintHexes: 1,
+    blocksMovement: false,
+    blocksLoS: false,
+    sizeBytes: 210352,
+    sha256: '8c641b5219005e9f86b9d59f76c69080818b237d3ce9e82b84e49eb9c6fcb9c8',
+    thumbnail: {
+      url: '/models/synty/thumbnails/props/chandelier.png?v=32cf9f493713251114086b87f123af9ae4c5c2abd986e3cc52669bdda111a375',
+      sha256:
+        '32cf9f493713251114086b87f123af9ae4c5c2abd986e3cc52669bdda111a375',
+      sizeBytes: 7236,
+      width: 256,
+      height: 256,
+    },
+  },
+  'dnd5e:props:statue-angel': {
+    name: 'Statue Angel',
+    displayName: 'Statue Angel',
+    file: 'props/SM_Prop_Statue_Angel_01.glb',
+    role: 'obstacle',
+    footprintHexes: 2,
+    blocksMovement: true,
+    blocksLoS: true,
+    sizeBytes: 740972,
+    sha256: 'a1464a780ff369a272720365692c871aca580cae45a0bee5cc8a7b06d8da48d3',
+    thumbnail: {
+      url: '/models/synty/thumbnails/props/statue-angel.png?v=645d2e005393a127096849748d557dc984ce26a1633a243443cabc02dc78850b',
+      sha256:
+        '645d2e005393a127096849748d557dc984ce26a1633a243443cabc02dc78850b',
+      sizeBytes: 16212,
+      width: 256,
+      height: 256,
+    },
   },
 } as const;
 

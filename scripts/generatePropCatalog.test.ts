@@ -1,13 +1,53 @@
+// @vitest-environment node
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { format } from 'prettier';
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildGeneratedPropCatalog } from './generate-prop-catalog.mjs';
+import { buildGeneratedPropCatalog as buildCatalog } from './generate-prop-catalog.mjs';
+const TEST_PROVIDER = 'a'.repeat(40);
+function buildGeneratedPropCatalog(
+  options: Omit<Parameters<typeof buildCatalog>[0], 'providerCommit'> & {
+    providerCommit?: string;
+  }
+) {
+  return buildCatalog({
+    ...options,
+    providerCommit: options.providerCommit ?? TEST_PROVIDER,
+  });
+}
 
 const roots: string[] = [];
+const thumbnail = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a3ioAAAAASUVORK5CYII=',
+  'base64'
+);
+const thumbnailHash = createHash('sha256').update(thumbnail).digest('hex');
+const selectedProps = {
+  book: ['SM_Prop_Book_01', 'decor', 1, false, false],
+  'book-stand': ['SM_Prop_Book_Stand_01', 'decor', 1, false, true],
+  'candle-skull': ['SM_Prop_Candle_Skull_01', 'decor', 1, false, false],
+  cauldron: ['SM_Prop_Cauldron_01', 'cover', 1, true, false],
+  chandelier: ['SM_Prop_Candle_Chandelier_01', 'decor', 1, false, false],
+  'statue-angel': ['SM_Prop_Statue_Angel_01', 'obstacle', 2, true, true],
+} as const;
+
+async function generatedModule(outputPath: string) {
+  return JSON.parse(
+    execFileSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `const m = await import(${JSON.stringify(pathToFileURL(outputPath).href)}); console.log(JSON.stringify(m));`,
+      ],
+      { encoding: 'utf8' }
+    )
+  );
+}
 
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), 'prop-catalog-'));
@@ -71,6 +111,45 @@ async function fixture() {
       2
     )}\n`
   );
+  const catalogPath = join(catalogs, 'synty-props-web.json');
+  const catalog = JSON.parse(await readFile(catalogPath, 'utf8'));
+  for (const [
+    key,
+    [name, role, footprintHexes, blocksMovement, blocksLoS],
+  ] of Object.entries(selectedProps)) {
+    const ref = `dnd5e:props:${key}`;
+    const file = `props/${name}.glb`;
+    catalog.refs[ref] = {
+      ...catalog.refs['dnd5e:props:barrel'],
+      familyRef: ref,
+      displayName: key,
+      file,
+      role,
+      footprintHexes,
+      blocksMovement,
+      blocksLoS,
+    };
+    catalog.paletteRefs.push(ref);
+    await writeFile(
+      join(providerRoot, 'harness/models/synty', file),
+      'promoted-glb'
+    );
+    await writeFile(join(runtimeRoot, file), 'promoted-glb');
+    for (const root of [
+      join(providerRoot, 'harness/models/synty'),
+      runtimeRoot,
+    ]) {
+      await mkdir(join(root, 'thumbnails/props'), { recursive: true });
+      await writeFile(join(root, `thumbnails/props/${key}.png`), thumbnail);
+    }
+  }
+  // A published but deliberately unselected custom-die recipe is not generic dressing.
+  catalog.refs['dnd5e:props:d6'] = {
+    ...catalog.refs['dnd5e:props:barrel'],
+    familyRef: 'dnd5e:props:d6',
+  };
+  catalog.paletteRefs.push('dnd5e:props:d6');
+  await writeFile(catalogPath, JSON.stringify(catalog));
   return { providerRoot, outputPath, runtimeRoot };
 }
 
@@ -81,7 +160,107 @@ afterEach(async () => {
 });
 
 describe('generate prop catalog', () => {
-  it('generates only provider exact refs and their family defaults', async () => {
+  it('projects selected generic recipes and first-run texture roster without enrolling dice or replacing curated entries', async () => {
+    const paths = await fixture();
+    const report = await buildGeneratedPropCatalog(paths);
+    const generated = await generatedModule(paths.outputPath);
+    expect(generated.GENERATED_PROP_PROVIDER).toEqual({
+      commit: TEST_PROVIDER,
+      catalogSha256: createHash('sha256')
+        .update(
+          await readFile(
+            join(paths.providerRoot, 'harness/catalogs/synty-props-web.json')
+          )
+        )
+        .digest('hex'),
+    });
+    expect(Object.keys(generated.GENERATED_PROVIDER_PROP_REFS ?? {})).toEqual(
+      Object.keys(selectedProps)
+        .map((key) => `dnd5e:props:${key}`)
+        .sort()
+    );
+    for (const [
+      key,
+      [name, role, footprintHexes, blocksMovement, blocksLoS],
+    ] of Object.entries(selectedProps)) {
+      const ref = `dnd5e:props:${key}`;
+      expect(generated.GENERATED_PROVIDER_PROP_REFS[ref]).toMatchObject({
+        file: `props/${name}.glb`,
+        role,
+        footprintHexes,
+        blocksMovement,
+        blocksLoS,
+        sha256: generated.GENERATED_PROP_MODEL_IDENTITIES[ref].glbSha256,
+      });
+      expect(report.textureRoster[ref]).toBe(`props/${name}.glb`);
+      expect(generated.GENERATED_PROVIDER_PROP_REFS[ref].thumbnail).toEqual({
+        url: `/models/synty/thumbnails/props/${key}.png?v=${thumbnailHash}`,
+        sha256: thumbnailHash,
+        sizeBytes: thumbnail.length,
+        width: 1,
+        height: 1,
+      });
+    }
+    expect(
+      generated.GENERATED_PROVIDER_PROP_REFS['dnd5e:props:d6']
+    ).toBeUndefined();
+    expect(
+      generated.GENERATED_PROVIDER_PROP_REFS['dnd5e:props:barrel']
+    ).toBeUndefined();
+    expect(
+      generated.GENERATED_PROP_MODEL_IDENTITIES['dnd5e:props:d6']
+    ).toBeDefined();
+    expect(report.textureRoster['dnd5e:props:d6']).toBeUndefined();
+  });
+
+  it('refuses an incomplete provider commit', async () => {
+    await expect(
+      buildGeneratedPropCatalog({
+        ...(await fixture()),
+        providerCommit: 'short',
+      })
+    ).rejects.toThrow(/provider commit/);
+  });
+
+  it('refuses a changed synchronized thumbnail or malformed provider PNG', async () => {
+    const paths = await fixture();
+    const relative = 'thumbnails/props/book.png';
+    await writeFile(join(paths.runtimeRoot, relative), 'changed');
+    await expect(buildGeneratedPropCatalog(paths)).rejects.toThrow(
+      /thumbnail.*mismatch/
+    );
+    await writeFile(join(paths.runtimeRoot, relative), thumbnail);
+    await writeFile(
+      join(paths.providerRoot, 'harness/models/synty', relative),
+      'not a PNG'
+    );
+    await expect(buildGeneratedPropCatalog(paths)).rejects.toThrow(
+      /thumbnail.*PNG/
+    );
+  });
+
+  it.each(['refs', 'paletteRefs'])(
+    'refuses a selected prop missing from provider %s',
+    async (field) => {
+      const paths = await fixture();
+      const file = join(
+        paths.providerRoot,
+        'harness/catalogs/synty-props-web.json'
+      );
+      const catalog = JSON.parse(await readFile(file, 'utf8'));
+      if (field === 'refs') delete catalog.refs['dnd5e:props:cauldron'];
+      else
+        catalog.paletteRefs = catalog.paletteRefs.filter(
+          (ref: string) => ref !== 'dnd5e:props:cauldron'
+        );
+      await writeFile(file, JSON.stringify(catalog));
+      await expect(buildGeneratedPropCatalog(paths)).rejects.toThrow(
+        /selected.*cauldron|cauldron.*selected/
+      );
+    }
+  );
+
+  it('generates deterministic formatted recipes and preserves exact family defaults', async () => {
     const { providerRoot, outputPath, runtimeRoot } = await fixture();
     await buildGeneratedPropCatalog({ providerRoot, outputPath, runtimeRoot });
     const first = await readFile(outputPath, 'utf8');

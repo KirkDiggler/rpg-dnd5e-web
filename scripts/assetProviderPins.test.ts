@@ -28,7 +28,13 @@ function fixture() {
       join(generated, file),
       `export const PROVIDER = {\n  ${key}: '${pin.repeat(40)}',\n};\n`
     );
-  return { root, generated };
+  const props = join(root, 'src/components/hex-grid');
+  mkdirSync(props, { recursive: true });
+  writeFileSync(
+    join(props, 'generatedPropCatalog.ts'),
+    `export const GENERATED_PROP_PROVIDER = {\n  commit: '${'f'.repeat(40)}',\n};\n`
+  );
+  return { root, generated, props };
 }
 afterEach(() =>
   roots
@@ -44,6 +50,7 @@ describe('packaging provider pins', () => {
       'c'.repeat(40),
       'd'.repeat(40),
       'e'.repeat(40),
+      'f'.repeat(40),
     ]);
   });
   it.each(['missing', 'short', 'duplicate'])(
@@ -57,6 +64,21 @@ describe('packaging provider pins', () => {
         writeFileSync(
           file,
           `commit: '${'c'.repeat(40)}'\ncommit: '${'d'.repeat(40)}'\n`
+        );
+      expect(() => assetProviderPins(f.root)).toThrow();
+    }
+  );
+  it.each(['missing', 'short', 'duplicate'])(
+    'refuses %s prop pin rather than choosing HEAD',
+    (kind) => {
+      const f = fixture(),
+        file = join(f.props, 'generatedPropCatalog.ts');
+      if (kind === 'missing') rmSync(file);
+      if (kind === 'short') writeFileSync(file, "commit: 'abc'\n");
+      if (kind === 'duplicate')
+        writeFileSync(
+          file,
+          `commit: '${'a'.repeat(40)}'\ncommit: '${'b'.repeat(40)}'\n`
         );
       expect(() => assetProviderPins(f.root)).toThrow();
     }
