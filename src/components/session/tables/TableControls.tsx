@@ -49,7 +49,7 @@ export function TableControls({
       <button
         type="button"
         className="verb-btn"
-        disabled={busy || !(controls.keep || keepQueued)}
+        disabled={busy || !(controls.keep || controls.keepQueue || keepQueued)}
         data-selected={selectedCount}
         onClick={onKeep}
       >

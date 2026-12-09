@@ -2,11 +2,12 @@ import type { UseTableHandsResult } from '@/api/useTableHands';
 import type { TableMove } from '@/api/useTableMove';
 import type { TableStepAct } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import type { GameTable } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useOwnSeatFlags, usePrivateLines } from './ownSeat';
 import { TableControls } from './TableControls';
 import { TableDice } from './TableDice';
 import { TableHands } from './TableHands';
+import type { ViewerAnswer } from './tableOffers';
 import styles from './TablePanel.module.css';
 import { tableControls } from './tableState';
 import { tableStepLine } from './tableStepLine';
@@ -31,6 +32,12 @@ export interface TablePanelProps {
   };
   /** My last Roll's answer, so the beat is measured from it. */
   rollAck?: RollAck;
+  /**
+   * What the server last said about this table to me: my offers (the moves it
+   * will accept, the whole truth when present) and its clock. With no offers
+   * the controls are worked out from the table alone, as before.
+   */
+  answer?: ViewerAnswer;
   /** Sends my Show; the panel has no Show button, the client sends it. */
   onShow?: (options: { timeoutMs: number }) => Promise<void>;
   /** A Show that failed for a reason other than being early. */
@@ -69,9 +76,16 @@ function Picker({
   onTurnChoose,
   turnAllowed,
   onKeepQueued,
+  answer,
 }: Pick<
   TablePanelProps,
-  'table' | 'viewerMember' | 'memberNames' | 'busy' | 'behind' | 'onMove'
+  | 'table'
+  | 'viewerMember'
+  | 'memberNames'
+  | 'busy'
+  | 'behind'
+  | 'onMove'
+  | 'answer'
 > & {
   /** Told whether a keep is queued under my cup (it ends the grace). */
   onKeepQueued: (queued: boolean) => void;
@@ -83,24 +97,42 @@ function Picker({
   turnAllowed: boolean;
 }) {
   const [selected, setSelected] = useState<number[]>([]);
-  const controls = tableControls(table, viewerMember, selected, behind);
+  const controls = tableControls(
+    table,
+    viewerMember,
+    selected,
+    behind,
+    answer?.offers
+  );
   const cupDown =
     table.hand?.seats.find((s) => s.memberId === viewerMember)?.underCup ??
     false;
   const [keepQueued, setKeepQueued] = useState(false);
-  // The cup lifted with a keep queued: send it now with the dice picked now,
-  // or nothing when no keep is on offer with them.
+  // The cup lifted with a keep queued. With no offers it goes now with the dice
+  // picked now, or nothing when no keep is on offer with them (as before). With
+  // offers it goes only when the server lists the keep: the queue waits for the
+  // answer that says so, and is dropped when a newer answer than the one the cup
+  // lifted under does not list it. A queued keep never decides it is legal.
+  const liftedAt = useRef<number | null>(null);
   useEffect(() => {
-    if (!keepQueued || cupDown) return;
-    setKeepQueued(false);
-    if (controls.keep) {
+    if (!keepQueued || cupDown) {
+      liftedAt.current = null;
+      return;
+    }
+    const send = () => {
+      setKeepQueued(false);
       onMove({
         case: 'keep',
         value: { picks: [...selected].sort((a, b) => a - b) },
       });
-    }
+    };
+    if (controls.keep) return send();
+    if (!controls.offered) return setKeepQueued(false);
+    const seq = answer?.seq ?? 0;
+    if (liftedAt.current === null) liftedAt.current = seq;
+    else if (seq > liftedAt.current) setKeepQueued(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [keepQueued, cupDown]);
+  }, [keepQueued, cupDown, controls.keep, answer?.seq]);
   // The panel needs to know a keep is waiting: it ends the grace after a turn.
   useEffect(() => {
     onKeepQueued(keepQueued);
@@ -119,6 +151,14 @@ function Picker({
         selected={selected}
         onToggle={toggle}
         canTurn={turnAllowed && controls.turn !== null}
+        turnPieces={controls.turn?.pieces}
+        turnFaces={controls.turn?.faces}
+        turnName={controls.turn?.move}
+        keepAtLeast={
+          controls.offered && controls.keepAtLeast !== undefined
+            ? controls.keepAtLeast
+            : table.game?.keepAtLeast
+        }
         turning={turning}
         turnBusy={turnBusy}
         onTurnStart={onTurnStart}
@@ -172,6 +212,7 @@ export function TablePanel({
   behind = false,
   pastHands,
   rollAck = null,
+  answer,
   onShow,
   onShowFailed,
   onShowSettled,
@@ -215,18 +256,28 @@ export function TablePanel({
   // grace (the Show then goes at the original beat end, at once when passed),
   // and so does the last turn allowed: nothing is left to wait for.
   const [keepWaiting, setKeepWaiting] = useState(false);
-  const mayTurnMore =
-    tableControls(table, viewerMember, [], behind).turn !== null;
+  const offeredTurn = tableControls(
+    table,
+    viewerMember,
+    [],
+    behind,
+    answer?.offers
+  ).turn;
+  const mayTurnMore = offeredTurn !== null;
   // The count is about the cup I am holding: shown only while my own roll is
   // under it and a turn cheat is written (the conditions Turn is offered
   // under, less the count). After my Show, or on another seat's turn, none.
   const mySeat = table.hand?.seats.find((s) => s.memberId === viewerMember);
+  // With offers and a turn on offer the count is the offer's `uses_left` (absent:
+  // no limit, no count); with none on offer it is as it was, from my own seat.
   const turnsLeft =
-    mySeat?.underCup &&
-    mySeat.rolled.length > 0 &&
-    table.cheats.some((c) => c.kind === 'turn')
-      ? mySeat.turnsLeft
-      : undefined;
+    answer?.offers && offeredTurn
+      ? offeredTurn.usesLeft
+      : mySeat?.underCup &&
+          mySeat.rolled.length > 0 &&
+          table.cheats.some((c) => c.kind === 'turn')
+        ? mySeat.turnsLeft
+        : undefined;
   useCupShow({
     table,
     viewerMember,
@@ -234,6 +285,7 @@ export function TablePanel({
     hold: picker.turning !== null,
     restartAt: mayTurnMore && !keepWaiting ? picker.restartAt : null,
     rollAck: onShow ? rollAck : 'pending',
+    answer,
     send: onShow ?? (async () => {}),
     onFail: onShowFailed ?? (() => {}),
     onSettled: onShowSettled,
@@ -289,6 +341,7 @@ export function TablePanel({
         turnBusy={picker.busy}
         turnAllowed={turnAllowed}
         onKeepQueued={setKeepWaiting}
+        answer={answer}
         onTurnStart={picker.start}
         onTurnCancel={picker.cancel}
         onTurnChoose={picker.choose}
