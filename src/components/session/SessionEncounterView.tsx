@@ -169,7 +169,8 @@ import {
   useStepOffersRefresh,
   useTableListRefresh,
 } from './tables/tableListRefresh';
-import { TableNotice } from './tables/TableNotice';
+import { TableNotice, TableRefreshNotice } from './tables/TableNotice';
+import { staleSafe } from './tables/tableOffers';
 import { TablePanel } from './tables/TablePanel';
 import {
   refusalMeansStaleList,
@@ -313,7 +314,10 @@ function SessionEncounterScope({
   } = tables;
   // A step of a table carries none of my offers: after one arrives (a burst is
   // one read) the offers are read again, for the offers alone.
-  const noteTableStepOffers = useStepOffersRefresh(refreshOffers);
+  const [offersFailed, setOffersFailed] = useState(false);
+  const noteTableStepOffers = useStepOffersRefresh(refreshOffers, {
+    onFailed: setOffersFailed,
+  });
 
   const pastHands = useTableHands(sessionId, member);
   const { tableMove, loading: tableMoving } = useTableMove();
@@ -2328,6 +2332,10 @@ function SessionEncounterScope({
                   notice={tableNotice ?? tables.listRefusal}
                   seated={!!seatedTable}
                 />
+                <TableRefreshNotice
+                  failed={offersFailed}
+                  onRetry={noteTableStepOffers.retry}
+                />
                 {unpackNotice && <span>{unpackNotice}</span>}
                 {equipNotice && <span role="alert">{equipNotice}</span>}
               </>
@@ -2692,7 +2700,10 @@ function SessionEncounterScope({
                 behind={tables.behind}
                 pastHands={pastHands}
                 rollAck={rollAck}
-                answer={tables.answers.get(seatedTable.id)}
+                answer={staleSafe(
+                  tables.answers.get(seatedTable.id),
+                  offersFailed
+                )}
                 onShow={({ timeoutMs }) =>
                   moveAtTable(
                     {

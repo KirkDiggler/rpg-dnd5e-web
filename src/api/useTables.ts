@@ -265,7 +265,11 @@ export function useTables(session: string, member: string): UseTablesResult {
       setListRefusal(null);
     } catch (err) {
       if (keyRef.current !== requested) return;
-      setListRefusal(refusalOf(err));
+      const refusal = refusalOf(err);
+      setListRefusal(refusal);
+      // The sentence of an old run is shown and is not retried; any other
+      // failure is the caller's to retry.
+      if (refusal === null) throw err;
     }
   }, [session, member, putAnswers]);
 

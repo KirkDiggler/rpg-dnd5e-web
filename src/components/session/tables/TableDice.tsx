@@ -134,6 +134,7 @@ export function TableDice({
         underCup &&
         canTurn &&
         turning !== null &&
+        (turnPieces === undefined || turnPieces.includes(turning)) &&
         rolled[turning] !== undefined && (
           <div className={styles.hint} data-testid="turn-picker">
             <div>

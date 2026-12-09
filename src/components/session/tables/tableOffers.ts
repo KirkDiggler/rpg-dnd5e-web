@@ -1,6 +1,8 @@
+import { create } from '@bufbuild/protobuf';
 import { timestampMs, type Timestamp } from '@bufbuild/protobuf/wkt';
 import {
   TableMoveSend,
+  TableOffersSchema,
   type GameTable,
   type TableMoveOffer,
   type TableOffers,
@@ -141,4 +143,18 @@ export function showPlan(answer: ViewerAnswer | undefined): ShowPlan {
   if (!answer.asOf) return { kind: 'fallback' };
   const waitMs = timestampMs(show.notBefore) - timestampMs(answer.asOf);
   return { kind: 'due', at: answer.arrivedAt + Math.max(0, waitMs) };
+}
+
+/**
+ * The answer to draw from. When the offers could not be read again (past their
+ * retries) the last offers are no longer current and are never drawn as if
+ * they were: the table is drawn with present-and-empty offers (no move
+ * controls, no automatic show) until a read succeeds.
+ */
+export function staleSafe(
+  answer: ViewerAnswer | undefined,
+  stale: boolean
+): ViewerAnswer | undefined {
+  if (!answer || !stale) return answer;
+  return { ...answer, offers: create(TableOffersSchema, { moves: [] }) };
 }

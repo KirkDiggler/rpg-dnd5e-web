@@ -15,7 +15,9 @@ Slice [rpg-project#1621](https://github.com/KirkDiggler/rpg-project/issues/1621)
 
 ## Decided
 
-- The derivation is KEPT as the fallback for a server that sends no `offers` (the lead's instruction; a server older than the offers can still be met). It lives in ONE place for the controls: the non-offers branch of `tableControls` in `tableState.ts`. Two smaller fallbacks ride with it: the show timing (`showPlan` says `fallback`: `useCupShow` uses the roll's answer as before) and the turns-left count from my own seat (`TablePanel.tsx`). Delete all three when no server without offers can be met.
+- The derivation is KEPT as the fallback for a server that sends no `offers` (a server older than the offers can still be met). For the controls it lives in ONE place: the non-offers branch of `tableControls` in `tableState.ts`. Two smaller fallbacks: the show timing (`showPlan` says `fallback` with no offers, and also with offers when the show has a `not_before` but the answer has no `as_of`: `useCupShow` then uses the roll's answer as before), and the turns-left count from my own seat (`TablePanel.tsx`, only with no offers: with offers present the count is only an offered turn's `uses_left`). The keep hint likewise takes the game's minimum only with no offers. Delete them when no server without offers can be met.
+- Review of this PR (fixes in the last commits): a press on a queued keep cancels it, whatever the cup says, and a direct keep goes only when the controls say it may; a face picker closes when a newer offer drops its die; a failed re-read is retried 1 s, 2 s, 4 s and then says so (below).
+- When a re-read has failed past its retries the notice "The table could not be refreshed." with a "Try again" button shows in the table notice area, and the table is drawn with present-and-empty offers: Deal, Roll and Keep grey, Watch, Sit out and Leave gone, no Turn, and the automatic show waits. Stale controls are never drawn as current. Try again, or any later step, reads again; a success clears the notice. A refused list (the old-run sentence) is shown and not retried; a network error is never shown as that sentence.
 - A re-read for offers goes through its own coalescer (`useStepOffersRefresh`), not the `tables` refresh key: that read replaces tables and drops queued steps older than it, which would cut the paced playback of a step short.
 - Left to the client, as the issue names them. Each is pacing and none sends a move the server has not offered:
   - 2, the one-beat grace after a turn: the show goes `max(grace, server due)`, so the grace only ever lengthens the wait.
@@ -27,7 +29,7 @@ Slice [rpg-project#1621](https://github.com/KirkDiggler/rpg-project/issues/1621)
 
 - The brief names `GameTable.offered: TableMoveOffer[]` (F3); the generated shape is `offers` (a `TableOffers`) plus `as_of`, as the proto comments say. Built on the generated shape.
 - Offers ride only on a viewer's own answers (the list and a move answer): a step's table has none and its absence says nothing, so the answer record is separate from the stepped table.
-- Two cheats offered at once would be two `TURN` offers with different `pieces` and `faces`; only the first is drawn (one palm today). Not built.
+- Follow-ups, not built: two cheats offered at once are two `TURN` offers and only the first is drawn (it never sends an unoffered turn); `SessionEncounterView`'s wiring has no test of its own (a test should assert: a move's answer's offers become the panel's controls; a table step makes one `ListTables`; a refused list shows its sentence in the notice area).
 - The local gate on Node 22.16.0 fails 12 tests in 5 `scripts/` files (dockerWorkflow 3, generatePropCatalog 3, propOwnerSync 3, sync-game-assets 2, testGitEnvironment 1), every one `ERR_UNKNOWN_FILE_EXTENSION ".ts"` (needs Node 22.18+). The same 12 fail on the bare pin commit before any change of mine. The brief expected two; it is twelve, the same cause.
 
 ## The red-then-green history
@@ -57,15 +59,17 @@ tests         3092 suites, 12605 tests: 12562 passed, 12 failed (the 12 above, E
 
 ## Visible differences (for the operator)
 
+0. Greyed or gone: with offers, Deal, Roll and Keep stay drawn and grey when not offered; Watch, Sit out, Deal me in and Leave disappear when not offered.
 1. Controls appear exactly when the server offers them. On a server that sends offers a player waiting for his turn sees Watch when the server offers it (and not otherwise); Leave, Sit out and Deal me in draw only when listed; Roll, Deal and Keep follow the list. With the same table state the server lists the same moves, so nothing changes in an ordinary hand; it differs only where the table's own state and the server's list disagree.
 2. Sit: clicking a guard sits only while the server offers the sit at that table (a closed, full or barring table offers none, and the click is the guard's own interact, as it is for a guard with no table). Too-far is still a refusal in words.
 3. The palm: Turn buttons only on the dice the offer lists, and the face picker only the faces it lists. The die's own face is still not drawn. The cheat's own name is the Turn buttons' tooltip.
 4. "Turns left this hand: N" is the offer's `uses_left` while a turn is offered; no count when it has no limit.
 5. The keep hint reads "(at least N)" with the offer's N; with a 0 minimum it says "Pick the dice you keep".
 6. The show goes the server's `not_before - as_of` after the answer arrived, not by the laptop's clock; it goes only while the server lists a show.
-7. A keep queued under the cup goes when the next answer lists the keep, and quietly drops if that answer does not.
+7. A keep queued under the cup goes when the next answer lists the keep, and quietly drops if that answer does not. Pressing the button again cancels it.
 8. A run saved before the table changed shows "This table was saved before the table changed; start a new run to play at it." where a refused table move shows (the notice area), instead of a missing table.
-9. Not visible, on the wire: one extra `ListTables` read per burst of table steps.
+9. Not visible, on the wire: one extra `ListTables` read per burst of table steps, also on a server that sends no offers.
+10. The keep hint drops "(at least 0)" when the game's minimum is 0.
 
 ## Try it
 

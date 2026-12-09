@@ -89,6 +89,9 @@ export function actsStepATable(run: readonly Act[]): boolean {
   return run.some((act) => !act.refused && act.body.case === 'tableStep');
 }
 
+/** Waits before each retry of a failed offers read; the bound is its length. */
+export const OFFERS_RETRY_BACKOFF_MS: readonly number[] = [1000, 2000, 4000];
+
 /**
  * Reads the viewer's offers again after a step of a table arrives. A step's
  * table never carries the viewer's offers (they ride only on the viewer's own
@@ -98,16 +101,26 @@ export function actsStepATable(run: readonly Act[]): boolean {
  * ask waits one zero-delay task so the burst lands first, at most one read is
  * out at a time, and steps that arrive while it is out are one trailing read,
  * so nothing loops and no step is left unanswered.
+ *
+ * A failed read is tried again after `OFFERS_RETRY_BACKOFF_MS` (a bounded
+ * schedule, 1 s, 2 s, 4 s: no step may come to ask again, for the table can be
+ * waiting on me). When the bound is spent `onFailed(true)` says so, and the
+ * returned function's `retry()` reads again (and says `onFailed(false)`).
  */
 export function useStepOffersRefresh(
-  refresh: () => Promise<void>
-): (run: readonly Act[]) => void {
+  refresh: () => Promise<void>,
+  options: { onFailed?: (failed: boolean) => void } = {}
+): ((run: readonly Act[]) => void) & { retry: () => void } {
   const refreshRef = useRef(refresh);
   refreshRef.current = refresh;
+  const failedRef = useRef(options.onFailed);
+  failedRef.current = options.onFailed;
   const state = useRef({
     pending: false,
     running: false,
     timer: null as ReturnType<typeof setTimeout> | null,
+    wake: null as (() => void) | null,
+    attempts: 0,
     disposed: false,
   });
   useEffect(() => {
@@ -118,6 +131,7 @@ export function useStepOffersRefresh(
       s.pending = false;
       if (s.timer !== null) clearTimeout(s.timer);
       s.timer = null;
+      s.wake?.();
     };
   }, []);
   const drain = useCallback(async () => {
@@ -129,25 +143,50 @@ export function useStepOffersRefresh(
         s.pending = false;
         try {
           await refreshRef.current();
+          s.attempts = 0;
+          failedRef.current?.(false);
         } catch {
-          // The read reports nothing: the last offers stay until the next step.
+          const wait = OFFERS_RETRY_BACKOFF_MS[s.attempts];
+          s.attempts += 1;
+          if (wait === undefined) {
+            s.attempts = 0;
+            failedRef.current?.(true);
+          } else {
+            await new Promise<void>((resolve) => {
+              const t = setTimeout(resolve, wait);
+              s.wake = () => {
+                clearTimeout(t);
+                resolve();
+              };
+            });
+            s.wake = null;
+            s.pending = true;
+          }
         }
       }
     } finally {
       s.running = false;
     }
   }, []);
-  return useCallback(
+  const ask = useCallback(() => {
+    const s = state.current;
+    s.pending = true;
+    if (s.running || s.timer !== null) return;
+    s.timer = setTimeout(() => {
+      s.timer = null;
+      void drain();
+    }, 0);
+  }, [drain]);
+  const note = useCallback(
     (run: readonly Act[]) => {
-      if (!actsStepATable(run)) return;
-      const s = state.current;
-      s.pending = true;
-      if (s.running || s.timer !== null) return;
-      s.timer = setTimeout(() => {
-        s.timer = null;
-        void drain();
-      }, 0);
+      if (actsStepATable(run)) ask();
     },
-    [drain]
+    [ask]
   );
+  const retry = useCallback(() => {
+    state.current.attempts = 0;
+    failedRef.current?.(false);
+    ask();
+  }, [ask]);
+  return Object.assign(note, { retry });
 }

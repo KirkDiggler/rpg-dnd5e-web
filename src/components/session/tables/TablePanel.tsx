@@ -61,6 +61,18 @@ export interface TablePanelProps {
   onMove: (move: TableMove) => void;
 }
 
+/** The dice the server's offers let me turn, or undefined when it sent no offers. */
+function offersTurnPieces(
+  table: GameTable,
+  member: string,
+  answer: ViewerAnswer | undefined
+): readonly number[] | undefined {
+  if (!answer?.offers) return undefined;
+  return (
+    tableControls(table, member, [], false, answer.offers).turn?.pieces ?? []
+  );
+}
+
 /** The dice picker. Keyed by the roll so a new roll starts with nothing picked. */
 function Picker({
   table,
@@ -155,9 +167,7 @@ function Picker({
         turnFaces={controls.turn?.faces}
         turnName={controls.turn?.move}
         keepAtLeast={
-          controls.offered && controls.keepAtLeast !== undefined
-            ? controls.keepAtLeast
-            : table.game?.keepAtLeast
+          controls.offered ? controls.keepAtLeast : table.game?.keepAtLeast
         }
         turning={turning}
         turnBusy={turnBusy}
@@ -180,11 +190,18 @@ function Picker({
           };
           // Under my own cup the keep is queued, never sent early: the beat's
           // own Show lifts the cup, and the keep goes then with what is picked
-          // at that moment. Pressed again, it is cancelled.
-          if (cupDown) {
-            setKeepQueued((q) => !q);
+          // at that moment. Pressed again, it is cancelled, whatever the cup
+          // says. A keep goes directly only when the controls say it may (with
+          // offers: listed, with the picks the offer asks for).
+          if (keepQueued) {
+            setKeepQueued(false);
             return;
           }
+          if (cupDown) {
+            setKeepQueued(true);
+            return;
+          }
+          if (!controls.keep) return;
           onMove(keep);
         }}
         onSitOut={() => {
@@ -250,6 +267,18 @@ export function TablePanel({
     onFail: onTurnFailed ?? (() => {}),
   });
   const turning = picker.turning;
+  // A newer offer that drops the die the picker is open on closes it.
+  const offeredPieces = offersTurnPieces(table, viewerMember, answer);
+  useEffect(() => {
+    if (
+      turning !== null &&
+      offeredPieces !== undefined &&
+      !offeredPieces.includes(turning)
+    ) {
+      picker.cancel();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [turning, offeredPieces]);
   const turnAllowed = !!onTurn;
   // After a turn lands the cup waits a grace of one beat from its answer, so
   // another die can be turned unhurried. A keep queued under the cup ends the
@@ -271,8 +300,9 @@ export function TablePanel({
   // With offers and a turn on offer the count is the offer's `uses_left` (absent:
   // no limit, no count); with none on offer it is as it was, from my own seat.
   const turnsLeft =
-    answer?.offers && offeredTurn
-      ? offeredTurn.usesLeft
+    // With offers present the count is only an offered turn's `uses_left`.
+    answer?.offers
+      ? offeredTurn?.usesLeft
       : mySeat?.underCup &&
           mySeat.rolled.length > 0 &&
           table.cheats.some((c) => c.kind === 'turn')
