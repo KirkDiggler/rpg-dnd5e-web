@@ -3,8 +3,13 @@ import {
   GameTableSchema,
   TableCheatSchema,
   TableHandResultSchema,
+  TableMoveOfferSchema,
+  TableMoveSend,
+  TableOffersSchema,
   type GameTable,
   type TableHandResult,
+  type TableMoveOffer,
+  type TableOffers,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
 
 export const ANA = 'pc-ana';
@@ -225,4 +230,21 @@ export function withSeatFlags(
       ),
     },
   });
+}
+
+/** One move the server offers, as `sends` names it. */
+export function offer(
+  sends: TableMoveSend | number,
+  init: Partial<Omit<TableMoveOffer, '$typeName' | '$unknown' | 'sends'>> = {}
+): TableMoveOffer {
+  return create(TableMoveOfferSchema, {
+    move: TableMoveSend[sends] ?? 'unknown',
+    ...init,
+    sends: sends as TableMoveSend,
+  });
+}
+
+/** The viewer's offers, PRESENT: the whole list (none is present and empty). */
+export function offers(...moves: TableMoveOffer[]): TableOffers {
+  return create(TableOffersSchema, { moves });
 }
