@@ -5,11 +5,13 @@ import {
   ANA_ACTIVE,
   ANA_UNDER_CUP,
   BETWEEN_HANDS,
+  BO,
+  DOV,
   offer,
   offers,
   withTurnCheat,
 } from './tables.test-fixtures';
-import { tableControls } from './tableState';
+import { sittableGuards, tableControls } from './tableState';
 
 const S = TableMoveSend;
 
@@ -140,5 +142,33 @@ describe('tableControls from the server offers', () => {
     expect(c.deal).toBe(true);
     expect(c.leave).toBe(true);
     expect(c.sitOut).toEqual({ label: 'Sit out', out: true });
+  });
+});
+
+describe('sittableGuards follows the server offers', () => {
+  const offersFor = (o: ReturnType<typeof offers> | undefined) => () => o;
+  it('a guard is sittable only while the server offers the sit; no offers keeps today’s rule', () => {
+    expect(
+      [
+        ...sittableGuards(
+          [BETWEEN_HANDS],
+          'pc-new',
+          offersFor(offers(offer(S.SIT)))
+        ),
+      ].sort()
+    ).toEqual([BO, DOV]); // positive first
+    expect(
+      sittableGuards(
+        [BETWEEN_HANDS],
+        'pc-new',
+        offersFor(offers(offer(S.LEAVE)))
+      ).size
+    ).toBe(0);
+    expect(
+      sittableGuards([BETWEEN_HANDS], 'pc-new', offersFor(offers())).size
+    ).toBe(0);
+    expect(
+      sittableGuards([BETWEEN_HANDS], 'pc-new', offersFor(undefined)).size
+    ).toBe(2);
   });
 });
