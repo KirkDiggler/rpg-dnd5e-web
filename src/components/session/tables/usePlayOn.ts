@@ -5,6 +5,9 @@ import { SHOW_DEADLINE_MIN_MS, SHOW_RETRY_MIN_MS } from './useCupShow';
 /** The refusal for a table I no longer see: reported once, not tried again. */
 const NO_TABLE = /no such table/i;
 
+/** Refusals one offer gets before it is left alone (its notice stays up). */
+export const PLAY_ON_MAX_REFUSALS = 5;
+
 export interface UsePlayOnArgs {
   /** What the server last said about my table: its offers and its clock. */
   answer?: ViewerAnswer;
@@ -44,6 +47,7 @@ export function usePlayOn({
   const latest = useRef({ send, onFail, onSettled });
   latest.current = { send, onFail, onSettled };
   const [rearm, setRearm] = useState(0);
+  const refusals = useRef<{ key: string; n: number } | null>(null);
   const retry = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -80,11 +84,20 @@ export function usePlayOn({
         ]);
         if (mounted.current) latest.current.onSettled?.();
       } catch (error) {
-        if (!mounted.current) return;
+        // A failure for an offer that is no longer the one in force (a newer
+        // one was sent, or it was withdrawn) is not this hook's to report or
+        // retry, and must not clear the newer offer's mark.
+        if (!mounted.current || sentFor.current !== key) return;
         latest.current.onFail(error);
         const message = error instanceof Error ? error.message : String(error);
         if (NO_TABLE.test(message)) return;
         // Refused: try again a beat later, from the offer then in force.
+        const seen = refusals.current;
+        const n = (seen && seen.key === key ? seen.n : 0) + 1;
+        refusals.current = { key, n };
+        // Past the cap the offer is left alone; the notice stays up. A new
+        // offer (another not_before) starts fresh.
+        if (n >= PLAY_ON_MAX_REFUSALS) return;
         sentFor.current = null;
         retry.current = setTimeout(
           () => setRearm((n) => n + 1),
