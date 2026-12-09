@@ -234,6 +234,47 @@ describe('usePlayOn', () => {
     expect(onFail).toHaveBeenCalledTimes(1);
   });
 
+  it('a late failure for an old offer does not send the new offer again', async () => {
+    let failA: (e: Error) => void = () => {};
+    const send = vi
+      .fn()
+      .mockImplementationOnce(
+        () => new Promise<void>((_, reject) => (failA = reject))
+      )
+      .mockResolvedValue(undefined);
+    const { hook, base, onFail } = mount({ send });
+    await tick(3000); // offer A is sent and is still in flight
+    hook.rerender({
+      ...base,
+      answer: playOnAnswer(Date.now(), { waitMs: 3500, seq: 2 }),
+    });
+    await tick(3500); // offer B is sent
+    expect(send).toHaveBeenCalledTimes(2);
+    await act(async () => failA(new Error('[unavailable] late')));
+    for (let i = 0; i < 40; i++) await tick(500);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(onFail).not.toHaveBeenCalled();
+  });
+
+  it('stops after 5 refusals for one offer, and a new offer starts fresh', async () => {
+    const send = vi
+      .fn()
+      .mockRejectedValue(new Error('[failed_precondition] no'));
+    const { onFail, hook, base } = mount({ send });
+    await tick(3000);
+    for (let i = 0; i < 120; i++) await tick(500);
+    expect(send).toHaveBeenCalledTimes(5);
+    expect(onFail).toHaveBeenCalledTimes(5);
+    hook.rerender({
+      ...base,
+      answer: playOnAnswer(Date.now(), { waitMs: 70_000, seq: 2 }),
+    });
+    await tick(10_000);
+    expect(send).toHaveBeenCalledTimes(5); // the new offer is not due yet
+    for (let i = 0; i < 160; i++) await tick(500);
+    expect(send).toHaveBeenCalledTimes(10);
+  });
+
   it('sends nothing after unmount', async () => {
     const { send, hook } = mount();
     await tick(1000);
