@@ -375,6 +375,8 @@ function SessionEncounterScope({
   );
   const { onFailed: handleShowFailed, onSettled: handleShowSettled } =
     useAutoShowNotice(setTableNotice);
+  const { onFailed: handlePlayOnFailed, onSettled: handlePlayOnSettled } =
+    useAutoShowNotice(setTableNotice);
   const { onFailed: handleTurnFailed, onTurned: handleTurnSettled } =
     useTurnNotice(setTableNotice);
   const handleTableSit = useCallback(
@@ -2715,6 +2717,19 @@ function SessionEncounterScope({
                     { timeoutMs }
                   ).then(() => undefined)
                 }
+                onPlayOn={({ timeoutMs }) =>
+                  moveAtTable(
+                    {
+                      session: sessionId,
+                      member,
+                      tableId: seatedTable.id,
+                      move: { case: 'playOn', value: {} },
+                    },
+                    { timeoutMs }
+                  ).then(() => undefined)
+                }
+                onPlayOnFailed={handlePlayOnFailed}
+                onPlayOnSettled={handlePlayOnSettled}
                 onTurn={(index, face, { timeoutMs }) =>
                   moveAtTable(
                     {

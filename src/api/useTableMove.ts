@@ -10,6 +10,7 @@ export type TableMove =
   | { case: 'roll'; value: Record<string, never> }
   | { case: 'show'; value: Record<string, never> }
   | { case: 'watch'; value: Record<string, never> }
+  | { case: 'playOn'; value: Record<string, never> }
   | { case: 'turn'; value: { index: number; face: number } }
   | { case: 'keep'; value: { picks: number[] } };
 

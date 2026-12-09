@@ -415,3 +415,25 @@ describe('TablePanel review fixes (rpg-project#1621)', () => {
     );
   });
 });
+
+describe('TablePanel sends the nudge (rpg-project#1636)', () => {
+  it('sends play_on by itself while the table offers it, and not when it does not', async () => {
+    vi.useFakeTimers();
+    const onPlayOn = vi.fn().mockResolvedValue(undefined);
+    panel({
+      onPlayOn,
+      answer: said(offer(S.PLAY_ON, { move: 'play_on' })),
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    expect(onPlayOn).toHaveBeenCalledTimes(1);
+    cleanup();
+    const none = vi.fn().mockResolvedValue(undefined);
+    panel({ onPlayOn: none, answer: said(offer(S.LEAVE)) });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000);
+    });
+    expect(none).not.toHaveBeenCalled();
+  });
+});
