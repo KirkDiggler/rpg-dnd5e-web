@@ -13,6 +13,7 @@ import { tableControls } from './tableState';
 import { tableStepLine } from './tableStepLine';
 import { TableView } from './TableView';
 import { myCupKey, type RollAck, useCupShow } from './useCupShow';
+import { usePlayOn } from './usePlayOn';
 import { turnDeadlineMs, useTurnPicker } from './useTurnPicker';
 
 export interface TablePanelProps {
@@ -44,6 +45,10 @@ export interface TablePanelProps {
   onShowFailed?: (error: unknown) => void;
   /** A Show settled; its failure notice, if any, can go. */
   onShowSettled?: () => void;
+  /** Sends the nudge when a guard's wait has ended; the panel sends it only while `play_on` is offered. */
+  onPlayOn?: (options: { timeoutMs: number }) => Promise<void>;
+  onPlayOnFailed?: (error: unknown) => void;
+  onPlayOnSettled?: () => void;
   /** Turns a die under my cup; it reports its own refusal and never rejects. */
   onTurn?: (
     index: number,
@@ -233,6 +238,9 @@ export function TablePanel({
   onShow,
   onShowFailed,
   onShowSettled,
+  onPlayOn,
+  onPlayOnFailed,
+  onPlayOnSettled,
   onTurn,
   onTurnFailed,
   onTurnSettled,
@@ -319,6 +327,12 @@ export function TablePanel({
     send: onShow ?? (async () => {}),
     onFail: onShowFailed ?? (() => {}),
     onSettled: onShowSettled,
+  });
+  usePlayOn({
+    answer: onPlayOn ? answer : undefined,
+    send: onPlayOn ?? (async () => {}),
+    onFail: onPlayOnFailed ?? (() => {}),
+    onSettled: onPlayOnSettled,
   });
   const hand = table.hand;
   const rollSeat = hand?.seats.find((s) => s.memberId === hand.activeMemberId);
