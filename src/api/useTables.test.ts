@@ -1,8 +1,12 @@
 import {
   ANA_ACTIVE,
   BETWEEN_HANDS,
+  offer,
+  offers,
 } from '@/components/session/tables/tables.test-fixtures';
 import { create } from '@bufbuild/protobuf';
+import { timestampFromMs } from '@bufbuild/protobuf/wkt';
+import { Code, ConnectError } from '@connectrpc/connect';
 import {
   ActSchema,
   TableStepActSchema,
@@ -11,7 +15,9 @@ import {
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import {
   GameTableSchema,
+  TableMoveSend,
   type GameTable,
+  type TableMoveOffer,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -42,7 +48,7 @@ function stepAct(table: GameTable, refused = false): Act {
 
 const OTHER_BODY = create(ActSchema, {
   body: { case: 'show', value: {} },
-} as never);
+});
 
 beforeEach(() => {
   hoisted.listTables.mockReset();
@@ -542,5 +548,135 @@ describe('useTables, a read that is older than a step (the sight ruling)', () =>
     });
     expect(seatedAt(result.current.tables)).toBe(true);
     expect(result.current.tables[0]).toBe(corrected); // not overwritten
+  });
+});
+
+const OLD_RUN =
+  'This table was saved before the table changed; start a new run to play at it.';
+
+/** The table as a per-viewer answer carries it: with offers and the server's time. */
+function answered(
+  table: GameTable,
+  asOfMs: number,
+  ...moves: TableMoveOffer[]
+) {
+  return create(GameTableSchema, {
+    ...table,
+    offers: offers(...moves),
+    asOf: timestampFromMs(asOfMs),
+  });
+}
+
+describe('useTables, the viewer offers (rpg-project#1621)', () => {
+  it('the list read records each table offers, as_of and when the answer arrived; absent stays absent', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(50_000);
+    const withOffers = answered(
+      BETWEEN_HANDS,
+      1_000_000,
+      offer(TableMoveSend.DEAL) as never
+    );
+    hoisted.listTables.mockResolvedValue({
+      tables: [withOffers, create(GameTableSchema, { id: 'other' })],
+    });
+    const hook = renderHook(() => useTables('s1', 'pc-ana'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    const mine = hook.result.current.answers.get(BETWEEN_HANDS.id);
+    expect(mine?.offers?.moves.map((m) => m.sends)).toEqual([
+      TableMoveSend.DEAL,
+    ]);
+    expect(Number(mine?.asOf?.seconds)).toBe(1000);
+    expect(mine?.arrivedAt).toBe(50_000);
+    const other = hook.result.current.answers.get('other');
+    expect(other).toBeDefined();
+    expect(other?.offers).toBeUndefined();
+  });
+
+  it('a live step replaces the table but never the offers, and its lack of offers is not "the server does not say"', async () => {
+    hoisted.listTables.mockResolvedValue({
+      tables: [answered(BETWEEN_HANDS, 1000, offer(TableMoveSend.DEAL))],
+    });
+    const { result } = await mounted();
+    act(() => {
+      result.current.acceptActs([stepAct(ANA_ACTIVE)], 'live');
+    });
+    expect(result.current.tables[0]).toBe(ANA_ACTIVE);
+    expect(
+      result.current.answers.get(BETWEEN_HANDS.id)?.offers?.moves
+    ).toHaveLength(1);
+  });
+
+  it('refreshOffers reads the offers only: tables and queued steps are left alone', async () => {
+    const { result } = await mounted();
+    vi.useFakeTimers();
+    const second = create(GameTableSchema, { ...ANA_ACTIVE, handsPlayed: 9 });
+    act(() => {
+      result.current.acceptActs([stepAct(ANA_ACTIVE), stepAct(second)], 'live');
+    });
+    hoisted.listTables.mockResolvedValue({
+      tables: [answered(BETWEEN_HANDS, 2000, offer(TableMoveSend.ROLL))],
+    });
+    await act(async () => {
+      await result.current.refreshOffers();
+    });
+    expect(result.current.tables[0]).toBe(ANA_ACTIVE);
+    expect(result.current.behind).toBe(true);
+    expect(
+      result.current.answers.get(BETWEEN_HANDS.id)?.offers?.moves[0].sends
+    ).toBe(TableMoveSend.ROLL);
+    act(() => {
+      vi.advanceTimersByTime(TABLE_STEP_PACE_MS);
+    });
+    expect(result.current.tables[0]).toBe(second);
+  });
+
+  it('a move answer records its offers, and an answer sent earlier never overwrites a later one', async () => {
+    const { result } = await mounted();
+    const first = result.current.ticket();
+    const second = result.current.ticket();
+    act(() => {
+      result.current.noteAnswer(
+        answered(BETWEEN_HANDS, 2000, offer(TableMoveSend.ROLL)),
+        second
+      );
+      result.current.noteAnswer(
+        answered(BETWEEN_HANDS, 1000, offer(TableMoveSend.DEAL)),
+        first
+      );
+    });
+    expect(
+      result.current.answers.get(BETWEEN_HANDS.id)?.offers?.moves[0].sends
+    ).toBe(TableMoveSend.ROLL);
+  });
+
+  it('a list that fails with the server sentence (an old run) shows that sentence and keeps working', async () => {
+    hoisted.listTables.mockRejectedValue(
+      new ConnectError(OLD_RUN, Code.FailedPrecondition)
+    );
+    const { result } = await mounted();
+    expect(result.current.listRefusal).toBe(OLD_RUN);
+    // Another failure is not that sentence.
+    hoisted.listTables.mockRejectedValue(
+      new ConnectError('down', Code.Unavailable)
+    );
+    await act(async () => {
+      await result.current.refetch();
+    });
+    expect(result.current.listRefusal).toBeNull();
+    hoisted.listTables.mockRejectedValue(
+      new ConnectError(OLD_RUN, Code.FailedPrecondition)
+    );
+    await act(async () => {
+      await result.current.refetch();
+    });
+    expect(result.current.listRefusal).toBe(OLD_RUN);
+    hoisted.listTables.mockResolvedValue({ tables: [BETWEEN_HANDS] });
+    await act(async () => {
+      await result.current.refetch();
+    });
+    expect(result.current.listRefusal).toBeNull();
+    expect(result.current.tables).toEqual([BETWEEN_HANDS]);
   });
 });
