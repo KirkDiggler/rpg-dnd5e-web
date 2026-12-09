@@ -1,0 +1,160 @@
+import { create } from '@bufbuild/protobuf';
+import { timestampMs, type Timestamp } from '@bufbuild/protobuf/wkt';
+import {
+  TableMoveSend,
+  TableOffersSchema,
+  type GameTable,
+  type TableMoveOffer,
+  type TableOffers,
+} from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
+import type { TableControlState } from './tableState';
+
+/** The offer for one thing to send, or undefined. A value this client does not know is never found. */
+function offeredFor(
+  offers: TableOffers,
+  sends: TableMoveSend
+): TableMoveOffer | undefined {
+  if (!(sends in TableMoveSend) || sends === TableMoveSend.UNSPECIFIED) {
+    return undefined;
+  }
+  return offers.moves.find((m) => m.sends === sends);
+}
+
+/** Whether the server lists a move that sends `sends` (an unknown value is never listed). */
+export function isOffered(offers: TableOffers, sends: TableMoveSend): boolean {
+  return offeredFor(offers, sends) !== undefined;
+}
+
+/**
+ * What the controls show, drawn from the viewer's own `offers` and nothing
+ * else: a control for each move the server lists, none for a move it does not,
+ * and none for a value this client does not know (0, or a number outside its
+ * list). The server's list is the whole truth, so no move is worked out here.
+ *
+ * What is carried state and not a rule stays as it was: the label of the deal
+ * after a result, and the note for a seat sitting out.
+ */
+export function controlsFromOffers(
+  table: GameTable,
+  member: string,
+  selected: readonly number[],
+  behind: boolean,
+  offers: TableOffers
+): TableControlState {
+  const hand = table.hand;
+  const mine = hand?.seats.find((s) => s.memberId === member);
+  const active =
+    hand !== undefined && hand.activeMemberId === member && mine !== undefined;
+  const viewerSeat = table.seats.find((s) => !s.guard && s.memberId === member);
+  const rolled = mine?.rolled.length ?? 0;
+  const find = (sends: TableMoveSend) => offeredFor(offers, sends);
+
+  const keepOffer = find(TableMoveSend.KEEP);
+  // 0 is no minimum, never "keep none": at least one pick, and the offer's count.
+  const keep =
+    !!keepOffer && selected.length > 0 && selected.length >= keepOffer.atLeast;
+
+  const turnOffer = find(TableMoveSend.TURN);
+  // A cheat with none left is a stale offer, and one with no die or face to
+  // choose has nothing to draw.
+  const turn =
+    turnOffer &&
+    turnOffer.usesLeft !== 0 &&
+    turnOffer.pieces.length > 0 &&
+    turnOffer.faces.length > 0
+      ? {
+          skill: turnOffer.skill,
+          move: turnOffer.move,
+          usesLeft: turnOffer.usesLeft,
+          pieces: [...turnOffer.pieces],
+          faces: [...turnOffer.faces],
+        }
+      : null;
+
+  const sitIn = find(TableMoveSend.SIT_IN);
+  const sitOut = find(TableMoveSend.SIT_OUT);
+  return {
+    offered: true,
+    deal: !!find(TableMoveSend.DEAL),
+    dealLabel:
+      hand === undefined && table.lastHand && !behind
+        ? 'Deal the next hand'
+        : 'Deal',
+    dealNote:
+      hand === undefined && viewerSeat?.sittingOut
+        ? 'You are sitting out. Another seated player deals, or deal yourself in.'
+        : null,
+    roll: !!find(TableMoveSend.ROLL),
+    watch: !!find(TableMoveSend.WATCH),
+    turn,
+    keep,
+    keepAtLeast: keepOffer?.atLeast,
+    keepQueue: active && rolled > 0 && !!mine?.underCup && selected.length > 0,
+    sitOut: sitIn
+      ? { label: 'Deal me in', out: false }
+      : sitOut
+        ? { label: 'Sit out', out: true }
+        : null,
+    leave: !!find(TableMoveSend.LEAVE),
+  };
+}
+
+/**
+ * What the server last said, in a per-viewer answer (a list or a move), about
+ * one table: the viewer's `offers` (absent means the server does not say, and
+ * a fallback applies) and `asOf` (the server's time when it built the answer),
+ * with when the answer ARRIVED on this client and the order it was sent in.
+ *
+ * Offers are kept apart from the table itself: a step from the stream carries
+ * none (its absence says nothing), so a step never touches this record. The
+ * client learns its moves after a step by reading again.
+ */
+export interface ViewerAnswer {
+  offers?: TableOffers;
+  asOf?: Timestamp;
+  /** The client's own clock reading when the answer arrived. Used only to count a wait from it. */
+  arrivedAt: number;
+  /** Counts answers as they are recorded, so a view can tell a new one from the last. */
+  seq: number;
+}
+
+/**
+ * How the auto-Show is timed, from what the server last said:
+ *
+ * - `fallback`: the server does not say (no offers), or it lists a show with a
+ *   `not_before` but sent no `as_of`, so no wait may be worked out from it.
+ *   The caller times the show as it did before, from the roll's answer.
+ * - `none`: offers are present and list no show. Nothing is sent.
+ * - `due`: send at `at`, a reading of the CLIENT's own clock. It is the answer's
+ *   arrival plus `not_before - as_of`, both server instants, so `not_before` is
+ *   never compared with this clock. Delay only lengthens the wait; the server
+ *   still judges. A show with no `not_before` is due on arrival.
+ */
+export type ShowPlan =
+  | { kind: 'fallback' }
+  | { kind: 'none' }
+  | { kind: 'due'; at: number };
+
+export function showPlan(answer: ViewerAnswer | undefined): ShowPlan {
+  if (!answer?.offers) return { kind: 'fallback' };
+  const show = offeredFor(answer.offers, TableMoveSend.SHOW);
+  if (!show) return { kind: 'none' };
+  if (!show.notBefore) return { kind: 'due', at: answer.arrivedAt };
+  if (!answer.asOf) return { kind: 'fallback' };
+  const waitMs = timestampMs(show.notBefore) - timestampMs(answer.asOf);
+  return { kind: 'due', at: answer.arrivedAt + Math.max(0, waitMs) };
+}
+
+/**
+ * The answer to draw from. When the offers could not be read again (past their
+ * retries) the last offers are no longer current and are never drawn as if
+ * they were: the table is drawn with present-and-empty offers (no move
+ * controls, no automatic show) until a read succeeds.
+ */
+export function staleSafe(
+  answer: ViewerAnswer | undefined,
+  stale: boolean
+): ViewerAnswer | undefined {
+  if (!answer || !stale) return answer;
+  return { ...answer, offers: create(TableOffersSchema, { moves: [] }) };
+}

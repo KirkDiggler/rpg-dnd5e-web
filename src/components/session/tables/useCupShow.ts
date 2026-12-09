@@ -1,5 +1,6 @@
 import type { GameTable } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
 import { useEffect, useRef, useState } from 'react';
+import { showPlan, type ViewerAnswer } from './tableOffers';
 
 /** When my last Roll was sent and answered, so the beat is measured from the answer. */
 export type RollAck = { at: number } | 'pending' | null;
@@ -37,6 +38,13 @@ export interface UseCupShowArgs {
   /** Steps are still queued; the table shown is not the latest. */
   behind: boolean;
   rollAck: RollAck;
+  /**
+   * What the server last said about my table: its offers and its clock. With
+   * offers, the Show waits `not_before - as_of` counted from when this answer
+   * arrived and goes only while a show is listed; without `as_of` it falls back
+   * to the beat from the roll's answer, and without offers it is as it was.
+   */
+  answer?: ViewerAnswer;
   /** A face picker is open: no Show is sent, even past the beat, until it closes. */
   hold?: boolean;
   /**
@@ -92,6 +100,7 @@ export function useCupShow({
   viewerMember,
   behind,
   rollAck,
+  answer,
   hold = false,
   restartAt = null,
   send,
@@ -110,6 +119,9 @@ export function useCupShow({
   latest.current = { send, onFail, onSettled };
   const deadlineMs = Math.max(beatMs, SHOW_DEADLINE_MIN_MS);
   const [rearm, setRearm] = useState(0);
+  // The earliest due time any answer gave this roll: a second answer for the
+  // same roll (a re-read) never pushes the Show later than the first did.
+  const dueRef = useRef<{ key: string; at: number } | null>(null);
 
   const later = (fn: () => void, ms: number) => {
     const t = setTimeout(() => {
@@ -137,6 +149,7 @@ export function useCupShow({
       return;
     }
     sentFor.current = null;
+    dueRef.current = null;
     clearAll();
     // A cup I was showing has cleared: whatever the Show's failure notice said,
     // nothing is trying any more.
@@ -160,6 +173,20 @@ export function useCupShow({
       restartAt !== null ? Math.max(beatMs, SHOW_RETRY_MIN_MS) : beatMs;
     const since = restartAt ?? (rollAck ? rollAck.at : null);
     const waited = since !== null ? Date.now() - since : wait;
+    let delay = Math.max(0, wait - waited);
+    const plan = showPlan(answer);
+    // Offers present and no show listed: the server has not offered one, so
+    // none is sent (the next answer that lists it re-runs this).
+    if (plan.kind === 'none') return;
+    if (plan.kind === 'due') {
+      const held = dueRef.current;
+      const at =
+        held && held.key === key ? Math.min(held.at, plan.at) : plan.at;
+      dueRef.current = { key, at };
+      const offered = Math.max(0, at - Date.now());
+      // The grace after a turn only ever lengthens the wait.
+      delay = restartAt !== null ? Math.max(delay, offered) : offered;
+    }
     const stillMine = () => mounted.current && liveKey.current === key;
 
     const attempt = async (): Promise<void> => {
@@ -201,8 +228,8 @@ export function useCupShow({
       }
     };
 
-    const timer = setTimeout(() => void attempt(), Math.max(0, wait - waited));
+    const timer = setTimeout(() => void attempt(), delay);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, behind, hold, restartAt, rollAck, beatMs, rearm]);
+  }, [key, behind, hold, restartAt, rollAck, answer, beatMs, rearm]);
 }
