@@ -1,4 +1,8 @@
-import type { GameTable } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
+import type {
+  GameTable,
+  TableOffers,
+} from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
+import { controlsFromOffers } from './tableOffers';
 
 /** The table with `table.id` replaced in place, or appended when unknown. Never mutates. */
 export function replaceTable(
@@ -57,11 +61,34 @@ export interface TableControlState {
   roll: boolean;
   /** Watch is offered once a hand, to a seat that is dealt in. */
   watch: boolean;
-  /** A die of mine under the cup can be turned: the skill the cheat is made with. */
-  turn: { skill: string } | null;
+  /**
+   * A die of mine under the cup can be turned: the skill the cheat is made
+   * with. Set from the server's offers, the rest: `move` is the cheat's own
+   * name, `usesLeft` how many are left (absent: no limit), `pieces` the dice
+   * under my cup that may be turned (from 0) and `faces` the positions (from 1)
+   * they may be turned to. Absent on the fallback: any die, any face.
+   */
+  turn: {
+    skill: string;
+    move?: string;
+    usesLeft?: number;
+    pieces?: readonly number[];
+    faces?: readonly number[];
+  } | null;
   keep: boolean;
-  sitOut: { label: 'Sit out' | 'Deal me in'; out: boolean };
+  /** Null when the server lists neither sit out nor sit in (offers only). */
+  sitOut: { label: 'Sit out' | 'Deal me in'; out: boolean } | null;
   leave: boolean;
+  /** Set only when the server's offers drew these controls (the whole truth). */
+  offered?: true;
+  /**
+   * Offers only: a keep may be armed now (my roll is under the cup and a die is
+   * picked). It is input sequencing; the keep is sent only once the server
+   * offers it, and the fewest dice then is the offer's `keepAtLeast`.
+   */
+  keepQueue?: boolean;
+  /** Offers only: the fewest dice the server will take on a keep, 0 for no minimum. */
+  keepAtLeast?: number;
 }
 
 /**
@@ -83,13 +110,21 @@ function turnOffer(
   return cheat ? { skill: cheat.skill } : null;
 }
 
-/** Which moves to offer, read from the table and nothing else. The server decides. */
+/**
+ * Which moves to offer. When the server sent the viewer's `offers` (present,
+ * even empty) they are the whole truth and `controlsFromOffers` draws them.
+ * With none (`offers` absent: a server that does not say) this is the
+ * fallback, the one place the table alone is read for the moves, as before.
+ */
 export function tableControls(
   table: GameTable,
   member: string,
   selected: readonly number[],
-  behind = false
+  behind = false,
+  offers?: TableOffers
 ): TableControlState {
+  if (offers)
+    return controlsFromOffers(table, member, selected, behind, offers);
   const hand = table.hand;
   const mine = hand?.seats.find((s) => s.memberId === member);
   const active =

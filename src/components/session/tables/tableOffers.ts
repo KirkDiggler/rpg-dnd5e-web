@@ -1,0 +1,92 @@
+import {
+  TableMoveSend,
+  type GameTable,
+  type TableMoveOffer,
+  type TableOffers,
+} from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
+import type { TableControlState } from './tableState';
+
+/** The offer for one thing to send, or undefined. A value this client does not know is never found. */
+function offeredFor(
+  offers: TableOffers,
+  sends: TableMoveSend
+): TableMoveOffer | undefined {
+  if (!(sends in TableMoveSend) || sends === TableMoveSend.UNSPECIFIED) {
+    return undefined;
+  }
+  return offers.moves.find((m) => m.sends === sends);
+}
+
+/**
+ * What the controls show, drawn from the viewer's own `offers` and nothing
+ * else: a control for each move the server lists, none for a move it does not,
+ * and none for a value this client does not know (0, or a number outside its
+ * list). The server's list is the whole truth, so no move is worked out here.
+ *
+ * What is carried state and not a rule stays as it was: the label of the deal
+ * after a result, and the note for a seat sitting out.
+ */
+export function controlsFromOffers(
+  table: GameTable,
+  member: string,
+  selected: readonly number[],
+  behind: boolean,
+  offers: TableOffers
+): TableControlState {
+  const hand = table.hand;
+  const mine = hand?.seats.find((s) => s.memberId === member);
+  const active =
+    hand !== undefined && hand.activeMemberId === member && mine !== undefined;
+  const viewerSeat = table.seats.find((s) => !s.guard && s.memberId === member);
+  const rolled = mine?.rolled.length ?? 0;
+  const find = (sends: TableMoveSend) => offeredFor(offers, sends);
+
+  const keepOffer = find(TableMoveSend.KEEP);
+  // 0 is no minimum, never "keep none": at least one pick, and the offer's count.
+  const keep =
+    !!keepOffer && selected.length > 0 && selected.length >= keepOffer.atLeast;
+
+  const turnOffer = find(TableMoveSend.TURN);
+  // A cheat with none left is a stale offer, and one with no die or face to
+  // choose has nothing to draw.
+  const turn =
+    turnOffer &&
+    turnOffer.usesLeft !== 0 &&
+    turnOffer.pieces.length > 0 &&
+    turnOffer.faces.length > 0
+      ? {
+          skill: turnOffer.skill,
+          move: turnOffer.move,
+          usesLeft: turnOffer.usesLeft,
+          pieces: [...turnOffer.pieces],
+          faces: [...turnOffer.faces],
+        }
+      : null;
+
+  const sitIn = find(TableMoveSend.SIT_IN);
+  const sitOut = find(TableMoveSend.SIT_OUT);
+  return {
+    offered: true,
+    deal: !!find(TableMoveSend.DEAL),
+    dealLabel:
+      hand === undefined && table.lastHand && !behind
+        ? 'Deal the next hand'
+        : 'Deal',
+    dealNote:
+      hand === undefined && viewerSeat?.sittingOut
+        ? 'You are sitting out. Another seated player deals, or deal yourself in.'
+        : null,
+    roll: !!find(TableMoveSend.ROLL),
+    watch: !!find(TableMoveSend.WATCH),
+    turn,
+    keep,
+    keepAtLeast: keepOffer?.atLeast,
+    keepQueue: active && rolled > 0 && !!mine?.underCup && selected.length > 0,
+    sitOut: sitIn
+      ? { label: 'Deal me in', out: false }
+      : sitOut
+        ? { label: 'Sit out', out: true }
+        : null,
+    leave: !!find(TableMoveSend.LEAVE),
+  };
+}

@@ -66,22 +66,26 @@ export function TableControls({
           Watch
         </button>
       )}
-      <button
-        type="button"
-        className="verb-btn"
-        disabled={busy}
-        onClick={onSitOut}
-      >
-        {controls.sitOut.label}
-      </button>
-      <button
-        type="button"
-        className="verb-btn"
-        disabled={busy}
-        onClick={onLeave}
-      >
-        Leave
-      </button>
+      {controls.sitOut && (
+        <button
+          type="button"
+          className="verb-btn"
+          disabled={busy}
+          onClick={onSitOut}
+        >
+          {controls.sitOut.label}
+        </button>
+      )}
+      {controls.leave && (
+        <button
+          type="button"
+          className="verb-btn"
+          disabled={busy}
+          onClick={onLeave}
+        >
+          Leave
+        </button>
+      )}
       {controls.dealNote && (
         <div className={styles.hint} data-testid="table-deal-note">
           {controls.dealNote}

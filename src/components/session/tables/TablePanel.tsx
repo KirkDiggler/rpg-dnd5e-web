@@ -147,9 +147,11 @@ function Picker({
           }
           onMove(keep);
         }}
-        onSitOut={() =>
-          onMove({ case: 'sitOut', value: { out: controls.sitOut.out } })
-        }
+        onSitOut={() => {
+          if (controls.sitOut) {
+            onMove({ case: 'sitOut', value: { out: controls.sitOut.out } });
+          }
+        }}
         onLeave={() => onMove({ case: 'leave', value: {} })}
       />
     </>
