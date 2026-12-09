@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { playOnPlan, type ViewerAnswer } from './tableOffers';
+import { isConnectionError } from './tableRefusal';
 import { SHOW_DEADLINE_MIN_MS, SHOW_RETRY_MIN_MS } from './useCupShow';
 
 /** The refusal for a table I no longer see: reported once, not tried again. */
@@ -92,12 +93,17 @@ export function usePlayOn({
         const message = error instanceof Error ? error.message : String(error);
         if (NO_TABLE.test(message)) return;
         // Refused: try again a beat later, from the offer then in force.
-        const seen = refusals.current;
-        const n = (seen && seen.key === key ? seen.n : 0) + 1;
-        refusals.current = { key, n };
-        // Past the cap the offer is left alone; the notice stays up. A new
-        // offer (another not_before) starts fresh.
-        if (n >= PLAY_ON_MAX_REFUSALS) return;
+        // Only a real refusal counts toward the cap: a lost connection is
+        // paced (a beat) but never given up on, so an outage ends with the
+        // nudge sent.
+        if (!isConnectionError(error)) {
+          const seen = refusals.current;
+          const n = (seen && seen.key === key ? seen.n : 0) + 1;
+          refusals.current = { key, n };
+          // Past the cap the offer is left alone; the notice stays up. A new
+          // offer (another not_before) starts fresh.
+          if (n >= PLAY_ON_MAX_REFUSALS) return;
+        }
         sentFor.current = null;
         retry.current = setTimeout(
           () => setRearm((n) => n + 1),
