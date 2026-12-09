@@ -1,4 +1,4 @@
-import type { Timestamp } from '@bufbuild/protobuf/wkt';
+import { timestampMs, type Timestamp } from '@bufbuild/protobuf/wkt';
 import {
   TableMoveSend,
   type GameTable,
@@ -109,4 +109,31 @@ export interface ViewerAnswer {
   arrivedAt: number;
   /** Counts answers as they are recorded, so a view can tell a new one from the last. */
   seq: number;
+}
+
+/**
+ * How the auto-Show is timed, from what the server last said:
+ *
+ * - `fallback`: the server does not say (no offers), or it lists a show with a
+ *   `not_before` but sent no `as_of`, so no wait may be worked out from it.
+ *   The caller times the show as it did before, from the roll's answer.
+ * - `none`: offers are present and list no show. Nothing is sent.
+ * - `due`: send at `at`, a reading of the CLIENT's own clock. It is the answer's
+ *   arrival plus `not_before - as_of`, both server instants, so `not_before` is
+ *   never compared with this clock. Delay only lengthens the wait; the server
+ *   still judges. A show with no `not_before` is due on arrival.
+ */
+export type ShowPlan =
+  | { kind: 'fallback' }
+  | { kind: 'none' }
+  | { kind: 'due'; at: number };
+
+export function showPlan(answer: ViewerAnswer | undefined): ShowPlan {
+  if (!answer?.offers) return { kind: 'fallback' };
+  const show = offeredFor(answer.offers, TableMoveSend.SHOW);
+  if (!show) return { kind: 'none' };
+  if (!show.notBefore) return { kind: 'due', at: answer.arrivedAt };
+  if (!answer.asOf) return { kind: 'fallback' };
+  const waitMs = timestampMs(show.notBefore) - timestampMs(answer.asOf);
+  return { kind: 'due', at: answer.arrivedAt + Math.max(0, waitMs) };
 }
