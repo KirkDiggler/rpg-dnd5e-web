@@ -18,6 +18,11 @@ function offeredFor(
   return offers.moves.find((m) => m.sends === sends);
 }
 
+/** Whether the server lists a move that sends `sends` (an unknown value is never listed). */
+export function isOffered(offers: TableOffers, sends: TableMoveSend): boolean {
+  return offeredFor(offers, sends) !== undefined;
+}
+
 /**
  * What the controls show, drawn from the viewer's own `offers` and nothing
  * else: a control for each move the server lists, none for a move it does not,

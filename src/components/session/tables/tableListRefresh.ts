@@ -83,3 +83,71 @@ export function useTableListRefresh(args: {
     [member, scheduleRefresh]
   );
 }
+
+/** Whether a delivered run holds a step of a table (one the server did not refuse). */
+export function actsStepATable(run: readonly Act[]): boolean {
+  return run.some((act) => !act.refused && act.body.case === 'tableStep');
+}
+
+/**
+ * Reads the viewer's offers again after a step of a table arrives. A step's
+ * table never carries the viewer's offers (they ride only on the viewer's own
+ * answers), so the offers are learned by asking, never worked out.
+ *
+ * A burst of steps (a long catch-up, or several in one run) is ONE read: the
+ * ask waits one zero-delay task so the burst lands first, at most one read is
+ * out at a time, and steps that arrive while it is out are one trailing read,
+ * so nothing loops and no step is left unanswered.
+ */
+export function useStepOffersRefresh(
+  refresh: () => Promise<void>
+): (run: readonly Act[]) => void {
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
+  const state = useRef({
+    pending: false,
+    running: false,
+    timer: null as ReturnType<typeof setTimeout> | null,
+    disposed: false,
+  });
+  useEffect(() => {
+    const s = state.current;
+    s.disposed = false;
+    return () => {
+      s.disposed = true;
+      s.pending = false;
+      if (s.timer !== null) clearTimeout(s.timer);
+      s.timer = null;
+    };
+  }, []);
+  const drain = useCallback(async () => {
+    const s = state.current;
+    if (s.running) return;
+    s.running = true;
+    try {
+      while (s.pending && !s.disposed) {
+        s.pending = false;
+        try {
+          await refreshRef.current();
+        } catch {
+          // The read reports nothing: the last offers stay until the next step.
+        }
+      }
+    } finally {
+      s.running = false;
+    }
+  }, []);
+  return useCallback(
+    (run: readonly Act[]) => {
+      if (!actsStepATable(run)) return;
+      const s = state.current;
+      s.pending = true;
+      if (s.running || s.timer !== null) return;
+      s.timer = setTimeout(() => {
+        s.timer = null;
+        void drain();
+      }, 0);
+    },
+    [drain]
+  );
+}

@@ -164,7 +164,11 @@ import { SessionCanvas } from './SessionCanvas';
 import { isSightedDowned, sightingsToEntities } from './sightingEntities';
 import { SneakToggle } from './SneakToggle';
 import { sitOrInteract } from './tables/sitOrInteract';
-import { sightKey, useTableListRefresh } from './tables/tableListRefresh';
+import {
+  sightKey,
+  useStepOffersRefresh,
+  useTableListRefresh,
+} from './tables/tableListRefresh';
 import { TableNotice } from './tables/TableNotice';
 import { TablePanel } from './tables/TablePanel';
 import {
@@ -300,7 +304,17 @@ function SessionEncounterScope({
   // GAME TABLES (rpg-project#1458). The tables are read once and then kept
   // by `TableStepAct` acts; every number on the panel is the server's.
   const tables = useTables(sessionId, member);
-  const { acceptActs: acceptTableActs, refetch: refetchTables } = tables;
+  const {
+    acceptActs: acceptTableActs,
+    refetch: refetchTables,
+    refreshOffers,
+    ticket: answerTicket,
+    noteAnswer,
+  } = tables;
+  // A step of a table carries none of my offers: after one arrives (a burst is
+  // one read) the offers are read again, for the offers alone.
+  const noteTableStepOffers = useStepOffersRefresh(refreshOffers);
+
   const pastHands = useTableHands(sessionId, member);
   const { tableMove, loading: tableMoving } = useTableMove();
   const [tableNotice, setTableNotice] = useState<string | null>(null);
@@ -308,9 +322,29 @@ function SessionEncounterScope({
     () => seatedTableOf(tables.tables, member),
     [tables.tables, member]
   );
+  // A guard can be sat with only while the server offers the sit at that table.
   const sitGuards = useMemo(
-    () => sittableGuards(tables.tables, member),
-    [tables.tables, member]
+    () =>
+      sittableGuards(
+        tables.tables,
+        member,
+        (id) => tables.answers.get(id)?.offers
+      ),
+    [tables.tables, tables.answers, member]
+  );
+  // A move at a game table asks the server and keeps the offers on its answer
+  // (the table itself reaches me as acts); an older answer never replaces a newer.
+  const moveAtTable = useCallback(
+    async (
+      params: Parameters<typeof tableMove>[0],
+      options?: Parameters<typeof tableMove>[1]
+    ) => {
+      const sent = answerTicket();
+      const response = await tableMove(params, options);
+      noteAnswer(response.table, sent);
+      return response;
+    },
+    [tableMove, answerTicket, noteAnswer]
   );
   // A move at a game table. The answer is not read: the table arrives as
   // acts. A refusal is the server's words in the notice.
@@ -322,7 +356,7 @@ function SessionEncounterScope({
       if (move.case === 'roll') setRollAck('pending');
       void (async () => {
         try {
-          await tableMove({ session: sessionId, member, tableId, move });
+          await moveAtTable({ session: sessionId, member, tableId, move });
           if (move.case === 'roll') setRollAck({ at: Date.now() });
         } catch (error) {
           if (move.case === 'roll') setRollAck(null);
@@ -333,7 +367,7 @@ function SessionEncounterScope({
         }
       })();
     },
-    [tableMove, member, sessionId, refetchTables]
+    [moveAtTable, member, sessionId, refetchTables]
   );
   const { onFailed: handleShowFailed, onSettled: handleShowSettled } =
     useAutoShowNotice(setTableNotice);
@@ -1601,6 +1635,7 @@ function SessionEncounterScope({
       acceptTurnOrderActs(run, metadata);
       acceptStreamActs(run, metadata);
       acceptTableActs(run, metadata.source);
+      noteTableStepOffers(run);
     },
     [
       acceptKnowledgeAct,
@@ -1610,6 +1645,7 @@ function SessionEncounterScope({
       invalidateAuthority,
       member,
       noteTableActs,
+      noteTableStepOffers,
       scheduleRefresh,
     ]
   );
@@ -2288,7 +2324,10 @@ function SessionEncounterScope({
                 {sneakError && <span role="alert">{sneakError.message}</span>}
                 {holdingNotice && <span>{holdingNotice}</span>}
                 {vendorNotice && <span>{vendorNotice}</span>}
-                <TableNotice notice={tableNotice} seated={!!seatedTable} />
+                <TableNotice
+                  notice={tableNotice ?? tables.listRefusal}
+                  seated={!!seatedTable}
+                />
                 {unpackNotice && <span>{unpackNotice}</span>}
                 {equipNotice && <span role="alert">{equipNotice}</span>}
               </>
@@ -2653,8 +2692,9 @@ function SessionEncounterScope({
                 behind={tables.behind}
                 pastHands={pastHands}
                 rollAck={rollAck}
+                answer={tables.answers.get(seatedTable.id)}
                 onShow={({ timeoutMs }) =>
-                  tableMove(
+                  moveAtTable(
                     {
                       session: sessionId,
                       member,
@@ -2665,7 +2705,7 @@ function SessionEncounterScope({
                   ).then(() => undefined)
                 }
                 onTurn={(index, face, { timeoutMs }) =>
-                  tableMove(
+                  moveAtTable(
                     {
                       session: sessionId,
                       member,

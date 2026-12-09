@@ -1,8 +1,9 @@
-import type {
-  GameTable,
-  TableOffers,
+import {
+  TableMoveSend,
+  type GameTable,
+  type TableOffers,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
-import { controlsFromOffers } from './tableOffers';
+import { controlsFromOffers, isOffered } from './tableOffers';
 
 /** The table with `table.id` replaced in place, or appended when unknown. Never mutates. */
 export function replaceTable(
@@ -37,14 +38,22 @@ export function tableOfGuard(
   );
 }
 
-/** Every guard seat's member id, or an empty set when `member` is seated at any table. */
+/**
+ * Every guard seat's member id, or an empty set when `member` is seated at any
+ * table. `offersOf` gives the viewer's offers for a table (absent when the
+ * server sent none): a table whose offers do not list the sit is not sittable,
+ * a table with no offers is as it was.
+ */
 export function sittableGuards(
   tables: readonly GameTable[],
-  member: string
+  member: string,
+  offersOf?: (tableId: string) => TableOffers | undefined
 ): ReadonlySet<string> {
   if (seatedTableOf(tables, member)) return new Set();
   const ids = new Set<string>();
   for (const table of tables) {
+    const offers = offersOf?.(table.id);
+    if (offers && !isOffered(offers, TableMoveSend.SIT)) continue;
     for (const seat of table.seats) {
       if (seat.guard) ids.add(seat.memberId);
     }
