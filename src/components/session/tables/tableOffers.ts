@@ -1,3 +1,4 @@
+import type { Timestamp } from '@bufbuild/protobuf/wkt';
 import {
   TableMoveSend,
   type GameTable,
@@ -89,4 +90,23 @@ export function controlsFromOffers(
         : null,
     leave: !!find(TableMoveSend.LEAVE),
   };
+}
+
+/**
+ * What the server last said, in a per-viewer answer (a list or a move), about
+ * one table: the viewer's `offers` (absent means the server does not say, and
+ * a fallback applies) and `asOf` (the server's time when it built the answer),
+ * with when the answer ARRIVED on this client and the order it was sent in.
+ *
+ * Offers are kept apart from the table itself: a step from the stream carries
+ * none (its absence says nothing), so a step never touches this record. The
+ * client learns its moves after a step by reading again.
+ */
+export interface ViewerAnswer {
+  offers?: TableOffers;
+  asOf?: Timestamp;
+  /** The client's own clock reading when the answer arrived. Used only to count a wait from it. */
+  arrivedAt: number;
+  /** Counts answers as they are recorded, so a view can tell a new one from the last. */
+  seq: number;
 }
