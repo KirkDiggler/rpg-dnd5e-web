@@ -15,7 +15,12 @@ const SERVER_NOW = 1_800_000_000_000;
 
 function playOnAnswer(
   arrivedAt: number,
-  over: { waitMs?: number | null; seq?: number; listed?: boolean } = {}
+  over: {
+    waitMs?: number | null;
+    seq?: number;
+    listed?: boolean;
+    asOfMs?: number | null;
+  } = {}
 ): ViewerAnswer {
   const waitMs = over.waitMs === undefined ? 3000 : over.waitMs;
   const listed = over.listed ?? true;
@@ -34,7 +39,10 @@ function playOnAnswer(
           ]
         : [])
     ),
-    asOf: timestampFromMs(SERVER_NOW),
+    asOf:
+      over.asOfMs === null
+        ? undefined
+        : timestampFromMs(over.asOfMs ?? SERVER_NOW),
     arrivedAt,
     seq: over.seq ?? 1,
   };
@@ -174,6 +182,56 @@ describe('usePlayOn', () => {
     expect(onSettled).toHaveBeenCalled();
     await tick(30_000);
     expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('the same offer relisted by a later answer is not sent again, even when its send time moves', async () => {
+    const { send, hook, base } = mount();
+    await tick(4000);
+    expect(send).toHaveBeenCalledTimes(1);
+    // A re-read lists the same not_before, arrives later, and its as_of is
+    // later: the send time differs, the offer is the same one.
+    hook.rerender({
+      ...base,
+      answer: playOnAnswer(Date.now(), { seq: 2, asOfMs: SERVER_NOW + 3500 }),
+    });
+    await tick(10_000);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('the retry waits a full beat (600 ms), not less', async () => {
+    const send = vi.fn().mockRejectedValue(new Error('[unavailable] later'));
+    mount({ send });
+    await tick(3000);
+    expect(send).toHaveBeenCalledTimes(1);
+    for (let t = 50; t < 600; t += 50) {
+      await tick(50);
+      expect(send).toHaveBeenCalledTimes(1);
+    }
+    await tick(50);
+    await tick(0);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('a not_before with no as_of sends nothing (positive first: with as_of it sends)', async () => {
+    const withAsOf = mount();
+    await tick(3000);
+    expect(withAsOf.send).toHaveBeenCalledTimes(1);
+    const without = mount({
+      answer: playOnAnswer(Date.now(), { asOfMs: null }),
+    });
+    await tick(30_000);
+    expect(without.send).not.toHaveBeenCalled();
+  });
+
+  it('a table that is out of sight stops the retry', async () => {
+    const send = vi
+      .fn()
+      .mockRejectedValue(new Error('[not_found] table move: no such table'));
+    const { onFail } = mount({ send });
+    await tick(3000);
+    for (let i = 0; i < 60; i++) await tick(500);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(onFail).toHaveBeenCalledTimes(1);
   });
 
   it('sends nothing after unmount', async () => {
