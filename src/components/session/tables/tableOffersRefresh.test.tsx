@@ -1,5 +1,6 @@
 import { useTables } from '@/api/useTables';
 import { create } from '@bufbuild/protobuf';
+import { Code, ConnectError } from '@connectrpc/connect';
 import {
   ActSchema,
   TableStepActSchema,
@@ -153,5 +154,71 @@ describe('after a step for a table arrives the viewer’s offers are read again'
     act(() => result.current.note([walk()]));
     await settle();
     expect(hoisted.listTables).not.toHaveBeenCalled();
+  });
+});
+
+describe('a failed re-read after a step (review of rpg-project#1621)', () => {
+  const failures = (onFailed = vi.fn()) =>
+    renderHook(() => {
+      const tables = useTables('s1', ANA);
+      const note = useStepOffersRefresh(tables.refreshOffers, { onFailed });
+      return { tables, note };
+    });
+
+  it('one failure then success refreshes, with no further step', async () => {
+    vi.useFakeTimers();
+    const onFailed = vi.fn();
+    const { result } = failures(onFailed);
+    await settle();
+    hoisted.listTables.mockClear();
+    hoisted.listTables
+      .mockRejectedValueOnce(new ConnectError('down', Code.Unavailable))
+      .mockResolvedValue({ tables: [withOffers(TableMoveSend.ROLL)] });
+    act(() => result.current.note([step()]));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
+    expect(hoisted.listTables).toHaveBeenCalledTimes(2);
+    expect(
+      result.current.tables.answers.get(BETWEEN_HANDS.id)?.offers?.moves[0]
+        .sends
+    ).toBe(TableMoveSend.ROLL);
+    expect(onFailed).not.toHaveBeenCalledWith(true);
+  });
+
+  it('failures past the bound say so, are not the old-run sentence, and the retry control reads again', async () => {
+    vi.useFakeTimers();
+    const onFailed = vi.fn();
+    const { result } = failures(onFailed);
+    await settle();
+    hoisted.listTables.mockClear();
+    hoisted.listTables.mockRejectedValue(
+      new ConnectError('down', Code.Unavailable)
+    );
+    act(() => result.current.note([step()]));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    const attempts = hoisted.listTables.mock.calls.length;
+    expect(attempts).toBeGreaterThan(1);
+    expect(attempts).toBeLessThan(8); // bounded
+    expect(onFailed).toHaveBeenLastCalledWith(true);
+    expect(result.current.tables.listRefusal).toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(hoisted.listTables).toHaveBeenCalledTimes(attempts); // no loop
+    hoisted.listTables.mockResolvedValue({
+      tables: [withOffers(TableMoveSend.ROLL)],
+    });
+    await act(async () => {
+      result.current.note.retry();
+      await vi.advanceTimersByTimeAsync(50);
+    });
+    expect(onFailed).toHaveBeenLastCalledWith(false);
+    expect(
+      result.current.tables.answers.get(BETWEEN_HANDS.id)?.offers?.moves[0]
+        .sends
+    ).toBe(TableMoveSend.ROLL);
   });
 });

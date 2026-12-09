@@ -287,3 +287,131 @@ describe('TablePanel draws the server offers (rpg-project#1621)', () => {
     });
   });
 });
+
+describe('TablePanel review fixes (rpg-project#1621)', () => {
+  const mk = (
+    table: TablePanelProps['table'],
+    answer: ViewerAnswer,
+    onMove: () => void,
+    extra: Partial<TablePanelProps> = {}
+  ) => (
+    <TablePanel
+      table={table}
+      viewerMember={ANA}
+      memberNames={NAMES}
+      playing={null}
+      busy={false}
+      onMove={onMove}
+      answer={answer}
+      {...extra}
+    />
+  );
+  const lifted = withSeatFlags(ANA_ACTIVE, ANA, {});
+
+  it('a press while a keep is queued cancels it, even after the cup lifted, and sends nothing', () => {
+    // A: the keep is not listed yet.
+    const onMove = vi.fn();
+    const a = said(offer(S.SHOW));
+    const view = render(mk(ANA_UNDER_CUP, a, onMove));
+    fireEvent.click(dice()[0]!);
+    fireEvent.click(button('Keep'));
+    view.rerender(mk(lifted, a, onMove));
+    fireEvent.click(button('Keeping when the cup lifts…'));
+    expect(onMove).not.toHaveBeenCalled();
+    expect(maybe('Keeping when the cup lifts…')).toBeNull();
+    cleanup();
+    // A2: a keep is listed but needs two and one is picked.
+    const onMove2 = vi.fn();
+    const view2 = render(mk(ANA_UNDER_CUP, a, onMove2));
+    fireEvent.click(dice()[0]!);
+    fireEvent.click(button('Keep'));
+    view2.rerender(mk(lifted, a, onMove2));
+    view2.rerender(mk(lifted, said(offer(S.KEEP, { atLeast: 2 })), onMove2));
+    expect(onMove2).not.toHaveBeenCalled();
+    const queued = maybe('Keeping when the cup lifts…');
+    if (queued) fireEvent.click(queued);
+    expect(onMove2).not.toHaveBeenCalled();
+  });
+
+  it('no table move is sent unless the latest offers list it', async () => {
+    vi.useFakeTimers();
+    const onMove = vi.fn();
+    const onShow = vi.fn().mockResolvedValue(undefined);
+    const onTurn = vi.fn().mockResolvedValue(undefined);
+    const none = said(offer(S.LEAVE)); // lists leave only: leave is the one exception
+    const tables = [
+      BETWEEN_HANDS,
+      ANA_ACTIVE,
+      GUARD_ACTIVE,
+      withTurnCheat(ANA_UNDER_CUP),
+    ];
+    for (const table of tables) {
+      const view = render(
+        mk(table, none, onMove, { onShow, onTurn, rollAck: null })
+      );
+      for (const d of dice()) fireEvent.click(d);
+      // Every control there is, twice (a double click), and the queued keep.
+      for (const b of screen.queryAllByRole('button')) {
+        if (b.textContent === 'Leave') continue;
+        fireEvent.click(b);
+        fireEvent.click(b);
+      }
+      view.rerender(
+        mk(lifted, none, onMove, { onShow, onTurn, rollAck: null })
+      );
+      for (const b of screen.queryAllByRole('button')) {
+        if (b.textContent === 'Leave') continue;
+        fireEvent.click(b);
+        fireEvent.click(b);
+      }
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30_000);
+      });
+      cleanup();
+    }
+    expect(onMove).not.toHaveBeenCalled();
+    expect(onShow).not.toHaveBeenCalled();
+    expect(onTurn).not.toHaveBeenCalled();
+    // Positive first: the one it lists is sent.
+    render(mk(BETWEEN_HANDS, none, onMove));
+    fireEvent.click(button('Leave'));
+    expect(onMove).toHaveBeenCalledWith({ case: 'leave', value: {} });
+  });
+
+  it('with offers present and no turn listed, no "No turns left" is drawn from my seat', () => {
+    const cupped = withSeatFlags(withTurnCheat(ANA_UNDER_CUP), ANA, {
+      turned: true,
+      turnsLeft: 0,
+    });
+    panel({ table: cupped, onTurn: vi.fn(), answer: said(offer(S.SHOW)) });
+    expect(screen.queryByTestId('table-turns-left')).toBeNull();
+  });
+
+  it('with offers present the keep hint takes no minimum from the game', () => {
+    panel({ table: ANA_UNDER_CUP, answer: said(offer(S.SHOW)) });
+    expect(screen.getByText('Pick the dice you keep')).toBeTruthy();
+  });
+
+  it('the face picker closes when a newer offer drops its die', async () => {
+    const onTurn = vi.fn().mockResolvedValue(undefined);
+    const cupped = withTurnCheat(ANA_UNDER_CUP);
+    const both = said(
+      offer(S.TURN, { move: 'palm', pieces: [0, 2], faces: [2, 4] })
+    );
+    const view = render(mk(cupped, both, vi.fn(), { onTurn }));
+    fireEvent.click(button('Turn die 3'));
+    expect(screen.getByTestId('turn-picker')).toBeTruthy();
+    view.rerender(
+      mk(
+        cupped,
+        said(offer(S.TURN, { move: 'palm', pieces: [0], faces: [2, 4] })),
+        vi.fn(),
+        { onTurn }
+      )
+    );
+    expect(screen.queryByTestId('turn-picker')).toBeNull();
+    expect(screen.queryAllByRole('button', { name: /^Turn to/ })).toHaveLength(
+      0
+    );
+  });
+});
