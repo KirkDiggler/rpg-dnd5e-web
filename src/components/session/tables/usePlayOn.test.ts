@@ -275,6 +275,25 @@ describe('usePlayOn', () => {
     expect(send).toHaveBeenCalledTimes(10);
   });
 
+  it('lost connections are not refusals: after 6 of them the nudge is still sent when the server answers', async () => {
+    const send = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('[unavailable] down'))
+      .mockRejectedValueOnce(new Error('[unavailable] down'))
+      .mockRejectedValueOnce(new Error('[unavailable] down'))
+      .mockRejectedValueOnce(new Error('[unavailable] down'))
+      .mockRejectedValueOnce(new Error('[unavailable] down'))
+      .mockRejectedValueOnce(new Error('Failed to fetch'))
+      .mockResolvedValue(undefined);
+    const { onSettled } = mount({ send });
+    await tick(3000);
+    for (let i = 0; i < 20; i++) await tick(500);
+    expect(send).toHaveBeenCalledTimes(7);
+    expect(onSettled).toHaveBeenCalled();
+    for (let i = 0; i < 20; i++) await tick(500);
+    expect(send).toHaveBeenCalledTimes(7);
+  });
+
   it('sends nothing after unmount', async () => {
     const { send, hook } = mount();
     await tick(1000);
