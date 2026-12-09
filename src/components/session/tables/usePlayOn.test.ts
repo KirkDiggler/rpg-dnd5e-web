@@ -166,7 +166,10 @@ describe('usePlayOn', () => {
     await tick(3000);
     expect(send).toHaveBeenCalledTimes(1);
     expect(onFail).toHaveBeenCalledTimes(1);
-    await tick(600);
+    await tick(599);
+    expect(send).toHaveBeenCalledTimes(1);
+    await tick(1);
+    await tick(0);
     expect(send).toHaveBeenCalledTimes(2);
     expect(onSettled).toHaveBeenCalled();
     await tick(30_000);

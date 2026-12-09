@@ -158,3 +158,35 @@ export function staleSafe(
   if (!answer || !stale) return answer;
   return { ...answer, offers: create(TableOffersSchema, { moves: [] }) };
 }
+
+/**
+ * When the nudge is due, from what the server last said:
+ *
+ * - `none`: the server lists no `play_on` (or lists it with a `not_before` but
+ *   sent no `as_of`, so no wait can be worked out from it). Nothing is sent.
+ * - `due`: send at `at`, a reading of the CLIENT's own clock: the answer's
+ *   arrival plus `not_before - as_of`, both server instants. `key` names the
+ *   offer (its `not_before`), so a re-read that lists the same offer is the
+ *   same nudge, and a later `not_before` is a new one. A play_on with no
+ *   `not_before` is due on arrival.
+ */
+export type PlayOnPlan =
+  | { kind: 'none' }
+  | { kind: 'due'; at: number; key: string };
+
+export function playOnPlan(answer: ViewerAnswer | undefined): PlayOnPlan {
+  if (!answer?.offers) return { kind: 'none' };
+  const nudge = offeredFor(answer.offers, TableMoveSend.PLAY_ON);
+  if (!nudge) return { kind: 'none' };
+  if (!nudge.notBefore) {
+    return { kind: 'due', at: answer.arrivedAt, key: 'now' };
+  }
+  if (!answer.asOf) return { kind: 'none' };
+  const notBefore = timestampMs(nudge.notBefore);
+  const waitMs = notBefore - timestampMs(answer.asOf);
+  return {
+    kind: 'due',
+    at: answer.arrivedAt + Math.max(0, waitMs),
+    key: String(notBefore),
+  };
+}
