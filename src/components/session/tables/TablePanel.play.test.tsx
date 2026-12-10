@@ -11,7 +11,7 @@ import {
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ViewerAnswer } from './tableOffers';
+import { staleSafe, type ViewerAnswer } from './tableOffers';
 import { TablePanel, type TablePanelProps } from './TablePanel';
 import {
   ANA,
@@ -208,6 +208,30 @@ describe('the mark to watch the next hand (rpg-project#1668)', () => {
       table: { ...BETWEEN_HANDS, watchingNext: true } as typeof BETWEEN_HANDS,
       answer: watchAnswer(false),
     });
+    expect(screen.getByRole('button', { name: 'Watch' })).toBeTruthy();
+    expect(screen.queryByTestId('table-watching-next')).toBeNull();
+  });
+});
+
+describe('the mark never outlives what it was read from (rpg-project#1668)', () => {
+  it('a stale answer carries no mark, where a fresh one does', () => {
+    const answer: ViewerAnswer = {
+      ...said(offer(S.WATCH)),
+      watchingNext: true,
+    };
+    panel({ answer: staleSafe(answer, false) });
+    expect(screen.getByTestId('table-watching-next')).toBeTruthy(); // positive first
+    cleanup();
+    panel({ answer: staleSafe(answer, true) });
+    expect(screen.queryByTestId('table-watching-next')).toBeNull();
+  });
+
+  it("a click on Watch never sets the mark: only the server's answer does", () => {
+    const { onMove } = panel({
+      answer: { ...said(offer(S.WATCH)), watchingNext: false },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Watch' }));
+    expect(onMove).toHaveBeenCalledWith({ case: 'watch', value: {} });
     expect(screen.getByRole('button', { name: 'Watch' })).toBeTruthy();
     expect(screen.queryByTestId('table-watching-next')).toBeNull();
   });
