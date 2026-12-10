@@ -7,6 +7,8 @@ export interface TableControlsProps {
   selectedCount: number;
   /** A keep is waiting for the cup to lift. */
   keepQueued?: boolean;
+  /** My seat is marked to watch the next hand: the mark takes the Watch button's place. */
+  watchingNext?: boolean;
   onDeal: () => void;
   onRoll: () => void;
   onKeep: () => void;
@@ -23,6 +25,7 @@ export function TableControls({
   busy,
   selectedCount,
   keepQueued = false,
+  watchingNext = false,
   onDeal,
   onRoll,
   onKeep,
@@ -59,7 +62,13 @@ export function TableControls({
         {/* Placeholder words. */}
         {keepQueued ? 'Keeping when the cup lifts…' : 'Keep'}
       </button>
-      {controls.watch && (
+      {watchingNext && (
+        <span className={styles.badge} data-testid="table-watching-next">
+          {/* Placeholder words. */}
+          Watching the next hand
+        </span>
+      )}
+      {controls.watch && !watchingNext && (
         <button
           type="button"
           className="verb-btn"

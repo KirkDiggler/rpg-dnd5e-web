@@ -188,6 +188,7 @@ function Picker({
         onRoll={() => onMove({ case: 'roll', value: {} })}
         onWatch={() => onMove({ case: 'watch', value: {} })}
         keepQueued={keepQueued}
+        watchingNext={answer?.watchingNext}
         onKeep={() => {
           const keep: TableMove = {
             case: 'keep',

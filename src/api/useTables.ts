@@ -122,6 +122,7 @@ export function useTables(session: string, member: string): UseTablesResult {
         next.set(t.id, {
           offers: t.offers,
           asOf: t.asOf,
+          watchingNext: t.watchingNext,
           arrivedAt,
           seq: ++seqRef.current,
         });
