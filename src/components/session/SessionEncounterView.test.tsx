@@ -70,6 +70,11 @@ import {
 import { StreamRecordResponseSchema } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/record_service_pb';
 import { StreamEventsResponseSchema } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/story_service_pb';
 import {
+  GameTableSchema,
+  TableMoveOfferSchema,
+  TableMoveSend,
+} from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
+import {
   CharacterDataSchema,
   FeatureViewSchema,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/v1alpha2/encounter/types_pb';
@@ -155,6 +160,8 @@ const hoisted = vi.hoisted(() => ({
     applyReveal: vi.fn(),
   },
   moveFn: vi.fn(),
+  listTablesFn: vi.fn(),
+  tableMoveFn: vi.fn(),
   // The v1 stream RPCs, mocked only so a test can prove they are never
   // called (rpg-dnd5e-web#1305).
   streamEventsFn: vi.fn(),
@@ -244,6 +251,8 @@ vi.mock('@/api/client', () => ({
   sessionClient: {
     getStatus: hoisted.getStatusFn,
     move: hoisted.moveFn,
+    listTables: hoisted.listTablesFn,
+    tableMove: hoisted.tableMoveFn,
     streamEvents: hoisted.streamEventsFn,
     getStory: hoisted.getStoryFn,
     getKnowledge: hoisted.getKnowledgeFn,
@@ -857,6 +866,8 @@ beforeEach(() => {
     hoisted.getCharacterFn,
     hoisted.getCharacterHookFn,
     hoisted.moveFn,
+    hoisted.listTablesFn,
+    hoisted.tableMoveFn,
     hoisted.streamDiceThrowsFn,
     hoisted.publishDiceThrowFn,
     hoisted.getViewFn,
@@ -7795,5 +7806,99 @@ describe('a notice the member’s own door click made stays (rpg-project#1448)',
         )
       ).toBeNull()
     );
+  });
+});
+
+describe('SessionEncounterView game tables (rpg-project#1683)', () => {
+  /** A table with char-1 under the cup, and one face-turning offer. */
+  function cuppedTable(turnMove: string) {
+    return create(GameTableSchema, {
+      id: 'table-1',
+      name: 'The table',
+      game: {
+        id: 'g',
+        name: 'G',
+        dice: 5,
+        sides: 6,
+        keepAtLeast: 1,
+        faceScores: [1, 2, 3, 4, 5, 6],
+        slots: [],
+      },
+      seats: [{ memberId: 'char-1', guard: false }],
+      hand: {
+        potCopper: 0,
+        activeMemberId: 'char-1',
+        seats: [{ memberId: 'char-1', rolled: [5, 1, 6, 2], underCup: true }],
+      },
+      cheats: [
+        { name: 'Palm', kind: 'turn', skill: 'dnd5e:skill:sleight-of-hand' },
+      ],
+      offers: {
+        moves: [
+          create(TableMoveOfferSchema, {
+            sends: TableMoveSend.TURN,
+            move: turnMove,
+            skill: 'dnd5e:skill:sleight-of-hand',
+            pieces: [0],
+            faces: [2, 4],
+          }),
+        ],
+      },
+    });
+  }
+
+  it('a turn on a named offer reaches the request with that name; an unnamed offer sends none', async () => {
+    readyScene();
+    hoisted.listTablesFn.mockResolvedValue({
+      tables: [cuppedTable('palm')],
+      refused: [],
+    });
+    hoisted.tableMoveFn.mockResolvedValue({});
+    const view = renderView();
+    fireEvent.click(await screen.findByRole('button', { name: 'Turn die 1' }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Turn to 4' }));
+    });
+    expect(hoisted.tableMoveFn).toHaveBeenCalledTimes(1);
+    expect(hoisted.tableMoveFn.mock.calls[0]![0]).toEqual({
+      session: 'enc-1',
+      member: 'char-1',
+      tableId: 'table-1',
+      move: { case: 'turn', value: { index: 0, face: 4, move: 'palm' } },
+    });
+    view.unmount();
+
+    hoisted.tableMoveFn.mockClear();
+    hoisted.listTablesFn.mockResolvedValue({
+      tables: [cuppedTable('')],
+      refused: [],
+    });
+    renderView();
+    fireEvent.click(await screen.findByRole('button', { name: 'Turn die 1' }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Turn to 4' }));
+    });
+    expect(hoisted.tableMoveFn.mock.calls[0]![0].move).toEqual({
+      case: 'turn',
+      value: { index: 0, face: 4 },
+    });
+  });
+
+  it('a refused table in the list reaches the screen with its words, beside the readable one', async () => {
+    readyScene();
+    hoisted.listTablesFn.mockResolvedValue({
+      tables: [cuppedTable('palm')],
+      refused: [
+        { tableId: 'old-table', words: 'saved before the table changed' },
+      ],
+    });
+    renderView();
+    // Positive first: the readable table is drawn.
+    expect(
+      await screen.findByRole('button', { name: 'Turn die 1' })
+    ).toBeTruthy();
+    const row = await screen.findByTestId('table-refused-old-table');
+    expect(row.textContent).toContain('saved before the table changed');
+    expect(within(row).queryAllByRole('button')).toHaveLength(0);
   });
 });
