@@ -248,3 +248,39 @@ export function offer(
 export function offers(...moves: TableMoveOffer[]): TableOffers {
   return create(TableOffersSchema, { moves });
 }
+
+/**
+ * A table save's working as it came over the wire from the game server's own
+ * acceptance run (a contest hand, the saver at disadvantage from a status the
+ * game gave): two d20 rolled and the first kept, one modifier by its source,
+ * and the status that imposed the disadvantage.
+ */
+export const REAL_SAVE_WORKING_ROLL_JSON = {
+  expression: '1d20+2',
+  dice: [15],
+  modifiers: [
+    { source: 'Constitution', value: 2, sourceRef: 'dnd5e:abilities:con' },
+  ],
+  total: 17,
+  influences: [
+    {
+      kind: 'INFLUENCE_KIND_DISADVANTAGE',
+      sourceRef: 'dnd5e:conditions:linked-effects',
+      sourceId: 'mess-hall-table',
+      name: 'Tipsy (placeholder)',
+      sourceLabel: 'condition',
+    },
+  ],
+  terms: [
+    {
+      count: 1,
+      dieSize: 20,
+      faces: [15],
+      sourceRef: 'dnd5e:abilities:con',
+      sourceName: 'Constitution',
+      sourceId: 'alice',
+      rolled: [15, 15],
+      keptIndices: [0],
+    },
+  ],
+};
