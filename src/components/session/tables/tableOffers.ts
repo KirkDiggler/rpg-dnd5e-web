@@ -163,7 +163,12 @@ export function staleSafe(
   stale: boolean
 ): ViewerAnswer | undefined {
   if (!answer || !stale) return answer;
-  return { ...answer, offers: create(TableOffersSchema, { moves: [] }) };
+  // Nothing per-viewer is drawn until a read succeeds: no offers, and no mark.
+  return {
+    ...answer,
+    offers: create(TableOffersSchema, { moves: [] }),
+    watchingNext: undefined,
+  };
 }
 
 /**
