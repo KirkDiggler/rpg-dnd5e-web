@@ -1,20 +1,16 @@
 import { formatMoney } from '@/utils/money';
-import type { Roll } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import type { GameTable } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
 import type { ReactNode } from 'react';
 import { resolveName } from '../participantNames';
 import { gameListsDice } from './gameListsDice';
 import styles from './TablePanel.module.css';
 import { TableResult } from './TableResult';
-import { TableRollWorking } from './TableRollWorking';
 import { TableSeats } from './TableSeats';
 
 /** One step's words as the table shows them. */
 export interface TableViewLine {
   headline: string;
   detail: string;
-  roll?: Roll;
-  formula?: string;
 }
 
 export interface TableViewProps {
@@ -149,7 +145,6 @@ export function TableView({
           >
             {line.headline}
             {line.detail ? ` · ${line.detail}` : ''}
-            <TableRollWorking roll={line.roll} formula={line.formula} />
           </div>
         )}
         {children}

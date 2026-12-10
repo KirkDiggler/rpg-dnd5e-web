@@ -64,8 +64,8 @@ Read these in order. Each line says what the file is for.
    dice and total (dice games only), and that seat's own scores.
 4. `TableResult.tsx` and `tableResult.ts` draw and word the result of a hand.
 5. `TableHands.tsx` draws "Hands this sitting" from `pastHands`.
-   `TableRollWorking.tsx` draws a roll's formula line and folded breakdown
-   under a step line.
+   `TableRollWorking.tsx` draws a roll's formula line and open breakdown
+   under a line of the viewer's own.
 6. `TableDice.tsx` draws the dice of the seat whose turn it is, the controls
    per die and per face-turning offer, and the face picker. It draws nothing
    unless the game lists dice.
@@ -343,13 +343,17 @@ value: { index: 0, face: 4, move: "palm" } }`.
   `combat-experience/describeAct.ts`, the function a combat roll's formula
   goes through: the label (`Perception`, the cheat's skill or "Roll", the save's
   move), the total, and the advantage or disadvantage by the source's own name.
-- The working under the line is drawn by `TableRollWorking.tsx`: the formula
-  line, then "Breakdown" folded behind a toggle, written by
-  `formatRollBreakdown`. The breakdown shows every die rolled with the kept
-  ones named ("15 of 15, 15"), each flat modifier, and each source once.
+- The working is drawn once, by `TableRollWorking.tsx`, under the line in
+  "Yours alone this hand". The live step line keeps its headline only. The
+  working is the formula line, then "Breakdown", written by
+  `formatRollBreakdown` and drawn by `RollBreakdown` in
+  `forms/FormShell.tsx`. In the panel the Breakdown is open, so every die
+  rolled and the kept ones ("7 of 20, 7"), each flat modifier and each source
+  once are in plain sight.
 - In the event log the same step is drawn by the combat form
   (`forms/ActFamilyForm.tsx`, `forms/FormShell.tsx`): headline, formula line
-  and Breakdown. A table step draws them only when it carries a roll.
+  and a Breakdown folded behind a toggle, as an attack's row is. A table step
+  draws them only when it carries a roll.
 - `SAVED` draws the move and the total, never a working, even if a roll is on
   the wire.
 - `OUT` draws the seat and the move's name, never a roll.
@@ -402,7 +406,7 @@ server supplies. "Marked" is whether the code calls the words a placeholder.
 | No turns left this hand                                                | `TablePanel.tsx:398`                       | yes (`:396`) |
 | move: Turns left this hand: N                                          | `TablePanel.tsx:391`                       | no           |
 | Yours alone this hand                                                  | `TablePanel.tsx:422`                       | no           |
-| Breakdown (the toggle over a roll's working)                           | `TableRollWorking.tsx:24`                  | no           |
+| Breakdown (the toggle over a roll's working)                           | `forms/FormShell.tsx:54`                   | no           |
 | " · " between a private line's headline and detail                     | `TablePanel.tsx:427`                       | no           |
 | The table could not be refreshed. / Try again                          | `TableNotice.tsx:45`, `TableNotice.tsx:47` | no           |
 | The table could not be reached. Trying again.                          | `useAutoShowNotice.ts:6`                   | no           |

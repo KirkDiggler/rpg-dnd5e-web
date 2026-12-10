@@ -37,6 +37,26 @@ function Line({ lines }: { lines: FormLines }) {
   );
 }
 
+/**
+ * A roll's breakdown folded behind a toggle: the one place the word and the
+ * markup live. The story log folds it; a surface that wants the dice in plain
+ * sight (the table panel) opens it.
+ */
+export function RollBreakdown({
+  text,
+  open = false,
+}: {
+  text: string;
+  open?: boolean;
+}) {
+  return (
+    <details className={styles.breakdown} open={open}>
+      <summary>Breakdown</summary>
+      <small data-testid="story-roll-breakdown">{text}</small>
+    </details>
+  );
+}
+
 export function FormShell({
   size,
   lines,
@@ -74,12 +94,7 @@ export function FormShell({
           {line}
         </p>
       ))}
-      {lines.breakdown && (
-        <details className={styles.breakdown}>
-          <summary>Breakdown</summary>
-          <small data-testid="story-roll-breakdown">{lines.breakdown}</small>
-        </details>
-      )}
+      {lines.breakdown && <RollBreakdown text={lines.breakdown} />}
     </div>
   );
 }
