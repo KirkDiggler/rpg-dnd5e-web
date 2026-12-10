@@ -176,6 +176,7 @@ import {
   refusalMeansStaleList,
   tableRefusalSentence,
 } from './tables/tableRefusal';
+import { TablesRefused } from './tables/TablesRefused';
 import {
   seatedTableOf,
   sittableGuards,
@@ -2687,6 +2688,7 @@ function SessionEncounterScope({
                 walletCopper={visibleCharacterData?.wallet?.copper}
               />
             )}
+            {runEnded === null && <TablesRefused refused={tables.refused} />}
             {runEnded === null && seatedTable && (
               <TablePanel
                 table={seatedTable}
