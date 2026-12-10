@@ -210,7 +210,7 @@ a server that sends no `offers`, and to nothing else.
    `watching` is false (`:167`).
 5. A turn is drawn when the viewer's roll is under the cup, the seat's
    `turnsLeft` is not 0 or less, and the table lists a `turn` cheat (`:170`,
-   `turnOffer` at `:119-130`). Any die, any face from 1 to `sides`.
+   `turnOffer` at `:118-130`). Any die, any face from 1 to `sides`.
 6. The turns-left count is the seat's own `turnsLeft`
    (`TablePanel.tsx:322-330`).
 7. Sit out or Deal me in follows the seat's `sittingOut` (`:179-181`). Leave is
@@ -239,7 +239,7 @@ a server that sends no `offers`, and to nothing else.
     table-wide line (`TablePanel.tsx:380-394`).
 15. The client owns these timings:
     - a grace of one beat after a turn before the Show (`useCupShow.ts:166-176`);
-    - the Show and Turn deadlines, the beat or 5 s if that is shorter
+    - the Show and Turn deadlines, the beat, or 5 s if the beat is shorter
       (`useCupShow.ts:64`, `useTurnPicker.ts:12-14`);
     - a retry beat of at least 600 ms (`useCupShow.ts:18`);
     - the offers re-read backoff of 1 s, 2 s and 4 s
@@ -469,25 +469,29 @@ server supplies. "Marked" is whether the code calls the words a placeholder.
 
 ### Step lines in the studio (`tableAuthorLine.ts`)
 
-| Words                                                                                                                                                                                                                                                     | Line    | Marked |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ------ |
-| Table (the eyebrow of every line)                                                                                                                                                                                                                         | 22      | no     |
-| Someone (no seat and no mover; no spotter)                                                                                                                                                                                                                | 20, 53  | no     |
-| X watches the table. Perception N.                                                                                                                                                                                                                        | 38      | no     |
-| X turns a F to a G (die D). <skill> N. / Roll N (when no skill)                                                                                                                                                                                           | 43, 46  | no     |
-| X saw Y turn a die.                                                                                                                                                                                                                                       | 54      | no     |
-| scores … (the compare's detail)                                                                                                                                                                                                                           | 58-59   | no     |
-| beaten by … / no seat beat it                                                                                                                                                                                                                             | 62-63   | no     |
-| X's turn (cheat N) is compared with the table                                                                                                                                                                                                             | 65      | no     |
-| X marks a watch for the next hand                                                                                                                                                                                                                         | 70      | no     |
-| X is barred from the table / X may sit at the table again                                                                                                                                                                                                 | 72, 74  | no     |
-| X is fined … · paid to the pot / paid to X / paid to no one named                                                                                                                                                                                         | 77-78   | no     |
-| The hand is called off · … returned                                                                                                                                                                                                                       | 82-83   | no     |
-| The table closes / The table reopens                                                                                                                                                                                                                      | 86, 88  | no     |
-| A table step the studio cannot name yet: KIND                                                                                                                                                                                                             | 93      | no     |
-| ⚄ (dice) / ¤ (coins) / · (other), the timeline's marks                                                                                                                                                                                                    | 109-117 | no     |
-| sits, leaves, sits out, sits in, deals, turn, rolls, keeps, folds, is out, marks a watch, paid, settled, voided, button, cup, shows, watches, turns a die, spotted, compared, barred, unbarred, fined, called off, closes, reopens (the timeline's words) | 122-176 | no     |
-| the kind's name in lower case, or "step N" (a kind with no word)                                                                                                                                                                                          | 179     | no     |
+| Words                                                             | Line    | Marked |
+| ----------------------------------------------------------------- | ------- | ------ |
+| Table (the eyebrow of every line)                                 | 22      | no     |
+| Someone (no seat and no mover; no spotter)                        | 20, 53  | no     |
+| X watches the table. Perception N.                                | 38      | no     |
+| X turns a F to a G (die D). <skill> N. / Roll N (when no skill)   | 43, 46  | no     |
+| X saw Y turn a die.                                               | 54      | no     |
+| scores … (the compare's detail)                                   | 58-59   | no     |
+| beaten by … / no seat beat it                                     | 62-63   | no     |
+| X's turn (cheat N) is compared with the table                     | 65      | no     |
+| X marks a watch for the next hand                                 | 70      | no     |
+| X is barred from the table / X may sit at the table again         | 72, 74  | no     |
+| X is fined … · paid to the pot / paid to X / paid to no one named | 77-78   | no     |
+| The hand is called off · … returned                               | 82-83   | no     |
+| The table closes / The table reopens                              | 86, 88  | no     |
+| A table step the studio cannot name yet: KIND                     | 93      | no     |
+| ⚄ (dice) / ¤ (coins) / · (other), the timeline's marks            | 109-117 | no     |
+| the kind's name in lower case, or "step N" (a kind with no word)  | 179     | no     |
+
+The timeline's words (`tableAuthorLine.ts:122-176`, none marked): sits, leaves,
+sits out, sits in, deals, turn, rolls, keeps, folds, is out, marks a watch,
+paid, settled, voided, button, cup, shows, watches, turns a die, spotted,
+compared, barred, unbarred, fined, called off, closes, reopens.
 
 ### Studio replay (`TableReplay.tsx`, `tableReplay.ts`)
 
