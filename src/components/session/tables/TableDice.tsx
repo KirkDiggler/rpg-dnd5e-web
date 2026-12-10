@@ -11,6 +11,16 @@ export interface TableDiceProps {
   onToggle: (index: number) => void;
   /** My dice can be turned: the table allows it, I am under my cup and have not turned. */
   canTurn?: boolean;
+  /**
+   * From the server's offer: only these dice (indexes from 0) can be turned,
+   * to only these faces (positions from 1), and `turnName` is the cheat's own
+   * name. Absent: any die, any face the game has.
+   */
+  turnPieces?: readonly number[];
+  turnFaces?: readonly number[];
+  turnName?: string;
+  /** The fewest dice a keep takes, as the hint says it; absent says no count. */
+  keepAtLeast?: number;
   /** The die whose face picker is open, if any. */
   turning?: number | null;
   turnBusy?: boolean;
@@ -33,6 +43,10 @@ export function TableDice({
   selected,
   onToggle,
   canTurn = false,
+  turnPieces,
+  turnFaces,
+  turnName,
+  keepAtLeast,
   turning = null,
   turnBusy = false,
   onTurnStart,
@@ -95,17 +109,22 @@ export function TableDice({
                 selected={mine && !readOnly ? selected.includes(i) : undefined}
                 onToggle={mine && !readOnly ? () => onToggle(i) : undefined}
               />
-              {mine && underCup && canTurn && !readOnly && (
-                <button
-                  type="button"
-                  className="verb-btn"
-                  aria-label={`Turn die ${i + 1}`}
-                  disabled={turnBusy || (turning !== null && turning !== i)}
-                  onClick={() => onTurnStart?.(i)}
-                >
-                  Turn
-                </button>
-              )}
+              {mine &&
+                underCup &&
+                canTurn &&
+                !readOnly &&
+                (turnPieces === undefined || turnPieces.includes(i)) && (
+                  <button
+                    type="button"
+                    className="verb-btn"
+                    title={turnName}
+                    aria-label={`Turn die ${i + 1}`}
+                    disabled={turnBusy || (turning !== null && turning !== i)}
+                    onClick={() => onTurnStart?.(i)}
+                  >
+                    Turn
+                  </button>
+                )}
             </span>
           ))}
         </div>
@@ -115,12 +134,16 @@ export function TableDice({
         underCup &&
         canTurn &&
         turning !== null &&
+        (turnPieces === undefined || turnPieces.includes(turning)) &&
         rolled[turning] !== undefined && (
           <div className={styles.hint} data-testid="turn-picker">
             <div>
               Turn die {turning + 1} (a {rolled[turning]}) to:
             </div>
-            {Array.from({ length: sides }, (_, f) => f + 1)
+            {(turnFaces
+              ? [...turnFaces]
+              : Array.from({ length: sides }, (_, f) => f + 1)
+            )
               .filter((f) => f !== rolled[turning])
               .map((f) => (
                 <button
@@ -146,7 +169,9 @@ export function TableDice({
         )}
       {mine && !readOnly && showing && (
         <div className={styles.hint}>
-          Pick the dice you keep (at least {table.game?.keepAtLeast})
+          {keepAtLeast
+            ? `Pick the dice you keep (at least ${keepAtLeast})`
+            : 'Pick the dice you keep'}
         </div>
       )}
     </div>

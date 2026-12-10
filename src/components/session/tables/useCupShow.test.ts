@@ -1,8 +1,13 @@
 import { create } from '@bufbuild/protobuf';
-import { GameTableSchema } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
+import { timestampFromMs } from '@bufbuild/protobuf/wkt';
+import {
+  GameTableSchema,
+  TableMoveSend,
+} from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
 import { act, renderHook } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ViewerAnswer } from './tableOffers';
 import {
   ANA,
   ANA_ACTIVE,
@@ -10,6 +15,8 @@ import {
   BETWEEN_HANDS,
   BO,
   BO_UNDER_CUP,
+  offer,
+  offers,
   underCupOf,
   withBeat,
 } from './tables.test-fixtures';
@@ -558,5 +565,125 @@ describe('useCupShow, a table out of sight', () => {
     for (let i = 0; i < 20; i++) await tick(3001); // beat after beat
     expect(send).toHaveBeenCalledTimes(1); // nothing loops
     expect(onFail).toHaveBeenCalledTimes(1);
+  });
+});
+
+// The server's clock is its own: the client waits `not_before - as_of`, counted
+// from when the answer arrived, and never reads not_before against its own clock.
+const SERVER_NOW = 1_800_000_000_000;
+function showAnswer(
+  arrivedAt: number,
+  over: { asOfMs?: number | null; waitMs?: number | null; seq?: number } = {}
+): ViewerAnswer {
+  const asOfMs = over.asOfMs === undefined ? SERVER_NOW : over.asOfMs;
+  const waitMs = over.waitMs === undefined ? 3000 : over.waitMs;
+  return {
+    offers: offers(
+      offer(TableMoveSend.SHOW, {
+        move: 'show',
+        notBefore:
+          waitMs === null ? undefined : timestampFromMs(SERVER_NOW + waitMs),
+      })
+    ),
+    asOf: asOfMs === null ? undefined : timestampFromMs(asOfMs),
+    arrivedAt,
+    seq: over.seq ?? 1,
+  };
+}
+
+describe('useCupShow, the wait is the server clock (rpg-project#1621)', () => {
+  it.each([
+    ['a client clock 10 s behind the server', SERVER_NOW - 10_000],
+    ['a client clock 10 s ahead of the server', SERVER_NOW + 10_000],
+  ])(
+    'the show waits not_before minus as_of, whatever the clock says (%s)',
+    async (_n, clock) => {
+      vi.setSystemTime(clock);
+      const { send } = mount({
+        rollAck: null,
+        answer: showAnswer(Date.now()),
+      });
+      await tick(2999);
+      expect(send).not.toHaveBeenCalled();
+      await tick(1);
+      expect(send).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it('counts the wait from when the answer arrived, not from when it was built', async () => {
+    vi.setSystemTime(SERVER_NOW);
+    const { send } = mount({
+      rollAck: null,
+      answer: showAnswer(Date.now() - 1000),
+    });
+    await tick(1999);
+    expect(send).not.toHaveBeenCalled();
+    await tick(1);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('a second answer for the same roll does not push the show later, nor pull it earlier', async () => {
+    vi.setSystemTime(SERVER_NOW);
+    const t0 = Date.now();
+    const { send, hook, base } = mount({
+      rollAck: null,
+      answer: showAnswer(t0),
+    });
+    await tick(1000);
+    // A re-read lands a second later: the server built it 600 ms after the
+    // first, so 2400 ms of the wait remain by its clock, counted from now.
+    hook.rerender({
+      ...base,
+      rollAck: null,
+      answer: showAnswer(Date.now(), {
+        asOfMs: SERVER_NOW + 600,
+        seq: 2,
+      }),
+    });
+    await tick(1999);
+    expect(send).not.toHaveBeenCalled();
+    await tick(1);
+    expect(send).toHaveBeenCalledTimes(1);
+    await tick(10_000);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('with offers present and no show listed, nothing is sent (positive first: listed, it is)', async () => {
+    const listed = mount({
+      rollAck: null,
+      answer: showAnswer(Date.now(), { waitMs: null }),
+    });
+    await tick(0);
+    expect(listed.send).toHaveBeenCalledTimes(1);
+    const none = mount({
+      rollAck: null,
+      answer: {
+        offers: offers(offer(TableMoveSend.LEAVE)),
+        arrivedAt: Date.now(),
+        seq: 1,
+      },
+    });
+    await tick(20_000);
+    expect(none.send).not.toHaveBeenCalled();
+  });
+
+  it('with no as_of it does not compute a wait from not_before: it keeps the beat from the roll answer', async () => {
+    vi.setSystemTime(SERVER_NOW);
+    const { send } = mount({
+      rollAck: { at: Date.now() },
+      answer: showAnswer(Date.now(), { asOfMs: null, waitMs: 9000 }),
+    });
+    await tick(2999);
+    expect(send).not.toHaveBeenCalled();
+    await tick(1);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('with no offers at all it behaves as it did: the beat from the roll answer', async () => {
+    const { send } = mount({ answer: { arrivedAt: Date.now(), seq: 1 } });
+    await tick(2999);
+    expect(send).not.toHaveBeenCalled();
+    await tick(1);
+    expect(send).toHaveBeenCalledTimes(1);
   });
 });
