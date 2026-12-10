@@ -18,6 +18,8 @@ export interface TableHandsProps {
   viewerMember: string;
   memberNames: ReadonlyMap<string, string>;
   sides: number;
+  /** The game lists dice: a row's total and a seat's dice are drawn only then. */
+  dice?: boolean;
   /** The step being shown, and whether more are queued behind it. */
   playing: TableStepAct | null;
   behind: boolean;
@@ -27,7 +29,8 @@ export interface TableHandsProps {
 function rowLine(
   hand: TableHandResult,
   viewer: string,
-  names: ReadonlyMap<string, string>
+  names: ReadonlyMap<string, string>,
+  dice: boolean
 ): string {
   const winners =
     hand.winnerMemberIds.length > 0
@@ -37,7 +40,7 @@ function rowLine(
       : 'no one';
   const seat = hand.seats.find((s) => s.memberId === hand.winnerMemberIds[0]);
   const total =
-    hand.winnerMemberIds.length === 0
+    hand.winnerMemberIds.length === 0 || !dice
       ? ''
       : seat
         ? ` · total ${seat.total}`
@@ -56,6 +59,7 @@ export function TableHands({
   viewerMember,
   memberNames,
   sides,
+  dice = true,
   playing,
   behind,
 }: TableHandsProps) {
@@ -110,7 +114,9 @@ export function TableHands({
           {hands.map((hand) => (
             <li key={hand.handNumber}>
               <details data-testid={`table-hand-${hand.handNumber}`}>
-                <summary>{rowLine(hand, viewerMember, memberNames)}</summary>
+                <summary>
+                  {rowLine(hand, viewerMember, memberNames, dice)}
+                </summary>
                 {hand.voided ? (
                   <div>No one took the pot</div>
                 ) : (
@@ -119,6 +125,7 @@ export function TableHands({
                     viewerMember={viewerMember}
                     memberNames={memberNames}
                     sides={sides}
+                    dice={dice}
                   />
                 )}
               </details>
