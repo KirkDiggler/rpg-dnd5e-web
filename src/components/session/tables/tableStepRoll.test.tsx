@@ -290,7 +290,7 @@ describe('the panel shows both dice without a click (rpg-project#1674)', () => {
     expect(screen.getByTestId('table-private').textContent).toContain('Tipsy');
   });
 
-  it("the event log's row stays folded, as combat's attack row is", () => {
+  it("the event log's row for a table step shows the dice without a click too", () => {
     render(
       <ActForm
         act={act(stepOf(TableStepKind.SAVE_WORKING, ANA, dropped()))}
@@ -300,6 +300,27 @@ describe('the panel shows both dice without a click (rpg-project#1674)', () => {
     );
     const text = screen.getByTestId('story-roll-breakdown');
     expect(text.textContent).toBe('1d20 [7 of 20, 7] + 2 (Constitution) = 9');
+    expect((text.closest('details') as HTMLDetailsElement).open).toBe(true);
+  });
+
+  it("an attack row's Breakdown is still folded", () => {
+    const attack = create(ActSchema, {
+      session: 's',
+      id: 'a2',
+      family: Family.ACT,
+      body: {
+        case: 'attack',
+        value: {
+          by: { kind: 1, id: ANA },
+          to: { kind: 1, id: BO },
+          outcome: 2,
+          roll: { ...dropped(), against: 13, beaten: false, total: 9 },
+        },
+      },
+    } as never);
+    render(<ActForm act={attack} size="log" context={ctx} />);
+    const text = screen.getByTestId('story-roll-breakdown'); // positive first: it is drawn
+    expect(text.textContent).toContain('1d20 [7 of 20, 7]');
     expect((text.closest('details') as HTMLDetailsElement).open).toBe(false);
   });
 });
