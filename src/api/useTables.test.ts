@@ -680,3 +680,39 @@ describe('useTables, the viewer offers (rpg-project#1621)', () => {
     expect(result.current.tables).toEqual([BETWEEN_HANDS]);
   });
 });
+
+describe('useTables, the mark to watch the next hand (rpg-project#1668)', () => {
+  const marked = (watchingNext: boolean) =>
+    create(GameTableSchema, {
+      ...BETWEEN_HANDS,
+      offers: offers(offer(TableMoveSend.WATCH)),
+      watchingNext,
+    });
+
+  it("the viewer's own read records the mark; a read without it records none", async () => {
+    hoisted.listTables.mockResolvedValue({ tables: [marked(true)] });
+    const { result } = await mounted();
+    expect(result.current.answers.get(BETWEEN_HANDS.id)?.watchingNext).toBe(
+      true
+    );
+    act(() => {
+      result.current.acceptActs([stepAct(ANA_ACTIVE)], 'live');
+    });
+    // A step never takes the mark away: the answer is only the viewer's read.
+    expect(result.current.answers.get(BETWEEN_HANDS.id)?.watchingNext).toBe(
+      true
+    );
+  });
+
+  it("a step's table never sets the mark, whatever it carries", async () => {
+    hoisted.listTables.mockResolvedValue({ tables: [marked(false)] });
+    const { result } = await mounted();
+    expect(result.current.answers.get(BETWEEN_HANDS.id)).toBeDefined(); // positive first
+    act(() => {
+      result.current.acceptActs([stepAct(marked(true))], 'live');
+    });
+    expect(result.current.answers.get(BETWEEN_HANDS.id)?.watchingNext).toBe(
+      false
+    );
+  });
+});

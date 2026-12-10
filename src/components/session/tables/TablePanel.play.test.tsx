@@ -176,3 +176,35 @@ describe('a save at the panel (rpg-project#1660)', () => {
     expect(screen.queryByTestId('table-private')).toBeNull();
   });
 });
+
+describe('the mark to watch the next hand (rpg-project#1668)', () => {
+  const watchAnswer = (watchingNext?: boolean): ViewerAnswer => ({
+    ...said(offer(S.WATCH)),
+    watchingNext,
+  });
+  it('a marked seat shows the mark, not the Watch button', () => {
+    panel({ answer: watchAnswer(true) });
+    expect(screen.getByTestId('table-watching-next').textContent).toBe(
+      'Watching the next hand'
+    );
+    expect(screen.queryByRole('button', { name: 'Watch' })).toBeNull();
+  });
+  it('an unmarked seat shows the button, not the mark', () => {
+    panel({ answer: watchAnswer(false) });
+    expect(screen.getByRole('button', { name: 'Watch' })).toBeTruthy(); // positive first
+    expect(screen.queryByTestId('table-watching-next')).toBeNull();
+  });
+  it("an older server's answer (no field) draws the button as today", () => {
+    panel({ answer: watchAnswer(undefined) });
+    expect(screen.getByRole('button', { name: 'Watch' })).toBeTruthy();
+    expect(screen.queryByTestId('table-watching-next')).toBeNull();
+  });
+  it("the table's own field is not the mark: only the viewer's read is", () => {
+    panel({
+      table: { ...BETWEEN_HANDS, watchingNext: true } as typeof BETWEEN_HANDS,
+      answer: watchAnswer(false),
+    });
+    expect(screen.getByRole('button', { name: 'Watch' })).toBeTruthy();
+    expect(screen.queryByTestId('table-watching-next')).toBeNull();
+  });
+});
