@@ -716,3 +716,27 @@ describe('useTables, the mark to watch the next hand (rpg-project#1668)', () => 
     );
   });
 });
+
+describe('useTables, tables the server could not read (rpg-project#1683)', () => {
+  it('the list read keeps each refused table beside the readable ones; an older server has none', async () => {
+    hoisted.listTables.mockResolvedValue({
+      tables: [BETWEEN_HANDS],
+      refused: [{ tableId: 'old', words: 'saved before the table changed' }],
+    });
+    const { result } = await mounted();
+    expect(result.current.tables).toHaveLength(1); // positive first
+    expect(result.current.refused).toEqual([
+      expect.objectContaining({
+        tableId: 'old',
+        words: 'saved before the table changed',
+      }),
+    ]);
+  });
+
+  it('an older server (no refused) reads as none', async () => {
+    hoisted.listTables.mockResolvedValue({ tables: [BETWEEN_HANDS] });
+    const { result } = await mounted();
+    expect(result.current.tables).toHaveLength(1);
+    expect(result.current.refused).toEqual([]);
+  });
+});
