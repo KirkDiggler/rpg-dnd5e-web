@@ -8,9 +8,9 @@ import type {
 } from '../rendering/worldMaterialTypes';
 
 export const GENERATED_WORLD_MATERIAL_PROVIDER = Object.freeze({
-  commit: '1c5570d946aafde217ae390e4914287151be47b0',
+  commit: '76eed95339d5967db35cefe5768f815915ba9c19',
   catalogSha256:
-    '6c6d37a9528c0aa40662bd1a8d0066731d7b4d1e9429cf427fc8e104ab7fdc9c' as
+    'bb993ff280aa054187215b6a058e60d6f60e8f479627d107d8c4101d78b67045' as
       | string
       | null,
 });
@@ -45985,7 +45985,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
     {
       assetRef: 'dnd5e:props:fantasy-kingdom:bell_01',
       glbSha256:
-        '487227126dca811b932c8ed2d2b86e1711c2e92f21ea34000e303e2272c63a09',
+        '7cdcc258a40be0d4b2a20a1482942757af1b9dd0da71554e0e1d55f30012c0b5',
       surfaces: [
         {
           id: 'texture_c55b2dd36dbb7691',
@@ -45993,7 +45993,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
           material: 'SyntyAtlas',
           texCoord: 0,
           defaultBaseColorSha256:
-            '521945a2e8e647730e09db3cfe0921ce7941d969209816e62c471a554b6470ee',
+            '3e8681ccee71887e4f8aa522e960ed2d23e6ccd6d8a88ea4a2b8314eae9670e5',
           sampler: {
             wrapS: 10497,
             wrapT: 10497,
@@ -46042,7 +46042,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
     {
       assetRef: 'dnd5e:props:fantasy-kingdom:bell_small_body_01',
       glbSha256:
-        'be8e50ae40aca779b2f56cc160508c1a2cf43a9fbdc6d1bd15a4e3707664285c',
+        'cad2ec60bd24b3755aae02ec44ec8f343941d2b63ac1bb4aa6432369118e3ff2',
       surfaces: [
         {
           id: 'texture_fd857c58de8b6ea5',
@@ -46050,7 +46050,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
           material: 'SyntyAtlas',
           texCoord: 0,
           defaultBaseColorSha256:
-            '521945a2e8e647730e09db3cfe0921ce7941d969209816e62c471a554b6470ee',
+            '3e8681ccee71887e4f8aa522e960ed2d23e6ccd6d8a88ea4a2b8314eae9670e5',
           sampler: {
             wrapS: 10497,
             wrapT: 10497,
@@ -46399,7 +46399,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
     {
       assetRef: 'dnd5e:props:fantasy-kingdom:bowl_01',
       glbSha256:
-        '0cecaa721b185f90c0f21d901d6f75e6df4d7311462e0f48093b03c3570df7ed',
+        '2719d6b63982754bf8f46349d4e82ab3fa9dc47c2f672616fc8ca7d32279d48c',
       surfaces: [
         {
           id: 'texture_fe6afca950c56f5f',
@@ -46407,7 +46407,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
           material: 'SyntyAtlas',
           texCoord: 0,
           defaultBaseColorSha256:
-            '521945a2e8e647730e09db3cfe0921ce7941d969209816e62c471a554b6470ee',
+            '3e8681ccee71887e4f8aa522e960ed2d23e6ccd6d8a88ea4a2b8314eae9670e5',
           sampler: {
             wrapS: 10497,
             wrapT: 10497,
@@ -47956,7 +47956,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
     {
       assetRef: 'dnd5e:props:fantasy-kingdom:food_bowl_01',
       glbSha256:
-        'b9fc8faa6c3315e36ec120a79feaef1568975ddf3787cc2a5f0a2069eeeecb7e',
+        '69e564722c0b2cf6ceaaa414a3ede5555d074a9af33236f86f2f7c8effe7ab3d',
       surfaces: [
         {
           id: 'texture_68d381fad22ca75a',
@@ -47964,7 +47964,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
           material: 'SyntyAtlas',
           texCoord: 0,
           defaultBaseColorSha256:
-            '521945a2e8e647730e09db3cfe0921ce7941d969209816e62c471a554b6470ee',
+            '3e8681ccee71887e4f8aa522e960ed2d23e6ccd6d8a88ea4a2b8314eae9670e5',
           sampler: {
             wrapS: 10497,
             wrapT: 10497,
@@ -48013,7 +48013,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
     {
       assetRef: 'dnd5e:props:fantasy-kingdom:food_bowl_02',
       glbSha256:
-        '2227b25c0def8768def78e840a717687b5887d23f6a2bab8f56e2f60feba71f7',
+        'd5c4c141a4dd524926332b8707d10b2e83032e2828cddfdc1dc4209388a575d3',
       surfaces: [
         {
           id: 'texture_4d0e640a6a62278f',
@@ -48021,7 +48021,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
           material: 'SyntyAtlas',
           texCoord: 0,
           defaultBaseColorSha256:
-            '521945a2e8e647730e09db3cfe0921ce7941d969209816e62c471a554b6470ee',
+            '3e8681ccee71887e4f8aa522e960ed2d23e6ccd6d8a88ea4a2b8314eae9670e5',
           sampler: {
             wrapS: 10497,
             wrapT: 10497,
@@ -49571,7 +49571,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
     {
       assetRef: 'dnd5e:props:fantasy-kingdom:roast_turkey_01',
       glbSha256:
-        'e7dde354bd4e255cefb7df330e8a7704c35b8138e2537f2150b47c7e08b40a9b',
+        '2068ad823fc2761e1a33fd6d337eafd92b421ded40b46ae05bba727aeb5986cf',
       surfaces: [
         {
           id: 'texture_426147fada92efb8',
@@ -49579,7 +49579,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
           material: 'SyntyAtlas',
           texCoord: 0,
           defaultBaseColorSha256:
-            '521945a2e8e647730e09db3cfe0921ce7941d969209816e62c471a554b6470ee',
+            '3e8681ccee71887e4f8aa522e960ed2d23e6ccd6d8a88ea4a2b8314eae9670e5',
           sampler: {
             wrapS: 10497,
             wrapT: 10497,
@@ -51035,7 +51035,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
     {
       assetRef: 'dnd5e:props:keep-details:chr_attach_flower_01',
       glbSha256:
-        '0921af4008b4c055e94c9bf6e4222dcfb40f937b4c0d3de2086c7957c6648408',
+        '53f9fc3d26be6ede0cbdc59d8e052f8b06cbe43a361ae418e6ff0db1c953ae36',
       surfaces: [
         {
           id: 'texture_30148dbccf8b5a22',
@@ -51043,7 +51043,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
           material: 'KeepDetails_Static_PBR',
           texCoord: 0,
           defaultBaseColorSha256:
-            '21585a3a8e048e4b85ed29759eb591d508b88ec6532661948fc8b6896f351117',
+            '58a212cf23f90e8ff99c91098a3294c9de159864c9567284242bfdfd5bb9fab9',
           sampler: {
             wrapS: 33071,
             wrapT: 33071,
@@ -51092,7 +51092,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
     {
       assetRef: 'dnd5e:props:keep-details:prop_bouquet_01',
       glbSha256:
-        '999b4d66e9a43bfdeb925da79539dcabfd51918c05ce7dd554bdf51e5ebdf59a',
+        'a9ae46536595286f7a2eebe1b2b8bfd639c24c607e38030f18f9f3240d8e2d27',
       surfaces: [
         {
           id: 'texture_9070eb434282035c',
@@ -51100,7 +51100,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
           material: 'KeepDetails_Static_PBR',
           texCoord: 0,
           defaultBaseColorSha256:
-            '21585a3a8e048e4b85ed29759eb591d508b88ec6532661948fc8b6896f351117',
+            '58a212cf23f90e8ff99c91098a3294c9de159864c9567284242bfdfd5bb9fab9',
           sampler: {
             wrapS: 33071,
             wrapT: 33071,
@@ -51149,7 +51149,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
     {
       assetRef: 'dnd5e:props:keep-details:prop_key_01',
       glbSha256:
-        '9885f631b2517fa3e40b1edbe6b7bcc5b98ba930d4d000d71e961d481e526998',
+        '689763a1efa370f4c3cbe1527bd26cea380d206ecdc29b23f88d63bc8f44507e',
       surfaces: [
         {
           id: 'texture_58b0939cc410a681',
@@ -51157,7 +51157,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
           material: 'KeepDetails_Static_PBR',
           texCoord: 0,
           defaultBaseColorSha256:
-            '21585a3a8e048e4b85ed29759eb591d508b88ec6532661948fc8b6896f351117',
+            '58a212cf23f90e8ff99c91098a3294c9de159864c9567284242bfdfd5bb9fab9',
           sampler: {
             wrapS: 33071,
             wrapT: 33071,
@@ -51206,7 +51206,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
     {
       assetRef: 'dnd5e:props:keep-details:prop_key_02',
       glbSha256:
-        '1d8c196ea1d89bcb2467f12ecd458613258657e6da6274b734a99a29e5a6d52d',
+        'e81653392b7a18cf9b64591c438e820408b1e16989f64b03fff8227489a89470',
       surfaces: [
         {
           id: 'texture_4f22bcdd8123bd90',
@@ -51214,7 +51214,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
           material: 'KeepDetails_Static_PBR',
           texCoord: 0,
           defaultBaseColorSha256:
-            '21585a3a8e048e4b85ed29759eb591d508b88ec6532661948fc8b6896f351117',
+            '58a212cf23f90e8ff99c91098a3294c9de159864c9567284242bfdfd5bb9fab9',
           sampler: {
             wrapS: 33071,
             wrapT: 33071,
@@ -51263,7 +51263,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
     {
       assetRef: 'dnd5e:props:keep-details:prop_plate_01',
       glbSha256:
-        '3ef839732c1f39a0e2a569317bbf01be7eee28cbdf54bf672d1cbea0057347ac',
+        '63be87b29ef8b2bc280a5038bbe19d3438602a76e25a740ea64d26ef332e693f',
       surfaces: [
         {
           id: 'texture_4f02a783c67b39f5',
@@ -51271,7 +51271,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
           material: 'KeepDetails_Static_PBR',
           texCoord: 0,
           defaultBaseColorSha256:
-            '21585a3a8e048e4b85ed29759eb591d508b88ec6532661948fc8b6896f351117',
+            '58a212cf23f90e8ff99c91098a3294c9de159864c9567284242bfdfd5bb9fab9',
           sampler: {
             wrapS: 33071,
             wrapT: 33071,
@@ -51320,7 +51320,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
     {
       assetRef: 'dnd5e:props:keep-details:prop_tech_lever_01',
       glbSha256:
-        '9f1d53252f19f88f32d3c8ef7f9394d802399a8b64b2824ee9a58081dee734b5',
+        '90341b8e0d3a69ac59592cbad7fc46c8b9c50648d2782861234775a2a8d36e48',
       surfaces: [
         {
           id: 'texture_07b0c202f73bda94',
@@ -51328,7 +51328,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
           material: 'SyntyAtlas',
           texCoord: 0,
           defaultBaseColorSha256:
-            'a4b89719bf87971643c9ba476abb2d5661b14f047b2329a6fd21a9627de407da',
+            '7477009b4729cfe06868e71fb45874078cf29aacc941e99dc802e59ca6476aa5',
           sampler: {
             wrapS: 10497,
             wrapT: 10497,
@@ -53116,7 +53116,7 @@ export const GENERATED_WORLD_CHANNEL_BINDINGS: readonly MaterialChannelBinding[]
       assetRef: 'dnd5e:props:keep-details:chr_attach_flower_01',
       representation: 'model',
       glbSha256:
-        '0921af4008b4c055e94c9bf6e4222dcfb40f937b4c0d3de2086c7957c6648408',
+        '53f9fc3d26be6ede0cbdc59d8e052f8b06cbe43a361ae418e6ff0db1c953ae36',
       targets: [
         {
           id: 'surface',
@@ -53136,7 +53136,7 @@ export const GENERATED_WORLD_CHANNEL_BINDINGS: readonly MaterialChannelBinding[]
       assetRef: 'dnd5e:props:keep-details:prop_bouquet_01',
       representation: 'model',
       glbSha256:
-        '999b4d66e9a43bfdeb925da79539dcabfd51918c05ce7dd554bdf51e5ebdf59a',
+        'a9ae46536595286f7a2eebe1b2b8bfd639c24c607e38030f18f9f3240d8e2d27',
       targets: [
         {
           id: 'surface',
@@ -53153,7 +53153,7 @@ export const GENERATED_WORLD_CHANNEL_BINDINGS: readonly MaterialChannelBinding[]
       assetRef: 'dnd5e:props:keep-details:prop_key_01',
       representation: 'model',
       glbSha256:
-        '9885f631b2517fa3e40b1edbe6b7bcc5b98ba930d4d000d71e961d481e526998',
+        '689763a1efa370f4c3cbe1527bd26cea380d206ecdc29b23f88d63bc8f44507e',
       targets: [
         {
           id: 'surface',
@@ -53170,7 +53170,7 @@ export const GENERATED_WORLD_CHANNEL_BINDINGS: readonly MaterialChannelBinding[]
       assetRef: 'dnd5e:props:keep-details:prop_key_02',
       representation: 'model',
       glbSha256:
-        '1d8c196ea1d89bcb2467f12ecd458613258657e6da6274b734a99a29e5a6d52d',
+        'e81653392b7a18cf9b64591c438e820408b1e16989f64b03fff8227489a89470',
       targets: [
         {
           id: 'surface',
@@ -53187,7 +53187,7 @@ export const GENERATED_WORLD_CHANNEL_BINDINGS: readonly MaterialChannelBinding[]
       assetRef: 'dnd5e:props:keep-details:prop_plate_01',
       representation: 'model',
       glbSha256:
-        '3ef839732c1f39a0e2a569317bbf01be7eee28cbdf54bf672d1cbea0057347ac',
+        '63be87b29ef8b2bc280a5038bbe19d3438602a76e25a740ea64d26ef332e693f',
       targets: [
         {
           id: 'surface',
