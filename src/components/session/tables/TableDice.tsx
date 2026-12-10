@@ -3,6 +3,7 @@ import { resolveName } from '../participantNames';
 import { DieFace } from './DieFace';
 import { gameListsDice } from './gameListsDice';
 import styles from './TablePanel.module.css';
+import type { TurnOfferView } from './tableState';
 
 export interface TableDiceProps {
   table: GameTable;
@@ -13,19 +14,19 @@ export interface TableDiceProps {
   /** My dice can be turned: the table allows it, I am under my cup and have not turned. */
   canTurn?: boolean;
   /**
-   * From the server's offer: only these dice (indexes from 0) can be turned,
-   * to only these faces (positions from 1), and `turnName` is the cheat's own
-   * name. Absent: any die, any face the game has.
+   * The face-turning offers, one control each: each names the cheat (`move`),
+   * and lists the dice (indexes from 0) and faces (positions from 1) it may
+   * turn. Absent pieces or faces: any die, any face the game has.
    */
-  turnPieces?: readonly number[];
-  turnFaces?: readonly number[];
-  turnName?: string;
+  turnOffers?: readonly TurnOfferView[];
+  /** The move name of the offer the open picker belongs to ('' when unnamed). */
+  turningMove?: string;
   /** The fewest dice a keep takes, as the hint says it; absent says no count. */
   keepAtLeast?: number;
   /** The die whose face picker is open, if any. */
   turning?: number | null;
   turnBusy?: boolean;
-  onTurnStart?: (index: number) => void;
+  onTurnStart?: (index: number, move?: string) => void;
   onTurnCancel?: () => void;
   onTurnChoose?: (face: number) => void;
   /**
@@ -44,9 +45,8 @@ export function TableDice({
   selected,
   onToggle,
   canTurn = false,
-  turnPieces,
-  turnFaces,
-  turnName,
+  turnOffers = [],
+  turningMove = '',
   keepAtLeast,
   turning = null,
   turnBusy = false,
@@ -97,6 +97,8 @@ export function TableDice({
         ? null
         : `Waiting for ${name} to roll`;
   const sides = table.game?.sides ?? 0;
+  // The offer the open picker belongs to, by its move's name.
+  const activeOffer = turnOffers.find((o) => (o.move ?? '') === turningMove);
   return (
     <div className={styles.dice} data-testid="table-dice">
       {heading && <div className={styles.diceHeading}>{heading}</div>}
@@ -115,18 +117,32 @@ export function TableDice({
                 underCup &&
                 canTurn &&
                 !readOnly &&
-                (turnPieces === undefined || turnPieces.includes(i)) && (
-                  <button
-                    type="button"
-                    className="verb-btn"
-                    title={turnName}
-                    aria-label={`Turn die ${i + 1}`}
-                    disabled={turnBusy || (turning !== null && turning !== i)}
-                    onClick={() => onTurnStart?.(i)}
-                  >
-                    Turn
-                  </button>
-                )}
+                turnOffers
+                  .filter((o) => o.pieces === undefined || o.pieces.includes(i))
+                  .map((o) => {
+                    const move = o.move ?? '';
+                    return (
+                      <button
+                        key={move}
+                        type="button"
+                        className="verb-btn"
+                        title={o.move}
+                        aria-label={
+                          turnOffers.length > 1 && move
+                            ? `Turn die ${i + 1} (${move})`
+                            : `Turn die ${i + 1}`
+                        }
+                        disabled={
+                          turnBusy ||
+                          (turning !== null &&
+                            !(turning === i && turningMove === move))
+                        }
+                        onClick={() => onTurnStart?.(i, move)}
+                      >
+                        {move || 'Turn'}
+                      </button>
+                    );
+                  })}
             </span>
           ))}
         </div>
@@ -136,14 +152,16 @@ export function TableDice({
         underCup &&
         canTurn &&
         turning !== null &&
-        (turnPieces === undefined || turnPieces.includes(turning)) &&
+        activeOffer !== undefined &&
+        (activeOffer.pieces === undefined ||
+          activeOffer.pieces.includes(turning)) &&
         rolled[turning] !== undefined && (
           <div className={styles.hint} data-testid="turn-picker">
             <div>
               Turn die {turning + 1} (a {rolled[turning]}) to:
             </div>
-            {(turnFaces
-              ? [...turnFaces]
+            {(activeOffer.faces
+              ? [...activeOffer.faces]
               : Array.from({ length: sides }, (_, f) => f + 1)
             )
               .filter((f) => f !== rolled[turning])

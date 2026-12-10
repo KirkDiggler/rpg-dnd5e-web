@@ -176,6 +176,7 @@ import {
   refusalMeansStaleList,
   tableRefusalSentence,
 } from './tables/tableRefusal';
+import { TablesRefused } from './tables/TablesRefused';
 import {
   seatedTableOf,
   sittableGuards,
@@ -2687,6 +2688,7 @@ function SessionEncounterScope({
                 walletCopper={visibleCharacterData?.wallet?.copper}
               />
             )}
+            {runEnded === null && <TablesRefused refused={tables.refused} />}
             {runEnded === null && seatedTable && (
               <TablePanel
                 table={seatedTable}
@@ -2730,13 +2732,19 @@ function SessionEncounterScope({
                 }
                 onPlayOnFailed={handlePlayOnFailed}
                 onPlayOnSettled={handlePlayOnSettled}
-                onTurn={(index, face, { timeoutMs }) =>
+                onTurn={(index, face, { timeoutMs, move: turnMove }) =>
                   moveAtTable(
                     {
                       session: sessionId,
                       member,
                       tableId: seatedTable.id,
-                      move: { case: 'turn', value: { index, face } },
+                      move: {
+                        case: 'turn',
+                        // The offer's own name, verbatim; an unnamed offer sends an unnamed turn.
+                        value: turnMove
+                          ? { index, face, move: turnMove }
+                          : { index, face },
+                      },
                     },
                     { timeoutMs }
                   ).then(() => undefined)

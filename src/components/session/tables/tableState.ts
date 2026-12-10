@@ -61,6 +61,15 @@ export function sittableGuards(
   return ids;
 }
 
+/** One face-turning offer: its own name, uses left, dice and faces. */
+export interface TurnOfferView {
+  skill: string;
+  move?: string;
+  usesLeft?: number;
+  pieces?: readonly number[];
+  faces?: readonly number[];
+}
+
 export interface TableControlState {
   deal: boolean;
   /** Deal reads "Deal the next hand" while a hand's result shows. */
@@ -77,13 +86,12 @@ export interface TableControlState {
    * under my cup that may be turned (from 0) and `faces` the positions (from 1)
    * they may be turned to. Absent on the fallback: any die, any face.
    */
-  turn: {
-    skill: string;
-    move?: string;
-    usesLeft?: number;
-    pieces?: readonly number[];
-    faces?: readonly number[];
-  } | null;
+  turn: TurnOfferView | null;
+  /**
+   * Every face-turning offer that can be drawn, in the offers' order (the
+   * first is `turn`): one control each. With no offers, the one fallback turn.
+   */
+  turns?: readonly TurnOfferView[];
   keep: boolean;
   /** Null when the server lists neither sit out nor sit in (offers only). */
   sitOut: { label: 'Sit out' | 'Deal me in'; out: boolean } | null;
@@ -157,7 +165,10 @@ export function tableControls(
     roll: active && rolled === 0 && !underCup,
     // Only my own seat's flags are read, never another's.
     watch: hand !== undefined && mine !== undefined && !mine.watching,
-    turn: turnOffer(table, mine),
+    ...(() => {
+      const turn = turnOffer(table, mine);
+      return turn ? { turn, turns: [turn] } : { turn };
+    })(),
     // Dice are chosen under my own cup too (Keep then lifts the cup first).
     keep:
       active &&
