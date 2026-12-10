@@ -176,7 +176,8 @@ describe('tableStepLine, watch, turn and spot', () => {
     expect(watched?.headline).toBe(
       'You are watching the table. Perception 21.'
     );
-    expect(watched?.detail).toBe('1d20+5 · dice 16');
+    expect(watched?.detail).toBe('');
+    expect(watched?.formula).toBe('Perception 21');
     const turned = tableStepLine(
       step({
         kind: TableStepKind.TURNED,
@@ -190,7 +191,8 @@ describe('tableStepLine, watch, turn and spot', () => {
       { viewer: ANA }
     );
     expect(turned?.headline).toBe('You turn a 6 to a 1. Sleight of Hand 12.');
-    expect(turned?.detail).toBe('1d20+5 · dice 7');
+    expect(turned?.detail).toBe('');
+    expect(turned?.formula).toBe('Sleight of Hand 12');
     expect(
       tableStepLine(
         step({
@@ -323,7 +325,8 @@ describe('a save (rpg-project#1660)', () => {
     const mine = tableStepLine(working(ANA), name, { viewer: ANA });
     expect(mine).not.toBeNull(); // positive first
     expect(mine?.headline).toBe('You Brace: 14');
-    expect(mine?.detail).toBe('1d20+5 · dice 9');
+    expect(mine?.detail).toBe('');
+    expect(mine?.formula).toBe('Brace 14');
     expect(tableStepLine(working(BO), name, { viewer: ANA })).toBeNull();
   });
 
@@ -400,19 +403,19 @@ describe("a save's working shows what shaped it (rpg-project#1674)", () => {
   it('a disadvantage working shows both dice and the influence name, as a roll is drawn elsewhere', () => {
     const line = tableStepLine(working(drunk()), name, { viewer: ANA });
     expect(line?.headline).toBe('You drink: 19');
-    expect(line?.detail).toBe(
-      '1d20+4 · dice 15 of 15, 15 · disadvantage: Tipsy (placeholder)'
-    );
+    expect(line?.detail).toBe('');
+    expect(line?.formula).toBe('drink 19 · disadvantage: Tipsy (placeholder)');
   });
 
-  it('a plain working draws exactly as today', () => {
+  it('a plain working reads its formula as a combat roll does', () => {
     const line = tableStepLine(working(plain()), name, { viewer: ANA });
-    expect(line?.detail).toBe('1d20+4 · dice 15');
+    expect(line?.detail).toBe('');
+    expect(line?.formula).toBe('drink 19');
   });
 
   it('nothing of it is drawn from SAVED or for another seat', () => {
     const mine = tableStepLine(working(drunk()), name, { viewer: ANA });
-    expect(mine?.detail).toContain('Tipsy'); // positive first
+    expect(mine?.formula).toContain('Tipsy'); // positive first
     const saved = tableStepLine(
       step({
         kind: TableStepKind.SAVED,
