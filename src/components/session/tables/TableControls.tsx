@@ -7,6 +7,8 @@ export interface TableControlsProps {
   selectedCount: number;
   /** A keep is waiting for the cup to lift. */
   keepQueued?: boolean;
+  /** The game lists dice: Roll and Keep are drawn only then. */
+  dice: boolean;
   /** My seat is marked to watch the next hand: the mark takes the Watch button's place. */
   watchingNext?: boolean;
   onDeal: () => void;
@@ -25,6 +27,7 @@ export function TableControls({
   busy,
   selectedCount,
   keepQueued = false,
+  dice,
   watchingNext = false,
   onDeal,
   onRoll,
@@ -44,24 +47,30 @@ export function TableControls({
       >
         {controls.dealLabel}
       </button>
-      <button
-        type="button"
-        className="verb-btn"
-        disabled={busy || !controls.roll}
-        onClick={onRoll}
-      >
-        Roll
-      </button>
-      <button
-        type="button"
-        className="verb-btn"
-        disabled={busy || !(controls.keep || controls.keepQueue || keepQueued)}
-        data-selected={selectedCount}
-        onClick={onKeep}
-      >
-        {/* Placeholder words. */}
-        {keepQueued ? 'Keeping when the cup lifts…' : 'Keep'}
-      </button>
+      {dice && (
+        <button
+          type="button"
+          className="verb-btn"
+          disabled={busy || !controls.roll}
+          onClick={onRoll}
+        >
+          Roll
+        </button>
+      )}
+      {dice && (
+        <button
+          type="button"
+          className="verb-btn"
+          disabled={
+            busy || !(controls.keep || controls.keepQueue || keepQueued)
+          }
+          data-selected={selectedCount}
+          onClick={onKeep}
+        >
+          {/* Placeholder words. */}
+          {keepQueued ? 'Keeping when the cup lifts…' : 'Keep'}
+        </button>
+      )}
       {watchingNext && (
         <span className={styles.badge} data-testid="table-watching-next">
           {/* Placeholder words. */}

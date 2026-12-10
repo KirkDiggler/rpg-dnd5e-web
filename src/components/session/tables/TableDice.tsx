@@ -1,6 +1,7 @@
 import type { GameTable } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
 import { resolveName } from '../participantNames';
 import { DieFace } from './DieFace';
+import { gameListsDice } from './gameListsDice';
 import styles from './TablePanel.module.css';
 
 export interface TableDiceProps {
@@ -56,6 +57,7 @@ export function TableDice({
   seenBy,
 }: TableDiceProps) {
   const hand = table.hand;
+  if (!gameListsDice(table.game)) return null;
   if (!hand || !hand.activeMemberId) return null;
   // In the author's drawing the eyes are `seenBy`, and nobody is "you": what
   // the eyes see is drawn, and nothing can be pressed.

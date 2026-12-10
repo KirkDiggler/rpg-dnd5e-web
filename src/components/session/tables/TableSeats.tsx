@@ -2,6 +2,7 @@ import { formatMoney } from '@/utils/money';
 import type { GameTable } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
 import { resolveName } from '../participantNames';
 import { DieFace } from './DieFace';
+import { gameListsDice } from './gameListsDice';
 import styles from './TablePanel.module.css';
 
 export interface TableSeatsProps {
@@ -23,6 +24,7 @@ export function TableSeats({
 }: TableSeatsProps) {
   const hand = table.hand;
   const sides = table.game?.sides ?? 0;
+  const dice = gameListsDice(table.game);
   return (
     <ul className={styles.seats}>
       {table.seats.map((seat) => {
@@ -63,11 +65,13 @@ export function TableSeats({
             {coins !== null && <span className={styles.coins}>{coins}</span>}
             {entry && (
               <>
-                <span className={styles.kept}>
-                  {entry.kept.map((face, i) => (
-                    <DieFace key={i} face={face} sides={sides} size="small" />
-                  ))}
-                </span>
+                {dice && (
+                  <span className={styles.kept}>
+                    {entry.kept.map((face, i) => (
+                      <DieFace key={i} face={face} sides={sides} size="small" />
+                    ))}
+                  </span>
+                )}
                 {cupped && (
                   <span
                     className={styles.badge}
@@ -78,7 +82,9 @@ export function TableSeats({
                     Under the cup
                   </span>
                 )}
-                <span className={styles.total}>Total {entry.total}</span>
+                {dice && (
+                  <span className={styles.total}>Total {entry.total}</span>
+                )}
               </>
             )}
             {table.scores

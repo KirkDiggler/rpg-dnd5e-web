@@ -3,6 +3,7 @@ import type { TableMove } from '@/api/useTableMove';
 import type { TableStepAct } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import type { GameTable } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
 import { useEffect, useRef, useState } from 'react';
+import { gameListsDice } from './gameListsDice';
 import { useOwnSeatFlags, usePrivateLines } from './ownSeat';
 import { TableControls } from './TableControls';
 import { TableDice } from './TableDice';
@@ -188,6 +189,7 @@ function Picker({
         onRoll={() => onMove({ case: 'roll', value: {} })}
         onWatch={() => onMove({ case: 'watch', value: {} })}
         keepQueued={keepQueued}
+        dice={gameListsDice(table.game)}
         watchingNext={answer?.watchingNext}
         onKeep={() => {
           const keep: TableMove = {
@@ -412,6 +414,7 @@ export function TablePanel({
           viewerMember={viewerMember}
           memberNames={memberNames}
           sides={game?.sides ?? 0}
+          dice={gameListsDice(game)}
           playing={playing}
           behind={behind}
         />
