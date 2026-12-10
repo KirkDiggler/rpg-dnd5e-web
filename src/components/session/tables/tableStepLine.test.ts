@@ -1,5 +1,6 @@
 import { create } from '@bufbuild/protobuf';
 import {
+  InfluenceKind,
   RollSchema,
   TableStepActSchema,
   TableStepKind,
@@ -367,5 +368,66 @@ describe('a seat put out by its move failing (rpg-project#1677)', () => {
     expect(
       tableStepLine(step({ kind: TableStepKind.FOLDED }), name)?.headline
     ).toBe('Ana folds');
+  });
+});
+
+describe("a save's working shows what shaped it (rpg-project#1674)", () => {
+  const drunk = () =>
+    create(RollSchema, {
+      expression: '1d20+4',
+      dice: [15],
+      total: 19,
+      terms: [{ count: 1, dieSize: 20, faces: [15], rolled: [15, 15] }],
+      influences: [
+        {
+          kind: InfluenceKind.DISADVANTAGE,
+          sourceRef: 'tipsy',
+          name: 'Tipsy (placeholder)',
+        },
+      ],
+    });
+  const plain = () =>
+    create(RollSchema, { expression: '1d20+4', dice: [15], total: 19 });
+  const working = (roll: ReturnType<typeof drunk>, seat = ANA) =>
+    step({
+      kind: TableStepKind.SAVE_WORKING,
+      seatMemberId: seat,
+      move: 'drink',
+      total: 19,
+      roll,
+    });
+
+  it('a disadvantage working shows both dice and the influence name, as a roll is drawn elsewhere', () => {
+    const line = tableStepLine(working(drunk()), name, { viewer: ANA });
+    expect(line?.headline).toBe('You drink: 19');
+    expect(line?.detail).toBe(
+      '1d20+4 · dice 15 of 15, 15 · disadvantage: Tipsy (placeholder)'
+    );
+  });
+
+  it('a plain working draws exactly as today', () => {
+    const line = tableStepLine(working(plain()), name, { viewer: ANA });
+    expect(line?.detail).toBe('1d20+4 · dice 15');
+  });
+
+  it('nothing of it is drawn from SAVED or for another seat', () => {
+    const mine = tableStepLine(working(drunk()), name, { viewer: ANA });
+    expect(mine?.detail).toContain('Tipsy'); // positive first
+    const saved = tableStepLine(
+      step({
+        kind: TableStepKind.SAVED,
+        seatMemberId: ANA,
+        move: 'drink',
+        total: 19,
+        roll: drunk(),
+      }),
+      name,
+      { viewer: ANA }
+    );
+    expect(saved?.detail).toBe('');
+    expect(saved?.headline).not.toContain('Tipsy');
+    expect(
+      tableStepLine(working(drunk(), BO), name, { viewer: ANA })
+    ).toBeNull();
   });
 });
