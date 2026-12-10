@@ -81,6 +81,17 @@ export function TableSeats({
                 <span className={styles.total}>Total {entry.total}</span>
               </>
             )}
+            {table.scores
+              .filter((s) => s.memberId === seat.memberId)
+              .map((s, i) => (
+                <span
+                  key={`${i}:${s.name}`}
+                  className={styles.total}
+                  data-testid="table-seat-score"
+                >
+                  {s.name}: {s.value}
+                </span>
+              ))}
           </li>
         );
       })}

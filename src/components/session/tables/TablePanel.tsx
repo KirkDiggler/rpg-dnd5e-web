@@ -215,6 +215,7 @@ function Picker({
           }
         }}
         onLeave={() => onMove({ case: 'leave', value: {} })}
+        onPlay={(move) => onMove({ case: 'play', value: { move } })}
       />
     </>
   );

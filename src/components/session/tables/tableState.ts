@@ -88,6 +88,8 @@ export interface TableControlState {
   /** Null when the server lists neither sit out nor sit in (offers only). */
   sitOut: { label: 'Sit out' | 'Deal me in'; out: boolean } | null;
   leave: boolean;
+  /** Offers only: each move the game itself offers, by its own name, in the offers' order. */
+  plays?: readonly string[];
   /** Set only when the server's offers drew these controls (the whole truth). */
   offered?: true;
   /**

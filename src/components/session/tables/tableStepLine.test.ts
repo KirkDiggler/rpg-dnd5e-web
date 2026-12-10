@@ -291,3 +291,46 @@ describe('tableStepLine, watch, turn and spot', () => {
     ).toBeNull();
   });
 });
+
+describe('a save (rpg-project#1660)', () => {
+  const roll = (total: number) =>
+    create(RollSchema, { expression: '1d20+5', dice: [total - 5], total });
+  const saved = (seat: string, init: object = {}) =>
+    step({
+      kind: TableStepKind.SAVED,
+      seatMemberId: seat,
+      move: 'Brace',
+      total: 14,
+      ...init,
+    });
+  const working = (seat: string) =>
+    step({
+      kind: TableStepKind.SAVE_WORKING,
+      seatMemberId: seat,
+      move: 'Brace',
+      total: 14,
+      roll: roll(14),
+    });
+
+  it('a saved step reads seat, move and total', () => {
+    const line = tableStepLine(saved(BO), name, { viewer: ANA });
+    expect(line?.headline).toBe('Bo Brace: 14');
+    expect(line?.detail).toBe('');
+  });
+
+  it("a save's working is drawn from the step's roll, to the saver alone", () => {
+    const mine = tableStepLine(working(ANA), name, { viewer: ANA });
+    expect(mine).not.toBeNull(); // positive first
+    expect(mine?.headline).toBe('You Brace: 14');
+    expect(mine?.detail).toBe('1d20+5 · dice 9');
+    expect(tableStepLine(working(BO), name, { viewer: ANA })).toBeNull();
+  });
+
+  it('the working is never drawn from a public SAVED, even one that carries a roll', () => {
+    const line = tableStepLine(saved(ANA, { roll: roll(14) }), name, {
+      viewer: ANA,
+    });
+    expect(line?.headline).toBe('Ana Brace: 14'); // positive first
+    expect(line?.detail).toBe('');
+  });
+});

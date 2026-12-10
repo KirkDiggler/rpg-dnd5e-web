@@ -86,6 +86,8 @@ export function TableView({
   const legend = game
     ? `Scores ${game.faceScores.map((score, i) => `${i + 1}→${score}`).join(' ')} · ${game.lowWins ? 'lowest total wins' : 'highest total wins'}`
     : null;
+  // A score with no seat belongs to the whole table; a seat's sits by the seat.
+  const shared = table.scores.filter((s) => s.memberId === '');
   const result = showResult && !hand ? table.lastHand : undefined;
 
   return (
@@ -115,6 +117,15 @@ export function TableView({
             memberNames={memberNames}
             sides={game?.sides ?? 0}
           />
+        )}
+        {shared.length > 0 && (
+          <ul className={styles.legend} data-testid="table-scores">
+            {shared.map((s, i) => (
+              <li key={`${i}:${s.name}`}>
+                {s.name}: {s.value}
+              </li>
+            ))}
+          </ul>
         )}
         <TableSeats
           table={table}

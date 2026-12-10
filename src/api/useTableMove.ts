@@ -11,6 +11,7 @@ export type TableMove =
   | { case: 'show'; value: Record<string, never> }
   | { case: 'watch'; value: Record<string, never> }
   | { case: 'playOn'; value: Record<string, never> }
+  | { case: 'play'; value: { move: string } }
   | { case: 'turn'; value: { index: number; face: number } }
   | { case: 'keep'; value: { picks: number[] } };
 
