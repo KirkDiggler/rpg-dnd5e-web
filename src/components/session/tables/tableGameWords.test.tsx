@@ -275,7 +275,7 @@ describe('the table says the game’s words, and today’s with none (rpg-projec
     mount(CONTEST);
     expect(screen.getByText('Rounds this sitting')).toBeTruthy();
     expect(screen.getByTestId('table-hand-4').textContent).toContain(
-      'Round 4 · Dov and Ana · total 3 · kitty 6 ep 1 cp'.replace(
+      'Round 4 · Dov and You · total 3 · kitty 6 ep 1 cp'.replace(
         '6 ep 1 cp',
         formatMoney(61)
       )
@@ -289,7 +289,7 @@ describe('the table says the game’s words, and today’s with none (rpg-projec
     mount(undefined);
     expect(screen.getByText('Hands this sitting')).toBeTruthy();
     expect(screen.getByTestId('table-hand-4').textContent).toContain(
-      'Hand 4 · Dov and Ana · total 3 · pot'
+      'Hand 4 · Dov and You · total 3 · pot'
     );
   });
 });
@@ -360,7 +360,11 @@ describe('the step lines say the game’s words (rpg-project#1716)', () => {
 
   it('a step with no table says today’s words', () => {
     const bare = tableStepLine(
-      stepOf(TableStepKind.VOIDED, {}, undefined),
+      create(TableStepActSchema, {
+        kind: TableStepKind.VOIDED,
+        seatMemberId: BO,
+        amountCopper: 120,
+      }),
       name,
       { viewer: ANA }
     );

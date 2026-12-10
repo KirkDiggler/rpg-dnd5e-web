@@ -3,6 +3,7 @@ import type { GameTable } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/ses
 import { resolveName } from '../participantNames';
 import { DieFace } from './DieFace';
 import { gameListsDice } from './gameListsDice';
+import { wordFor } from './gameWords';
 import styles from './TablePanel.module.css';
 
 export interface TableSeatsProps {
@@ -31,10 +32,17 @@ export function TableSeats({
         const entry = hand?.seats.find((s) => s.memberId === seat.memberId);
         const cupped = !!entry?.underCup && seat.memberId !== viewerMember;
         const badges: string[] = [];
-        if (seat.memberId === table.buttonMemberId) badges.push('Button');
-        if (hand && seat.memberId === hand.activeMemberId) badges.push('Turn');
+        if (seat.memberId === table.buttonMemberId)
+          badges.push(
+            wordFor(table.game?.words, 'button', 'one', 'Button', true)
+          );
+        if (hand && seat.memberId === hand.activeMemberId)
+          badges.push(wordFor(table.game?.words, 'turn', 'one', 'Turn', true));
         if (seat.sittingOut) badges.push('Sitting out');
-        if (hand && !entry) badges.push('Not in this hand');
+        if (hand && !entry)
+          badges.push(
+            `Not in this ${wordFor(table.game?.words, 'hand', 'one', 'hand')}`
+          );
         if (entry?.done) badges.push('Done');
         const coins = seat.guard
           ? formatMoney(seat.purseCopper)

@@ -3,6 +3,7 @@ import {
   type GameTable,
   type TableOffers,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
+import { wordFor } from './gameWords';
 import { controlsFromOffers, isOffered } from './tableOffers';
 
 /** The table with `table.id` replaced in place, or appended when unknown. Never mutates. */
@@ -73,7 +74,7 @@ export interface TurnOfferView {
 export interface TableControlState {
   deal: boolean;
   /** Deal reads "Deal the next hand" while a hand's result shows. */
-  dealLabel: 'Deal' | 'Deal the next hand';
+  dealLabel: string;
   /** Why Deal is not offered while the viewer sits out, in the panel's words. */
   dealNote: string | null;
   roll: boolean;
@@ -156,7 +157,7 @@ export function tableControls(
     deal: hand === undefined && !viewerSeat?.sittingOut,
     dealLabel:
       hand === undefined && table.lastHand && !behind
-        ? 'Deal the next hand'
+        ? `Deal the next ${wordFor(table.game?.words, 'hand', 'one', 'hand')}`
         : 'Deal',
     dealNote:
       hand === undefined && viewerSeat?.sittingOut

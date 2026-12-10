@@ -6,6 +6,7 @@ import {
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import { rollFormula } from '../combat-experience/describeAct';
 import { speakSkillName } from '../combat-experience/speakOptions';
+import { wordFor } from './gameWords';
 
 export interface TableStepLine {
   eyebrow: string;
@@ -40,6 +41,10 @@ export function tableStepLine(
   // A step may name no seat and no mover; the line still reads as a sentence.
   const id = step.seatMemberId || step.by?.id || '';
   const who = id ? name(id) : 'Someone';
+  // The game's own names, from the table the step carries.
+  const words = step.table?.game?.words;
+  const hand = wordFor(words, 'hand', 'one', 'hand');
+  const pot = wordFor(words, 'pot', 'one', 'pot');
   // A watch or a turn is drawn only when the step is about me.
   const isMine = !!id && id === options.viewer;
   const faces = step.faces.length > 0 ? step.faces.join(', ') : 'no dice';
@@ -63,13 +68,20 @@ export function tableStepLine(
     case TableStepKind.LEFT:
       return line(`${who} leaves the table`);
     case TableStepKind.SAT_OUT:
-      return line(`${who} sits out the next hand`);
+      return line(`${who} sits out the next ${hand}`);
     case TableStepKind.SAT_IN:
       return line(`${who} will be dealt in`);
     case TableStepKind.DEALT:
-      return line(`${who} deals a hand`, `Pot ${coins}`);
+      return line(
+        `${who} deals ${wordFor(words, 'hand', 'a', 'a hand')}`,
+        `${wordFor(words, 'pot', 'one', 'Pot', true)} ${coins}`
+      );
     case TableStepKind.TURN:
-      return line(`${who}'s turn`, '', 'turn');
+      return line(
+        `${who}'s ${wordFor(words, 'turn', 'one', 'turn')}`,
+        '',
+        'turn'
+      );
     case TableStepKind.ROLLED:
       return line(`${who} rolls ${faces}`);
     case TableStepKind.CUPPED:
@@ -119,7 +131,7 @@ export function tableStepLine(
     // The marker's own step: only the marker's line, and no roll is read.
     case TableStepKind.WATCH_NEXT:
       return isMine
-        ? line('You marked a watch for the next hand') // (placeholder)
+        ? line(`You marked a watch for the next ${hand}`) // (placeholder)
         : null;
     case TableStepKind.KEPT:
       return line(
@@ -135,11 +147,16 @@ export function tableStepLine(
     case TableStepKind.PAID:
       return line(`${who} wins ${coins}`, '', 'success');
     case TableStepKind.SETTLED:
-      return line('The hand is over');
+      return line(`The ${hand} is over`);
     case TableStepKind.VOIDED:
-      return line('No one takes the pot', `${coins} carries to the next hand`);
+      return line(
+        `No one takes the ${pot}`,
+        `${coins} carries to the next ${hand}`
+      );
     case TableStepKind.BUTTON:
-      return line(`The button passes to ${id ? who : 'the next seat'}`);
+      return line(
+        `The ${wordFor(words, 'button', 'one', 'button')} passes to ${id ? who : 'the next seat'}`
+      );
     default:
       return null;
   }
