@@ -1006,7 +1006,7 @@ function describeWith(
 type Against = 'AC' | 'DC' | '';
 
 /** A roll's influences after its formula: `advantage: Bless`. */
-function influenceWords(roll: Roll): string {
+export function influenceWords(roll: Roll): string {
   const named = (kind: InfluenceKind) =>
     roll.influences
       .filter((i) => i.kind === kind)

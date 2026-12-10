@@ -3,6 +3,7 @@ import {
   TableStepKind,
   type TableStepAct,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
+import { influenceWords, termDiceText } from '../combat-experience/describeAct';
 import { speakSkillName } from '../combat-experience/speakOptions';
 
 export interface TableStepLine {
@@ -19,6 +20,25 @@ function rollWords(roll: TableStepAct['roll']): string {
     roll.expression,
     roll.dice.length > 0 ? `dice ${roll.dice.join(', ')}` : '',
   ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/**
+ * A save's working, for the saver alone: the roll's breakdown as the roll
+ * states it, with the pool as rolled when it rolled more dice than it kept
+ * (`15 of 15, 15`, as a roll is drawn elsewhere) and the advantage or
+ * disadvantage that shaped it, by the source's own name.
+ */
+function saveWorkingWords(roll: TableStepAct['roll']): string {
+  if (!roll) return '';
+  const pooled = roll.terms.some((t) => t.rolled.length > t.faces.length);
+  const dice = pooled
+    ? `dice ${roll.terms.map(termDiceText).join(', ')}`
+    : roll.dice.length > 0
+      ? `dice ${roll.dice.join(', ')}`
+      : '';
+  return [roll.expression, dice, influenceWords(roll)]
     .filter(Boolean)
     .join(' · ');
 }
@@ -108,7 +128,7 @@ export function tableStepLine(
     case TableStepKind.SAVE_WORKING: {
       if (!isMine) return null;
       const total = step.roll?.total ?? step.total;
-      return line(`You ${step.move}: ${total}`, rollWords(step.roll));
+      return line(`You ${step.move}: ${total}`, saveWorkingWords(step.roll));
     }
     case TableStepKind.KEPT:
       return line(
