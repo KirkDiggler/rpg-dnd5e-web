@@ -2732,13 +2732,19 @@ function SessionEncounterScope({
                 }
                 onPlayOnFailed={handlePlayOnFailed}
                 onPlayOnSettled={handlePlayOnSettled}
-                onTurn={(index, face, { timeoutMs }) =>
+                onTurn={(index, face, { timeoutMs, move: turnMove }) =>
                   moveAtTable(
                     {
                       session: sessionId,
                       member,
                       tableId: seatedTable.id,
-                      move: { case: 'turn', value: { index, face } },
+                      move: {
+                        case: 'turn',
+                        // The offer's own name, verbatim; an unnamed offer sends an unnamed turn.
+                        value: turnMove
+                          ? { index, face, move: turnMove }
+                          : { index, face },
+                      },
                     },
                     { timeoutMs }
                   ).then(() => undefined)

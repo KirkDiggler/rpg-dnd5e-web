@@ -54,22 +54,24 @@ export function controlsFromOffers(
   const keep =
     !!keepOffer && selected.length > 0 && selected.length >= keepOffer.atLeast;
 
-  const turnOffer = find(TableMoveSend.TURN);
-  // A cheat with none left is a stale offer, and one with no die or face to
-  // choose has nothing to draw.
-  const turn =
-    turnOffer &&
-    turnOffer.usesLeft !== 0 &&
-    turnOffer.pieces.length > 0 &&
-    turnOffer.faces.length > 0
-      ? {
-          skill: turnOffer.skill,
-          move: turnOffer.move,
-          usesLeft: turnOffer.usesLeft,
-          pieces: [...turnOffer.pieces],
-          faces: [...turnOffer.faces],
-        }
-      : null;
+  // Every face-turning offer is a control of its own. An offer with none left
+  // is stale, and one with no die or face to choose has nothing to draw.
+  const turns = offers.moves
+    .filter(
+      (m) =>
+        m.sends === TableMoveSend.TURN &&
+        m.usesLeft !== 0 &&
+        m.pieces.length > 0 &&
+        m.faces.length > 0
+    )
+    .map((m) => ({
+      skill: m.skill,
+      move: m.move,
+      usesLeft: m.usesLeft,
+      pieces: [...m.pieces],
+      faces: [...m.faces],
+    }));
+  const turn = turns[0] ?? null;
 
   // A game's own moves: the offer's name is the label and is what is sent.
   const plays = offers.moves
@@ -91,6 +93,7 @@ export function controlsFromOffers(
     roll: !!find(TableMoveSend.ROLL),
     watch: !!find(TableMoveSend.WATCH),
     turn,
+    ...(turns.length > 0 ? { turns } : {}),
     keep,
     keepAtLeast: keepOffer?.atLeast,
     keepQueue: active && rolled > 0 && !!mine?.underCup && selected.length > 0,

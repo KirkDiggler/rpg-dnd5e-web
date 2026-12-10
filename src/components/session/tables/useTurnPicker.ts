@@ -21,7 +21,7 @@ export interface UseTurnPickerArgs {
   turn: (
     index: number,
     face: number,
-    options: { timeoutMs: number }
+    options: { timeoutMs: number; move?: string }
   ) => Promise<void>;
   onFail: (error: unknown) => void;
 }
@@ -54,6 +54,8 @@ export function useTurnPicker({
   onFail,
 }: UseTurnPickerArgs) {
   const [turning, setTurning] = useState<number | null>(null);
+  // The offer the open picker belongs to, by its move's name ('' when it has none).
+  const [turningMove, setTurningMove] = useState('');
   const [busy, setBusy] = useState(false);
   // When the grace last started: a turn landed, or the picker was cancelled
   // after one. The Show goes one beat after it, unless something ends it.
@@ -79,7 +81,10 @@ export function useTurnPicker({
     []
   );
 
-  const start = useCallback((index: number) => setTurning(index), []);
+  const start = useCallback((index: number, move = '') => {
+    setTurning(index);
+    setTurningMove(move);
+  }, []);
   const cancel = useCallback(() => {
     if (busy) return;
     setTurning(null);
@@ -97,7 +102,12 @@ export function useTurnPicker({
         timer = setTimeout(() => reject(new TurnTimeout()), ms);
       });
       void Promise.race([
-        send(turning, face, { timeoutMs: ms }),
+        // The name goes only when the offer has one: an unnamed offer sends an unnamed turn.
+        send(
+          turning,
+          face,
+          turningMove ? { timeoutMs: ms, move: turningMove } : { timeoutMs: ms }
+        ),
         deadline,
       ]).then(
         () => {
@@ -117,8 +127,8 @@ export function useTurnPicker({
         }
       );
     },
-    [turning]
+    [turning, turningMove]
   );
 
-  return { turning, busy, restartAt, start, cancel, choose };
+  return { turning, turningMove, busy, restartAt, start, cancel, choose };
 }
