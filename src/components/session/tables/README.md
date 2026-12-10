@@ -64,6 +64,8 @@ Read these in order. Each line says what the file is for.
    dice and total (dice games only), and that seat's own scores.
 4. `TableResult.tsx` and `tableResult.ts` draw and word the result of a hand.
 5. `TableHands.tsx` draws "Hands this sitting" from `pastHands`.
+   `TableRollWorking.tsx` draws a roll's formula line and folded breakdown
+   under a step line.
 6. `TableDice.tsx` draws the dice of the seat whose turn it is, the controls
    per die and per face-turning offer, and the face picker. It draws nothing
    unless the game lists dice.
@@ -327,7 +329,7 @@ value: { index: 0, face: 4, move: "palm" } }`.
 | "Yours alone this hand"               | the viewer's `WATCHED`, `TURNED`, `SPOTTED`, `SAVE_WORKING` steps (`PRIVATE_KINDS`) | `ownSeat.ts`, `TablePanel.tsx`                      |
 | Step line                             | `TableStepAct.kind` and its fields                                                  | `tableStepLine.ts`                                  |
 | A save's total                        | `TableStepAct.move`, `total` (kind `SAVED`)                                         | `tableStepLine.ts`                                  |
-| A save's working, for the saver       | `TableStepAct.roll`, `move` (kind `SAVE_WORKING`)                                   | `tableStepLine.ts`                                  |
+| A save's working, for the saver       | `TableStepAct.roll`, `move` (kind `SAVE_WORKING`)                                   | `tableStepLine.ts`, `TableRollWorking.tsx`          |
 | A seat put out                        | `TableStepAct.move` (kind `OUT`)                                                    | `tableStepLine.ts`                                  |
 | A seat's own fold                     | kind `FOLDED`                                                                       | `tableStepLine.ts`                                  |
 | A marked watch                        | kind `WATCH_NEXT`                                                                   | `tableStepLine.ts`                                  |
@@ -335,13 +337,19 @@ value: { index: 0, face: 4, move: "palm" } }`.
 
 ## Which steps draw a roll's working
 
-- `WATCHED`, for the watcher alone: the roll's expression and dice.
-- `TURNED`, for the turner alone: the roll's expression and dice.
-- `SAVE_WORKING`, for the saver alone: the expression, the dice (the whole
-  pool as rolled when more dice were rolled than kept, written "15 of 15,
-  15"), and the roll's advantage or disadvantage by the source's own name.
-  This reuses `termDiceText` and `influenceWords` from
-  `combat-experience/describeAct.ts`.
+- `WATCHED`, for the watcher alone, `TURNED`, for the turner alone, and
+  `SAVE_WORKING`, for the saver alone: the step line carries the step's `roll`
+  and a formula line. The formula is written by `rollFormula` in
+  `combat-experience/describeAct.ts`, the function a combat roll's formula
+  goes through: the label (`Perception`, the cheat's skill or "Roll", the save's
+  move), the total, and the advantage or disadvantage by the source's own name.
+- The working under the line is drawn by `TableRollWorking.tsx`: the formula
+  line, then "Breakdown" folded behind a toggle, written by
+  `formatRollBreakdown`. The breakdown shows every die rolled with the kept
+  ones named ("15 of 15, 15"), each flat modifier, and each source once.
+- In the event log the same step is drawn by the combat form
+  (`forms/ActFamilyForm.tsx`, `forms/FormShell.tsx`): headline, formula line
+  and Breakdown. A table step draws them only when it carries a roll.
 - `SAVED` draws the move and the total, never a working, even if a roll is on
   the wire.
 - `OUT` draws the seat and the move's name, never a roll.
@@ -394,6 +402,7 @@ server supplies. "Marked" is whether the code calls the words a placeholder.
 | No turns left this hand                                                | `TablePanel.tsx:398`                       | yes (`:396`) |
 | move: Turns left this hand: N                                          | `TablePanel.tsx:391`                       | no           |
 | Yours alone this hand                                                  | `TablePanel.tsx:422`                       | no           |
+| Breakdown (the toggle over a roll's working)                           | `TableRollWorking.tsx:24`                  | no           |
 | " · " between a private line's headline and detail                     | `TablePanel.tsx:427`                       | no           |
 | The table could not be refreshed. / Try again                          | `TableNotice.tsx:45`, `TableNotice.tsx:47` | no           |
 | The table could not be reached. Trying again.                          | `useAutoShowNotice.ts:6`                   | no           |
@@ -439,33 +448,33 @@ server supplies. "Marked" is whether the code calls the words a placeholder.
 
 ### Step lines for the player (`tableStepLine.ts`)
 
-| Words                                                    | Line       | Marked |
-| -------------------------------------------------------- | ---------- | ------ |
-| Table (the eyebrow of every line)                        | 72         | no     |
-| Someone (a step with no seat and no mover)               | 63         | no     |
-| no dice (a step with no faces)                           | 66         | no     |
-| X sits down at the table                                 | 76         | no     |
-| X leaves the table                                       | 78         | no     |
-| X sits out the next hand                                 | 80         | no     |
-| X will be dealt in                                       | 82         | no     |
-| X deals a hand · Pot …                                   | 84         | no     |
-| X's turn                                                 | 86         | no     |
-| X rolls … / X rolls under the cup                        | 88, 90     | no     |
-| X shows … · X took a while to lift the cup               | 93-94      | no     |
-| You are watching the table. Perception N.                | 103        | no     |
-| You turn a F to a G. <skill> N. / Roll N (when no skill) | 112        | no     |
-| X saw Y turn a die. / You saw Y turn a die.              | 121-122    | no     |
-| X <move>: N (a save's total)                             | 127        | no     |
-| You <move>: N (a save's working)                         | 131        | no     |
-| You marked a watch for the next hand                     | 136        | yes    |
-| X keeps … · Final total N / Total so far N               | 140-141    | no     |
-| X folds                                                  | 145        | no     |
-| X is out (<move>)                                        | 148        | no     |
-| X wins …                                                 | 150        | no     |
-| The hand is over                                         | 152        | no     |
-| No one takes the pot · … carries to the next hand        | 154        | no     |
-| The button passes to X / the next seat                   | 156        | no     |
-| `dice …` (a roll's dice in a detail)                     | 21, 37, 39 | no     |
+| Words                                                                      | Line    | Marked |
+| -------------------------------------------------------------------------- | ------- | ------ |
+| Table (the eyebrow of every line)                                          | 51      | no     |
+| Perception / Roll (the formula's label for a watch / a turn with no skill) | 90, 99  | no     |
+| Someone (a step with no seat and no mover)                                 | 42      | no     |
+| no dice (a step with no faces)                                             | 45      | no     |
+| X sits down at the table                                                   | 62      | no     |
+| X leaves the table                                                         | 64      | no     |
+| X sits out the next hand                                                   | 66      | no     |
+| X will be dealt in                                                         | 68      | no     |
+| X deals a hand · Pot …                                                     | 70      | no     |
+| X's turn                                                                   | 72      | no     |
+| X rolls … / X rolls under the cup                                          | 74, 76  | no     |
+| X shows … · X took a while to lift the cup                                 | 79-80   | no     |
+| You are watching the table. Perception N.                                  | 89      | no     |
+| You turn a F to a G. <skill> N. / Roll N (when no skill)                   | 98      | no     |
+| X saw Y turn a die. / You saw Y turn a die.                                | 107-108 | no     |
+| X <move>: N (a save's total)                                               | 113     | no     |
+| You <move>: N (a save's working)                                           | 117     | no     |
+| You marked a watch for the next hand                                       | 122     | yes    |
+| X keeps … · Final total N / Total so far N                                 | 126-127 | no     |
+| X folds                                                                    | 131     | no     |
+| X is out (<move>)                                                          | 134     | no     |
+| X wins …                                                                   | 136     | no     |
+| The hand is over                                                           | 138     | no     |
+| No one takes the pot · … carries to the next hand                          | 140     | no     |
+| The button passes to X / the next seat                                     | 142     | no     |
 
 ### Step lines in the studio (`tableAuthorLine.ts`)
 
