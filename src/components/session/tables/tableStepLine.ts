@@ -130,6 +130,11 @@ export function tableStepLine(
       const total = step.roll?.total ?? step.total;
       return line(`You ${step.move}: ${total}`, saveWorkingWords(step.roll));
     }
+    // The marker's own step: only the marker's line, and no roll is read.
+    case TableStepKind.WATCH_NEXT:
+      return isMine
+        ? line('You marked a watch for the next hand') // (placeholder)
+        : null;
     case TableStepKind.KEPT:
       return line(
         `${who} keeps ${faces}`,

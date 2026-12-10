@@ -66,6 +66,8 @@ export function authorStepLine(
         [scores ? `scores ${scores}` : '', beaten].filter(Boolean).join(' · ')
       );
     }
+    case TableStepKind.WATCH_NEXT:
+      return line(`${who} marks a watch for the next hand`);
     case TableStepKind.BARRED:
       return line(`${who} is barred from the table`);
     case TableStepKind.UNBARRED:
@@ -139,6 +141,8 @@ export function tableStepWord(kind: TableStepKind): string {
       return 'folds';
     case TableStepKind.OUT:
       return 'is out';
+    case TableStepKind.WATCH_NEXT:
+      return 'marks a watch';
     case TableStepKind.PAID:
       return 'paid';
     case TableStepKind.SETTLED:
