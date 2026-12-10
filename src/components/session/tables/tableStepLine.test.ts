@@ -431,3 +431,30 @@ describe("a save's working shows what shaped it (rpg-project#1674)", () => {
     ).toBeNull();
   });
 });
+
+describe('the marker of a watch for the next hand (rpg-project#1683)', () => {
+  const marked = (seat: string, init: object = {}) =>
+    step({ kind: TableStepKind.WATCH_NEXT, seatMemberId: seat, ...init });
+  const rolled = create(RollSchema, {
+    expression: '1d20+5',
+    dice: [9],
+    total: 14,
+  });
+
+  it('reads as the marker’s own line, and draws no roll even if one is on the wire', () => {
+    const line = tableStepLine(marked(ANA, { roll: rolled }), name, {
+      viewer: ANA,
+    });
+    expect(line?.headline).toBe('You marked a watch for the next hand'); // positive first
+    expect(line?.detail).toBe('');
+  });
+
+  it("is not drawn for another seat's mark; UNSPECIFIED still draws nothing", () => {
+    expect(tableStepLine(marked(BO), name, { viewer: ANA })).toBeNull();
+    expect(
+      tableStepLine(step({ kind: TableStepKind.UNSPECIFIED }), name, {
+        viewer: ANA,
+      })
+    ).toBeNull();
+  });
+});

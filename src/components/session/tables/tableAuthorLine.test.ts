@@ -1,5 +1,6 @@
 import { create } from '@bufbuild/protobuf';
 import {
+  RollSchema,
   TableStepActSchema,
   TableStepKind,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
@@ -102,5 +103,25 @@ describe('a seat put out by its move failing, in the studio (rpg-project#1677)',
         name
       ).headline
     ).toBe('Bo is out (drink)');
+  });
+});
+
+describe('the mark to watch the next hand, in the studio (rpg-project#1683)', () => {
+  it('the author line and the timeline word read it', () => {
+    expect(tableStepWord(TableStepKind.FOLDED)).toBe('folds'); // positive first
+    expect(tableStepWord(TableStepKind.WATCH_NEXT)).toBe('marks a watch');
+    expect(
+      authorStepLine(
+        step({
+          kind: TableStepKind.WATCH_NEXT,
+          seatMemberId: BO,
+          roll: create(RollSchema, { expression: '1d20', total: 9 }),
+        }),
+        name
+      )
+    ).toMatchObject({
+      headline: 'Bo marks a watch for the next hand',
+      detail: '',
+    });
   });
 });
