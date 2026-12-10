@@ -126,7 +126,10 @@ describe('TablePanel draws the server offers (rpg-project#1621)', () => {
     await act(async () => {
       fireEvent.click(button('Turn to 4'));
     });
-    expect(onTurn).toHaveBeenCalledWith(0, 4, { timeoutMs: 5000 });
+    expect(onTurn).toHaveBeenCalledWith(0, 4, {
+      timeoutMs: 5000,
+      move: 'palm',
+    });
   });
 
   it('a table that lists a cheat draws no Turn unless the server offers one; present and empty draws none', () => {
