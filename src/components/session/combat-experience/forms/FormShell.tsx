@@ -13,6 +13,11 @@ export interface FormLines {
   readonly formula?: string;
   /** The roll's terms and modifiers, each source named once. */
   readonly breakdown?: string;
+  /**
+   * Whether the breakdown starts open. Only a table step's does (the dice are
+   * the point of its working); every other form folds it. Set in `formLines`.
+   */
+  readonly breakdownOpen?: boolean;
   /** One line per roll when a row carries several: a fight's initiative rolls. */
   readonly rolls?: readonly string[];
 }
@@ -94,7 +99,9 @@ export function FormShell({
           {line}
         </p>
       ))}
-      {lines.breakdown && <RollBreakdown text={lines.breakdown} />}
+      {lines.breakdown && (
+        <RollBreakdown text={lines.breakdown} open={lines.breakdownOpen} />
+      )}
     </div>
   );
 }

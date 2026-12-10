@@ -352,8 +352,9 @@ value: { index: 0, face: 4, move: "palm" } }`.
   once are in plain sight.
 - In the event log the same step is drawn by the combat form
   (`forms/ActFamilyForm.tsx`, `forms/FormShell.tsx`): headline, formula line
-  and a Breakdown folded behind a toggle, as an attack's row is. A table step
-  draws them only when it carries a roll.
+  and the Breakdown. A table step draws them only when it carries a roll, and
+  its Breakdown is open (`breakdownOpen`, set in `forms/formLines.ts` for a
+  `tableStep`); every other form, an attack's included, folds it.
 - `SAVED` draws the move and the total, never a working, even if a roll is on
   the wire.
 - `OUT` draws the seat and the move's name, never a roll.
