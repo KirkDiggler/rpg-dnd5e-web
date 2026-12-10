@@ -382,8 +382,10 @@ name" says which words follow the game's own names (`TableGame.words`, through
 `wordFor` in `gameWords.ts`): the thing (`pot`, `hand`, `button`, `turn`) and
 the form (`one`, `many`, `a`) that goes there. The screen adds nothing to a
 name: no plural, no article. Its one change is a capital on the first
-character when the name starts a line and that character is a lower-case
-letter. A table with no words, no such key or an empty form draws the fixed
+character when the name starts a line or a "·" part of one ("Pot …" in the money
+line, "Hands played"), and then only when that character is a lower-case letter
+whose upper-case form is one character. The rule is locale-free. A digit, a
+quote, a capital, a letter with no case and "ß" are left as written. A table with no words, no such key or an empty form draws the fixed
 word in the table.
 
 ### Controls, pickers and notices
@@ -425,71 +427,71 @@ word in the table.
 
 ### Table, seats and results
 
-| Words                                                               | File:line                                 | A game may name                             | Marked |
-| ------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------- | ------ |
-| Table: NAME (screen-reader name of the panel)                       | `TableView.tsx:106`                       | —                                           | no     |
-| TABLE · GAME (the header)                                           | `TableView.tsx:82`                        | —                                           | no     |
-| Between hands: any seated player can deal                           | `TableView.tsx:50`                        | hand (many)                                 | no     |
-| Hand N is over                                                      | `TableView.tsx:49`                        | hand (one), at a line start                 | no     |
-| The hand is settling                                                | `TableView.tsx:52`                        | hand (one)                                  | no     |
-| Your turn / X's turn                                                | `TableView.tsx:53`, `TableView.tsx:54`    | turn (one)                                  | no     |
-| Stake … a hand · Pot … · Carried to the next pot … · Hands played N | `TableView.tsx:84-90`                     | hand (a), pot (one), pot (one), hand (many) | no     |
-| Scores 1→a 2→b … · lowest total wins / highest total wins           | `TableView.tsx:94`                        | —                                           | no     |
-| Button / Turn / Sitting out / Not in this hand / Done               | `TableSeats.tsx:35-46`                    | button (one), turn (one), hand (one)        | no     |
-| Guard / Player                                                      | `TableSeats.tsx:71`                       | —                                           | no     |
-| Under the cup                                                       | `TableSeats.tsx:90`                       | —                                           | no     |
-| A roll under the cup (screen-reader name)                           | `TableSeats.tsx:87`                       | —                                           | no     |
-| Total N                                                             | `TableSeats.tsx:94`, `TableResult.tsx:56` | —                                           | no     |
-| Winner                                                              | `TableResult.tsx:37`                      | —                                           | no     |
-| no dice kept                                                        | `TableResult.tsx:54`                      | —                                           | no     |
-| You (the viewer, in a result)                                       | `tableResult.ts:49`                       | —                                           | no     |
-| " and " joining winners                                             | `tableResult.ts:16`                       | —                                           | no     |
-| X win / X wins … with a total of N                                  | `tableResult.ts:60`, `tableResult.ts:64`  | —                                           | no     |
-| A and B split the pot, …each                                        | `tableResult.ts:74`, `tableResult.ts:76`  | pot (one)                                   | no     |
-| No one took the pot                                                 | `tableResult.ts:40`                       | pot (one)                                   | no     |
-| The hand is over                                                    | `tableResult.ts:44`                       | hand (one)                                  | no     |
-| … carries to the next hand                                          | `tableResult.ts:37`                       | hand (one)                                  | no     |
-| Part of this result could not be read                               | `tableResult.ts:12`                       | —                                           | no     |
-| Hands this sitting                                                  | `TableHands.tsx:107`                      | hand (many), at a line start                | no     |
-| Reading the hands…                                                  | `TableHands.tsx:117`                      | hand (many)                                 | no     |
-| No hands finished yet this sitting                                  | `TableHands.tsx:122`                      | hand (many)                                 | no     |
-| No one took the pot (a voided hand's row)                           | `TableHands.tsx:134`                      | pot (one)                                   | no     |
-| The past hands could not be read. Try again in a moment.            | `TableHands.tsx:111`                      | hand (many)                                 | no     |
-| Hand N · WINNERS · total n · pot …                                  | `TableHands.tsx:52`                       | hand (one), at a line start, and pot (one)  | no     |
-| " and " joining winners in a row                                    | `TableHands.tsx:43`                       | —                                           | no     |
-| no one (a row with no winner)                                       | `TableHands.tsx:44`                       | —                                           | no     |
-| " · total n" in a row                                               | `TableHands.tsx:50`                       | —                                           | no     |
-| " · part of this result could not be read" in a row                 | `TableHands.tsx:51`                       | —                                           | no     |
+| Words                                                               | File:line                                 | A game may name                                      | Marked |
+| ------------------------------------------------------------------- | ----------------------------------------- | ---------------------------------------------------- | ------ |
+| Table: NAME (screen-reader name of the panel)                       | `TableView.tsx:106`                       | —                                                    | no     |
+| TABLE · GAME (the header)                                           | `TableView.tsx:82`                        | —                                                    | no     |
+| Between hands: any seated player can deal                           | `TableView.tsx:50`                        | hand (many)                                          | no     |
+| Hand N is over                                                      | `TableView.tsx:49`                        | hand (one), at a line or · part start                | no     |
+| The hand is settling                                                | `TableView.tsx:52`                        | hand (one)                                           | no     |
+| Your turn / X's turn                                                | `TableView.tsx:53`, `TableView.tsx:54`    | turn (one)                                           | no     |
+| Stake … a hand · Pot … · Carried to the next pot … · Hands played N | `TableView.tsx:84-90`                     | hand (a), pot (one), pot (one), hand (many)          | no     |
+| Scores 1→a 2→b … · lowest total wins / highest total wins           | `TableView.tsx:94`                        | —                                                    | no     |
+| Button / Turn / Sitting out / Not in this hand / Done               | `TableSeats.tsx:35-46`                    | button (one), turn (one), hand (one)                 | no     |
+| Guard / Player                                                      | `TableSeats.tsx:71`                       | —                                                    | no     |
+| Under the cup                                                       | `TableSeats.tsx:90`                       | —                                                    | no     |
+| A roll under the cup (screen-reader name)                           | `TableSeats.tsx:87`                       | —                                                    | no     |
+| Total N                                                             | `TableSeats.tsx:94`, `TableResult.tsx:56` | —                                                    | no     |
+| Winner                                                              | `TableResult.tsx:37`                      | —                                                    | no     |
+| no dice kept                                                        | `TableResult.tsx:54`                      | —                                                    | no     |
+| You (the viewer, in a result)                                       | `tableResult.ts:49`                       | —                                                    | no     |
+| " and " joining winners                                             | `tableResult.ts:16`                       | —                                                    | no     |
+| X win / X wins … with a total of N                                  | `tableResult.ts:60`, `tableResult.ts:64`  | —                                                    | no     |
+| A and B split the pot, …each                                        | `tableResult.ts:74`, `tableResult.ts:76`  | pot (one)                                            | no     |
+| No one took the pot                                                 | `tableResult.ts:40`                       | pot (one)                                            | no     |
+| The hand is over                                                    | `tableResult.ts:44`                       | hand (one)                                           | no     |
+| … carries to the next hand                                          | `tableResult.ts:37`                       | hand (one)                                           | no     |
+| Part of this result could not be read                               | `tableResult.ts:12`                       | —                                                    | no     |
+| Hands this sitting                                                  | `TableHands.tsx:107`                      | hand (many), at a line or · part start               | no     |
+| Reading the hands…                                                  | `TableHands.tsx:117`                      | hand (many)                                          | no     |
+| No hands finished yet this sitting                                  | `TableHands.tsx:122`                      | hand (many)                                          | no     |
+| No one took the pot (a voided hand's row)                           | `TableHands.tsx:134`                      | pot (one)                                            | no     |
+| The past hands could not be read. Try again in a moment.            | `TableHands.tsx:111`                      | hand (many)                                          | no     |
+| Hand N · WINNERS · total n · pot …                                  | `TableHands.tsx:52`                       | hand (one), at a line or · part start, and pot (one) | no     |
+| " and " joining winners in a row                                    | `TableHands.tsx:43`                       | —                                                    | no     |
+| no one (a row with no winner)                                       | `TableHands.tsx:44`                       | —                                                    | no     |
+| " · total n" in a row                                               | `TableHands.tsx:50`                       | —                                                    | no     |
+| " · part of this result could not be read" in a row                 | `TableHands.tsx:51`                       | —                                                    | no     |
 
 ### Step lines for the player (`tableStepLine.ts`)
 
-| Words                                                                      | Line     | A game may name                     | Marked |
-| -------------------------------------------------------------------------- | -------- | ----------------------------------- | ------ |
-| Table (the eyebrow of every line)                                          | 56       | —                                   | no     |
-| Perception / Roll (the formula's label for a watch / a turn with no skill) | 102, 111 | —                                   | no     |
-| Someone (a step with no seat and no mover)                                 | 43       | —                                   | no     |
-| no dice (a step with no faces)                                             | 50       | —                                   | no     |
-| X sits down at the table                                                   | 67       | —                                   | no     |
-| X leaves the table                                                         | 69       | —                                   | no     |
-| X sits out the next hand                                                   | 71       | hand (one)                          | no     |
-| X will be dealt in                                                         | 73       | —                                   | no     |
-| X deals a hand · Pot …                                                     | 75-77    | hand (a), pot (one) at a line start | no     |
-| X's turn                                                                   | 80-81    | turn (one)                          | no     |
-| X rolls … / X rolls under the cup                                          | 86, 88   | —                                   | no     |
-| X shows … · X took a while to lift the cup                                 | 91-92    | —                                   | no     |
-| You are watching the table. Perception N.                                  | 101      | —                                   | no     |
-| You turn a F to a G. <skill> N. / Roll N (when no skill)                   | 110      | —                                   | no     |
-| X saw Y turn a die. / You saw Y turn a die.                                | 119-120  | —                                   | no     |
-| X <move>: N (a save's total)                                               | 125      | —                                   | no     |
-| You <move>: N (a save's working)                                           | 129      | —                                   | no     |
-| You marked a watch for the next hand                                       | 134      | hand (one)                          | yes    |
-| X keeps … · Final total N / Total so far N                                 | 138-139  | —                                   | no     |
-| X folds                                                                    | 143      | —                                   | no     |
-| X is out (<move>)                                                          | 146      | —                                   | no     |
-| X wins …                                                                   | 148      | —                                   | no     |
-| The hand is over                                                           | 150      | hand (one)                          | no     |
-| No one takes the pot · … carries to the next hand                          | 152-155  | pot (one), hand (one)               | no     |
-| The button passes to X / the next seat                                     | 157-158  | button (one)                        | no     |
+| Words                                                                      | Line     | A game may name                               | Marked |
+| -------------------------------------------------------------------------- | -------- | --------------------------------------------- | ------ |
+| Table (the eyebrow of every line)                                          | 56       | —                                             | no     |
+| Perception / Roll (the formula's label for a watch / a turn with no skill) | 102, 111 | —                                             | no     |
+| Someone (a step with no seat and no mover)                                 | 43       | —                                             | no     |
+| no dice (a step with no faces)                                             | 50       | —                                             | no     |
+| X sits down at the table                                                   | 67       | —                                             | no     |
+| X leaves the table                                                         | 69       | —                                             | no     |
+| X sits out the next hand                                                   | 71       | hand (one)                                    | no     |
+| X will be dealt in                                                         | 73       | —                                             | no     |
+| X deals a hand · Pot …                                                     | 75-77    | hand (a), pot (one) at a line or · part start | no     |
+| X's turn                                                                   | 80-81    | turn (one)                                    | no     |
+| X rolls … / X rolls under the cup                                          | 86, 88   | —                                             | no     |
+| X shows … · X took a while to lift the cup                                 | 91-92    | —                                             | no     |
+| You are watching the table. Perception N.                                  | 101      | —                                             | no     |
+| You turn a F to a G. <skill> N. / Roll N (when no skill)                   | 110      | —                                             | no     |
+| X saw Y turn a die. / You saw Y turn a die.                                | 119-120  | —                                             | no     |
+| X <move>: N (a save's total)                                               | 125      | —                                             | no     |
+| You <move>: N (a save's working)                                           | 129      | —                                             | no     |
+| You marked a watch for the next hand                                       | 134      | hand (one)                                    | yes    |
+| X keeps … · Final total N / Total so far N                                 | 138-139  | —                                             | no     |
+| X folds                                                                    | 143      | —                                             | no     |
+| X is out (<move>)                                                          | 146      | —                                             | no     |
+| X wins …                                                                   | 148      | —                                             | no     |
+| The hand is over                                                           | 150      | hand (one)                                    | no     |
+| No one takes the pot · … carries to the next hand                          | 152-155  | pot (one), hand (one)                         | no     |
+| The button passes to X / the next seat                                     | 157-158  | button (one)                                  | no     |
 
 ### Step lines in the studio (`tableAuthorLine.ts`)
 
