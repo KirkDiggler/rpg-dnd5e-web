@@ -1,8 +1,14 @@
 import { create } from '@bufbuild/protobuf';
 import {
+  RollSchema,
+  TableStepActSchema,
+  TableStepKind,
+} from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
+import {
   GameTableSchema,
   TableHandResultSchema,
   TableMoveSend,
+  TableScoreSchema,
   type GameTable,
   type TableMoveOffer,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
@@ -64,12 +70,16 @@ const resulted = (table: GameTable) =>
     }),
   });
 
-function panel(table: GameTable, answer?: ViewerAnswer) {
+function panel(
+  table: GameTable,
+  answer?: ViewerAnswer,
+  playing: TablePanelProps['playing'] = null
+) {
   const props: TablePanelProps = {
     table,
     viewerMember: ANA,
     memberNames: NAMES,
-    playing: null,
+    playing,
     busy: false,
     onMove: () => {},
     answer,
@@ -158,5 +168,53 @@ describe('a game that lists no dice is drawn with no dice furniture (rpg-project
     expect(bare.container.textContent).toContain('Winner');
     expect(bare.container.textContent).not.toContain('Total');
     expect(bare.container.textContent).not.toContain('no dice kept');
+  });
+});
+
+describe('what stays when a game lists no dice (rpg-project#1674)', () => {
+  const kept = (table: GameTable) =>
+    create(GameTableSchema, {
+      ...table,
+      scores: [
+        create(TableScoreSchema, { name: 'Bar', value: 7 }),
+        create(TableScoreSchema, { name: 'Count', value: 3, memberId: ANA }),
+      ],
+    });
+  const save = create(TableStepActSchema, {
+    kind: TableStepKind.SAVE_WORKING,
+    seatMemberId: ANA,
+    move: 'Brace',
+    total: 14,
+    roll: create(RollSchema, { expression: '1d20+5', dice: [9], total: 14 }),
+  });
+  const answer = (): ViewerAnswer => ({
+    ...said(
+      offer(S.DEAL),
+      offer(S.SIT_OUT),
+      offer(S.WATCH),
+      offer(S.PLAY, { move: 'Quaff' })
+    ),
+    watchingNext: true,
+  });
+  const drawn = () => {
+    expect(button('Deal')).not.toBeNull();
+    expect(button('Sit out')).not.toBeNull();
+    expect(button('Quaff')).not.toBeNull();
+    expect(screen.getByTestId('table-scores').textContent).toContain('Bar: 7');
+    expect(screen.getByTestId(`table-seat-${ANA}`).textContent).toContain(
+      'Count: 3'
+    );
+    expect(screen.getByTestId('table-watching-next')).toBeTruthy();
+    expect(screen.getByTestId('table-private').textContent).toContain(
+      'You Brace: 14'
+    );
+  };
+
+  it('Deal, Sit out, play, both kinds of score, the watch mark and my own save line are drawn on a dice table and on one with none', () => {
+    panel(kept(BETWEEN_HANDS), answer(), save);
+    drawn(); // positive first: the dice table draws them
+    cleanup();
+    panel(kept(pieceless(BETWEEN_HANDS)), answer(), save);
+    drawn();
   });
 });
