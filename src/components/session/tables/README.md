@@ -143,7 +143,7 @@ Rules for each:
   line per offer that has a count, each led by the offer's `move`. With no
   offers the count is the seat's own `turnsLeft`, drawn while the viewer's
   roll is under the cup and the table lists a `turn` cheat. "No turns left
-  this hand" is drawn only on that path (`TablePanel.tsx:324-332`), because
+  this hand" is drawn only on that path (`TablePanel.tsx:325-333`), because
   with offers an offer at 0 is already filtered out.
 - **Dice furniture.** `gameListsDice` (`gameListsDice.ts`) is `game.dice > 0`.
   It is the single read. Roll, Keep, the dice area, seat totals and kept
@@ -216,7 +216,7 @@ a server that sends no `offers`, and to nothing else.
    `turnsLeft` is not 0 or less, and the table lists a `turn` cheat (`:170`,
    `turnOffer` at `:118-130`). Any die, any face from 1 to `sides`.
 6. The turns-left count is the seat's own `turnsLeft`
-   (`TablePanel.tsx:324-332`).
+   (`TablePanel.tsx:325-333`).
 7. Sit out or Deal me in follows the seat's `sittingOut` (`:179-181`). Leave is
    always drawn (`:182`).
 8. The auto-Show goes one beat after the roll's own answer, on the client's
@@ -232,7 +232,7 @@ a server that sends no `offers`, and to nothing else.
 10. Keep is enabled under the cup with no `KEEP` offer. `keepQueue` is true on
     the viewer's turn, with dice rolled, under the cup, with dice picked
     (`tableOffers.ts:100`). The queued keep is sent only if `KEEP` is offered
-    when the cup lifts (`TablePanel.tsx:140-157`). Rule.
+    when the cup lifts (`TablePanel.tsx:141-158`). Rule.
 11. The Deal label reads "Deal the next hand" when no hand is open, there is a
     `lastHand` and the table is not `behind` (`tableOffers.ts:86-89`).
 12. The deal note "You are sitting out…" shows when no hand is open and the
@@ -240,7 +240,7 @@ a server that sends no `offers`, and to nothing else.
 13. The face picker leaves out the die's current face
     (`TableDice.tsx:167`).
 14. With two or more turn offers, per-offer count lines replace the
-    table-wide line (`TablePanel.tsx:384-398`).
+    table-wide line (`TablePanel.tsx:385-398`).
 15. The client owns these timings:
     - a grace of one beat after a turn before the Show (`useCupShow.ts:166-176`);
     - the Show and Turn deadlines, the beat, or 5 s if the beat is shorter
