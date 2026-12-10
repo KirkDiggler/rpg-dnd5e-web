@@ -4,7 +4,13 @@ import {
   TableStepKind,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import { TableHandResultSchema } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { TableHands, type TableHandsProps } from './TableHands';
 import {
@@ -188,5 +194,20 @@ describe('TableHands', () => {
       />
     );
     expect(read).not.toHaveBeenCalled();
+  });
+});
+
+describe('TableHands without dice (rpg-project#1674)', () => {
+  it('a row names the winner and the pot, with no total, only when the game lists no dice', () => {
+    mount();
+    expect(screen.getByTestId('table-hand-3').textContent).toContain('total 0'); // positive first
+    cleanup();
+    mount({ dice: false });
+    expect(screen.getByTestId('table-hand-3').textContent).toContain(
+      'Hand 3 · You · pot'
+    );
+    expect(screen.getByTestId('table-hand-3').textContent).not.toContain(
+      'otal'
+    );
   });
 });
