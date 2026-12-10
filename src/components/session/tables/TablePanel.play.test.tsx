@@ -105,6 +105,45 @@ describe('TablePanel draws the scores a game keeps (rpg-project#1660)', () => {
   });
 });
 
+describe('scores keep their order and their place (rpg-project#1660)', () => {
+  it('table-wide scores are drawn in the order given', () => {
+    panel({
+      table: withScores(score('Zed', 1), score('Alpha', 2), score('Mid', 3)),
+    });
+    const items = screen.getByTestId('table-scores').querySelectorAll('li');
+    expect([...items].map((li) => li.textContent)).toEqual([
+      'Zed: 1',
+      'Alpha: 2',
+      'Mid: 3',
+    ]);
+  });
+
+  it("a seat's chip shows only that seat's scores, never a table-wide one", () => {
+    panel({
+      table: withScores(score('Bar', 7), score('Count', 3, ANA)),
+    });
+    const chips = screen.getAllByTestId('table-seat-score');
+    expect(chips.map((c) => c.textContent)).toEqual(['Count: 3']); // positive first
+    expect(screen.getByTestId(`table-seat-${ANA}`).textContent).not.toContain(
+      'Bar'
+    );
+  });
+});
+
+describe('play buttons wait while a move is sent (rpg-project#1660)', () => {
+  it('are disabled while busy and enabled when not', () => {
+    panel({ answer: said(offer(S.PLAY, { move: 'Quaff' })) });
+    expect(
+      (screen.getByTestId('table-play') as HTMLButtonElement).disabled
+    ).toBe(false);
+    cleanup();
+    panel({ busy: true, answer: said(offer(S.PLAY, { move: 'Quaff' })) });
+    expect(
+      (screen.getByTestId('table-play') as HTMLButtonElement).disabled
+    ).toBe(true);
+  });
+});
+
 describe('an older server (rpg-project#1660)', () => {
   it('draws exactly as today: no scores, no play offers', () => {
     const { view } = panel();
