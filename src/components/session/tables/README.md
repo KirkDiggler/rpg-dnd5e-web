@@ -356,7 +356,10 @@ value: { index: 0, face: 4, move: "palm" } }`.
 
 These words are written in the web, not sent by the server. Words that come
 from the server (a move's name, a table's words, a score's name, a table's
-or game's name, a seat's name, a refusal's own sentence) are not listed. In a
+or game's name, a seat's name, a refusal's own sentence) are not listed.
+Messages written to the console are not listed, and neither are the timeout
+errors (`[deadline_exceeded] …`) in `useCupShow.ts`, `usePlayOn.ts` and
+`useTurnPicker.ts`, which the refusal code reads as a lost connection. In a
 row, `X`, `Y`, `N`, `F` and the like stand for a name, number or face the
 server supplies. "Marked" is whether the code calls the words a placeholder.
 
@@ -507,6 +510,7 @@ server supplies. "Marked" is whether the code calls the words a placeholder.
 | told to A, and whoever shares with A / them                                   | `tableReplay.ts:102`  | no     |
 | told to A                                                                     | `tableReplay.ts:103`  | no     |
 | NAME (ID) for two seats with the same name                                    | `tableReplay.ts:151`  | no     |
+| " — " between a replayed step's headline and detail                           | `TableReplay.tsx:170` | no     |
 
 ### A guard's seat on the map
 
