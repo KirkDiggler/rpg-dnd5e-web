@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf';
 import { TableWordFormsSchema } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { wordFor } from './gameWords';
 
 const forms = (one = '', many = '', a = '') =>
@@ -69,5 +69,35 @@ describe('the one function that puts a game’s word where a fixed word is (rpg-
     expect(wordFor({ sitting: forms('session') }, 'pot', 'one', 'pot')).toBe(
       'pot'
     );
+  });
+});
+
+describe('the line-start capital is locale-free and single-character (rpg-project#1716)', () => {
+  afterEach(() => vi.restoreAllMocks());
+  const cap = (name: string) =>
+    wordFor({ hand: forms(name) }, 'hand', 'one', 'Hand', true);
+
+  it('does not depend on the viewers locale', () => {
+    // A Turkish locale would turn "inning" into "İnning" if the locale were read.
+    const original = String.prototype.toLocaleUpperCase;
+    vi.spyOn(String.prototype, 'toLocaleUpperCase').mockImplementation(
+      function (this: string) {
+        return original.call(this, 'tr');
+      }
+    );
+    expect(cap('inning')).toBe('Inning'); // positive first
+  });
+
+  it('capitalises a lower-case letter whose upper case is one character', () => {
+    expect(cap('round')).toBe('Round');
+    expect(cap('дом')).toBe('Дом'); // a non-Latin letter with a case
+  });
+
+  it('leaves a name as written when its first letter has no single-character capital, or is not a lower-case letter', () => {
+    expect(cap('ßtart')).toBe('ßtart'); // ß would expand to SS
+    expect(cap('3rd round')).toBe('3rd round');
+    expect(cap('Round')).toBe('Round');
+    expect(cap('"round"')).toBe('"round"');
+    expect(cap('木')).toBe('木'); // a letter with no case
   });
 });
