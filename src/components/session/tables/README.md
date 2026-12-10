@@ -70,6 +70,8 @@ Read these in order. Each line says what the file is for.
    per die and per face-turning offer, and the face picker. It draws nothing
    unless the game lists dice.
 7. `DieFace.tsx` draws one die face.
+   `gameWords.ts` holds `wordFor`, the one function that puts a game's own
+   word (`TableGame.words`) where the screen's fixed word is.
 8. `TableControls.tsx` draws the buttons. `tableOffers.ts` and `tableState.ts`
    decide which are enabled (see "Controls come from offers").
 9. `ownSeat.ts` keeps what only the viewer's own seat is told. A step's table
@@ -130,7 +132,7 @@ Rules for each:
   unchanged. An offer with an empty `move` draws no button.
 - **Turn.** An offer draws controls only when its `usesLeft` is not 0, it
   lists at least one piece and it lists at least one face. The web filters an
-  offer at 0 out of the list it draws from (`tableOffers.ts:62-66`). Each
+  offer at 0 out of the list it draws from (`tableOffers.ts:63-67`). Each
   control is labelled by the offer's `move`, or "Turn" when the offer has
   none. With one offer the accessible name is "Turn die N". With two or more
   it is "Turn die N (move)". Opening a control opens a picker limited to that
@@ -141,7 +143,7 @@ Rules for each:
   line per offer that has a count, each led by the offer's `move`. With no
   offers the count is the seat's own `turnsLeft`, drawn while the viewer's
   roll is under the cup and the table lists a `turn` cheat. "No turns left
-  this hand" is drawn only on that path (`TablePanel.tsx:322-330`), because
+  this hand" is drawn only on that path (`TablePanel.tsx:325-333`), because
   with offers an offer at 0 is already filtered out.
 - **Dice furniture.** `gameListsDice` (`gameListsDice.ts`) is `game.dice > 0`.
   It is the single read. Roll, Keep, the dice area, seat totals and kept
@@ -170,7 +172,7 @@ Rules for each:
   - With offers that do not list `SHOW`, it sends nothing.
   - With no offers, or a `SHOW` that has a `not_before` but no `as_of`, it
     sends one beat (`game.rollBeatSeconds`) after the roll's own answer, on
-    the client's clock (`showPlan`, `tableOffers.ts:148-156`).
+    the client's clock (`showPlan`, `tableOffers.ts:149-157`).
   - After any failure it tries again a beat later (the beat, at least 600
     ms). Two failures are exceptions: "no such table" is reported once and not
     tried again, and "no cup" (another tab showed it) ends the attempt. A
@@ -198,7 +200,7 @@ screen comes to a game rule.
 
 ### Only when the answer carries no offers
 
-These are the `tableControls` fallback, `tableState.ts:138-183`. They apply to
+These are the `tableControls` fallback, `tableState.ts:139-184`. They apply to
 a server that sends no `offers`, and to nothing else.
 
 1. Deal is enabled when no hand is open and the viewer's seat is not sitting
@@ -214,31 +216,31 @@ a server that sends no `offers`, and to nothing else.
    `turnsLeft` is not 0 or less, and the table lists a `turn` cheat (`:170`,
    `turnOffer` at `:118-130`). Any die, any face from 1 to `sides`.
 6. The turns-left count is the seat's own `turnsLeft`
-   (`TablePanel.tsx:322-330`).
+   (`TablePanel.tsx:325-333`).
 7. Sit out or Deal me in follows the seat's `sittingOut` (`:179-181`). Leave is
    always drawn (`:182`).
 8. The auto-Show goes one beat after the roll's own answer, on the client's
-   clock (`showPlan` returns `fallback`, `tableOffers.ts:149`). The same
+   clock (`showPlan` returns `fallback`, `tableOffers.ts:150`). The same
    happens with offers when `SHOW` has a `not_before` and the answer has no
-   `as_of` (`tableOffers.ts:153`).
+   `as_of` (`tableOffers.ts:154`).
 
 ### Also when offers are present
 
 9. Roll, Keep and all the dice furniture are drawn whenever `game.dice > 0`.
    Roll and Keep are disabled when not offered (`gameListsDice.ts`,
-   `TableControls.tsx:50-73`).
+   `TableControls.tsx:54-77`).
 10. Keep is enabled under the cup with no `KEEP` offer. `keepQueue` is true on
     the viewer's turn, with dice rolled, under the cup, with dice picked
-    (`tableOffers.ts:99`). The queued keep is sent only if `KEEP` is offered
-    when the cup lifts (`TablePanel.tsx:139-156`). Rule.
+    (`tableOffers.ts:100`). The queued keep is sent only if `KEEP` is offered
+    when the cup lifts (`TablePanel.tsx:141-158`). Rule.
 11. The Deal label reads "Deal the next hand" when no hand is open, there is a
-    `lastHand` and the table is not `behind` (`tableOffers.ts:85-88`).
+    `lastHand` and the table is not `behind` (`tableOffers.ts:86-89`).
 12. The deal note "You are sitting out…" shows when no hand is open and the
-    viewer's seat is sitting out (`tableOffers.ts:89-92`).
+    viewer's seat is sitting out (`tableOffers.ts:90-93`).
 13. The face picker leaves out the die's current face
     (`TableDice.tsx:167`).
 14. With two or more turn offers, per-offer count lines replace the
-    table-wide line (`TablePanel.tsx:380-394`).
+    table-wide line (`TablePanel.tsx:385-398`).
 15. The client owns these timings:
     - a grace of one beat after a turn before the Show (`useCupShow.ts:166-176`);
     - the Show and Turn deadlines, the beat, or 5 s if the beat is shorter
@@ -296,44 +298,45 @@ value: { index: 0, face: 4, move: "palm" } }`.
 
 ## What is drawn, and from which field
 
-| On screen                             | Wire field                                                                          | File                                                |
-| ------------------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------- |
-| Table list, readable tables           | `ListTablesResponse.tables`                                                         | `api/useTables.ts`                                  |
-| A table the server could not read     | `ListTablesResponse.refused` (`tableId`, `words`)                                   | `TablesRefused.tsx`                                 |
-| Header "<table> · <game>"             | `GameTable.name`, `game.name`                                                       | `TableView.tsx`                                     |
-| Stake, pot, carried pot, hands played | `stakeCopper`, `hand.potCopper`, `carryCopper`, `handsPlayed`                       | `TableView.tsx`                                     |
-| Scoring legend                        | `game.faceScores`, `game.lowWins` (only if `game.dice > 0`)                         | `TableView.tsx`                                     |
-| Status line                           | `hand`, `hand.activeMemberId`, `lastHand.handNumber`                                | `TableView.tsx`                                     |
-| Seat row, button                      | `seats[]` (`memberId`, `guard`, `sittingOut`), `buttonMemberId`                     | `TableSeats.tsx`                                    |
-| A guard's coins                       | `seats[].purseCopper`                                                               | `TableSeats.tsx`                                    |
-| The viewer's own coins                | `walletCopper`, the character's wallet passed to the panel                          | `TableSeats.tsx`, `SessionEncounterView.tsx`        |
-| Seat's kept dice, total, done, cup    | `hand.seats[]` (`kept`, `total`, `done`, `underCup`)                                | `TableSeats.tsx`                                    |
-| Table-wide score                      | `scores[]` with empty `memberId`                                                    | `TableView.tsx`                                     |
-| Seat score                            | `scores[]` with the seat's `memberId`                                               | `TableSeats.tsx`                                    |
-| Result of the last hand               | `lastHand` (`seats`, `winnerMemberIds`, `paid`, `carryCopper`, `voided`)            | `TableResult.tsx`, `tableResult.ts`                 |
-| Past hands                            | `GameTable.pastHands`                                                               | `TableHands.tsx`, `api/useTableHands.ts`            |
-| Dice area and the viewer's roll       | `hand.seats[].rolled`, `underCup`, `game.dice`, `game.sides`                        | `TableDice.tsx`                                     |
-| Keep hint                             | `KEEP` offer's `atLeast`                                                            | `TableDice.tsx`, `tableOffers.ts`                   |
-| Deal, Roll, Keep, Watch, Leave        | `offers.moves[].sends`                                                              | `tableOffers.ts`, `TableControls.tsx`               |
-| A play button                         | `PLAY` offer's `move`                                                               | `tableOffers.ts`, `TableControls.tsx`               |
-| A turn control, its faces, its count  | `TURN` offer's `move`, `pieces`, `faces`, `usesLeft`                                | `tableOffers.ts`, `TableDice.tsx`, `TablePanel.tsx` |
-| The deal note                         | the viewer seat's `sittingOut`, no `hand`                                           | `tableOffers.ts`                                    |
-| Sit out or Deal me in                 | `SIT_OUT`, `SIT_IN` offers                                                          | `tableOffers.ts`                                    |
-| Sit at a guard seat                   | `SIT` offer                                                                         | `tableState.ts` (`sittableGuards`)                  |
-| Watch mark                            | `GameTable.watchingNext` on the viewer's own answer                                 | `api/useTables.ts`, `TableControls.tsx`             |
-| When to show, when to nudge           | `SHOW` and `PLAY_ON` offers' `notBefore`, `GameTable.asOf`                          | `tableOffers.ts`                                    |
-| Show beat                             | `game.rollBeatSeconds`                                                              | `useCupShow.ts`                                     |
-| Turn deadline                         | `game.rollBeatSeconds`                                                              | `TablePanel.tsx`, `useTurnPicker.ts`                |
-| Controls disabled while a move is out | `useTableMove`'s `loading`, passed as `busy`                                        | `TablePanel.tsx`, `TableControls.tsx`               |
-| The step being shown, and the queue   | `playing`, `behind` from `useTables`                                                | `TablePanel.tsx`, `api/useTables.ts`                |
-| "Yours alone this hand"               | the viewer's `WATCHED`, `TURNED`, `SPOTTED`, `SAVE_WORKING` steps (`PRIVATE_KINDS`) | `ownSeat.ts`, `TablePanel.tsx`                      |
-| Step line                             | `TableStepAct.kind` and its fields                                                  | `tableStepLine.ts`                                  |
-| A save's total                        | `TableStepAct.move`, `total` (kind `SAVED`)                                         | `tableStepLine.ts`                                  |
-| A save's working, for the saver       | `TableStepAct.roll`, `move` (kind `SAVE_WORKING`)                                   | `tableStepLine.ts`, `TableRollWorking.tsx`          |
-| A seat put out                        | `TableStepAct.move` (kind `OUT`)                                                    | `tableStepLine.ts`                                  |
-| A seat's own fold                     | kind `FOLDED`                                                                       | `tableStepLine.ts`                                  |
-| A marked watch                        | kind `WATCH_NEXT`                                                                   | `tableStepLine.ts`                                  |
-| Refused move                          | the error's sentence                                                                | `tableRefusal.ts`                                   |
+| On screen                                             | Wire field                                                                          | File                                                                                  |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Table list, readable tables                           | `ListTablesResponse.tables`                                                         | `api/useTables.ts`                                                                    |
+| A table the server could not read                     | `ListTablesResponse.refused` (`tableId`, `words`)                                   | `TablesRefused.tsx`                                                                   |
+| A game's own words for its pot, hand, button and turn | `GameTable.game.words` (thing → `one`, `many`, `a`)                                 | `gameWords.ts`, and every file in "Wording the screen owns" marked in its last column |
+| Header "<table> · <game>"                             | `GameTable.name`, `game.name`                                                       | `TableView.tsx`                                                                       |
+| Stake, pot, carried pot, hands played                 | `stakeCopper`, `hand.potCopper`, `carryCopper`, `handsPlayed`                       | `TableView.tsx`                                                                       |
+| Scoring legend                                        | `game.faceScores`, `game.lowWins` (only if `game.dice > 0`)                         | `TableView.tsx`                                                                       |
+| Status line                                           | `hand`, `hand.activeMemberId`, `lastHand.handNumber`                                | `TableView.tsx`                                                                       |
+| Seat row, button                                      | `seats[]` (`memberId`, `guard`, `sittingOut`), `buttonMemberId`                     | `TableSeats.tsx`                                                                      |
+| A guard's coins                                       | `seats[].purseCopper`                                                               | `TableSeats.tsx`                                                                      |
+| The viewer's own coins                                | `walletCopper`, the character's wallet passed to the panel                          | `TableSeats.tsx`, `SessionEncounterView.tsx`                                          |
+| Seat's kept dice, total, done, cup                    | `hand.seats[]` (`kept`, `total`, `done`, `underCup`)                                | `TableSeats.tsx`                                                                      |
+| Table-wide score                                      | `scores[]` with empty `memberId`                                                    | `TableView.tsx`                                                                       |
+| Seat score                                            | `scores[]` with the seat's `memberId`                                               | `TableSeats.tsx`                                                                      |
+| Result of the last hand                               | `lastHand` (`seats`, `winnerMemberIds`, `paid`, `carryCopper`, `voided`)            | `TableResult.tsx`, `tableResult.ts`                                                   |
+| Past hands                                            | `GameTable.pastHands`                                                               | `TableHands.tsx`, `api/useTableHands.ts`                                              |
+| Dice area and the viewer's roll                       | `hand.seats[].rolled`, `underCup`, `game.dice`, `game.sides`                        | `TableDice.tsx`                                                                       |
+| Keep hint                                             | `KEEP` offer's `atLeast`                                                            | `TableDice.tsx`, `tableOffers.ts`                                                     |
+| Deal, Roll, Keep, Watch, Leave                        | `offers.moves[].sends`                                                              | `tableOffers.ts`, `TableControls.tsx`                                                 |
+| A play button                                         | `PLAY` offer's `move`                                                               | `tableOffers.ts`, `TableControls.tsx`                                                 |
+| A turn control, its faces, its count                  | `TURN` offer's `move`, `pieces`, `faces`, `usesLeft`                                | `tableOffers.ts`, `TableDice.tsx`, `TablePanel.tsx`                                   |
+| The deal note                                         | the viewer seat's `sittingOut`, no `hand`                                           | `tableOffers.ts`                                                                      |
+| Sit out or Deal me in                                 | `SIT_OUT`, `SIT_IN` offers                                                          | `tableOffers.ts`                                                                      |
+| Sit at a guard seat                                   | `SIT` offer                                                                         | `tableState.ts` (`sittableGuards`)                                                    |
+| Watch mark                                            | `GameTable.watchingNext` on the viewer's own answer                                 | `api/useTables.ts`, `TableControls.tsx`                                               |
+| When to show, when to nudge                           | `SHOW` and `PLAY_ON` offers' `notBefore`, `GameTable.asOf`                          | `tableOffers.ts`                                                                      |
+| Show beat                                             | `game.rollBeatSeconds`                                                              | `useCupShow.ts`                                                                       |
+| Turn deadline                                         | `game.rollBeatSeconds`                                                              | `TablePanel.tsx`, `useTurnPicker.ts`                                                  |
+| Controls disabled while a move is out                 | `useTableMove`'s `loading`, passed as `busy`                                        | `TablePanel.tsx`, `TableControls.tsx`                                                 |
+| The step being shown, and the queue                   | `playing`, `behind` from `useTables`                                                | `TablePanel.tsx`, `api/useTables.ts`                                                  |
+| "Yours alone this hand"                               | the viewer's `WATCHED`, `TURNED`, `SPOTTED`, `SAVE_WORKING` steps (`PRIVATE_KINDS`) | `ownSeat.ts`, `TablePanel.tsx`                                                        |
+| Step line                                             | `TableStepAct.kind` and its fields                                                  | `tableStepLine.ts`                                                                    |
+| A save's total                                        | `TableStepAct.move`, `total` (kind `SAVED`)                                         | `tableStepLine.ts`                                                                    |
+| A save's working, for the saver                       | `TableStepAct.roll`, `move` (kind `SAVE_WORKING`)                                   | `tableStepLine.ts`, `TableRollWorking.tsx`                                            |
+| A seat put out                                        | `TableStepAct.move` (kind `OUT`)                                                    | `tableStepLine.ts`                                                                    |
+| A seat's own fold                                     | kind `FOLDED`                                                                       | `tableStepLine.ts`                                                                    |
+| A marked watch                                        | kind `WATCH_NEXT`                                                                   | `tableStepLine.ts`                                                                    |
+| Refused move                                          | the error's sentence                                                                | `tableRefusal.ts`                                                                     |
 
 ## Which steps draw a roll's working
 
@@ -374,135 +377,143 @@ Messages written to the console are not listed, and neither are the timeout
 errors (`[deadline_exceeded] …`) in `useCupShow.ts`, `usePlayOn.ts` and
 `useTurnPicker.ts`, which the refusal code reads as a lost connection. In a
 row, `X`, `Y`, `N`, `F` and the like stand for a name, number or face the
-server supplies. "Marked" is whether the code calls the words a placeholder.
+server supplies. "Marked" is whether the code calls the words a placeholder. "A game may
+name" says which words follow the game's own names (`TableGame.words`, through
+`wordFor` in `gameWords.ts`): the thing (`pot`, `hand`, `button`, `turn`) and
+the form (`one`, `many`, `a`) that goes there. The screen adds nothing to a
+name: no plural, no article. Its one change is a capital on the first
+character when the name starts a line and that character is a lower-case
+letter. A table with no words, no such key or an empty form draws the fixed
+word in the table.
 
 ### Controls, pickers and notices
 
-| Words                                                                  | File:line                                  | Marked       |
-| ---------------------------------------------------------------------- | ------------------------------------------ | ------------ |
-| Deal / Deal the next hand                                              | `tableOffers.ts:87`, `tableState.ts:159`   | no           |
-| Roll                                                                   | `TableControls.tsx:57`                     | no           |
-| Keep / Keeping when the cup lifts…                                     | `TableControls.tsx:71`                     | yes (`:70`)  |
-| Watching the next hand                                                 | `TableControls.tsx:77`                     | yes (`:76`)  |
-| Watch                                                                  | `TableControls.tsx:87`                     | no           |
-| Sit out / Deal me in                                                   | `tableOffers.ts:101`, `tableOffers.ts:103` | no           |
-| Leave                                                                  | `TableControls.tsx:119`                    | no           |
-| You are sitting out. Another seated player deals, or deal yourself in. | `tableOffers.ts:91`, `tableState.ts:163`   | no           |
-| Turn (a control with no offer name)                                    | `TableDice.tsx:142`                        | no           |
-| Turn die N (screen-reader name)                                        | `TableDice.tsx:133`                        | no           |
-| Turn die N (move) (screen-reader name, two or more offers)             | `TableDice.tsx:132`                        | no           |
-| Turn die N (a F) to:                                                   | `TableDice.tsx:161`                        | no           |
-| Turn to F (screen-reader name)                                         | `TableDice.tsx:173`                        | no           |
-| Cancel                                                                 | `TableDice.tsx:186`                        | no           |
-| Pick the dice you keep / Pick the dice you keep (at least N)           | `TableDice.tsx:193`, `TableDice.tsx:194`   | no           |
-| Roll your dice                                                         | `TableDice.tsx:95`                         | no           |
-| Your roll                                                              | `TableDice.tsx:94`                         | no           |
-| Your roll is under the cup. The table has not seen it yet.             | `TableDice.tsx:92`                         | no           |
-| Waiting for X to roll                                                  | `TableDice.tsx:98`                         | no           |
-| X's roll is under the cup. The table has not seen it yet. (studio)     | `TableDice.tsx:83`                         | no           |
-| X's roll (studio)                                                      | `TableDice.tsx:85`                         | no           |
-| Waiting for X to roll (studio)                                         | `TableDice.tsx:89`                         | no           |
-| Die showing F (screen-reader name)                                     | `DieFace.tsx:77`                           | no           |
-| Turns left this hand: N                                                | `TablePanel.tsx:399`                       | no           |
-| No turns left this hand                                                | `TablePanel.tsx:398`                       | yes (`:396`) |
-| move: Turns left this hand: N                                          | `TablePanel.tsx:391`                       | no           |
-| Yours alone this hand                                                  | `TablePanel.tsx:422`                       | no           |
-| Breakdown (the toggle over a roll's working)                           | `forms/FormShell.tsx:54`                   | no           |
-| " · " between a private line's headline and detail                     | `TablePanel.tsx:427`                       | no           |
-| The table could not be refreshed. / Try again                          | `TableNotice.tsx:45`, `TableNotice.tsx:47` | no           |
-| The table could not be reached. Trying again.                          | `useAutoShowNotice.ts:6`                   | no           |
-| `<table id>: <words>` for a refused table                              | `TablesRefused.tsx:23`                     | no           |
+| Words                                                                  | File:line                                  | A game may name | Marked       |
+| ---------------------------------------------------------------------- | ------------------------------------------ | --------------- | ------------ |
+| Deal / Deal the next hand                                              | `tableOffers.ts:88`, `tableState.ts:160`   | hand (one)      | no           |
+| Roll                                                                   | `TableControls.tsx:61`                     | —               | no           |
+| Keep / Keeping when the cup lifts…                                     | `TableControls.tsx:75`                     | —               | yes (`:70`)  |
+| Watching the next hand                                                 | `TableControls.tsx:81`                     | hand (one)      | yes (`:76`)  |
+| Watch                                                                  | `TableControls.tsx:91`                     | —               | no           |
+| Sit out / Deal me in                                                   | `tableOffers.ts:102`, `tableOffers.ts:104` | —               | no           |
+| Leave                                                                  | `TableControls.tsx:123`                    | —               | no           |
+| You are sitting out. Another seated player deals, or deal yourself in. | `tableOffers.ts:92`, `tableState.ts:164`   | —               | no           |
+| Turn (a control with no offer name)                                    | `TableDice.tsx:142`                        | —               | no           |
+| Turn die N (screen-reader name)                                        | `TableDice.tsx:133`                        | —               | no           |
+| Turn die N (move) (screen-reader name, two or more offers)             | `TableDice.tsx:132`                        | —               | no           |
+| Turn die N (a F) to:                                                   | `TableDice.tsx:161`                        | —               | no           |
+| Turn to F (screen-reader name)                                         | `TableDice.tsx:173`                        | —               | no           |
+| Cancel                                                                 | `TableDice.tsx:186`                        | —               | no           |
+| Pick the dice you keep / Pick the dice you keep (at least N)           | `TableDice.tsx:193`, `TableDice.tsx:194`   | —               | no           |
+| Roll your dice                                                         | `TableDice.tsx:95`                         | —               | no           |
+| Your roll                                                              | `TableDice.tsx:94`                         | —               | no           |
+| Your roll is under the cup. The table has not seen it yet.             | `TableDice.tsx:92`                         | —               | no           |
+| Waiting for X to roll                                                  | `TableDice.tsx:98`                         | —               | no           |
+| X's roll is under the cup. The table has not seen it yet. (studio)     | `TableDice.tsx:83`                         | —               | no           |
+| X's roll (studio)                                                      | `TableDice.tsx:85`                         | —               | no           |
+| Waiting for X to roll (studio)                                         | `TableDice.tsx:89`                         | —               | no           |
+| Die showing F (screen-reader name)                                     | `DieFace.tsx:77`                           | —               | no           |
+| Turns left this hand: N                                                | `TablePanel.tsx:404`                       | hand (one)      | no           |
+| No turns left this hand                                                | `TablePanel.tsx:403`                       | hand (one)      | yes (`:396`) |
+| move: Turns left this hand: N                                          | `TablePanel.tsx:404`                       | hand (one)      | no           |
+| Yours alone this hand                                                  | `TablePanel.tsx:427`                       | hand (one)      | no           |
+| Breakdown (the toggle over a roll's working)                           | `forms/FormShell.tsx:59`                   | —               | no           |
+| " · " between a private line's headline and detail                     | `TablePanel.tsx:432`                       | —               | no           |
+| The table could not be refreshed. / Try again                          | `TableNotice.tsx:45`, `TableNotice.tsx:47` | —               | no           |
+| The table could not be reached. Trying again.                          | `useAutoShowNotice.ts:6`                   | —               | no           |
+| `<table id>: <words>` for a refused table                              | `TablesRefused.tsx:23`                     | —               | no           |
 
 ### Table, seats and results
 
-| Words                                                               | File:line                                 | Marked |
-| ------------------------------------------------------------------- | ----------------------------------------- | ------ |
-| Table: NAME (screen-reader name of the panel)                       | `TableView.tsx:101`                       | no     |
-| TABLE · GAME (the header)                                           | `TableView.tsx:77`                        | no     |
-| Between hands: any seated player can deal                           | `TableView.tsx:48`                        | no     |
-| Hand N is over                                                      | `TableView.tsx:47`                        | no     |
-| The hand is settling                                                | `TableView.tsx:50`                        | no     |
-| Your turn / X's turn                                                | `TableView.tsx:51`, `TableView.tsx:52`    | no     |
-| Stake … a hand · Pot … · Carried to the next pot … · Hands played N | `TableView.tsx:79-85`                     | no     |
-| Scores 1→a 2→b … · lowest total wins / highest total wins           | `TableView.tsx:89`                        | no     |
-| Button / Turn / Sitting out / Not in this hand / Done               | `TableSeats.tsx:34-38`                    | no     |
-| Guard / Player                                                      | `TableSeats.tsx:63`                       | no     |
-| Under the cup                                                       | `TableSeats.tsx:82`                       | no     |
-| A roll under the cup (screen-reader name)                           | `TableSeats.tsx:79`                       | no     |
-| Total N                                                             | `TableSeats.tsx:86`, `TableResult.tsx:53` | no     |
-| Winner                                                              | `TableResult.tsx:34`                      | no     |
-| no dice kept                                                        | `TableResult.tsx:51`                      | no     |
-| You (the viewer, in a result)                                       | `tableResult.ts:46`                       | no     |
-| " and " joining winners                                             | `tableResult.ts:15`                       | no     |
-| X win / X wins … with a total of N                                  | `tableResult.ts:57`, `tableResult.ts:61`  | no     |
-| A and B split the pot, …each                                        | `tableResult.ts:71`, `tableResult.ts:73`  | no     |
-| No one took the pot                                                 | `tableResult.ts:37`                       | no     |
-| The hand is over                                                    | `tableResult.ts:41`                       | no     |
-| … carries to the next hand                                          | `tableResult.ts:34`                       | no     |
-| Part of this result could not be read                               | `tableResult.ts:11`                       | no     |
-| Hands this sitting                                                  | `TableHands.tsx:101`                      | no     |
-| Reading the hands…                                                  | `TableHands.tsx:108`                      | no     |
-| No hands finished yet this sitting                                  | `TableHands.tsx:111`                      | no     |
-| No one took the pot (a voided hand's row)                           | `TableHands.tsx:121`                      | no     |
-| The past hands could not be read. Try again in a moment.            | `TableHands.tsx:104`                      | no     |
-| Hand N · WINNERS · total n · pot …                                  | `TableHands.tsx:48`                       | no     |
-| " and " joining winners in a row                                    | `TableHands.tsx:39`                       | no     |
-| no one (a row with no winner)                                       | `TableHands.tsx:40`                       | no     |
-| " · total n" in a row                                               | `TableHands.tsx:46`                       | no     |
-| " · part of this result could not be read" in a row                 | `TableHands.tsx:47`                       | no     |
+| Words                                                               | File:line                                 | A game may name                             | Marked |
+| ------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------- | ------ |
+| Table: NAME (screen-reader name of the panel)                       | `TableView.tsx:106`                       | —                                           | no     |
+| TABLE · GAME (the header)                                           | `TableView.tsx:82`                        | —                                           | no     |
+| Between hands: any seated player can deal                           | `TableView.tsx:50`                        | hand (many)                                 | no     |
+| Hand N is over                                                      | `TableView.tsx:49`                        | hand (one), at a line start                 | no     |
+| The hand is settling                                                | `TableView.tsx:52`                        | hand (one)                                  | no     |
+| Your turn / X's turn                                                | `TableView.tsx:53`, `TableView.tsx:54`    | turn (one)                                  | no     |
+| Stake … a hand · Pot … · Carried to the next pot … · Hands played N | `TableView.tsx:84-90`                     | hand (a), pot (one), pot (one), hand (many) | no     |
+| Scores 1→a 2→b … · lowest total wins / highest total wins           | `TableView.tsx:94`                        | —                                           | no     |
+| Button / Turn / Sitting out / Not in this hand / Done               | `TableSeats.tsx:35-46`                    | button (one), turn (one), hand (one)        | no     |
+| Guard / Player                                                      | `TableSeats.tsx:71`                       | —                                           | no     |
+| Under the cup                                                       | `TableSeats.tsx:90`                       | —                                           | no     |
+| A roll under the cup (screen-reader name)                           | `TableSeats.tsx:87`                       | —                                           | no     |
+| Total N                                                             | `TableSeats.tsx:94`, `TableResult.tsx:56` | —                                           | no     |
+| Winner                                                              | `TableResult.tsx:37`                      | —                                           | no     |
+| no dice kept                                                        | `TableResult.tsx:54`                      | —                                           | no     |
+| You (the viewer, in a result)                                       | `tableResult.ts:49`                       | —                                           | no     |
+| " and " joining winners                                             | `tableResult.ts:16`                       | —                                           | no     |
+| X win / X wins … with a total of N                                  | `tableResult.ts:60`, `tableResult.ts:64`  | —                                           | no     |
+| A and B split the pot, …each                                        | `tableResult.ts:74`, `tableResult.ts:76`  | pot (one)                                   | no     |
+| No one took the pot                                                 | `tableResult.ts:40`                       | pot (one)                                   | no     |
+| The hand is over                                                    | `tableResult.ts:44`                       | hand (one)                                  | no     |
+| … carries to the next hand                                          | `tableResult.ts:37`                       | hand (one)                                  | no     |
+| Part of this result could not be read                               | `tableResult.ts:12`                       | —                                           | no     |
+| Hands this sitting                                                  | `TableHands.tsx:107`                      | hand (many), at a line start                | no     |
+| Reading the hands…                                                  | `TableHands.tsx:117`                      | hand (many)                                 | no     |
+| No hands finished yet this sitting                                  | `TableHands.tsx:122`                      | hand (many)                                 | no     |
+| No one took the pot (a voided hand's row)                           | `TableHands.tsx:134`                      | pot (one)                                   | no     |
+| The past hands could not be read. Try again in a moment.            | `TableHands.tsx:111`                      | hand (many)                                 | no     |
+| Hand N · WINNERS · total n · pot …                                  | `TableHands.tsx:52`                       | hand (one), at a line start, and pot (one)  | no     |
+| " and " joining winners in a row                                    | `TableHands.tsx:43`                       | —                                           | no     |
+| no one (a row with no winner)                                       | `TableHands.tsx:44`                       | —                                           | no     |
+| " · total n" in a row                                               | `TableHands.tsx:50`                       | —                                           | no     |
+| " · part of this result could not be read" in a row                 | `TableHands.tsx:51`                       | —                                           | no     |
 
 ### Step lines for the player (`tableStepLine.ts`)
 
-| Words                                                                      | Line    | Marked |
-| -------------------------------------------------------------------------- | ------- | ------ |
-| Table (the eyebrow of every line)                                          | 51      | no     |
-| Perception / Roll (the formula's label for a watch / a turn with no skill) | 90, 99  | no     |
-| Someone (a step with no seat and no mover)                                 | 42      | no     |
-| no dice (a step with no faces)                                             | 45      | no     |
-| X sits down at the table                                                   | 62      | no     |
-| X leaves the table                                                         | 64      | no     |
-| X sits out the next hand                                                   | 66      | no     |
-| X will be dealt in                                                         | 68      | no     |
-| X deals a hand · Pot …                                                     | 70      | no     |
-| X's turn                                                                   | 72      | no     |
-| X rolls … / X rolls under the cup                                          | 74, 76  | no     |
-| X shows … · X took a while to lift the cup                                 | 79-80   | no     |
-| You are watching the table. Perception N.                                  | 89      | no     |
-| You turn a F to a G. <skill> N. / Roll N (when no skill)                   | 98      | no     |
-| X saw Y turn a die. / You saw Y turn a die.                                | 107-108 | no     |
-| X <move>: N (a save's total)                                               | 113     | no     |
-| You <move>: N (a save's working)                                           | 117     | no     |
-| You marked a watch for the next hand                                       | 122     | yes    |
-| X keeps … · Final total N / Total so far N                                 | 126-127 | no     |
-| X folds                                                                    | 131     | no     |
-| X is out (<move>)                                                          | 134     | no     |
-| X wins …                                                                   | 136     | no     |
-| The hand is over                                                           | 138     | no     |
-| No one takes the pot · … carries to the next hand                          | 140     | no     |
-| The button passes to X / the next seat                                     | 142     | no     |
+| Words                                                                      | Line     | A game may name                     | Marked |
+| -------------------------------------------------------------------------- | -------- | ----------------------------------- | ------ |
+| Table (the eyebrow of every line)                                          | 56       | —                                   | no     |
+| Perception / Roll (the formula's label for a watch / a turn with no skill) | 102, 111 | —                                   | no     |
+| Someone (a step with no seat and no mover)                                 | 43       | —                                   | no     |
+| no dice (a step with no faces)                                             | 50       | —                                   | no     |
+| X sits down at the table                                                   | 67       | —                                   | no     |
+| X leaves the table                                                         | 69       | —                                   | no     |
+| X sits out the next hand                                                   | 71       | hand (one)                          | no     |
+| X will be dealt in                                                         | 73       | —                                   | no     |
+| X deals a hand · Pot …                                                     | 75-77    | hand (a), pot (one) at a line start | no     |
+| X's turn                                                                   | 80-81    | turn (one)                          | no     |
+| X rolls … / X rolls under the cup                                          | 86, 88   | —                                   | no     |
+| X shows … · X took a while to lift the cup                                 | 91-92    | —                                   | no     |
+| You are watching the table. Perception N.                                  | 101      | —                                   | no     |
+| You turn a F to a G. <skill> N. / Roll N (when no skill)                   | 110      | —                                   | no     |
+| X saw Y turn a die. / You saw Y turn a die.                                | 119-120  | —                                   | no     |
+| X <move>: N (a save's total)                                               | 125      | —                                   | no     |
+| You <move>: N (a save's working)                                           | 129      | —                                   | no     |
+| You marked a watch for the next hand                                       | 134      | hand (one)                          | yes    |
+| X keeps … · Final total N / Total so far N                                 | 138-139  | —                                   | no     |
+| X folds                                                                    | 143      | —                                   | no     |
+| X is out (<move>)                                                          | 146      | —                                   | no     |
+| X wins …                                                                   | 148      | —                                   | no     |
+| The hand is over                                                           | 150      | hand (one)                          | no     |
+| No one takes the pot · … carries to the next hand                          | 152-155  | pot (one), hand (one)               | no     |
+| The button passes to X / the next seat                                     | 157-158  | button (one)                        | no     |
 
 ### Step lines in the studio (`tableAuthorLine.ts`)
 
-| Words                                                             | Line    | Marked |
-| ----------------------------------------------------------------- | ------- | ------ |
-| Table (the eyebrow of every line)                                 | 22      | no     |
-| Someone (no seat and no mover; no spotter)                        | 20, 53  | no     |
-| X watches the table. Perception N.                                | 38      | no     |
-| X turns a F to a G (die D). <skill> N. / Roll N (when no skill)   | 43, 46  | no     |
-| X saw Y turn a die.                                               | 54      | no     |
-| scores … (the compare's detail)                                   | 58-59   | no     |
-| beaten by … / no seat beat it                                     | 62-63   | no     |
-| X's turn (cheat N) is compared with the table                     | 65      | no     |
-| X marks a watch for the next hand                                 | 70      | no     |
-| X is barred from the table / X may sit at the table again         | 72, 74  | no     |
-| X is fined … · paid to the pot / paid to X / paid to no one named | 77-78   | no     |
-| The hand is called off · … returned                               | 82-83   | no     |
-| The table closes / The table reopens                              | 86, 88  | no     |
-| A table step the studio cannot name yet: KIND                     | 93      | no     |
-| ⚄ (dice) / ¤ (coins) / · (other), the timeline's marks            | 109-117 | no     |
-| the kind's name in lower case, or "step N" (a kind with no word)  | 179     | no     |
+| Words                                                             | Line    | A game may name | Marked |
+| ----------------------------------------------------------------- | ------- | --------------- | ------ |
+| Table (the eyebrow of every line)                                 | 25      | —               | no     |
+| Someone (no seat and no mover; no spotter)                        | 21, 56  | —               | no     |
+| X watches the table. Perception N.                                | 41      | —               | no     |
+| X turns a F to a G (die D). <skill> N. / Roll N (when no skill)   | 46, 49  | —               | no     |
+| X saw Y turn a die.                                               | 57      | —               | no     |
+| scores … (the compare's detail)                                   | 60-61   | —               | no     |
+| beaten by … / no seat beat it                                     | 65-66   | —               | no     |
+| X's turn (cheat N) is compared with the table                     | 68      | —               | no     |
+| X marks a watch for the next hand                                 | 73      | hand (one)      | no     |
+| X is barred from the table / X may sit at the table again         | 75, 77  | —               | no     |
+| X is fined … · paid to the pot / paid to X / paid to no one named | 80-81   | pot (one)       | no     |
+| The hand is called off · … returned                               | 85-86   | hand (one)      | no     |
+| The table closes / The table reopens                              | 89, 91  | —               | no     |
+| A table step the studio cannot name yet: KIND                     | 96      | —               | no     |
+| ⚄ (dice) / ¤ (coins) / · (other), the timeline's marks            | 112-120 | —               | no     |
+| the kind's name in lower case, or "step N" (a kind with no word)  | 182     | —               | no     |
 
-The timeline's words (`tableAuthorLine.ts:122-176`, none marked): sits, leaves,
+The timeline's words (`tableAuthorLine.ts:125-182`, none marked; two follow the game: `turn`
+(`:138`) and `button` (`:156`), each its one form): sits, leaves,
 sits out, sits in, deals, turn, rolls, keeps, folds, is out, marks a watch,
 paid, settled, voided, button, cup, shows, watches, turns a die, spotted,
 compared, barred, unbarred, fined, called off, closes, reopens.

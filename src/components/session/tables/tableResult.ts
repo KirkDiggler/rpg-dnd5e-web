@@ -1,5 +1,6 @@
 import { formatMoney } from '@/utils/money';
 import type { TableHandResult } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
+import { wordFor, type GameWords } from './gameWords';
 
 export interface ResultWords {
   headline: string;
@@ -26,19 +27,21 @@ export function resultWords(
   result: TableHandResult,
   viewer: string,
   name: (memberId: string) => string,
-  options: { dice: boolean }
+  options: { dice: boolean; words?: GameWords }
 ): ResultWords {
   const winners = new Set(result.winnerMemberIds);
+  const hand = wordFor(options.words, 'hand', 'one', 'hand');
+  const pot = wordFor(options.words, 'pot', 'one', 'pot');
   const carry =
     result.carryCopper > 0
-      ? `${formatMoney(result.carryCopper)} carries to the next hand`
+      ? `${formatMoney(result.carryCopper)} carries to the next ${hand}`
       : '';
   if (result.voided) {
-    return { headline: 'No one took the pot', detail: carry, winners };
+    return { headline: `No one took the ${pot}`, detail: carry, winners };
   }
   if (result.winnerMemberIds.length === 0) {
     return {
-      headline: 'The hand is over',
+      headline: `The ${hand} is over`,
       detail: UNREADABLE,
       winners,
     };
@@ -70,7 +73,7 @@ export function resultWords(
   // the odd coin, so every winner was paid the same.
   const each = payment ? `, ${formatMoney(payment.amountCopper)} each` : '';
   return {
-    headline: `${joinNames(result.winnerMemberIds.map(who))} split the pot${each}${withTotal ? `,${withTotal}` : ''}`,
+    headline: `${joinNames(result.winnerMemberIds.map(who))} split the ${pot}${each}${withTotal ? `,${withTotal}` : ''}`,
     detail: details.join(' · '),
     winners,
   };

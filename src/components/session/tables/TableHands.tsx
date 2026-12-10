@@ -7,6 +7,7 @@ import {
 import type { TableHandResult } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
 import { useEffect, useRef, useState } from 'react';
 import { resolveName } from '../participantNames';
+import { wordFor, type GameWords } from './gameWords';
 import styles from './TablePanel.module.css';
 import { ResultSeats } from './TableResult';
 
@@ -20,6 +21,8 @@ export interface TableHandsProps {
   sides: number;
   /** The game lists dice: a row's total and a seat's dice are drawn only then. */
   dice: boolean;
+  /** The game's own names (`TableGame.words`); absent draws today's words. */
+  words?: GameWords;
   /** The step being shown, and whether more are queued behind it. */
   playing: TableStepAct | null;
   behind: boolean;
@@ -30,7 +33,8 @@ function rowLine(
   hand: TableHandResult,
   viewer: string,
   names: ReadonlyMap<string, string>,
-  dice: boolean
+  dice: boolean,
+  words: GameWords
 ): string {
   const winners =
     hand.winnerMemberIds.length > 0
@@ -45,7 +49,7 @@ function rowLine(
       : seat
         ? ` · total ${seat.total}`
         : ' · part of this result could not be read';
-  return `Hand ${hand.handNumber} · ${winners}${total} · pot ${formatMoney(hand.potCopper)}`;
+  return `${wordFor(words, 'hand', 'one', 'Hand', true)} ${hand.handNumber} · ${winners}${total} · ${wordFor(words, 'pot', 'one', 'pot')} ${formatMoney(hand.potCopper)}`;
 }
 
 /**
@@ -60,6 +64,7 @@ export function TableHands({
   memberNames,
   sides,
   dice,
+  words,
   playing,
   behind,
 }: TableHandsProps) {
@@ -98,27 +103,36 @@ export function TableHands({
         if (next) void read();
       }}
     >
-      <summary>Hands this sitting</summary>
+      <summary>
+        {wordFor(words, 'hand', 'many', 'Hands', true)} this sitting
+      </summary>
       {source.error ? (
         <div role="alert">
-          The past hands could not be read. Try again in a moment.
+          The past {wordFor(words, 'hand', 'many', 'hands')} could not be read.
+          Try again in a moment.
         </div>
       ) : hands === null ? (
         source.loading ? (
-          <div role="status">Reading the hands…</div>
+          <div role="status">
+            Reading the {wordFor(words, 'hand', 'many', 'hands')}…
+          </div>
         ) : null
       ) : hands.length === 0 ? (
-        <div>No hands finished yet this sitting</div>
+        <div>
+          No {wordFor(words, 'hand', 'many', 'hands')} finished yet this sitting
+        </div>
       ) : (
         <ul>
           {hands.map((hand) => (
             <li key={hand.handNumber}>
               <details data-testid={`table-hand-${hand.handNumber}`}>
                 <summary>
-                  {rowLine(hand, viewerMember, memberNames, dice)}
+                  {rowLine(hand, viewerMember, memberNames, dice, words)}
                 </summary>
                 {hand.voided ? (
-                  <div>No one took the pot</div>
+                  <div>
+                    No one took the {wordFor(words, 'pot', 'one', 'pot')}
+                  </div>
                 ) : (
                   <ResultSeats
                     result={hand}

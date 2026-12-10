@@ -709,7 +709,7 @@ function cellWordsOf(
   const context = namesInContext(names ?? new Map(), stepMemberIds(headline));
   const full = actorId ? (context.get(actorId) ?? actorId) : 'Table';
   const act = headline.step
-    ? tableStepWord(headline.step.kind)
+    ? tableStepWord(headline.step.kind, headline.step.table?.game?.words)
     : typedRun && headline.row.fields?.step === 'compared'
       ? 'compared (untyped)'
       : 'save again';
