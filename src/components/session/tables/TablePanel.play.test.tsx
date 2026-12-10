@@ -199,6 +199,10 @@ describe('the mark to watch the next hand (rpg-project#1668)', () => {
     expect(screen.getByRole('button', { name: 'Watch' })).toBeTruthy();
     expect(screen.queryByTestId('table-watching-next')).toBeNull();
   });
+  it('the mark shows even when the server no longer lists Watch', () => {
+    panel({ answer: { ...said(offer(S.DEAL)), watchingNext: true } });
+    expect(screen.getByTestId('table-watching-next')).toBeTruthy();
+  });
   it("the table's own field is not the mark: only the viewer's read is", () => {
     panel({
       table: { ...BETWEEN_HANDS, watchingNext: true } as typeof BETWEEN_HANDS,

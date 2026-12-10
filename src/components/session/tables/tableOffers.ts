@@ -117,6 +117,8 @@ export function controlsFromOffers(
 export interface ViewerAnswer {
   offers?: TableOffers;
   asOf?: Timestamp;
+  /** The viewer's own seat is marked to watch the next hand. Read from the viewer's own answer only, never a step's table; false also means an older server. */
+  watchingNext?: boolean;
   /** The client's own clock reading when the answer arrived. Used only to count a wait from it. */
   arrivedAt: number;
   /** Counts answers as they are recorded, so a view can tell a new one from the last. */
