@@ -10,6 +10,7 @@ import { TableDice } from './TableDice';
 import { TableHands } from './TableHands';
 import type { ViewerAnswer } from './tableOffers';
 import styles from './TablePanel.module.css';
+import { TableRollWorking } from './TableRollWorking';
 import { tableControls } from './tableState';
 import { tableStepLine } from './tableStepLine';
 import { TableView } from './TableView';
@@ -425,6 +426,7 @@ export function TablePanel({
               <li key={i}>
                 {l.headline}
                 {l.detail ? ` · ${l.detail}` : ''}
+                <TableRollWorking roll={l.roll} formula={l.formula} />
               </li>
             ))}
           </ul>

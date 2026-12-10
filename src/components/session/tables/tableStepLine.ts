@@ -1,9 +1,10 @@
 import { formatMoney } from '@/utils/money';
 import {
   TableStepKind,
+  type Roll,
   type TableStepAct,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
-import { influenceWords, termDiceText } from '../combat-experience/describeAct';
+import { rollFormula } from '../combat-experience/describeAct';
 import { speakSkillName } from '../combat-experience/speakOptions';
 
 export interface TableStepLine {
@@ -11,36 +12,14 @@ export interface TableStepLine {
   headline: string;
   detail: string;
   tone: 'neutral' | 'success' | 'turn';
-}
-
-/** The roll's own breakdown, as the roll states it; its total is already in the line. */
-function rollWords(roll: TableStepAct['roll']): string {
-  if (!roll) return '';
-  return [
-    roll.expression,
-    roll.dice.length > 0 ? `dice ${roll.dice.join(', ')}` : '',
-  ]
-    .filter(Boolean)
-    .join(' · ');
-}
-
-/**
- * A save's working, for the saver alone: the roll's breakdown as the roll
- * states it, with the pool as rolled when it rolled more dice than it kept
- * (`15 of 15, 15`, as a roll is drawn elsewhere) and the advantage or
- * disadvantage that shaped it, by the source's own name.
- */
-function saveWorkingWords(roll: TableStepAct['roll']): string {
-  if (!roll) return '';
-  const pooled = roll.terms.some((t) => t.rolled.length > t.faces.length);
-  const dice = pooled
-    ? `dice ${roll.terms.map(termDiceText).join(', ')}`
-    : roll.dice.length > 0
-      ? `dice ${roll.dice.join(', ')}`
-      : '';
-  return [roll.expression, dice, influenceWords(roll)]
-    .filter(Boolean)
-    .join(' · ');
+  /**
+   * The working of a roll that reached this viewer (a watch, a turn or a save
+   * of their own), for the same renderers a combat roll goes through. Absent
+   * for every other step and for a step with no roll.
+   */
+  roll?: Roll;
+  /** The roll's formula line, as `rollFormula` writes a combat roll's. */
+  formula?: string;
 }
 
 /** The skill the turn is made with, from the cheat the table lists. */
@@ -70,6 +49,13 @@ export function tableStepLine(
     detail = '',
     tone: TableStepLine['tone'] = 'neutral'
   ): TableStepLine => ({ eyebrow: 'Table', headline, detail, tone });
+  // The viewer's own working: the roll and its formula, never words of ours.
+  const worked = (headline: string, label: string): TableStepLine => ({
+    ...line(headline),
+    ...(step.roll
+      ? { roll: step.roll, formula: rollFormula(label, step.roll, '') }
+      : {}),
+  });
 
   switch (step.kind) {
     case TableStepKind.SAT:
@@ -99,18 +85,18 @@ export function tableStepLine(
       // Only my own watch is drawn; another seat's step draws nothing.
       if (!isMine) return null;
       const total = step.roll?.total ?? step.total;
-      return line(
+      return worked(
         `You are watching the table. Perception ${total}.`,
-        rollWords(step.roll)
+        'Perception'
       );
     }
     case TableStepKind.TURNED: {
       if (!isMine) return null;
       const total = step.roll?.total ?? step.total;
       const skill = turnSkill(step);
-      return line(
+      return worked(
         `You turn a ${step.fromFace} to a ${step.toFace}. ${skill ? `${skill} ${total}` : `Roll ${total}`}.`,
-        rollWords(step.roll)
+        skill || 'Roll'
       );
     }
     case TableStepKind.SPOTTED: {
@@ -128,7 +114,7 @@ export function tableStepLine(
     case TableStepKind.SAVE_WORKING: {
       if (!isMine) return null;
       const total = step.roll?.total ?? step.total;
-      return line(`You ${step.move}: ${total}`, saveWorkingWords(step.roll));
+      return worked(`You ${step.move}: ${total}`, step.move);
     }
     // The marker's own step: only the marker's line, and no roll is read.
     case TableStepKind.WATCH_NEXT:
