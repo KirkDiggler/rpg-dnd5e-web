@@ -234,3 +234,72 @@ describe("the table panel's working line (rpg-project#1674)", () => {
     expect(screen.queryByText(/Tipsy/)).toBeNull();
   });
 });
+
+describe('the panel shows both dice without a click (rpg-project#1674)', () => {
+  // His case: two d20, a 20 and a 7, the 7 kept at disadvantage.
+  const dropped = () =>
+    create(RollSchema, {
+      expression: '1d20+2',
+      dice: [7],
+      total: 9,
+      modifiers: [{ source: 'Constitution', value: 2 }],
+      terms: [
+        {
+          count: 1,
+          dieSize: 20,
+          faces: [7],
+          rolled: [20, 7],
+          keptIndices: [1],
+          sourceName: 'Constitution',
+        },
+      ],
+      influences: [
+        {
+          kind: 2,
+          sourceRef: 'tipsy',
+          name: 'Tipsy (placeholder)',
+        },
+      ],
+    });
+  const render9 = () =>
+    render(
+      <TablePanel
+        table={BETWEEN_HANDS}
+        viewerMember={ANA}
+        memberNames={NAMES}
+        playing={stepOf(TableStepKind.SAVE_WORKING, ANA, dropped())}
+        busy={false}
+        onMove={() => {}}
+      />
+    );
+
+  it('the Breakdown is open, and says which die was dropped', () => {
+    render9();
+    const text = screen.getByTestId('story-roll-breakdown');
+    expect(text.textContent).toBe('1d20 [7 of 20, 7] + 2 (Constitution) = 9');
+    expect((text.closest('details') as HTMLDetailsElement).open).toBe(true);
+  });
+
+  it('the working is drawn once, under "Yours alone this hand"; the step line keeps its headline', () => {
+    render9();
+    expect(screen.getAllByTestId('story-roll-breakdown')).toHaveLength(1);
+    expect(screen.getAllByTestId('table-step-formula')).toHaveLength(1);
+    const step = screen.getByTestId('table-step');
+    expect(step.textContent).toContain('You drink: 9'); // positive first
+    expect(step.textContent).not.toContain('Tipsy');
+    expect(screen.getByTestId('table-private').textContent).toContain('Tipsy');
+  });
+
+  it("the event log's row stays folded, as combat's attack row is", () => {
+    render(
+      <ActForm
+        act={act(stepOf(TableStepKind.SAVE_WORKING, ANA, dropped()))}
+        size="log"
+        context={ctx}
+      />
+    );
+    const text = screen.getByTestId('story-roll-breakdown');
+    expect(text.textContent).toBe('1d20 [7 of 20, 7] + 2 (Constitution) = 9');
+    expect((text.closest('details') as HTMLDetailsElement).open).toBe(false);
+  });
+});
