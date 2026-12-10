@@ -40,6 +40,7 @@ function mount(
     viewerMember: ANA,
     memberNames: NAMES,
     sides: 6,
+    dice: true,
     playing: null,
     behind: false,
     ...over,
@@ -117,6 +118,7 @@ describe('TableHands', () => {
       viewerMember: ANA,
       memberNames: NAMES,
       sides: 6,
+      dice: true,
       playing: null,
       behind: false,
     };

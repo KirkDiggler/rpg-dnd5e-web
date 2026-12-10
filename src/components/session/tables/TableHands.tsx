@@ -19,7 +19,7 @@ export interface TableHandsProps {
   memberNames: ReadonlyMap<string, string>;
   sides: number;
   /** The game lists dice: a row's total and a seat's dice are drawn only then. */
-  dice?: boolean;
+  dice: boolean;
   /** The step being shown, and whether more are queued behind it. */
   playing: TableStepAct | null;
   behind: boolean;
@@ -59,7 +59,7 @@ export function TableHands({
   viewerMember,
   memberNames,
   sides,
-  dice = true,
+  dice,
   playing,
   behind,
 }: TableHandsProps) {

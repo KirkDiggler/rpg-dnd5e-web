@@ -26,7 +26,7 @@ export function resultWords(
   result: TableHandResult,
   viewer: string,
   name: (memberId: string) => string,
-  options: { dice?: boolean } = {}
+  options: { dice: boolean }
 ): ResultWords {
   const winners = new Set(result.winnerMemberIds);
   const carry =
@@ -54,7 +54,7 @@ export function resultWords(
     (id) => !seatOf(id) || !paidTo(id)
   );
   const withTotal =
-    (options.dice ?? true) && seat ? ` with a total of ${seat.total}` : '';
+    options.dice && seat ? ` with a total of ${seat.total}` : '';
   const details = [carry, unreadable ? UNREADABLE : ''].filter(Boolean);
 
   if (result.winnerMemberIds.length === 1) {

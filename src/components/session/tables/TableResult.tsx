@@ -10,7 +10,7 @@ export interface TableResultProps {
   memberNames: ReadonlyMap<string, string>;
   sides: number;
   /** The game lists dice: kept dice and totals are drawn only then. */
-  dice?: boolean;
+  dice: boolean;
 }
 
 /** One row per seat still in at the close: its dice, its total, a Winner badge. */
@@ -19,7 +19,7 @@ export function ResultSeats({
   viewerMember,
   memberNames,
   sides,
-  dice = true,
+  dice,
 }: TableResultProps) {
   const winners = new Set(result.winnerMemberIds);
   return (

@@ -8,7 +8,7 @@ export interface TableControlsProps {
   /** A keep is waiting for the cup to lift. */
   keepQueued?: boolean;
   /** The game lists dice: Roll and Keep are drawn only then. */
-  dice?: boolean;
+  dice: boolean;
   /** My seat is marked to watch the next hand: the mark takes the Watch button's place. */
   watchingNext?: boolean;
   onDeal: () => void;
@@ -27,7 +27,7 @@ export function TableControls({
   busy,
   selectedCount,
   keepQueued = false,
-  dice = true,
+  dice,
   watchingNext = false,
   onDeal,
   onRoll,

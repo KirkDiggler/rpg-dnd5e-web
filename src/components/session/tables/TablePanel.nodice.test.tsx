@@ -152,6 +152,7 @@ describe('a game that lists no dice is drawn with no dice furniture (rpg-project
         viewerMember={ANA}
         memberNames={NAMES}
         sides={6}
+        dice
       />
     );
     expect(view.container.textContent).toContain('Total 0'); // positive first
