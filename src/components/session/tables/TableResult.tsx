@@ -9,6 +9,8 @@ export interface TableResultProps {
   viewerMember: string;
   memberNames: ReadonlyMap<string, string>;
   sides: number;
+  /** The game lists dice: kept dice and totals are drawn only then. */
+  dice: boolean;
 }
 
 /** One row per seat still in at the close: its dice, its total, a Winner badge. */
@@ -17,6 +19,7 @@ export function ResultSeats({
   viewerMember,
   memberNames,
   sides,
+  dice,
 }: TableResultProps) {
   const winners = new Set(result.winnerMemberIds);
   return (
@@ -37,16 +40,17 @@ export function ResultSeats({
               viewerMember
             )}
           </span>
-          {seat.kept.length > 0 ? (
-            <span className={styles.kept}>
-              {seat.kept.map((face, i) => (
-                <DieFace key={i} face={face} sides={sides} size="small" />
-              ))}
-            </span>
-          ) : (
-            <span className={styles.hint}>no dice kept</span>
-          )}
-          <span className={styles.total}>Total {seat.total}</span>
+          {dice &&
+            (seat.kept.length > 0 ? (
+              <span className={styles.kept}>
+                {seat.kept.map((face, i) => (
+                  <DieFace key={i} face={face} sides={sides} size="small" />
+                ))}
+              </span>
+            ) : (
+              <span className={styles.hint}>no dice kept</span>
+            ))}
+          {dice && <span className={styles.total}>Total {seat.total}</span>}
         </li>
       ))}
     </ul>
@@ -59,7 +63,8 @@ export function TableResult(props: TableResultProps) {
   const words = resultWords(
     result,
     viewerMember,
-    (id) => memberNames.get(id) ?? id
+    (id) => memberNames.get(id) ?? id,
+    { dice: props.dice }
   );
   return (
     <div data-testid="table-result-block">

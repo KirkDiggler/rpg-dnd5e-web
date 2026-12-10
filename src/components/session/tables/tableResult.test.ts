@@ -20,26 +20,26 @@ const name = (id: string) => NAMES.get(id) ?? id;
 
 describe('resultWords', () => {
   it('you win names the amount and your total', () => {
-    const w = resultWords(RESULT_ANA_WINS, ANA, name);
+    const w = resultWords(RESULT_ANA_WINS, ANA, name, { dice: true });
     expect(w.headline).toBe('You win 1 ep 1 sp with a total of 0');
     expect(w.detail).toBe('');
     expect([...w.winners]).toEqual([ANA]);
   });
 
   it("another seat's win names them", () => {
-    const w = resultWords(RESULT_BO_WINS, ANA, name);
+    const w = resultWords(RESULT_BO_WINS, ANA, name, { dice: true });
     expect(w.headline).toBe('Bo wins 1 ep 1 sp with a total of 3');
   });
 
   it('a total is read off the winner’s own seat, not another', () => {
     // Ana wins hand 3 with 0 while Dov holds 18 and Bo 14.
-    expect(resultWords(RESULT_ANA_WINS, BO, name).headline).toBe(
-      'Ana wins 1 ep 1 sp with a total of 0'
-    );
+    expect(
+      resultWords(RESULT_ANA_WINS, BO, name, { dice: true }).headline
+    ).toBe('Ana wins 1 ep 1 sp with a total of 0');
   });
 
   it('a tie names every winner, the share and the carry', () => {
-    const w = resultWords(RESULT_TIE, BO, name);
+    const w = resultWords(RESULT_TIE, BO, name, { dice: true });
     expect(w.headline).toBe(
       'Dov and Ana split the pot, 3 sp each, with a total of 3'
     );
@@ -60,13 +60,13 @@ describe('resultWords', () => {
       ],
       carryCopper: 11,
     });
-    expect(resultWords(odd, BO, name).headline).toBe(
+    expect(resultWords(odd, BO, name, { dice: true }).headline).toBe(
       'Dov and Ana split the pot, 2 sp 5 cp each, with a total of 3'
     );
   });
 
   it('a voided hand says no one took it and what carries', () => {
-    const w = resultWords(RESULT_VOIDED, ANA, name);
+    const w = resultWords(RESULT_VOIDED, ANA, name, { dice: true });
     expect(w.headline).toBe('No one took the pot');
     expect(w.detail).toBe('1 ep 1 sp carries to the next hand');
     expect(w.winners.size).toBe(0);
@@ -80,7 +80,7 @@ describe('resultWords', () => {
       winnerMemberIds: [BO],
       paid: [],
     });
-    const w = resultWords(odd, ANA, name);
+    const w = resultWords(odd, ANA, name, { dice: true });
     expect(w.headline).toBe('Bo wins');
     expect(w.detail).toBe('Part of this result could not be read');
   });

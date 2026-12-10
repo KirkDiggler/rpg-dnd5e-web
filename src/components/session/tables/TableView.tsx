@@ -2,6 +2,7 @@ import { formatMoney } from '@/utils/money';
 import type { GameTable } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
 import type { ReactNode } from 'react';
 import { resolveName } from '../participantNames';
+import { gameListsDice } from './gameListsDice';
 import styles from './TablePanel.module.css';
 import { TableResult } from './TableResult';
 import { TableSeats } from './TableSeats';
@@ -83,9 +84,10 @@ export function TableView({
         : null,
     `Hands played ${table.handsPlayed}`,
   ].filter((part): part is string => part !== null);
-  const legend = game
-    ? `Scores ${game.faceScores.map((score, i) => `${i + 1}→${score}`).join(' ')} · ${game.lowWins ? 'lowest total wins' : 'highest total wins'}`
-    : null;
+  const legend =
+    gameListsDice(game) && game
+      ? `Scores ${game.faceScores.map((score, i) => `${i + 1}→${score}`).join(' ')} · ${game.lowWins ? 'lowest total wins' : 'highest total wins'}`
+      : null;
   // A score with no seat belongs to the whole table; a seat's sits by the seat.
   const shared = table.scores.filter((s) => s.memberId === '');
   const result = showResult && !hand ? table.lastHand : undefined;
@@ -116,6 +118,7 @@ export function TableView({
             viewerMember={you}
             memberNames={memberNames}
             sides={game?.sides ?? 0}
+            dice={gameListsDice(game)}
           />
         )}
         {shared.length > 0 && (

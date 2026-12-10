@@ -3,6 +3,7 @@ import type { TableMove } from '@/api/useTableMove';
 import type { TableStepAct } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import type { GameTable } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
 import { useEffect, useRef, useState } from 'react';
+import { gameListsDice } from './gameListsDice';
 import { useOwnSeatFlags, usePrivateLines } from './ownSeat';
 import { TableControls } from './TableControls';
 import { TableDice } from './TableDice';
@@ -53,7 +54,7 @@ export interface TablePanelProps {
   onTurn?: (
     index: number,
     face: number,
-    options: { timeoutMs: number }
+    options: { timeoutMs: number; move?: string }
   ) => Promise<void>;
   /** A Turn that was refused or failed. */
   onTurnFailed?: (error: unknown) => void;
@@ -70,12 +71,13 @@ export interface TablePanelProps {
 function offersTurnPieces(
   table: GameTable,
   member: string,
-  answer: ViewerAnswer | undefined
+  answer: ViewerAnswer | undefined,
+  move: string
 ): readonly number[] | undefined {
   if (!answer?.offers) return undefined;
-  return (
-    tableControls(table, member, [], false, answer.offers).turn?.pieces ?? []
-  );
+  const turns =
+    tableControls(table, member, [], false, answer.offers).turns ?? [];
+  return turns.find((o) => (o.move ?? '') === move)?.pieces ?? [];
 }
 
 /** The dice picker. Keyed by the roll so a new roll starts with nothing picked. */
@@ -87,6 +89,7 @@ function Picker({
   behind = false,
   onMove,
   turning,
+  turningMove,
   turnBusy,
   onTurnStart,
   onTurnCancel,
@@ -107,8 +110,9 @@ function Picker({
   /** Told whether a keep is queued under my cup (it ends the grace). */
   onKeepQueued: (queued: boolean) => void;
   turning: number | null;
+  turningMove: string;
   turnBusy: boolean;
-  onTurnStart: (index: number) => void;
+  onTurnStart: (index: number, move?: string) => void;
   onTurnCancel: () => void;
   onTurnChoose: (face: number) => void;
   turnAllowed: boolean;
@@ -168,9 +172,8 @@ function Picker({
         selected={selected}
         onToggle={toggle}
         canTurn={turnAllowed && controls.turn !== null}
-        turnPieces={controls.turn?.pieces}
-        turnFaces={controls.turn?.faces}
-        turnName={controls.turn?.move}
+        turnOffers={controls.turns}
+        turningMove={turningMove}
         keepAtLeast={
           controls.offered ? controls.keepAtLeast : table.game?.keepAtLeast
         }
@@ -188,6 +191,8 @@ function Picker({
         onRoll={() => onMove({ case: 'roll', value: {} })}
         onWatch={() => onMove({ case: 'watch', value: {} })}
         keepQueued={keepQueued}
+        dice={gameListsDice(table.game)}
+        watchingNext={answer?.watchingNext}
         onKeep={() => {
           const keep: TableMove = {
             case: 'keep',
@@ -277,7 +282,12 @@ export function TablePanel({
   });
   const turning = picker.turning;
   // A newer offer that drops the die the picker is open on closes it.
-  const offeredPieces = offersTurnPieces(table, viewerMember, answer);
+  const offeredPieces = offersTurnPieces(
+    table,
+    viewerMember,
+    answer,
+    picker.turningMove
+  );
   useEffect(() => {
     if (
       turning !== null &&
@@ -294,13 +304,14 @@ export function TablePanel({
   // grace (the Show then goes at the original beat end, at once when passed),
   // and so does the last turn allowed: nothing is left to wait for.
   const [keepWaiting, setKeepWaiting] = useState(false);
-  const offeredTurn = tableControls(
+  const offeredTurns = tableControls(
     table,
     viewerMember,
     [],
     behind,
     answer?.offers
-  ).turn;
+  );
+  const offeredTurn = offeredTurns.turn;
   const mayTurnMore = offeredTurn !== null;
   // The count is about the cup I am holding: shown only while my own roll is
   // under it and a turn cheat is written (the conditions Turn is offered
@@ -366,14 +377,28 @@ export function TablePanel({
           {notice}
         </div>
       )}
-      {turnsLeft !== undefined && (
-        <div className={styles.hint} data-testid="table-turns-left">
-          {/* Placeholder wording (the lead's): "No turns left this hand". */}
-          {turnsLeft <= 0
-            ? 'No turns left this hand'
-            : `Turns left this hand: ${turnsLeft}`}
-        </div>
-      )}
+      {answer?.offers && (offeredTurns.turns?.length ?? 0) > 1
+        ? // Two or more face-turning offers: each keeps its own count, so a
+          // table-wide total is not drawn.
+          (offeredTurns.turns ?? [])
+            .filter((o) => o.usesLeft !== undefined)
+            .map((o) => (
+              <div
+                key={o.move}
+                className={styles.hint}
+                data-testid={`table-turns-left-${o.move}`}
+              >
+                {o.move}: Turns left this hand: {o.usesLeft}
+              </div>
+            ))
+        : turnsLeft !== undefined && (
+            <div className={styles.hint} data-testid="table-turns-left">
+              {/* Placeholder wording (the lead's): "No turns left this hand". */}
+              {turnsLeft <= 0
+                ? 'No turns left this hand'
+                : `Turns left this hand: ${turnsLeft}`}
+            </div>
+          )}
       <Picker
         key={pickerKey}
         table={table}
@@ -383,6 +408,7 @@ export function TablePanel({
         behind={behind}
         onMove={onMove}
         turning={turning}
+        turningMove={picker.turningMove}
         turnBusy={picker.busy}
         turnAllowed={turnAllowed}
         onKeepQueued={setKeepWaiting}
@@ -411,6 +437,7 @@ export function TablePanel({
           viewerMember={viewerMember}
           memberNames={memberNames}
           sides={game?.sides ?? 0}
+          dice={gameListsDice(game)}
           playing={playing}
           behind={behind}
         />

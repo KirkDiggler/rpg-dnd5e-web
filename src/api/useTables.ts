@@ -1,6 +1,7 @@
 import type { ViewerAnswer } from '@/components/session/tables/tableOffers';
 import { replaceTable } from '@/components/session/tables/tableState';
 import { Code, ConnectError } from '@connectrpc/connect';
+import type { TableRefused } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha1/service_pb';
 import type {
   Act,
   TableStepAct,
@@ -14,6 +15,8 @@ export const TABLE_STEP_PACE_MS = 700;
 
 export interface UseTablesResult {
   tables: readonly GameTable[];
+  /** The tables the server could not read, with its words; none from an older server. */
+  refused: readonly TableRefused[];
   /** The step being shown now, or null (none yet, or after a catch-up). */
   playing: TableStepAct | null;
   /** The shown table is behind the latest one received (steps still queued). */
@@ -100,6 +103,7 @@ export function useTables(session: string, member: string): UseTablesResult {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [listRefusal, setListRefusal] = useState<string | null>(null);
+  const [refused, setRefused] = useState<readonly TableRefused[]>([]);
 
   // What the server last said to this viewer about each table. A ticket is
   // taken when a question is sent, and the answer to an earlier question never
@@ -122,6 +126,7 @@ export function useTables(session: string, member: string): UseTablesResult {
         next.set(t.id, {
           offers: t.offers,
           asOf: t.asOf,
+          watchingNext: t.watchingNext,
           arrivedAt,
           seq: ++seqRef.current,
         });
@@ -205,6 +210,7 @@ export function useTables(session: string, member: string): UseTablesResult {
         const response = await sessionClient.listTables({ session, member });
         if (keyRef.current !== requested) return;
         putAnswers(response.tables, sent, true);
+        setRefused(response.refused ?? []);
         setListRefusal(null);
         // A table whose last applied step arrived after this read was sent keeps
         // its stepped state (the read is older); the rest take the read. Arrival
@@ -262,6 +268,7 @@ export function useTables(session: string, member: string): UseTablesResult {
       const response = await sessionClient.listTables({ session, member });
       if (keyRef.current !== requested) return;
       putAnswers(response.tables, sent, true);
+      setRefused(response.refused ?? []);
       setListRefusal(null);
     } catch (err) {
       if (keyRef.current !== requested) return;
@@ -283,6 +290,7 @@ export function useTables(session: string, member: string): UseTablesResult {
     setPlaying(null);
     setError(null);
     setListRefusal(null);
+    setRefused([]);
     answersRef.current = new Map();
     ticketsRef.current.clear();
     setAnswers(answersRef.current);
@@ -334,6 +342,7 @@ export function useTables(session: string, member: string): UseTablesResult {
     caughtUp,
     loading,
     error,
+    refused,
     answers,
     ticket,
     noteAnswer,

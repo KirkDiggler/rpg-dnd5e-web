@@ -1,10 +1,15 @@
 import { create } from '@bufbuild/protobuf';
 import {
+  RollSchema,
   TableStepActSchema,
   TableStepKind,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import { describe, expect, it } from 'vitest';
-import { authorStepLine, tableStepMark } from './tableAuthorLine';
+import {
+  authorStepLine,
+  tableStepMark,
+  tableStepWord,
+} from './tableAuthorLine';
 import { ANA, BO, DOV, NAMES } from './tables.test-fixtures';
 
 const name = (id: string) => NAMES.get(id) ?? id;
@@ -85,5 +90,38 @@ describe('tableStepMark', () => {
     expect(tableStepMark(TableStepKind.TURNED)).toBe('⚄');
     expect(tableStepMark(TableStepKind.PAID)).toBe('¤');
     expect(tableStepMark(TableStepKind.SAT)).toBe('·');
+  });
+});
+
+describe('a seat put out by its move failing, in the studio (rpg-project#1677)', () => {
+  it('the author line and the timeline word read it, and FOLDED keeps folds', () => {
+    expect(tableStepWord(TableStepKind.FOLDED)).toBe('folds'); // positive first
+    expect(tableStepWord(TableStepKind.OUT)).toBe('is out');
+    expect(
+      authorStepLine(
+        step({ kind: TableStepKind.OUT, seatMemberId: BO, move: 'drink' }),
+        name
+      ).headline
+    ).toBe('Bo is out (drink)');
+  });
+});
+
+describe('the mark to watch the next hand, in the studio (rpg-project#1683)', () => {
+  it('the author line and the timeline word read it', () => {
+    expect(tableStepWord(TableStepKind.FOLDED)).toBe('folds'); // positive first
+    expect(tableStepWord(TableStepKind.WATCH_NEXT)).toBe('marks a watch');
+    expect(
+      authorStepLine(
+        step({
+          kind: TableStepKind.WATCH_NEXT,
+          seatMemberId: BO,
+          roll: create(RollSchema, { expression: '1d20', total: 9 }),
+        }),
+        name
+      )
+    ).toMatchObject({
+      headline: 'Bo marks a watch for the next hand',
+      detail: '',
+    });
   });
 });

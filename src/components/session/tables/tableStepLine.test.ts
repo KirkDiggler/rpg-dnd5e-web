@@ -1,5 +1,6 @@
 import { create } from '@bufbuild/protobuf';
 import {
+  InfluenceKind,
   RollSchema,
   TableStepActSchema,
   TableStepKind,
@@ -332,5 +333,128 @@ describe('a save (rpg-project#1660)', () => {
     });
     expect(line?.headline).toBe('Ana Brace: 14'); // positive first
     expect(line?.detail).toBe('');
+  });
+});
+
+describe('a seat put out by its move failing (rpg-project#1677)', () => {
+  const roll = create(RollSchema, {
+    expression: '1d20+5',
+    dice: [9],
+    total: 14,
+  });
+  const out = (init: object = {}) =>
+    step({ kind: TableStepKind.OUT, seatMemberId: BO, move: 'drink', ...init });
+
+  it("OUT draws the seat and the failed move's name; FOLDED still reads folds", () => {
+    expect(
+      tableStepLine(
+        step({ kind: TableStepKind.FOLDED, seatMemberId: BO }),
+        name
+      )?.headline
+    ).toBe('Bo folds'); // positive first: the choice keeps its word
+    expect(tableStepLine(out(), name)?.headline).toBe('Bo is out (drink)');
+    expect(
+      tableStepLine(out({ seatMemberId: ANA }), name, { viewer: ANA })?.headline
+    ).toBe('Ana is out (drink)');
+  });
+
+  it('OUT never draws a roll, even one on the wire', () => {
+    const line = tableStepLine(out({ roll }), name, { viewer: BO });
+    expect(line?.headline).toBe('Bo is out (drink)'); // positive first
+    expect(line?.detail).toBe('');
+  });
+
+  it("a today's-server step (no OUT) draws as before", () => {
+    expect(
+      tableStepLine(step({ kind: TableStepKind.FOLDED }), name)?.headline
+    ).toBe('Ana folds');
+  });
+});
+
+describe("a save's working shows what shaped it (rpg-project#1674)", () => {
+  const drunk = () =>
+    create(RollSchema, {
+      expression: '1d20+4',
+      dice: [15],
+      total: 19,
+      terms: [{ count: 1, dieSize: 20, faces: [15], rolled: [15, 15] }],
+      influences: [
+        {
+          kind: InfluenceKind.DISADVANTAGE,
+          sourceRef: 'tipsy',
+          name: 'Tipsy (placeholder)',
+        },
+      ],
+    });
+  const plain = () =>
+    create(RollSchema, { expression: '1d20+4', dice: [15], total: 19 });
+  const working = (roll: ReturnType<typeof drunk>, seat = ANA) =>
+    step({
+      kind: TableStepKind.SAVE_WORKING,
+      seatMemberId: seat,
+      move: 'drink',
+      total: 19,
+      roll,
+    });
+
+  it('a disadvantage working shows both dice and the influence name, as a roll is drawn elsewhere', () => {
+    const line = tableStepLine(working(drunk()), name, { viewer: ANA });
+    expect(line?.headline).toBe('You drink: 19');
+    expect(line?.detail).toBe(
+      '1d20+4 · dice 15 of 15, 15 · disadvantage: Tipsy (placeholder)'
+    );
+  });
+
+  it('a plain working draws exactly as today', () => {
+    const line = tableStepLine(working(plain()), name, { viewer: ANA });
+    expect(line?.detail).toBe('1d20+4 · dice 15');
+  });
+
+  it('nothing of it is drawn from SAVED or for another seat', () => {
+    const mine = tableStepLine(working(drunk()), name, { viewer: ANA });
+    expect(mine?.detail).toContain('Tipsy'); // positive first
+    const saved = tableStepLine(
+      step({
+        kind: TableStepKind.SAVED,
+        seatMemberId: ANA,
+        move: 'drink',
+        total: 19,
+        roll: drunk(),
+      }),
+      name,
+      { viewer: ANA }
+    );
+    expect(saved?.detail).toBe('');
+    expect(saved?.headline).not.toContain('Tipsy');
+    expect(
+      tableStepLine(working(drunk(), BO), name, { viewer: ANA })
+    ).toBeNull();
+  });
+});
+
+describe('the marker of a watch for the next hand (rpg-project#1683)', () => {
+  const marked = (seat: string, init: object = {}) =>
+    step({ kind: TableStepKind.WATCH_NEXT, seatMemberId: seat, ...init });
+  const rolled = create(RollSchema, {
+    expression: '1d20+5',
+    dice: [9],
+    total: 14,
+  });
+
+  it('reads as the marker’s own line, and draws no roll even if one is on the wire', () => {
+    const line = tableStepLine(marked(ANA, { roll: rolled }), name, {
+      viewer: ANA,
+    });
+    expect(line?.headline).toBe('You marked a watch for the next hand'); // positive first
+    expect(line?.detail).toBe('');
+  });
+
+  it("is not drawn for another seat's mark; UNSPECIFIED still draws nothing", () => {
+    expect(tableStepLine(marked(BO), name, { viewer: ANA })).toBeNull();
+    expect(
+      tableStepLine(step({ kind: TableStepKind.UNSPECIFIED }), name, {
+        viewer: ANA,
+      })
+    ).toBeNull();
   });
 });

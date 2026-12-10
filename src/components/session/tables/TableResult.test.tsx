@@ -14,6 +14,7 @@ const show = (result = RESULT_ANA_WINS) =>
       result={result}
       viewerMember={ANA}
       memberNames={NAMES}
+      dice
       sides={6}
     />
   );
