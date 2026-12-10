@@ -50,8 +50,11 @@ export function ActFamilyForm({
     case 'barred':
     case 'relocate':
     case 'show':
-    case 'tableStep':
       rolled = false;
+      break;
+    // A step at a game table: its working reaches only the one it is about.
+    case 'tableStep':
+      rolled = body.value.roll !== undefined;
       break;
     case 'tableAnswer':
     case 'state':

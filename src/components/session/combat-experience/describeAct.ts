@@ -981,10 +981,12 @@ function describeWith(
           }
         : null;
     // A step at a game table (rpg-project#1458): the line is the step's own words.
-    case 'tableStep':
-      return tableStepLine(body.value, (id) => memberName(id, context), {
+    case 'tableStep': {
+      const said = tableStepLine(body.value, (id) => memberName(id, context), {
         viewer: context.viewerMember,
       });
+      return said && { ...said, roll: said.roll };
+    }
     case 'interact':
       return describeInteract(
         body.value,
@@ -1041,7 +1043,7 @@ function doorWords(door: string): string {
  * Bless`. A table roll reads `d100: 75`. The verdict is the caller's outcome
  * word when it has one (an attack's, a cast's), else the roll's own `beaten`.
  */
-function rollFormula(
+export function rollFormula(
   label: string,
   roll: Roll | undefined,
   against: Against,
@@ -1090,6 +1092,12 @@ export function formatRollFormula(
   const name = (p: Party | undefined) => partyName(p, context);
   const body = act.body;
   switch (body.case) {
+    case 'tableStep':
+      return (
+        tableStepLine(body.value, (id) => memberName(id, context), {
+          viewer: context.viewerMember,
+        })?.formula ?? ''
+      );
     case 'attack': {
       const a = body.value;
       if (a.outcome === AttackOutcome.WARDED) {

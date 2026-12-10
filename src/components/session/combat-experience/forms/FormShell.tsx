@@ -13,6 +13,11 @@ export interface FormLines {
   readonly formula?: string;
   /** The roll's terms and modifiers, each source named once. */
   readonly breakdown?: string;
+  /**
+   * Whether the breakdown starts open. Only a table step's does (the dice are
+   * the point of its working); every other form folds it. Set in `formLines`.
+   */
+  readonly breakdownOpen?: boolean;
   /** One line per roll when a row carries several: a fight's initiative rolls. */
   readonly rolls?: readonly string[];
 }
@@ -34,6 +39,26 @@ function Line({ lines }: { lines: FormLines }) {
         </>
       )}
     </>
+  );
+}
+
+/**
+ * A roll's breakdown folded behind a toggle: the one place the word and the
+ * markup live. The story log folds it; a surface that wants the dice in plain
+ * sight (the table panel) opens it.
+ */
+export function RollBreakdown({
+  text,
+  open = false,
+}: {
+  text: string;
+  open?: boolean;
+}) {
+  return (
+    <details className={styles.breakdown} open={open}>
+      <summary>Breakdown</summary>
+      <small data-testid="story-roll-breakdown">{text}</small>
+    </details>
   );
 }
 
@@ -75,10 +100,7 @@ export function FormShell({
         </p>
       ))}
       {lines.breakdown && (
-        <details className={styles.breakdown}>
-          <summary>Breakdown</summary>
-          <small data-testid="story-roll-breakdown">{lines.breakdown}</small>
-        </details>
+        <RollBreakdown text={lines.breakdown} open={lines.breakdownOpen} />
       )}
     </div>
   );
