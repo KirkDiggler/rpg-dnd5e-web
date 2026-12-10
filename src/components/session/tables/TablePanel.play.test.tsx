@@ -110,7 +110,9 @@ describe('an older server (rpg-project#1660)', () => {
     const { view } = panel();
     expect(
       view.container.innerHTML.replace(/ class="[^"]*"/g, '')
-    ).toMatchInlineSnapshot(`"<section role="region" aria-label="Table: The mess hall table" data-testid="table-panel"><div>The mess hall table · Lady's Favor</div><div><div>Stake 2 sp a hand · Hands played 2</div><div>Scores 1→1 2→2 3→0 4→4 5→5 6→6 · lowest total wins</div><div data-testid="table-status">Between hands: any seated player can deal</div><ul><li data-testid="table-seat-guard-bo"><span>Bo</span><span>Guard</span><span>3 gp</span></li><li data-testid="table-seat-guard-dov"><span>Button</span><span>Dov</span><span>Guard</span><span>2 gp 1 ep</span></li><li data-testid="table-seat-pc-ana"><span>You</span><span>Player</span></li></ul><div><button type="button">Deal</button><button type="button" disabled="">Roll</button><button type="button" disabled="" data-selected="0">Keep</button><button type="button">Sit out</button><button type="button">Leave</button></div></div></section>"`);
+    ).toMatchInlineSnapshot(
+      `"<section role="region" aria-label="Table: The mess hall table" data-testid="table-panel"><div>The mess hall table · Lady's Favor</div><div><div>Stake 2 sp a hand · Hands played 2</div><div>Scores 1→1 2→2 3→0 4→4 5→5 6→6 · lowest total wins</div><div data-testid="table-status">Between hands: any seated player can deal</div><ul><li data-testid="table-seat-guard-bo"><span>Bo</span><span>Guard</span><span>3 gp</span></li><li data-testid="table-seat-guard-dov"><span>Button</span><span>Dov</span><span>Guard</span><span>2 gp 1 ep</span></li><li data-testid="table-seat-pc-ana"><span>You</span><span>Player</span></li></ul><div><button type="button">Deal</button><button type="button" disabled="">Roll</button><button type="button" disabled="" data-selected="0">Keep</button><button type="button">Sit out</button><button type="button">Leave</button></div></div></section>"`
+    );
   });
 });
 

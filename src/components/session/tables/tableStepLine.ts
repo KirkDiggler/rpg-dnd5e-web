@@ -101,6 +101,15 @@ export function tableStepLine(
       const saw = spotter === options.viewer ? 'You' : name(spotter);
       return line(`${saw} saw ${who} turn a die.`);
     }
+    // A save: the total is public and carries no working; the working is the
+    // saver's alone and is drawn only from SAVE_WORKING, from its own roll.
+    case TableStepKind.SAVED:
+      return line(`${who} ${step.move}: ${step.total}`);
+    case TableStepKind.SAVE_WORKING: {
+      if (!isMine) return null;
+      const total = step.roll?.total ?? step.total;
+      return line(`You ${step.move}: ${total}`, rollWords(step.roll));
+    }
     case TableStepKind.KEPT:
       return line(
         `${who} keeps ${faces}`,

@@ -13,6 +13,8 @@ export interface TableControlsProps {
   onWatch: () => void;
   onSitOut: () => void;
   onLeave: () => void;
+  /** Sends one of the game's own moves by the name it was offered under. */
+  onPlay?: (move: string) => void;
 }
 
 /** The moves the server will accept from this player now. */
@@ -27,6 +29,7 @@ export function TableControls({
   onWatch,
   onSitOut,
   onLeave,
+  onPlay,
 }: TableControlsProps) {
   return (
     <div className={styles.controls}>
@@ -76,6 +79,18 @@ export function TableControls({
           {controls.sitOut.label}
         </button>
       )}
+      {controls.plays?.map((move, i) => (
+        <button
+          key={`${i}:${move}`}
+          type="button"
+          className="verb-btn"
+          data-testid="table-play"
+          disabled={busy}
+          onClick={() => onPlay?.(move)}
+        >
+          {move}
+        </button>
+      ))}
       {controls.leave && (
         <button
           type="button"
