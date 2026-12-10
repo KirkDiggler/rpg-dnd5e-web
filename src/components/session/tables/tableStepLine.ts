@@ -115,8 +115,12 @@ export function tableStepLine(
         `${who} keeps ${faces}`,
         step.done ? `Final total ${step.total}` : `Total so far ${step.total}`
       );
+    // A seat's own choice to go out.
     case TableStepKind.FOLDED:
       return line(`${who} folds`);
+    // Put out because its move failed: the seat and the move's name, never a roll.
+    case TableStepKind.OUT:
+      return line(`${who} is out (${step.move})`);
     case TableStepKind.PAID:
       return line(`${who} wins ${coins}`, '', 'success');
     case TableStepKind.SETTLED:

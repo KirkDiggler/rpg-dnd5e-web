@@ -137,6 +137,8 @@ export function tableStepWord(kind: TableStepKind): string {
       return 'keeps';
     case TableStepKind.FOLDED:
       return 'folds';
+    case TableStepKind.OUT:
+      return 'is out';
     case TableStepKind.PAID:
       return 'paid';
     case TableStepKind.SETTLED:
