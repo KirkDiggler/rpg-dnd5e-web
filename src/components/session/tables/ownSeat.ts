@@ -121,6 +121,7 @@ const PRIVATE_KINDS: ReadonlySet<TableStepKind> = new Set([
   TableStepKind.WATCHED,
   TableStepKind.TURNED,
   TableStepKind.SPOTTED,
+  TableStepKind.SAVE_WORKING,
 ]);
 
 /**

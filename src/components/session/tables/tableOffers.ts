@@ -71,6 +71,10 @@ export function controlsFromOffers(
         }
       : null;
 
+  // A game's own moves: the offer's name is the label and is what is sent.
+  const plays = offers.moves
+    .filter((m) => m.sends === TableMoveSend.PLAY && m.move !== '')
+    .map((m) => m.move);
   const sitIn = find(TableMoveSend.SIT_IN);
   const sitOut = find(TableMoveSend.SIT_OUT);
   return {
@@ -96,6 +100,7 @@ export function controlsFromOffers(
         ? { label: 'Sit out', out: true }
         : null,
     leave: !!find(TableMoveSend.LEAVE),
+    ...(plays.length > 0 ? { plays } : {}),
   };
 }
 
