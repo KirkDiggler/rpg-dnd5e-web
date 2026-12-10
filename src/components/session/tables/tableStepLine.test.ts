@@ -334,3 +334,38 @@ describe('a save (rpg-project#1660)', () => {
     expect(line?.detail).toBe('');
   });
 });
+
+describe('a seat put out by its move failing (rpg-project#1677)', () => {
+  const roll = create(RollSchema, {
+    expression: '1d20+5',
+    dice: [9],
+    total: 14,
+  });
+  const out = (init: object = {}) =>
+    step({ kind: TableStepKind.OUT, seatMemberId: BO, move: 'drink', ...init });
+
+  it("OUT draws the seat and the failed move's name; FOLDED still reads folds", () => {
+    expect(
+      tableStepLine(
+        step({ kind: TableStepKind.FOLDED, seatMemberId: BO }),
+        name
+      )?.headline
+    ).toBe('Bo folds'); // positive first: the choice keeps its word
+    expect(tableStepLine(out(), name)?.headline).toBe('Bo is out (drink)');
+    expect(
+      tableStepLine(out({ seatMemberId: ANA }), name, { viewer: ANA })?.headline
+    ).toBe('Ana is out (drink)');
+  });
+
+  it('OUT never draws a roll, even one on the wire', () => {
+    const line = tableStepLine(out({ roll }), name, { viewer: BO });
+    expect(line?.headline).toBe('Bo is out (drink)'); // positive first
+    expect(line?.detail).toBe('');
+  });
+
+  it("a today's-server step (no OUT) draws as before", () => {
+    expect(
+      tableStepLine(step({ kind: TableStepKind.FOLDED }), name)?.headline
+    ).toBe('Ana folds');
+  });
+});

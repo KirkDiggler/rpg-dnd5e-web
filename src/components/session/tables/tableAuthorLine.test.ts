@@ -4,7 +4,11 @@ import {
   TableStepKind,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import { describe, expect, it } from 'vitest';
-import { authorStepLine, tableStepMark } from './tableAuthorLine';
+import {
+  authorStepLine,
+  tableStepMark,
+  tableStepWord,
+} from './tableAuthorLine';
 import { ANA, BO, DOV, NAMES } from './tables.test-fixtures';
 
 const name = (id: string) => NAMES.get(id) ?? id;
@@ -85,5 +89,18 @@ describe('tableStepMark', () => {
     expect(tableStepMark(TableStepKind.TURNED)).toBe('⚄');
     expect(tableStepMark(TableStepKind.PAID)).toBe('¤');
     expect(tableStepMark(TableStepKind.SAT)).toBe('·');
+  });
+});
+
+describe('a seat put out by its move failing, in the studio (rpg-project#1677)', () => {
+  it('the author line and the timeline word read it, and FOLDED keeps folds', () => {
+    expect(tableStepWord(TableStepKind.FOLDED)).toBe('folds'); // positive first
+    expect(tableStepWord(TableStepKind.OUT)).toBe('is out');
+    expect(
+      authorStepLine(
+        step({ kind: TableStepKind.OUT, seatMemberId: BO, move: 'drink' }),
+        name
+      ).headline
+    ).toBe('Bo is out (drink)');
   });
 });
