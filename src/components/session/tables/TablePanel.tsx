@@ -4,12 +4,14 @@ import type { TableStepAct } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/
 import type { GameTable } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
 import { useEffect, useRef, useState } from 'react';
 import { gameListsDice } from './gameListsDice';
+import { wordFor } from './gameWords';
 import { useOwnSeatFlags, usePrivateLines } from './ownSeat';
 import { TableControls } from './TableControls';
 import { TableDice } from './TableDice';
 import { TableHands } from './TableHands';
 import type { ViewerAnswer } from './tableOffers';
 import styles from './TablePanel.module.css';
+import { TableRollWorking } from './TableRollWorking';
 import { tableControls } from './tableState';
 import { tableStepLine } from './tableStepLine';
 import { TableView } from './TableView';
@@ -192,6 +194,7 @@ function Picker({
         onWatch={() => onMove({ case: 'watch', value: {} })}
         keepQueued={keepQueued}
         dice={gameListsDice(table.game)}
+        words={table.game?.words}
         watchingNext={answer?.watchingNext}
         onKeep={() => {
           const keep: TableMove = {
@@ -362,6 +365,8 @@ export function TablePanel({
       })
     : null;
   const game = table.game;
+  // The game's own word for its hand (`TableGame.words`), or today's.
+  const handWord = wordFor(game?.words, 'hand', 'one', 'hand');
 
   return (
     <TableView
@@ -388,15 +393,15 @@ export function TablePanel({
                 className={styles.hint}
                 data-testid={`table-turns-left-${o.move}`}
               >
-                {o.move}: Turns left this hand: {o.usesLeft}
+                {o.move}: Turns left this {handWord}: {o.usesLeft}
               </div>
             ))
         : turnsLeft !== undefined && (
             <div className={styles.hint} data-testid="table-turns-left">
               {/* Placeholder wording (the lead's): "No turns left this hand". */}
               {turnsLeft <= 0
-                ? 'No turns left this hand'
-                : `Turns left this hand: ${turnsLeft}`}
+                ? `No turns left this ${handWord}`
+                : `Turns left this ${handWord}: ${turnsLeft}`}
             </div>
           )}
       <Picker
@@ -419,12 +424,13 @@ export function TablePanel({
       />
       {privateLines.length > 0 && (
         <div className={styles.hint} data-testid="table-private">
-          <div className={styles.diceHeading}>Yours alone this hand</div>
+          <div className={styles.diceHeading}>Yours alone this {handWord}</div>
           <ul>
             {privateLines.map((l, i) => (
               <li key={i}>
                 {l.headline}
                 {l.detail ? ` · ${l.detail}` : ''}
+                <TableRollWorking roll={l.roll} formula={l.formula} />
               </li>
             ))}
           </ul>
@@ -438,6 +444,7 @@ export function TablePanel({
           memberNames={memberNames}
           sides={game?.sides ?? 0}
           dice={gameListsDice(game)}
+          words={game?.words}
           playing={playing}
           behind={behind}
         />

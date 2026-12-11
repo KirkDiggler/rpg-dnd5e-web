@@ -1219,6 +1219,13 @@ export function SessionScene({
               ? roster?.get(member.subject)?.defaultActivityRef || undefined
               : undefined
           }
+          // What a status the creature holds gives it, beside the authored
+          // default; a player's body has no activity profile, so none is handed.
+          statusActivityRef={
+            member.kind === MemberKind.MONSTER
+              ? roster?.get(member.subject)?.statusActivityRef || undefined
+              : undefined
+          }
           // THE RING IS WHAT THIS PLAYER BELIEVES, falling back to what the
           // roster knows (rpg-project#458). The sighting's own stance is
           // per-observer testimony and wins when it has a word; an empty one

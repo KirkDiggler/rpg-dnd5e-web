@@ -9,7 +9,7 @@ import {
   type GameTable,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
 import { useEffect, useRef, useState } from 'react';
-import { tableStepLine } from './tableStepLine';
+import { tableStepLine, type TableStepLine } from './tableStepLine';
 
 /**
  * Which hand a table is showing: the open hand, or the one that just closed
@@ -115,6 +115,8 @@ export function useOwnSeatFlags(table: GameTable, member: string): GameTable {
 export interface PrivateLine {
   headline: string;
   detail: string;
+  roll?: TableStepLine['roll'];
+  formula?: string;
 }
 
 const PRIVATE_KINDS: ReadonlySet<TableStepKind> = new Set([
@@ -176,7 +178,13 @@ export function usePrivateLines(
       if (!firstTime(step)) continue;
       if (handKey(step.table) !== latest.current.key) continue;
       const line = tableStepLine(step, latest.current.name, { viewer: member });
-      if (line) entries.push({ headline: line.headline, detail: line.detail });
+      if (line)
+        entries.push({
+          headline: line.headline,
+          detail: line.detail,
+          roll: line.roll,
+          formula: line.formula,
+        });
     }
     if (entries.length > 0) {
       setState((prev) => ({
@@ -193,7 +201,12 @@ export function usePrivateLines(
       viewer: member,
     });
     if (!line) return;
-    const entry = { headline: line.headline, detail: line.detail };
+    const entry = {
+      headline: line.headline,
+      detail: line.detail,
+      roll: line.roll,
+      formula: line.formula,
+    };
     // The key was reset in render, before this effect, so prev is this hand's.
     setState((prev) => ({ key: prev.key, lines: [...prev.lines, entry] }));
   }, [playing, member]);

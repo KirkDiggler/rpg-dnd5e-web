@@ -31,6 +31,8 @@ export function formLines(
     breakdown: withRoll
       ? formatRollBreakdown(described.roll) || undefined
       : undefined,
+    // A table step's working is its dice: shown, not folded. The one rule.
+    breakdownOpen: act.body.case === 'tableStep',
     rolls: rolls.length > 0 ? rolls : undefined,
   };
 }

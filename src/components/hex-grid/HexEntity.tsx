@@ -26,6 +26,7 @@ import {
 } from '@/npc-activities/activityProfile';
 import type { ActivityCueRequest } from '@/npc-activities/activityTypes';
 import { NpcActivityUnavailable } from '@/npc-activities/NpcActivityUnavailable';
+import { restingActivity } from '@/npc-activities/restingActivity';
 import { resolveNpcAppearanceModel } from '@/npc-appearances/npcAppearanceModel';
 import { NpcAppearanceUnavailable } from '@/npc-appearances/NpcAppearanceUnavailable';
 import type { HairCustomization } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/customization/v1alpha1/types_pb';
@@ -128,6 +129,10 @@ export interface HexEntityProps {
   appearanceRef?: string;
   materialChannels?: readonly import('@/rendering/materialChannelTypes').MaterialChannelAdjustment[];
   defaultActivityRef?: string;
+  /** The activity a status the creature holds gives it (the roster row's
+   * statusActivityRef). It takes the place of the authored default as the
+   * resting animation while set and playable; creatures only. */
+  statusActivityRef?: string;
   activityCue?: ActivityCueRequest;
   onActivityCueConsumed?: (member: string, id: string) => void;
   presentationSpeed?: number;
@@ -416,6 +421,7 @@ export function HexEntity({
   appearanceRef,
   materialChannels,
   defaultActivityRef,
+  statusActivityRef,
   activityCue,
   onActivityCueConsumed,
   presentationSpeed = 1,
@@ -507,6 +513,28 @@ export function HexEntity({
     type === 'monster' && !isDead
       ? npcActivityProfile({ appearanceRef })
       : undefined;
+  // What the body rests in: a held status's activity while it is set and the
+  // body can play it, else the authored default. The unavailable marker below
+  // keeps reading the AUTHORED default and the cue, never the status.
+  const resting =
+    type === 'monster' && !isDead
+      ? restingActivity({
+          profile: activityProfile,
+          defaultActivityRef,
+          statusActivityRef,
+        })
+      : { restingRef: defaultActivityRef, unplayableStatusRef: undefined };
+  const unplayableStatusRef = resting.unplayableStatusRef;
+  const saidStatusActivity = useRef(new Set<string>());
+  useEffect(() => {
+    if (!unplayableStatusRef) return;
+    const key = `${appearanceRef ?? ''}|${unplayableStatusRef}`;
+    if (saidStatusActivity.current.has(key)) return;
+    saidStatusActivity.current.add(key);
+    console.warn(
+      `Member ${entityId} (appearance ${appearanceRef ?? 'none'}) cannot play status activity ${unplayableStatusRef}; it keeps resting in its authored animation.`
+    );
+  }, [entityId, appearanceRef, unplayableStatusRef]);
   const unsupportedActivity =
     type === 'monster' &&
     !isDead &&
@@ -951,7 +979,7 @@ export function HexEntity({
                       type === 'monster' ? materialChannels : undefined
                     }
                     profile={activityProfile}
-                    defaultActivityRef={defaultActivityRef}
+                    defaultActivityRef={resting.restingRef}
                     activityCue={remembered || isDead ? undefined : activityCue}
                     onActivityCueConsumed={(id) =>
                       onActivityCueConsumed?.(entityId, id)

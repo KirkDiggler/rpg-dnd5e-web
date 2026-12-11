@@ -1,3 +1,4 @@
+import { wordFor, type GameWords } from './gameWords';
 import styles from './TablePanel.module.css';
 import type { TableControlState } from './tableState';
 
@@ -9,6 +10,8 @@ export interface TableControlsProps {
   keepQueued?: boolean;
   /** The game lists dice: Roll and Keep are drawn only then. */
   dice: boolean;
+  /** The game's own names (`TableGame.words`); absent draws today's words. */
+  words?: GameWords;
   /** My seat is marked to watch the next hand: the mark takes the Watch button's place. */
   watchingNext?: boolean;
   onDeal: () => void;
@@ -28,6 +31,7 @@ export function TableControls({
   selectedCount,
   keepQueued = false,
   dice,
+  words,
   watchingNext = false,
   onDeal,
   onRoll,
@@ -74,7 +78,7 @@ export function TableControls({
       {watchingNext && (
         <span className={styles.badge} data-testid="table-watching-next">
           {/* Placeholder words. */}
-          Watching the next hand
+          Watching the next {wordFor(words, 'hand', 'one', 'hand')}
         </span>
       )}
       {controls.watch && !watchingNext && (

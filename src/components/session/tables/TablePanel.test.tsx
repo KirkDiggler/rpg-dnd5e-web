@@ -1416,8 +1416,8 @@ describe('TablePanel, my own flags and lines for the hand', () => {
       .getAllByRole('listitem')
       .map((li) => li.textContent);
     expect(items).toEqual([
-      'You are watching the table. Perception 19. · 1d20+1 · dice 18',
-      'You turn a 6 to a 1. Sleight of Hand 12. · 1d20+1 · dice 11',
+      'You are watching the table. Perception 19.Perception 19Breakdown[18] = 19',
+      'You turn a 6 to a 1. Sleight of Hand 12.Sleight of Hand 12Breakdown[11] = 12',
       'You saw Bo turn a die.',
     ]);
   });
@@ -1628,7 +1628,7 @@ describe('TablePanel, my own flags and lines for the hand', () => {
       .getAllByRole('listitem')
       .map((li) => li.textContent);
     expect(items).toEqual([
-      'You are watching the table. Perception 19. · 1d20+1 · dice 18',
+      'You are watching the table. Perception 19.Perception 19Breakdown[18] = 19',
     ]);
   });
 

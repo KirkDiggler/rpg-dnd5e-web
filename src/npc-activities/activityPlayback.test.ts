@@ -116,3 +116,70 @@ describe('real mixer activity adapter', () => {
     playback.dispose();
   });
 });
+
+describe('a resting activity handed in and taken away again', () => {
+  const drunk = 'dnd5e:activities:drunken-sway';
+  const rest = (defaultActivityRef: string, extra = {}) => ({
+    defaultActivityRef,
+    wantsWalk: false,
+    moveSeq: undefined,
+    active: true,
+    speed: 1,
+    transitionSpeed: 1.5,
+    ...extra,
+  });
+  // The loop boundary is where a standing activity lets go; advance whole
+  // seconds (every clip here is one second) until it has been reached.
+  const settle = (mixer: THREE.AnimationMixer) => {
+    for (let i = 0; i < 12; i++) mixer.update(1.01);
+  };
+
+  it('plays a changed resting activity at once and returns to the previous one when it changes back', () => {
+    const { mixer, playback } = fixture();
+    playback.update(rest(thoughtful));
+    settle(mixer);
+    expect(playback.state).toMatchObject({
+      activity: thoughtful,
+      requested: thoughtful,
+      phase: 'sustain',
+    });
+    playback.update(rest(drunk));
+    // Requested in the same update, not at some later cue or arrival.
+    expect(playback.state.requested).toBe(drunk);
+    settle(mixer);
+    expect(playback.state).toMatchObject({
+      activity: drunk,
+      requested: drunk,
+      phase: 'sustain',
+    });
+    playback.update(rest(thoughtful));
+    expect(playback.state.requested).toBe(thoughtful);
+    settle(mixer);
+    expect(playback.state).toMatchObject({
+      activity: thoughtful,
+      requested: thoughtful,
+      phase: 'sustain',
+    });
+    playback.dispose();
+  });
+
+  it('walks while a changed resting activity is held and rests in it again on arrival', () => {
+    const { mixer, playback } = fixture();
+    playback.update(rest(drunk));
+    settle(mixer);
+    expect(playback.state).toMatchObject({ activity: drunk, phase: 'sustain' });
+    playback.update(rest(drunk, { wantsWalk: true, moveSeq: 3 }));
+    expect(playback.state.requested).toBe(profile.walkActivityRef);
+    settle(mixer);
+    expect(playback.state).toMatchObject({
+      activity: profile.walkActivityRef,
+      phase: 'sustain',
+      walkingReady: true,
+    });
+    playback.update(rest(drunk, { moveSeq: 3 }));
+    expect(playback.state.requested).toBe(drunk);
+    settle(mixer);
+    expect(playback.state).toMatchObject({ activity: drunk, phase: 'sustain' });
+    playback.dispose();
+  });
+});

@@ -3,6 +3,7 @@ import type { GameTable } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/ses
 import type { ReactNode } from 'react';
 import { resolveName } from '../participantNames';
 import { gameListsDice } from './gameListsDice';
+import { wordFor } from './gameWords';
 import styles from './TablePanel.module.css';
 import { TableResult } from './TableResult';
 import { TableSeats } from './TableSeats';
@@ -42,14 +43,17 @@ function statusLine(
   showResult: boolean
 ): string {
   const hand = table.hand;
+  const words = table.game?.words;
   if (!hand) {
     return showResult && table.lastHand
-      ? `Hand ${table.lastHand.handNumber} is over`
-      : 'Between hands: any seated player can deal';
+      ? `${wordFor(words, 'hand', 'one', 'Hand', true)} ${table.lastHand.handNumber} is over`
+      : `Between ${wordFor(words, 'hand', 'many', 'hands')}: any seated player can deal`;
   }
-  if (!hand.activeMemberId) return 'The hand is settling';
-  if (hand.activeMemberId === viewerMember) return 'Your turn';
-  return `${resolveName(memberNames as Map<string, string>, hand.activeMemberId, viewerMember)}'s turn`;
+  if (!hand.activeMemberId)
+    return `The ${wordFor(words, 'hand', 'one', 'hand')} is settling`;
+  const go = wordFor(words, 'turn', 'one', 'turn');
+  if (hand.activeMemberId === viewerMember) return `Your ${go}`;
+  return `${resolveName(memberNames as Map<string, string>, hand.activeMemberId, viewerMember)}'s ${go}`;
 }
 
 /**
@@ -74,15 +78,16 @@ export function TableView({
   const you = plainNames ? '' : viewerMember;
   const hand = table.hand;
   const game = table.game;
+  const words = game?.words;
   const headline = game ? `${table.name} · ${game.name}` : table.name;
   const money = [
-    `Stake ${formatMoney(table.stakeCopper)} a hand`,
+    `Stake ${formatMoney(table.stakeCopper)} ${wordFor(words, 'hand', 'a', 'a hand')}`,
     hand
-      ? `Pot ${formatMoney(hand.potCopper)}`
+      ? `${wordFor(words, 'pot', 'one', 'Pot', true)} ${formatMoney(hand.potCopper)}`
       : table.carryCopper > 0
-        ? `Carried to the next pot ${formatMoney(table.carryCopper)}`
+        ? `Carried to the next ${wordFor(words, 'pot', 'one', 'pot')} ${formatMoney(table.carryCopper)}`
         : null,
-    `Hands played ${table.handsPlayed}`,
+    `${wordFor(words, 'hand', 'many', 'Hands', true)} played ${table.handsPlayed}`,
   ].filter((part): part is string => part !== null);
   const legend =
     gameListsDice(game) && game
@@ -118,6 +123,7 @@ export function TableView({
             viewerMember={you}
             memberNames={memberNames}
             sides={game?.sides ?? 0}
+            words={words}
             dice={gameListsDice(game)}
           />
         )}

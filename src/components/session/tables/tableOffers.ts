@@ -7,6 +7,7 @@ import {
   type TableMoveOffer,
   type TableOffers,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
+import { wordFor } from './gameWords';
 import type { TableControlState } from './tableState';
 
 /** The offer for one thing to send, or undefined. A value this client does not know is never found. */
@@ -84,7 +85,7 @@ export function controlsFromOffers(
     deal: !!find(TableMoveSend.DEAL),
     dealLabel:
       hand === undefined && table.lastHand && !behind
-        ? 'Deal the next hand'
+        ? `Deal the next ${wordFor(table.game?.words, 'hand', 'one', 'hand')}`
         : 'Deal',
     dealNote:
       hand === undefined && viewerSeat?.sittingOut
