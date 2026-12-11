@@ -256,23 +256,19 @@ it('rests in a held status activity at once, and returns to the authored default
   await renderer.unmount();
 });
 
-it('draws the unavailable marker for an unplayable AUTHORED default', async () => {
+it('draws the marker for an unplayable authored default, but for an unplayable status keeps the authored rest, says so once in words and draws no marker', async () => {
   fixture.failBody = false;
   fixture.played = [];
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const appearance = NPC_ACTIVITY_PROFILES[0].appearances[0].assetRef;
+  // The same reader first finds the marker drawn for an unplayable AUTHORED
+  // default, so its absence below means the status path draws none.
   const renderer = await ReactThreeTestRenderer.create(
     <Creature defaultActivityRef={unplayable} />
   );
   await renderer.advanceFrames(2, 0.1);
   expect(diagnostics(renderer)).toHaveLength(1);
-  await renderer.unmount();
-});
-
-it('keeps the authored rest and says once, in words, that a status activity cannot be played, drawing no marker', async () => {
-  fixture.failBody = false;
-  fixture.played = [];
-  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-  const appearance = NPC_ACTIVITY_PROFILES[0].appearances[0].assetRef;
-  const renderer = await ReactThreeTestRenderer.create(
+  await renderer.update(
     <Creature defaultActivityRef={thoughtful} statusActivityRef={unplayable} />
   );
   await renderer.advanceFrames(10, 0.1);

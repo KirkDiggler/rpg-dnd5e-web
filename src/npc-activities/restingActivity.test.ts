@@ -52,6 +52,12 @@ describe('what a body rests in', () => {
   });
 
   it('hands on what the body does today when neither is set', () => {
+    // The same body with a status set answers with it, so the empty answer
+    // below is the function reading both inputs and finding neither.
+    expect(restingActivity({ profile, statusActivityRef: drunk })).toEqual({
+      restingRef: drunk,
+      unplayableStatusRef: undefined,
+    });
     expect(restingActivity({ profile })).toEqual({
       restingRef: undefined,
       unplayableStatusRef: undefined,
