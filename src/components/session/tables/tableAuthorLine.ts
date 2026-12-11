@@ -4,6 +4,7 @@ import {
   type TableStepAct,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import { speakSkillName } from '../combat-experience/speakOptions';
+import { wordFor, type GameWords } from './gameWords';
 import { tableStepLine, type TableStepLine } from './tableStepLine';
 
 /**
@@ -18,6 +19,8 @@ export function authorStepLine(
 ): TableStepLine {
   const id = step.seatMemberId || step.by?.id || '';
   const who = id ? name(id) : 'Someone';
+  const words = step.table?.game?.words;
+  const hand = wordFor(words, 'hand', 'one', 'hand');
   const line = (headline: string, detail = ''): TableStepLine => ({
     eyebrow: 'Table',
     headline,
@@ -67,7 +70,7 @@ export function authorStepLine(
       );
     }
     case TableStepKind.WATCH_NEXT:
-      return line(`${who} marks a watch for the next hand`);
+      return line(`${who} marks a watch for the next ${hand}`);
     case TableStepKind.BARRED:
       return line(`${who} is barred from the table`);
     case TableStepKind.UNBARRED:
@@ -75,11 +78,11 @@ export function authorStepLine(
     case TableStepKind.FINED:
       return line(
         `${who} is fined ${formatMoney(step.amountCopper)}`,
-        `paid to ${step.payee === 'pot' ? 'the pot' : step.payee ? name(step.payee) : 'no one named'}`
+        `paid to ${step.payee === 'pot' ? `the ${wordFor(words, 'pot', 'one', 'pot')}` : step.payee ? name(step.payee) : 'no one named'}`
       );
     case TableStepKind.CALLED_OFF:
       return line(
-        'The hand is called off',
+        `The ${hand} is called off`,
         `${formatMoney(step.amountCopper)} returned`
       );
     case TableStepKind.CLOSED:
@@ -119,7 +122,7 @@ export function tableStepMark(kind: TableStepKind): '⚄' | '¤' | '·' {
 }
 
 /** The one short word a timeline cell says a table step did. */
-export function tableStepWord(kind: TableStepKind): string {
+export function tableStepWord(kind: TableStepKind, words?: GameWords): string {
   switch (kind) {
     case TableStepKind.SAT:
       return 'sits';
@@ -132,7 +135,7 @@ export function tableStepWord(kind: TableStepKind): string {
     case TableStepKind.DEALT:
       return 'deals';
     case TableStepKind.TURN:
-      return 'turn';
+      return wordFor(words, 'turn', 'one', 'turn');
     case TableStepKind.ROLLED:
       return 'rolls';
     case TableStepKind.KEPT:
@@ -150,7 +153,7 @@ export function tableStepWord(kind: TableStepKind): string {
     case TableStepKind.VOIDED:
       return 'voided';
     case TableStepKind.BUTTON:
-      return 'button';
+      return wordFor(words, 'button', 'one', 'button');
     case TableStepKind.CUPPED:
       return 'cup';
     case TableStepKind.SHOWN:
