@@ -75,6 +75,21 @@ const gltfMockState = vi.hoisted(() => ({
   pending: new Promise<never>(() => undefined),
 }));
 
+// Watches what the canvas hands each entity while rendering the real one.
+const entityPropsSeen = vi.hoisted(
+  () => new Map<string, { statusActivityRef?: string }>()
+);
+vi.mock('../hex-grid/HexEntity', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../hex-grid/HexEntity')>();
+  return {
+    ...actual,
+    HexEntity: (props: Parameters<typeof actual.HexEntity>[0]) => {
+      entityPropsSeen.set(props.entityId, props);
+      return actual.HexEntity(props);
+    },
+  };
+});
+
 const mediumHumanoidMockState = vi.hoisted(() => ({
   markerPrefix: '__test-medium-humanoid__',
 }));
@@ -2421,6 +2436,71 @@ describe('SessionScene', () => {
           url.includes('castle-merchant-01.glb')
         )
       ).toBe(false);
+      await renderer.unmount();
+    });
+
+    it("hands a creature's status activity from its roster row to its entity, and a player's to nobody", async () => {
+      entityPropsSeen.clear();
+      const drunk = 'dnd5e:activities:drunken-sway';
+      const creatureRow = create(PublicMemberInfoSchema, {
+        id: 'guard',
+        kind: MemberKind.MONSTER,
+        name: 'Guard',
+        monsterRef: 'dnd5e:monsters:skeleton',
+        appearanceRef: 'dnd5e:npcs:kingdom:merchant-01',
+        statusActivityRef: drunk,
+      });
+      const playerRow = create(PublicMemberInfoSchema, {
+        id: 'char-bob',
+        kind: MemberKind.PLAYER,
+        name: 'Bob',
+        statusActivityRef: drunk,
+      });
+      const renderer = await ReactThreeTestRenderer.create(
+        <SessionScene
+          scene={scene()}
+          hexSize={1}
+          characterId="char-1"
+          characterName="Fighter"
+          classRefId={undefined}
+          myPosition={{ x: 0, y: 0, z: 0 }}
+          otherMembers={[
+            {
+              subject: 'guard',
+              name: 'Guard',
+              kind: MemberKind.MONSTER,
+              position: { x: 1, y: -1, z: 0 },
+              remembered: false,
+              standing: Standing.UP,
+              stance: '',
+              equipment: undefined,
+              monsterRefId: 'skeleton',
+            },
+            {
+              subject: 'char-bob',
+              name: 'Bob',
+              monsterRefId: undefined,
+              kind: MemberKind.PLAYER,
+              position: { x: 2, y: -2, z: 0 },
+              remembered: false,
+              standing: Standing.UP,
+              stance: '',
+              equipment: undefined,
+            },
+          ]}
+          roster={
+            new Map([
+              ['guard', creatureRow],
+              ['char-bob', playerRow],
+            ])
+          }
+        />
+      );
+      expect(entityPropsSeen.get('guard')?.statusActivityRef).toBe(drunk);
+      expect(entityPropsSeen.has('char-bob')).toBe(true);
+      expect(
+        entityPropsSeen.get('char-bob')?.statusActivityRef
+      ).toBeUndefined();
       await renderer.unmount();
     });
 
