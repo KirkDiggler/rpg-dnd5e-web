@@ -200,3 +200,105 @@ it.each([false, true])(
     expect(fixture.played).toEqual(['Idle_Relaxed']);
   }
 );
+
+const drunk = 'dnd5e:activities:drunken-sway';
+const thoughtful = 'dnd5e:activities:thoughtful';
+const unplayable = 'future:activity:missing';
+
+function Creature({
+  defaultActivityRef,
+  statusActivityRef,
+  type = 'monster',
+}: {
+  defaultActivityRef?: string;
+  statusActivityRef?: string;
+  type?: 'monster' | 'player';
+}) {
+  return (
+    <HexEntity
+      entityId="guard-7"
+      name="Guard"
+      position={{ x: 0, y: 0, z: 0 }}
+      hexSize={1}
+      type={type}
+      appearanceRef={NPC_ACTIVITY_PROFILES[0].appearances[0].assetRef}
+      defaultActivityRef={defaultActivityRef}
+      statusActivityRef={statusActivityRef}
+    />
+  );
+}
+
+const diagnostics = (renderer: {
+  scene: {
+    findAll: (f: (n: { instance: THREE.Object3D }) => boolean) => unknown[];
+  };
+}) =>
+  renderer.scene.findAll(
+    (node) => node.instance.name === 'activity-diagnostic'
+  );
+
+it('rests in a held status activity at once, and returns to the authored default when the row stops carrying it', async () => {
+  fixture.failBody = false;
+  fixture.played = [];
+  const renderer = await ReactThreeTestRenderer.create(
+    <Creature defaultActivityRef={thoughtful} />
+  );
+  await renderer.advanceFrames(10, 0.1);
+  expect(fixture.played.at(-1)).toBe('Idle_Thoughtful');
+  await renderer.update(
+    <Creature defaultActivityRef={thoughtful} statusActivityRef={drunk} />
+  );
+  await renderer.advanceFrames(60, 0.1);
+  expect(fixture.played.at(-1)).toBe('Idle_DrunkSway');
+  await renderer.update(<Creature defaultActivityRef={thoughtful} />);
+  await renderer.advanceFrames(60, 0.1);
+  expect(fixture.played.at(-1)).toBe('Idle_Thoughtful');
+  await renderer.unmount();
+});
+
+it('draws the unavailable marker for an unplayable AUTHORED default', async () => {
+  fixture.failBody = false;
+  fixture.played = [];
+  const renderer = await ReactThreeTestRenderer.create(
+    <Creature defaultActivityRef={unplayable} />
+  );
+  await renderer.advanceFrames(2, 0.1);
+  expect(diagnostics(renderer)).toHaveLength(1);
+  await renderer.unmount();
+});
+
+it('keeps the authored rest and says once, in words, that a status activity cannot be played, drawing no marker', async () => {
+  fixture.failBody = false;
+  fixture.played = [];
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const appearance = NPC_ACTIVITY_PROFILES[0].appearances[0].assetRef;
+  const renderer = await ReactThreeTestRenderer.create(
+    <Creature defaultActivityRef={thoughtful} statusActivityRef={unplayable} />
+  );
+  await renderer.advanceFrames(10, 0.1);
+  // The body is drawn and rests in its authored default.
+  expect(fixture.played.at(-1)).toBe('Idle_Thoughtful');
+  expect(warn).toHaveBeenCalledWith(
+    `Member guard-7 (appearance ${appearance}) cannot play status activity ${unplayable}; it keeps resting in its authored animation.`
+  );
+  expect(diagnostics(renderer)).toHaveLength(0);
+  // Re-renders with the same row say nothing more.
+  await renderer.update(
+    <Creature defaultActivityRef={thoughtful} statusActivityRef={unplayable} />
+  );
+  await renderer.advanceFrames(5, 0.1);
+  expect(warn).toHaveBeenCalledTimes(1);
+  // A different id the body cannot play is a new thing to say.
+  await renderer.update(
+    <Creature
+      defaultActivityRef={thoughtful}
+      statusActivityRef="future:other"
+    />
+  );
+  await renderer.advanceFrames(5, 0.1);
+  expect(warn).toHaveBeenCalledTimes(2);
+  expect(warn).toHaveBeenLastCalledWith(
+    `Member guard-7 (appearance ${appearance}) cannot play status activity future:other; it keeps resting in its authored animation.`
+  );
+  await renderer.unmount();
+});
