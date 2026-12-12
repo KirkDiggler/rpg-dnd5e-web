@@ -40,6 +40,20 @@ describe('toasts own outcome', () => {
     expect(toastFor(cut, 'bob', true)).toBeNull();
   });
 
+  it('a standalone save toasts as an outcome only for its saver', () => {
+    const save = act(Family.ACT, {
+      case: 'save',
+      value: {
+        saver: alice,
+        ability: 'wis',
+        source: { name: 'Frightened' },
+        roll: { total: 2, against: 13, beaten: false },
+      },
+    });
+    expect(toastFor(save, 'alice', true)?.case).toBe('own-outcome');
+    expect(toastFor(save, 'bob', true)).toBeNull();
+  });
+
   it('your deed with no outcome or roll does not toast', () => {
     const loot = act(Family.ACT, {
       case: 'loot',

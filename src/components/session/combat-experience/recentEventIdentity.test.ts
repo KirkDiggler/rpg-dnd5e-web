@@ -50,6 +50,24 @@ describe('recent event what/who', () => {
       who: 'Aldric',
     });
   });
+  it('names the saver on a standalone save', () => {
+    const act = create(ActSchema, {
+      family: Family.ACT,
+      body: {
+        case: 'save',
+        value: {
+          saver: member('player'),
+          ability: 'wis',
+          source: { name: 'Frightened' },
+          roll: { total: 2, against: 13, beaten: false },
+        },
+      },
+    });
+    const identity = recentEventIdentity(act, context);
+    expect(identity.who).toBe('Aldric');
+    expect(identity.who).not.toBe('Unknown actor');
+    expect(identity.what).toBe('Save');
+  });
   it('names the answerer and the subject of state changes from their typed fields', () => {
     expect(
       recentEventIdentity(

@@ -162,6 +162,14 @@ const PAIRS: [string, ReturnType<typeof act>, string[]][] = [
     ['afford', 'characterData', 'view'],
   ],
   [
+    'standalone save keeps the saved keys',
+    act(Family.ACT, {
+      case: 'save',
+      value: { saver: me, roll: { total: 2, against: 13, beaten: false } },
+    }),
+    ['afford', 'characterData', 'view'],
+  ],
+  [
     'own loot',
     act(Family.ACT, { case: 'loot', value: { by: me } }),
     ['characterData'],

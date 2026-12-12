@@ -113,6 +113,8 @@ export function actorOf(act: Act): Party | undefined {
     // A thing done (rpg-project#959): the doer, always set.
     case 'interact':
       return body.value.actor;
+    case 'save':
+      return body.value.saver;
     case 'attack':
     case 'cast':
     case 'activate':
@@ -140,6 +142,7 @@ function carriesOutcome(act: Act): boolean {
   const body = act.body;
   switch (body.case) {
     case 'attack':
+    case 'save':
     case 'deathSave':
     case 'rest':
       return true;

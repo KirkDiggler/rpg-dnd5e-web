@@ -148,6 +148,25 @@ describe('breakdown folded by default', () => {
     expect(fold?.open).toBe(false);
   });
 
+  it('shows a standalone save’s formula and folded breakdown in the log', () => {
+    const save = at(Family.ACT, {
+      case: 'save',
+      value: {
+        saver: alice,
+        ability: 'wis',
+        source: { name: 'Frightened' },
+        roll: { total: 2, against: 13, beaten: false },
+      },
+    });
+    render(<ActForm act={save} size="log" context={context} />);
+    expect(screen.getByTestId('act-form-formula').textContent).toBe(
+      'wis save 2 vs DC 13 — not beaten'
+    );
+    const breakdown = screen.getByTestId('story-roll-breakdown');
+    expect(breakdown.textContent).toBe('2 vs 13 · not beaten');
+    expect(breakdown.closest('details')?.open).toBe(false);
+  });
+
   it('the toast never shows the breakdown', () => {
     render(<ActForm act={FAMILIES.act!} size="toast" context={context} />);
     expect(screen.queryByTestId('story-roll-breakdown')).toBeNull();

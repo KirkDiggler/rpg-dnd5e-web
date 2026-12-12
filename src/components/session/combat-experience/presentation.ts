@@ -446,8 +446,8 @@ function saveAuthority(
 
 /**
  * The dice authority one act carries (rpg-project#630): a swing's attack
- * roll, a death save, a roll window's paused d20, and every save a cast, an
- * activation or a ward forced. An act with no die carries none.
+ * roll, a death save, a roll window's paused d20, and saves that stand alone
+ * or ride with a cast, activation or ward. An act with no die carries none.
  *
  * A swing and a death save are joined to the actor's own verb response by
  * their provider presentation token (both carry it). A save carries no
@@ -622,6 +622,23 @@ export function authoritiesFromAct(
         );
       });
       return out;
+    }
+    case 'save': {
+      const s = body.value;
+      if (s.roll?.beaten === undefined) return [];
+      return [
+        saveAuthority(
+          act,
+          seq,
+          saveIdentity(0),
+          localId(0),
+          s.saver?.id ?? '',
+          s.ability,
+          s.roll,
+          s.roll.beaten,
+          { ref: s.source?.ref ?? '', name: s.source?.name ?? '' }
+        ),
+      ];
     }
     case 'activate':
       return body.value.saves.map((s, k) =>
