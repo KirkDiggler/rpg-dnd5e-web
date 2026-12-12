@@ -81,6 +81,8 @@ export interface DescribedAct {
   readonly tone: DescribedTone;
   /** The roll that decided the act, for the breakdown. */
   readonly roll?: Roll;
+  /** Save wording follows the selected roll, not the outer act's kind. */
+  readonly rollKind?: 'save';
 }
 
 /** A party as a reader names it. */
@@ -221,20 +223,18 @@ export function formatRollNamed(roll: Roll | undefined): string {
  * against. `1d20 [15] Longsword + 3 Strength + 2 Proficiency = 20 vs 13`.
  * Reads the `Roll` only (R17).
  */
-export function formatRollBreakdown(roll: Roll | undefined): string {
+export function formatRollBreakdown(
+  roll: Roll | undefined,
+  kind?: 'save'
+): string {
   if (!roll) return '';
   if (roll.of > 0)
     return `d${roll.of} [${roll.dice.join(', ')}] = ${roll.total}`;
   const parts = rollParts(roll);
   const against = roll.against !== undefined ? ` vs ${roll.against}` : '';
-  const beaten =
-    roll.beaten === undefined
-      ? ''
-      : roll.beaten
-        ? ' · beaten'
-        : ' · not beaten';
+  const verdict = kind === 'save' ? saveVerdict(roll) : checkVerdict(roll);
   const head = parts.length > 0 ? `${parts.join(' ')} = ` : '';
-  return `${head}${roll.total}${against}${beaten}`;
+  return `${head}${roll.total}${against}${verdict ? ` · ${verdict}` : ''}`;
 }
 
 /**
@@ -285,6 +285,12 @@ const CAST_OUTCOME_WORD: Record<CastOutcome, string> = {
   [CastOutcome.SAVED]: 'saved',
   [CastOutcome.FAILED]: 'failed the save',
 };
+
+/** Read the wire verdict, never the numbers it compared. */
+function saveOutcome(roll: Roll | undefined): CastOutcome {
+  if (roll?.beaten === undefined) return CastOutcome.UNSPECIFIED;
+  return roll.beaten ? CastOutcome.SAVED : CastOutcome.FAILED;
+}
 
 /**
  * One act as one line, or `null` for an act that is bookkeeping rather than
@@ -426,6 +432,7 @@ function describeWith(
           ),
           tone: 'neutral',
           roll: ward?.roll,
+          rollKind: 'save',
         };
       }
       const hit = a.outcome === AttackOutcome.HIT;
@@ -464,6 +471,7 @@ function describeWith(
         detail: results,
         tone: 'neutral',
         roll: c.results.find((r) => r.save)?.save,
+        rollKind: 'save',
       };
     }
     case 'activate': {
@@ -496,12 +504,15 @@ function describeWith(
       const saves = a.saves.map((s) =>
         rw.withRoll(`${name(s.saver)} ${s.ability} save`, s.roll)
       );
+      const resultRoll = a.results.find((r) => r.roll)?.roll;
+      const saveRoll = a.saves[0]?.roll;
       return {
         eyebrow: `Activate · ${a.ability?.name || 'Ability'}`,
         headline: `${name(a.by)} uses ${a.ability?.name || 'an ability'}${a.target ? ` on ${name(a.target)}` : ''}`,
         detail: [...results, ...saves].join('; '),
         tone: 'neutral',
-        roll: a.results.find((r) => r.roll)?.roll ?? a.saves[0]?.roll,
+        roll: resultRoll ?? saveRoll,
+        rollKind: !resultRoll && saveRoll ? 'save' : undefined,
       };
     }
     // RETIRED (rpg-project#934): the server no longer sends a `speak` body;
@@ -532,19 +543,14 @@ function describeWith(
     }
     case 'save': {
       const s = body.value;
-      const verdict =
-        s.roll?.beaten === undefined
-          ? ''
-          : s.roll.beaten
-            ? 'beaten'
-            : 'not beaten';
       const label = `${s.ability} save`.trim();
       return {
         eyebrow: s.source?.name ? `Save · ${s.source.name}` : 'Save',
         headline: `${name(s.saver)} makes a ${label}`,
-        detail: rw.withRoll(verdict, s.roll),
+        detail: rw.withRoll(CAST_OUTCOME_WORD[saveOutcome(s.roll)], s.roll),
         tone: s.roll?.beaten ? 'success' : 'neutral',
         roll: s.roll,
+        rollKind: 'save',
       };
     }
     case 'deathSave': {
@@ -562,6 +568,7 @@ function describeWith(
             ? 'success'
             : 'neutral',
         roll: d.roll,
+        rollKind: 'save',
       };
     }
     case 'loot':
@@ -1054,6 +1061,10 @@ function doorWords(door: string): string {
   return authoredWords(door.slice(door.lastIndexOf('/') + 1));
 }
 
+function checkVerdict(roll: Roll): string {
+  return roll.beaten === undefined ? '' : roll.beaten ? 'beaten' : 'not beaten';
+}
+
 /**
  * One roll as a formula: its label, total, what it was against and the
  * verdict, then its influences. `Longsword 20 vs AC 13 — hit · advantage:
@@ -1072,9 +1083,7 @@ export function rollFormula(
     roll.against !== undefined
       ? ` vs ${against ? `${against} ` : ''}${roll.against}`
       : '';
-  const verdict =
-    outcome ||
-    (roll.beaten === undefined ? '' : roll.beaten ? 'beaten' : 'not beaten');
+  const verdict = outcome || checkVerdict(roll);
   const influences = influenceWords(roll);
   return [
     `${`${label} ${roll.total}`.trim()}${vs}${verdict ? ` — ${verdict}` : ''}`,
@@ -1091,6 +1100,10 @@ const CAST_VERDICT: Record<CastOutcome, string> = {
   [CastOutcome.SAVED]: 'saved',
   [CastOutcome.FAILED]: 'failed',
 };
+
+function saveVerdict(roll: Roll | undefined): string {
+  return CAST_VERDICT[saveOutcome(roll)];
+}
 
 /**
  * The formula line a form shows under its describer line (R17, R37):
@@ -1153,7 +1166,7 @@ export function formatRollFormula(
             label,
             r.save,
             'DC',
-            CAST_VERDICT[r.outcome]
+            CAST_VERDICT[r.outcome] || saveVerdict(r.save)
           );
           return rolled.length > 1 ? `${name(r.target)}: ${line}` : line;
         })
@@ -1168,7 +1181,12 @@ export function formatRollFormula(
             rollFormula(r.name || authoredWords(r.kind), r.roll, 'DC')
           ),
         ...a.saves.map((s) => {
-          const line = rollFormula(`${s.ability} save`.trim(), s.roll, 'DC');
+          const line = rollFormula(
+            `${s.ability} save`.trim(),
+            s.roll,
+            'DC',
+            saveVerdict(s.roll)
+          );
           return a.saves.length > 1 ? `${name(s.saver)}: ${line}` : line;
         }),
       ];
@@ -1188,10 +1206,16 @@ export function formatRollFormula(
       return rollFormula(
         `${body.value.ability} save`.trim(),
         body.value.roll,
-        'DC'
+        'DC',
+        saveVerdict(body.value.roll)
       );
     case 'deathSave':
-      return rollFormula('Death save', body.value.roll, 'DC');
+      return rollFormula(
+        'Death save',
+        body.value.roll,
+        'DC',
+        saveVerdict(body.value.roll)
+      );
     case 'door':
       return rollFormula(doorWords(body.value.door), body.value.roll, 'DC');
     case 'rest':

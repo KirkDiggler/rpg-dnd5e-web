@@ -7,6 +7,7 @@ import {
   Family,
   PartyKind,
   RollSchema,
+  WardSaveSchema,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import '@testing-library/jest-dom/vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
@@ -136,6 +137,20 @@ describe('recent result summary', () => {
     expect(damage).toHaveAttribute('data-tone', 'success');
     expect(damage).toHaveTextContent('2d6 + 3 = 9');
   });
+  it('uses save words in a ward save readout with no expression', () => {
+    const value = entry(false, false);
+    if (value.act?.body.case !== 'attack') throw Error('fixture');
+    const attack = value.act.body.value;
+    attack.outcome = AttackOutcome.WARDED;
+    attack.ward = create(WardSaveSchema, {
+      ability: 'wis',
+      roll: { total: 4, against: 13, beaten: false },
+    });
+    render(<RecentEventSummary entry={value} />);
+    const save = screen.getByRole('group', { name: 'wis save' });
+    expect(save.querySelector('code')).toHaveTextContent('4 · failed < DC 13');
+  });
+
   it('uses the same incoming damage tone as the player-facing feed', () => {
     render(<RecentEventSummary entry={entry(true)} />);
     expect(screen.getByText('Maul: hit, 9 bludgeoning damage')).toHaveAttribute(

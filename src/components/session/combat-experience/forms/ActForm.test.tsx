@@ -159,12 +159,44 @@ describe('breakdown folded by default', () => {
       },
     });
     render(<ActForm act={save} size="log" context={context} />);
-    expect(screen.getByTestId('act-form-formula').textContent).toBe(
-      'wis save 2 vs DC 13 — not beaten'
-    );
     const breakdown = screen.getByTestId('story-roll-breakdown');
-    expect(breakdown.textContent).toBe('2 vs 13 · not beaten');
+    expect(breakdown.textContent).toBe('2 vs 13 · failed');
     expect(breakdown.closest('details')?.open).toBe(false);
+    expect(screen.getByTestId('act-form-formula').textContent).toBe(
+      'wis save 2 vs DC 13 — failed'
+    );
+  });
+
+  it('uses save words only when the ability’s displayed roll is a save', () => {
+    const save = {
+      saver: alice,
+      ability: 'wis',
+      roll: { total: 13, against: 13, beaten: true },
+    };
+    const ability = {
+      by: gate,
+      ability: { name: 'Frightful Presence' },
+      saves: [save],
+    };
+    const fear = at(Family.ACT, { case: 'activate', value: ability });
+    const view = render(<ActForm act={fear} size="log" context={context} />);
+    expect(screen.getByTestId('story-roll-breakdown').textContent).toBe(
+      '13 vs 13 · saved'
+    );
+
+    const withResult = at(Family.ACT, {
+      case: 'activate',
+      value: {
+        ...ability,
+        results: [
+          { name: 'Check', roll: { total: 5, against: 5, beaten: true } },
+        ],
+      },
+    });
+    view.rerender(<ActForm act={withResult} size="log" context={context} />);
+    expect(screen.getByTestId('story-roll-breakdown').textContent).toBe(
+      '5 vs 5 · beaten'
+    );
   });
 
   it('the toast never shows the breakdown', () => {
