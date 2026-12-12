@@ -23,6 +23,7 @@ export function ActFamilyForm({
     case 'attack':
     case 'cast':
     case 'activate':
+    case 'save':
     case 'deathSave':
     case 'door':
     case 'sneak':

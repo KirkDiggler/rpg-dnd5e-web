@@ -86,6 +86,40 @@ describe('a saving throw on the table', () => {
     expect(state.presentations[0]?.authority.roller).toBe('skeleton-1');
   });
 
+  it('presents a standalone save with the saver’s roll and source', () => {
+    const save = create(ActSchema, {
+      session: 'crypt-run',
+      id: 'id-save',
+      family: Family.ACT,
+      body: {
+        case: 'save',
+        value: {
+          saver: member('bard-1'),
+          ability: 'wis',
+          source: { name: 'Frightened' },
+          roll: { dice: [2], total: 2, against: 13, beaten: false },
+        },
+      },
+    });
+    const state = accept(configured(), save);
+    expect(selectCurrentDiceEvents(state)[0]).toMatchObject({
+      type: 'dice-presentation-requested',
+      presentationId: 'session:crypt-run:id-save.0.0',
+      die: { kind: 'd20', authoritativeResult: 2 },
+    });
+    expect(state.presentations[0]?.authority).toMatchObject({
+      kind: 'save',
+      roller: 'bard-1',
+      save: {
+        ability: 'wis',
+        dc: 13,
+        succeeded: false,
+        sourceName: 'Frightened',
+      },
+    });
+    expect(state.pendingLocalKeys).toEqual([]);
+  });
+
   it.each([
     ['empty session', ''],
     ['overlong identifier', `unsafe-${'x'.repeat(140)}`],

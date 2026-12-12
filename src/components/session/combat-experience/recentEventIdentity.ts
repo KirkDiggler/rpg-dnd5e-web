@@ -85,6 +85,8 @@ export function recentEventIdentity(
         MessageCircle,
         partyName(body.value.speaker, context) || 'Someone'
       );
+    case 'save':
+      return result('Save', Dices);
     case 'deathSave':
       return result('Death save', HeartPulse);
     case 'loot':

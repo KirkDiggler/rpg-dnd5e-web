@@ -93,6 +93,7 @@ export function refreshKeysForAct(
       return body.value.speaker?.id === member
         ? ['characterData', 'afford']
         : ['afford', 'view'];
+    case 'save': // the same saved result as the cast and activation paths
     case 'deathSave':
       return COMBAT;
     // A loot by the viewer re-reads their sheet: what the body had equipped
