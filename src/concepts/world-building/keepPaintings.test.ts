@@ -55,10 +55,9 @@ describe('accepted keep painting compositions', () => {
 
   it('does not silently enroll the unshown frame cross-product', () => {
     expect(
-      GENERATED_WORLD_ASSETS['dnd5e:props:keep-paintings:painting_01_frame_02']
-    ).toBeUndefined();
-    expect(
-      GENERATED_WORLD_ASSETS['dnd5e:props:keep-paintings:painting_15_frame_03']
-    ).toBeUndefined();
+      Object.keys(GENERATED_WORLD_ASSETS)
+        .filter((ref) => ref.startsWith('dnd5e:props:keep-paintings:'))
+        .sort()
+    ).toEqual(selected.map(({ ref }) => ref).sort());
   });
 });
