@@ -29,7 +29,7 @@ export function formLines(
       ? formatRollFormula(act, context) || undefined
       : undefined,
     breakdown: withRoll
-      ? formatRollBreakdown(described.roll) || undefined
+      ? formatRollBreakdown(described.roll, described.rollKind) || undefined
       : undefined,
     // A table step's working is its dice: shown, not folded. The one rule.
     breakdownOpen: act.body.case === 'tableStep',

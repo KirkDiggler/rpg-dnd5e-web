@@ -229,7 +229,7 @@ export function buildActStory(
     );
     if (!line) continue;
     const group = act.act;
-    const breakdown = formatRollBreakdown(line.roll);
+    const breakdown = formatRollBreakdown(line.roll, line.rollKind);
     const toastRule = toastFor(
       act,
       context.viewerMember,

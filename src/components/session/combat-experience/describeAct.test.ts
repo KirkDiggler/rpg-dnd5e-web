@@ -57,14 +57,18 @@ function act(family: Family, body: Body, verb = '') {
   });
 }
 
-const standaloneSave = (beaten: boolean, source = { name: 'Frightened' }) =>
+const standaloneSave = (
+  beaten: boolean | undefined,
+  total = 2,
+  source = { name: 'Frightened' }
+) =>
   act(Family.ACT, {
     case: 'save',
     value: {
       saver: alice,
       ability: 'wis',
       source,
-      roll: { total: 2, against: 13, beaten },
+      roll: { total, against: 13, beaten },
     },
   });
 
@@ -469,8 +473,8 @@ describe('describeAct', () => {
 
 describe('a standalone save', () => {
   it.each([
-    [false, 'not beaten, 2 vs 13', 'neutral'],
-    [true, 'beaten, 2 vs 13', 'success'],
+    [false, 'failed the save, 2 vs 13', 'neutral'],
+    [true, 'saved, 2 vs 13', 'success'],
   ] as const)(
     'reads the wire verdict %s alongside the roll',
     (beaten, detail, tone) => {
@@ -486,14 +490,26 @@ describe('a standalone save', () => {
 
   it('does not append a source with no name', () => {
     expect(
-      describeAct(standaloneSave(false, { name: '' }), context)?.eyebrow
+      describeAct(standaloneSave(false, 2, { name: '' }), context)?.eyebrow
     ).toBe('Save');
   });
 
-  it('shows the ability, DC and wire verdict in the formula', () => {
-    expect(formatRollFormula(standaloneSave(false), context)).toBe(
-      'wis save 2 vs DC 13 — not beaten'
-    );
+  it.each([
+    [false, 4, 'wis save 4 vs DC 13 — failed'],
+    [true, 13, 'wis save 13 vs DC 13 — saved'],
+  ] as const)(
+    'shows the wire verdict %s in the formula',
+    (beaten, total, formula) => {
+      expect(formatRollFormula(standaloneSave(beaten, total), context)).toBe(
+        formula
+      );
+    }
+  );
+
+  it('does not invent a verdict when only the roll and DC arrive', () => {
+    const save = standaloneSave(undefined, 4);
+    expect(describeAct(save, context)?.detail).toBe('4 vs 13');
+    expect(formatRollFormula(save, context)).toBe('wis save 4 vs DC 13');
   });
 });
 
@@ -515,8 +531,8 @@ describe('the verdict is the server’s, never derived from total and against', 
       }),
       context
     );
-    expect(formatRollBreakdown(cast?.roll)).toBe(
-      '[12] = 15 vs 14 · not beaten'
+    expect(formatRollBreakdown(cast?.roll, cast?.rollKind)).toBe(
+      '[12] = 15 vs 14 · failed'
     );
   });
 
@@ -943,17 +959,50 @@ describe('the formula verdict is the server’s', () => {
     );
   });
 
-  it('an activation save', () => {
+  it.each([
+    [false, 'wis save 15 vs DC 14 — failed'],
+    [true, 'wis save 15 vs DC 14 — saved'],
+  ] as const)('an activation save with wire verdict %s', (beaten, formula) => {
     const fear = act(Family.ACT, {
       case: 'activate',
       value: {
         by: gate,
         ability: { name: 'Frightful Presence' },
-        saves: [{ saver: alice, ability: 'wis', roll: lost }],
+        saves: [{ saver: alice, ability: 'wis', roll: { ...lost, beaten } }],
       },
     });
-    expect(formatRollFormula(fear, context)).toBe(
-      'wis save 15 vs DC 14 — not beaten'
+    expect(formatRollFormula(fear, context)).toBe(formula);
+  });
+
+  it('a cast save with a wire verdict but no cast outcome', () => {
+    const cast = act(Family.ACT, {
+      case: 'cast',
+      value: {
+        by: gate,
+        results: [{ target: alice, ability: 'wis', save: lost }],
+      },
+    });
+    expect(formatRollFormula(cast, context)).toBe(
+      'wis save 15 vs DC 14 — failed'
+    );
+  });
+
+  it('a death save with a wire verdict keeps its tally and uses save wording in the formula', () => {
+    const save = act(Family.ACT, {
+      case: 'deathSave',
+      value: {
+        by: alice,
+        outcome: 'failure',
+        successes: 1,
+        failures: 2,
+        roll: lost,
+      },
+    });
+    expect(describeAct(save, context)?.detail).toBe(
+      'failure: 1 success, 2 failures, 15 vs 14'
+    );
+    expect(formatRollFormula(save, context)).toBe(
+      'Death save 15 vs DC 14 — failed'
     );
   });
 });

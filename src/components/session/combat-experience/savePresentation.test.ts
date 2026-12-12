@@ -143,6 +143,7 @@ describe('a saving throw on the table', () => {
     expect(story).toHaveLength(1);
     expect(story[0]?.headline).toBe('Lyric casts Vicious Mockery at Skeleton');
     expect(story[0]?.detail).toBe('Skeleton failed the save, 9 vs 13');
+    expect(story[0]?.rollBreakdown).toBe('[7] = 9 vs 13 · failed');
   });
 
   it('settles a monster’s save on its own, as a monster’s attack does', () => {
