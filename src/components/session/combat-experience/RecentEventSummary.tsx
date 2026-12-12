@@ -63,7 +63,8 @@ function RollCard({
   const formula = roll
     ? rollReadout(
         roll,
-        kind === 'attack' ? 'AC' : kind === 'save' ? 'DC' : undefined
+        kind === 'attack' ? 'AC' : kind === 'save' ? 'DC' : undefined,
+        kind === 'save' ? 'save' : undefined
       )
     : undefined;
   return (
