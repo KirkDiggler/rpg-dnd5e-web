@@ -530,6 +530,23 @@ function describeWith(
         roll: sp.roll,
       };
     }
+    case 'save': {
+      const s = body.value;
+      const verdict =
+        s.roll?.beaten === undefined
+          ? ''
+          : s.roll.beaten
+            ? 'beaten'
+            : 'not beaten';
+      const label = `${s.ability} save`.trim();
+      return {
+        eyebrow: s.source?.name ? `Save · ${s.source.name}` : 'Save',
+        headline: `${name(s.saver)} makes a ${label}`,
+        detail: rw.withRoll(verdict, s.roll),
+        tone: s.roll?.beaten ? 'success' : 'neutral',
+        roll: s.roll,
+      };
+    }
     case 'deathSave': {
       const d = body.value;
       const tally = `${plural(d.successes, 'success', 'successes')}, ${plural(d.failures, 'failure')}`;
@@ -1167,6 +1184,12 @@ export function formatRollFormula(
       );
     case 'sneak':
       return rollFormula('Stealth', body.value.roll, 'DC');
+    case 'save':
+      return rollFormula(
+        `${body.value.ability} save`.trim(),
+        body.value.roll,
+        'DC'
+      );
     case 'deathSave':
       return rollFormula('Death save', body.value.roll, 'DC');
     case 'door':

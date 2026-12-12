@@ -57,6 +57,17 @@ function act(family: Family, body: Body, verb = '') {
   });
 }
 
+const standaloneSave = (beaten: boolean, source = { name: 'Frightened' }) =>
+  act(Family.ACT, {
+    case: 'save',
+    value: {
+      saver: alice,
+      ability: 'wis',
+      source,
+      roll: { total: 2, against: 13, beaten },
+    },
+  });
+
 /**
  * One case per member of Act's body oneof. The guard below reads the oneof
  * from the schema, so a body added to the contract fails this table until it
@@ -131,6 +142,7 @@ const EVERY_BODY: Record<string, [ReturnType<typeof act>, string | null]> = {
     }),
     'Alice rolls a death save',
   ],
+  save: [standaloneSave(false), 'Alice makes a wis save'],
   loot: [
     act(Family.ACT, { case: 'loot', value: { by: alice, from: gate } }),
     'Alice loots Gate Guard',
@@ -452,6 +464,36 @@ describe('describeAct', () => {
       )?.detail;
     expect(save('success')).toBe('success: 2 successes, 1 failure');
     expect(save('')).toBe('2 successes, 1 failure');
+  });
+});
+
+describe('a standalone save', () => {
+  it.each([
+    [false, 'not beaten, 2 vs 13', 'neutral'],
+    [true, 'beaten, 2 vs 13', 'success'],
+  ] as const)(
+    'reads the wire verdict %s alongside the roll',
+    (beaten, detail, tone) => {
+      expect(describeAct(standaloneSave(beaten), context)).toMatchObject({
+        eyebrow: 'Save · Frightened',
+        headline: 'Alice makes a wis save',
+        detail,
+        roll: { total: 2, against: 13, beaten },
+        tone,
+      });
+    }
+  );
+
+  it('does not append a source with no name', () => {
+    expect(
+      describeAct(standaloneSave(false, { name: '' }), context)?.eyebrow
+    ).toBe('Save');
+  });
+
+  it('shows the ability, DC and wire verdict in the formula', () => {
+    expect(formatRollFormula(standaloneSave(false), context)).toBe(
+      'wis save 2 vs DC 13 — not beaten'
+    );
   });
 });
 
