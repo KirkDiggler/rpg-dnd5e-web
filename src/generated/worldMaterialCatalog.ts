@@ -8,7 +8,7 @@ import type {
 } from '../rendering/worldMaterialTypes';
 
 export const GENERATED_WORLD_MATERIAL_PROVIDER = Object.freeze({
-  commit: 'a01eac96896c9d410a04d6f731ca3e95977d5530',
+  commit: '44ed7fea4245b823fea4e309f596854a760ffedd',
   catalogSha256:
     'b81af3d67b0de870ac88f362146daab6c3e4970b336c3a33bddda877efac0404' as
       | string
