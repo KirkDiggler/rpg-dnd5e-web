@@ -66,7 +66,7 @@ import type { LayoutPlacedEditing } from './LayoutPlacedOverlay';
 import { LayoutFooter, LayoutRoomList } from './LayoutRoomList';
 import { LayoutViewport } from './LayoutViewport';
 import { regionOverview } from './overviewColours';
-import { contentBounds } from './overviewFrame';
+import { cellsBounds, contentBounds } from './overviewFrame';
 import { placeName } from './placeName';
 import { PlacesJoinList } from './PlacesJoinList';
 import {
@@ -278,7 +278,9 @@ function StudioSurface({
   const [encounterSection, setEncounterSection] = useState<EncounterSectionKey>(
     DEFAULT_ENCOUNTER_SECTION
   );
-  const [mapPalette, setMapPalette] = useState<'props' | 'creatures'>('props');
+  const [mapPalette, setMapPalette] = useState<'rooms' | 'props' | 'creatures'>(
+    'props'
+  );
   const [groundRef, setGroundRef] = useState<string | null>(null);
   const [groundBrush, setGroundBrush] = useState<'paint' | 'erase' | null>(
     null
@@ -480,6 +482,22 @@ function StudioSurface({
         return rect && rect.width > 0 ? [rect] : [];
       },
     }));
+  // A jump is a one-shot camera request, not an inspector selection or a
+  // paint target. Mounting the other view consumes the same world bounds.
+  const [cameraFrame, setCameraFrame] = useState<{
+    regionId: string | null;
+    bounds: WorkspaceBounds;
+  }>();
+  const jumpToRoom = (regionId: string, bounds: WorkspaceBounds | null) => {
+    if (!bounds) return;
+    setCameraFrame({ regionId, bounds });
+    frameBounds(bounds);
+  };
+  const showEntire = () => {
+    const bounds = contentBounds(session.document.draft);
+    setCameraFrame({ regionId: null, bounds });
+    frameBounds(bounds);
+  };
   /** A REPLACED DOCUMENT IS FRAMED WHOLE (rpg-project#725 R3). Zoom is
    * relative to the derived grid's fit, and the view keeps its on-screen scale
    * while paint grows the grid — but an import or an open replaces the whole
@@ -491,7 +509,9 @@ function StudioSurface({
   useEffect(() => {
     if (!refitPending) return;
     setRefitPending(false);
-    frameBounds(contentBounds(session.document.draft), true);
+    const bounds = contentBounds(session.document.draft);
+    setCameraFrame({ regionId: null, bounds });
+    frameBounds(bounds, true);
   }, [refitPending, session.document]);
   const replaceDocument = (draft: RoomDraft, scope: SiteScope): boolean => {
     if (!session.importDocument(draft, scope)) return false;
@@ -1113,6 +1133,9 @@ function StudioSurface({
     if (layoutTool === 'door') onLayoutToolChange('select');
     session.cancelTransients();
     setRenaming(false);
+    // Layout unmounts. Keep its live frame, not the jump it already applied.
+    // A new jump made in 3D must still reach the next Layout mount.
+    if (view === 'layout') setFrameTarget(undefined);
     onViewChange(next);
   };
   const spatial = home !== 'encounter';
@@ -2201,15 +2224,13 @@ function StudioSurface({
                   onSelect={(regionId, bounds) => {
                     if (!session.selectRegion(regionId)) return;
                     setSidebarOpen(true);
-                    if (bounds) frameBounds(bounds);
+                    jumpToRoom(regionId, bounds);
                   }}
                   activeRegionId={activeRegionId}
                   onActivate={setActiveChoice}
                   onCreate={createRegion}
                   unappliedFinishes={unappliedFinishes}
-                  onShowEntire={() =>
-                    frameBounds(contentBounds(session.document.draft))
-                  }
+                  onShowEntire={showEntire}
                 >
                   <PlacesJoinList
                     view={placesView}
@@ -2246,7 +2267,12 @@ function StudioSurface({
                     regionEditing={session.regionEditing}
                     selectedRegion={selectedRegion}
                     onSelectRegion={(id) => {
-                      if (session.selectRegion(id)) setSidebarOpen(true);
+                      if (!session.selectRegion(id)) return;
+                      setSidebarOpen(true);
+                      // A map click keeps Layout where the author clicked.
+                      const size = overview.sizes.get(id);
+                      const bounds = size && cellsBounds(size.cells);
+                      if (bounds) setCameraFrame({ regionId: id, bounds });
                     }}
                     patternStart={
                       session.regionEditing.finishes?.projection.regions.find(
@@ -2402,6 +2428,17 @@ function StudioSurface({
                       >
                         <button
                           type="button"
+                          aria-pressed={mapPalette === 'rooms'}
+                          onClick={() => {
+                            if (mapPalette !== 'rooms')
+                              session.cancelTransients();
+                            setMapPalette('rooms');
+                          }}
+                        >
+                          Rooms
+                        </button>
+                        <button
+                          type="button"
                           aria-pressed={mapPalette === 'props'}
                           onClick={() => {
                             if (mapPalette !== 'props')
@@ -2423,6 +2460,15 @@ function StudioSurface({
                           Monsters &amp; NPCs
                         </button>
                       </nav>
+                      {mapPalette === 'rooms' && (
+                        <LayoutRoomList
+                          draft={session.document.draft}
+                          overview={overview}
+                          selectedRegionId={cameraFrame?.regionId ?? null}
+                          onSelect={jumpToRoom}
+                          onShowEntire={showEntire}
+                        />
+                      )}
                       <div
                         hidden={mapPalette !== 'props'}
                         aria-label="Prop palette"
@@ -2494,6 +2540,7 @@ function StudioSurface({
                           },
                         }
                       : {})}
+                    cameraFrame={cameraFrame}
                     regionLabels={regionLabels}
                     active={view === '3d' && spatial}
                     studioCanvas

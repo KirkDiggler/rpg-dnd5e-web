@@ -20,6 +20,7 @@ import {
 } from '../world-building/roomDraft';
 import type { KeyValueStorage, WorldPoint } from '../world-building/types';
 import { rectangleOf } from '../world-building/workspaceGeometry';
+import { drawnCells } from './drawnGrid.test-support';
 import { EncounterStudioWorkspace } from './EncounterStudioWorkspace';
 import { studioButton } from './studioTestNavigation';
 
@@ -212,7 +213,7 @@ describe('Task 5 controls through the real owner', () => {
     expect(
       screen.queryByRole('form', { name: 'Workspace dimensions' })
     ).toBeNull();
-    expect(surface().querySelectorAll('[data-cell]')).toHaveLength(
+    expect(drawnCells(surface(), 'workspace')).toHaveLength(
       EMPTY_GRID_HEXES * EMPTY_GRID_HEXES
     );
     click('Label');
@@ -224,12 +225,12 @@ describe('Task 5 controls through the real owner', () => {
     expect(placed.draft).not.toHaveProperty('workspace');
     const grid = rectangleOf(contentWorkspace(placed.draft))!;
     expect(grid.widthHexes).not.toBe(EMPTY_GRID_HEXES);
-    expect(surface().querySelectorAll('[data-cell]')).toHaveLength(
+    expect(drawnCells(surface(), 'workspace')).toHaveLength(
       grid.widthHexes * grid.heightHexes
     );
     click('Undo');
     expect(storage.document()).toEqual(original);
-    expect(surface().querySelectorAll('[data-cell]')).toHaveLength(
+    expect(drawnCells(surface(), 'workspace')).toHaveLength(
       EMPTY_GRID_HEXES * EMPTY_GRID_HEXES
     );
   });
@@ -319,9 +320,7 @@ describe('Task 5 controls through the real owner', () => {
     expect(storage.document().draft.scene.mapLabels).toHaveLength(2);
     expect(storage.document().draft.room).toEqual(original.draft.room);
     expect(storage.document().draft).not.toHaveProperty('workspace');
-    expect(surface().querySelectorAll('[data-walkable="true"]')).toHaveLength(
-      0
-    );
+    expect(drawnCells(surface(), 'floor')).toHaveLength(0);
   });
   it('creates a second label directly from a selected first label; Escape and view retirement cancel only genuinely armed placement', async () => {
     const storage = new MemoryStorage();
@@ -368,9 +367,7 @@ describe('Task 5 controls through the real owner', () => {
     expect(storage.document().draft.room).toEqual(kitchen.draft.room);
     expect(storage.document().draft).not.toHaveProperty('workspace');
     expect(storage.writes()).toBe(before + 1);
-    expect(surface().querySelectorAll('[data-walkable="true"]')).toHaveLength(
-      0
-    );
+    expect(drawnCells(surface(), 'floor')).toHaveLength(0);
     click('Undo');
     expect(storage.document()).toEqual(kitchen);
     click('Redo');

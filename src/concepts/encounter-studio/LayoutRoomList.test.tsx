@@ -44,6 +44,22 @@ function list(overrides: Partial<Parameters<typeof LayoutRoomList>[0]> = {}) {
   return input;
 }
 
+it('shows unpainted rooms without offering a jump or paint controls in 3D', () => {
+  const room = createRegion(draft(), 'empty', 'Empty');
+  const input = list({
+    draft: room,
+    overview: regionOverview(room, resolveRegions(room)),
+    onActivate: undefined,
+    onCreate: undefined,
+  });
+  const empty = screen.getByRole('button', { name: /^Room Empty,/ });
+  expect((empty as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(empty);
+  expect(input.onSelect).not.toHaveBeenCalled();
+  expect(screen.queryByRole('radio')).toBeNull();
+  expect(screen.queryByRole('form', { name: 'New region' })).toBeNull();
+});
+
 // The regions list (rpg-project#725 R5): every region by name with its size
 // and its light, a radio for the ACTIVE region paint lands in, and New region
 // creating a named one.
