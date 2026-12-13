@@ -1,6 +1,5 @@
 import { mark, markIfArmed, takeArmedMark } from '@/dev/perfMarks';
 import {
-  memo,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -37,7 +36,10 @@ import type {
 } from './studioSession';
 
 import { hasGroundAppearance } from '../world-building/regionGroundTiles';
-import { cellsInWorldRectangle, floorCells } from '../world-building/roomDraft';
+import {
+  cellsInWorldRectangle,
+  regionCells,
+} from '../world-building/roomDraft';
 import {
   reshapeWallEndpoint,
   snapWallPoint,
@@ -55,6 +57,7 @@ import {
   workspaceBounds,
 } from '../world-building/workspaceGeometry';
 import { MAX_WORLD_COORD } from '../world-building/worldBounds';
+import { LayoutGrid } from './LayoutGrid';
 import { LayoutGroundOverlay } from './LayoutGroundOverlay';
 import { LayoutPlacedOverlay } from './LayoutPlacedOverlay';
 import { LayoutRunOverlay } from './LayoutRunOverlay';
@@ -160,31 +163,6 @@ import {
   type WallConstraint,
 } from '../world-building/wallDrawConstraint';
 
-// World-space polygons stay stable through pan/zoom and preview-only renders.
-const LayoutGrid = memo(function LayoutGrid({
-  cells,
-  committed,
-}: {
-  cells: readonly RoomHexCell[];
-  committed: ReadonlySet<string>;
-}): React.JSX.Element {
-  return (
-    <>
-      {cells.map((cell) => (
-        <polygon
-          key={cellKey(cell)}
-          data-cell={cellKey(cell)}
-          data-walkable={committed.has(cellKey(cell))}
-          points={polygonPoints(cell)}
-          fill={committed.has(cellKey(cell)) ? '#44687a' : '#182633'}
-          stroke="#2d414e"
-          strokeWidth={1}
-          vectorEffect="non-scaling-stroke"
-        />
-      ))}
-    </>
-  );
-});
 const polygonPoints = (cell: RoomHexCell): string =>
   layoutCellCorners(cell)
     .map((p) => `${p.x},${p.z}`)
@@ -536,10 +514,15 @@ export function LayoutViewport({
     () => layoutWorkspaceCells(presentationWorkspace),
     [presentationWorkspace]
   );
-  const committed = useMemo(
-    () => new Set(floorCells(draft).map(cellKey)),
-    [draft]
-  );
+  // A prop or label edit need not invalidate the floor silhouette. The
+  // viewport only needs membership, not a sorted copy of the whole floor.
+  const committed = useMemo(() => {
+    const keys = new Set<string>();
+    for (const region of draft.room.regions) {
+      for (const cell of regionCells(region)) keys.add(cellKey(cell));
+    }
+    return keys;
+  }, [draft.room.regions]);
   // Benchmark harness: the grid's commit of an opened document, and the
   // frame after its commit of a stroke. Only an armed mark fires (an import
   // or a stroke arms it), so a remount or an unrelated edit marks nothing.
@@ -1225,7 +1208,11 @@ export function LayoutViewport({
           pointerEvents="none"
           transform={worldTransform}
         >
-          <LayoutGrid cells={workspace} committed={committed} />
+          <LayoutGrid
+            cells={workspace}
+            committed={committed}
+            scale={transform.scale}
+          />
           <LayoutGroundOverlay
             cells={workspace}
             regions={draft.room.regions}

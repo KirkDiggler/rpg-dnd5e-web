@@ -50,6 +50,7 @@ import {
   type WorkspaceBounds,
 } from '../world-building/workspaceGeometry';
 import { readDraftYaml } from './draftFile';
+import { drawnCells } from './drawnGrid.test-support';
 import { castleRectangleCells } from './fixtures/castleWorkspace';
 import { createPopulatedStudioDocument } from './fixtures/studioDocument';
 import {
@@ -216,18 +217,44 @@ function floorDraft(w: number, h: number): RoomDraft {
 // The grid is derived from content plus a margin (rpg-project#725 R3): a
 // painted w × h floor draws (w + 2m) × (h + 2m) cells, never a stored size.
 describe('controlled derived-grid Layout', () => {
+  it('draws a single repeating grid over a ring with a hole and a separate island', () => {
+    const cells = [
+      [-1, 0],
+      [1, 0],
+      [0, -1],
+      [1, -1],
+      [0, 1],
+      [-1, 1],
+      [-8, -7],
+    ];
+    const draft = paintCells(
+      createRoomDraft(
+        { version: 1, id: 'scene', name: 'Ring', items: [], groups: [] },
+        'room'
+      ),
+      cells.map(([q, r]) => ({ q, r }))
+    );
+    render(<LayoutViewport {...props({ draft })} />);
+    const grid = surface().querySelector('.encounter-studio-layout-committed')!;
+    expect(grid.querySelectorAll('polygon')).toHaveLength(0);
+    expect(grid.querySelectorAll('pattern')).toHaveLength(1);
+    expect(
+      grid.querySelector('[data-grid="floor"]')?.getAttribute('fill-rule')
+    ).toBe('evenodd');
+    expect(drawnCells(grid, 'floor').sort()).toEqual(
+      cells.map((pair) => pair.join(',')).sort()
+    );
+  });
   it('an empty room draws the default square around the origin', () => {
     const draft = createRoomDraft(
       { version: 1, id: 'scene', name: 'Empty', items: [], groups: [] },
       'room'
     );
     render(<LayoutViewport {...props({ draft })} />);
-    expect(surface().querySelectorAll('[data-cell]')).toHaveLength(
+    expect(drawnCells(surface(), 'workspace')).toHaveLength(
       EMPTY_GRID_HEXES * EMPTY_GRID_HEXES
     );
-    expect(surface().querySelectorAll('[data-walkable="true"]')).toHaveLength(
-      0
-    );
+    expect(drawnCells(surface(), 'floor')).toHaveLength(0);
   });
 
   // The view is not stored and zoom is relative to the derived grid's fit, so
@@ -266,16 +293,14 @@ describe('controlled derived-grid Layout', () => {
         )![1]
       );
     const scale = scaleOf();
-    const cellsBefore = surface().querySelectorAll('[data-cell]').length;
+    const cellsBefore = drawnCells(surface(), 'workspace').length;
     const rect = rectangleOf(contentWorkspace(before))!;
     const past = { q: rect.minCol + rect.widthHexes + 3, r: 0 };
     view.rerender(<Host draft={paintCells(before, [past])} />);
-    expect(surface().querySelectorAll('[data-cell]').length).toBeGreaterThan(
+    expect(drawnCells(surface(), 'workspace').length).toBeGreaterThan(
       cellsBefore
     );
-    expect(
-      surface().querySelector(`[data-cell="${past.q},${past.r}"]`)
-    ).not.toBeNull();
+    expect(drawnCells(surface(), 'floor')).toContain(`${past.q},${past.r}`);
     expect(scaleOf()).toBeCloseTo(scale, 9);
     expect(reported).toHaveLength(1);
     expect(reported[0]!.center).toEqual({ x: 1, z: -2 });
@@ -293,10 +318,12 @@ describe('controlled derived-grid Layout', () => {
       const frame = { center: centre, zoom: 1 };
       const view = render(<LayoutViewport {...props({ draft, frame })} />);
       const q = Math.round(centre.x / Math.sqrt(3));
-      expect(surface().querySelector(`[data-cell="${q},0"]`)).not.toBeNull();
-      expect(
-        surface().querySelectorAll('[data-cell]').length
-      ).toBeLessThanOrEqual(131072);
+      const visible = drawnCells(surface(), 'workspace');
+      expect(visible).toContain(`${q},0`);
+      expect(visible.length).toBeLessThanOrEqual(131072);
+      const floor = drawnCells(surface(), 'floor');
+      expect(floor).toContain(`${q},0`);
+      expect(floor).not.toContain(q === 0 ? '5000,0' : '0,0');
       view.unmount();
     }
   });
@@ -314,12 +341,10 @@ describe('controlled derived-grid Layout', () => {
         widthHexes: w + 2 * LAYOUT_GRID_MARGIN,
         heightHexes: h + 2 * LAYOUT_GRID_MARGIN,
       });
-      expect(surface().querySelectorAll('[data-cell]')).toHaveLength(
+      expect(drawnCells(surface(), 'workspace')).toHaveLength(
         (w + 2 * LAYOUT_GRID_MARGIN) * (h + 2 * LAYOUT_GRID_MARGIN)
       );
-      expect(surface().querySelectorAll('[data-walkable="true"]')).toHaveLength(
-        w * h
-      );
+      expect(drawnCells(surface(), 'floor')).toHaveLength(w * h);
       fireEvent.pointerDown(surface(), {
         ...at({ q: -36, r: 0 }),
         pointerId: 7,
@@ -748,11 +773,34 @@ describe('controlled Layout floor surface', () => {
     expect(previewCells()).toEqual([]);
   });
 
+  it('keeps a world-anchored tile and one screen pixel of ink through zoom', () => {
+    const draft = floorDraft(4, 4);
+    const input = props({ draft, frame: { center: { x: 0, z: 0 }, zoom: 1 } });
+    const view = render(<LayoutViewport {...input} />);
+    const grid = surface().querySelector('.encounter-studio-layout-committed')!;
+    const pattern = grid.querySelector('pattern')!;
+    expect(pattern.getAttribute('patternUnits')).toBe('userSpaceOnUse');
+    expect(Number(pattern.getAttribute('width'))).toBeCloseTo(Math.sqrt(3));
+    expect(Number(pattern.getAttribute('height'))).toBe(3);
+    const stroke = () =>
+      Number(pattern.querySelector('path')!.getAttribute('stroke-width'));
+    const initial = stroke();
+    expect(initial).toBeGreaterThan(0);
+    const floor = grid.querySelector('[data-grid="floor"]')!.getAttribute('d');
+    view.rerender(
+      <LayoutViewport {...input} frame={{ center: { x: -2, z: 3 }, zoom: 2 }} />
+    );
+    expect(stroke()).toBeCloseTo(initial / 2, 8);
+    expect(grid.querySelector('[data-grid="floor"]')!.getAttribute('d')).toBe(
+      floor
+    );
+  });
+
   it('resize updates drawn coordinates and picking through the same transform', () => {
     const input = props();
     render(<LayoutViewport {...input} />);
-    const polygon = surface().querySelector('[data-cell="0,0"]')!;
-    const before = polygon.getAttribute('points');
+    const outline = surface().querySelector('[data-grid="workspace"]')!;
+    const before = outline.getAttribute('d');
     const beforeTransform = surface()
       .querySelector('.encounter-studio-layout-committed')!
       .getAttribute('transform');
@@ -762,9 +810,9 @@ describe('controlled Layout floor surface', () => {
     });
     expect(surface().getAttribute('viewBox')).toBe('0 0 600 800');
     expect(
-      surface().querySelector('[data-cell="0,0"]')!.getAttribute('points')
+      surface().querySelector('[data-grid="workspace"]')!.getAttribute('d')
     ).toBe(before); // World geometry is stable; only presentation moves.
-    expect(surface().querySelector('[data-cell="0,0"]')).toBe(polygon);
+    expect(surface().querySelector('[data-grid="workspace"]')).toBe(outline);
     expect(
       surface()
         .querySelector('.encounter-studio-layout-committed')!
@@ -840,12 +888,12 @@ describe('controlled Layout floor surface', () => {
     const input = props({ frame: { center: { x: 3, z: -2 }, zoom: 2 } });
     const view = render(<LayoutViewport {...input} />);
     const points = surface()
-      .querySelector('[data-cell="0,0"]')!
-      .getAttribute('points');
+      .querySelector('[data-grid="workspace"]')!
+      .getAttribute('d');
     view.unmount();
     render(<LayoutViewport {...input} />);
     expect(
-      surface().querySelector('[data-cell="0,0"]')!.getAttribute('points')
+      surface().querySelector('[data-grid="workspace"]')!.getAttribute('d')
     ).toBe(points);
     fireEvent.pointerDown(surface(), {
       ...at(zero, input.frame),
@@ -2469,12 +2517,13 @@ describe('the ceiling fixture on the render path', () => {
     // The drawn grid's MAX_GRID_* bounds clamp to a window rather than
     // refuse; the ceiling's grid sits inside them, so nothing is windowed.
     const grid = contentWorkspace(draft);
-    const drawn = surface().querySelectorAll('[data-cell]').length;
+    const drawn = drawnCells(surface(), 'workspace').length;
+    expect(
+      surface().querySelectorAll('.encounter-studio-layout-committed *').length
+    ).toBeLessThan(12);
     expect(drawn).toBe(workspaceCells(grid).length);
     expect(drawn).toBeLessThanOrEqual(MAX_GRID_HEXES);
-    expect(surface().querySelectorAll('[data-walkable="true"]')).toHaveLength(
-      30000
-    );
+    expect(drawnCells(surface(), 'floor')).toHaveLength(30000);
     expect(surface().querySelectorAll('[data-rendered-wall-id]')).toHaveLength(
       74
     );

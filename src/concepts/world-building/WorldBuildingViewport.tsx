@@ -82,7 +82,7 @@ import type { SectionPlacement } from './WallSectionPlacement';
 import { WorkspaceCellOverlay } from './WorkspaceCellOverlay';
 import { createWorkspaceFloorGeometry } from './workspaceFloorGeometry';
 import { WorkspaceFloorUnderlay } from './WorkspaceFloorUnderlay';
-import type { RoomWorkspace } from './workspaceGeometry';
+import type { RoomWorkspace, WorkspaceBounds } from './workspaceGeometry';
 import {
   rectangleOf,
   workspaceBounds,
@@ -108,6 +108,8 @@ import {
 import { WorldPropModel } from './WorldPropModel';
 
 export interface WorldBuildingViewportProps {
+  /** New identity requests one camera fit. Never limits picking or scene content. */
+  cameraFrame?: { bounds: WorkspaceBounds };
   /** Last committed scene. Transform previews never replace this value. */
   scene: WorldScene;
   /** The studio's resolved regions, named in their derived colours
@@ -431,7 +433,40 @@ export function WorldPropVisual({
   );
 }
 
+/** Fit all four floor corners in the current orbit, not a sphere around
+ * the site origin. A corner toward the camera needs its depth added back. */
+function roomDistance(
+  bounds: WorkspaceBounds,
+  target: THREE.Vector3,
+  direction: THREE.Vector3,
+  camera: THREE.PerspectiveCamera
+): number {
+  const right = new THREE.Vector3(direction.z, 0, -direction.x);
+  if (right.lengthSq() === 0) right.set(1, 0, 0);
+  right.normalize();
+  const up = new THREE.Vector3().crossVectors(direction, right);
+  const vertical = Math.tan(
+    THREE.MathUtils.degToRad(camera.getEffectiveFOV() / 2)
+  );
+  let distance = 4; // OrbitControls minimum
+  for (const x of [bounds.minX, bounds.maxX])
+    for (const z of [bounds.minZ, bounds.maxZ]) {
+      const corner = new THREE.Vector3(x, 0, z).sub(target);
+      const fit =
+        Math.max(
+          Math.abs(corner.dot(right)) / camera.aspect,
+          Math.abs(corner.dot(up))
+        ) / vertical;
+      distance = Math.max(
+        distance,
+        corner.dot(direction) + fit * 1.12 + camera.near
+      );
+    }
+  return distance;
+}
+
 function WorldBuildingCameraControls({
+  cameraFrame,
   enabled,
   maxDistance = 26,
   workspace,
@@ -439,6 +474,7 @@ function WorldBuildingCameraControls({
   enabled: boolean;
   maxDistance?: number;
   workspace?: RoomWorkspace;
+  cameraFrame?: WorldBuildingViewportProps['cameraFrame'];
 }) {
   const { camera, gl } = useThree();
   const controlsRef = useRef<OrbitControlsImpl>(null);
@@ -457,10 +493,14 @@ function WorldBuildingCameraControls({
     [workspace]
   );
   const fittedRectangle = useRef(false);
+  const appliedFrame =
+    useRef<WorldBuildingViewportProps['cameraFrame']>(undefined);
   const perspectiveCamera = camera as THREE.PerspectiveCamera;
   useEffect(() => {
     if (!perspectiveCamera.isPerspectiveCamera) return;
-    if (!extent) {
+    if (cameraFrame && appliedFrame.current === cameraFrame) return;
+    appliedFrame.current = cameraFrame;
+    if (!extent && !cameraFrame) {
       if (fittedRectangle.current) {
         camera.position.set(8, 9, 8);
         perspectiveCamera.far = 100;
@@ -473,9 +513,10 @@ function WorldBuildingCameraControls({
     }
     fittedRectangle.current = true;
     // Fit at the existing orientation; no gameplay preset or mouse changes.
+    const site = extent ?? cameraFrame!.bounds;
     const radius = Math.hypot(
-      Math.max(Math.abs(extent.minX), Math.abs(extent.maxX)),
-      Math.max(Math.abs(extent.minZ), Math.abs(extent.maxZ))
+      Math.max(Math.abs(site.minX), Math.abs(site.maxX)),
+      Math.max(Math.abs(site.minZ), Math.abs(site.maxZ))
     );
     // Read aspect when fitting a new workspace. A dock/resize changes the
     // projection, not the author's orbit distance or panned target.
@@ -486,23 +527,39 @@ function WorldBuildingCameraControls({
         Math.tan(THREE.MathUtils.degToRad(perspectiveCamera.fov / 2)) * aspect
       )
     );
-    const distance = (radius / Math.sin(halfFov)) * 1.08;
+    const siteDistance = (radius / Math.sin(halfFov)) * 1.08;
     const target = new THREE.Vector3(0, 0.6, 0);
     const direction = camera.position
       .clone()
       .sub(controlsRef.current?.target ?? target);
     if (direction.lengthSq() === 0) direction.set(8, 8.4, 8);
-    camera.position.copy(
-      direction.normalize().multiplyScalar(distance).add(target)
-    );
-    const reach = Math.max(maxDistance, distance * 2);
+    direction.normalize();
+    let distance = siteDistance;
+    if (cameraFrame) {
+      const { bounds } = cameraFrame;
+      target.set(
+        (bounds.minX + bounds.maxX) / 2,
+        0.6,
+        (bounds.minZ + bounds.maxZ) / 2
+      );
+      distance = roomDistance(bounds, target, direction, perspectiveCamera);
+    }
+    camera.position.copy(direction.multiplyScalar(distance).add(target));
+    const reach = Math.max(maxDistance, siteDistance * 2, distance * 2);
     perspectiveCamera.far = Math.max(100, distance + reach + radius * 4);
     if (controlsRef.current) controlsRef.current.maxDistance = reach;
     perspectiveCamera.updateProjectionMatrix();
     controlsRef.current?.target.copy(target);
     controlsRef.current?.update();
     recordCamera();
-  }, [camera, perspectiveCamera, extent, maxDistance, recordCamera]);
+  }, [
+    camera,
+    perspectiveCamera,
+    extent,
+    maxDistance,
+    recordCamera,
+    cameraFrame,
+  ]);
   return (
     <OrbitControls
       ref={controlsRef}
@@ -1588,6 +1645,7 @@ export function WorldSceneContents(
         />
       ))}
       <WorldBuildingCameraControls
+        cameraFrame={props.cameraFrame}
         enabled={!transforming}
         maxDistance={Math.max(
           26,

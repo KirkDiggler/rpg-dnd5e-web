@@ -93,6 +93,7 @@ import { WorldBuilderWorkspace } from '../world-building/WorldBuilderWorkspace';
 import { WorldBuildingConcept } from '../world-building/WorldBuildingConcept';
 import type { WorldBuildingViewportProps } from '../world-building/WorldBuildingViewport';
 import { defaultDraftKey, exportDraftYaml, readDraftYaml } from './draftFile';
+import { drawnCells } from './drawnGrid.test-support';
 import { EncounterStudioWorkspace } from './EncounterStudioWorkspace';
 import { equipmentOf } from './equipEdit';
 import {
@@ -1006,7 +1007,7 @@ function surface(): SVGSVGElement {
  * surface actually draws, the live presentation, not a stored workspace. */
 function drawnExtent(): WorkspaceBounds | null {
   const drawn = document.querySelectorAll(
-    '[aria-label="Layout floor surface"] polygon[data-cell]'
+    '[aria-label="Layout floor surface"] [data-grid="workspace"]'
   );
   if (drawn.length === 0) return null;
   const extent = {
@@ -1016,7 +1017,10 @@ function drawnExtent(): WorkspaceBounds | null {
     maxZ: -Infinity,
   };
   for (const node of drawn)
-    for (const pair of node.getAttribute('points')!.split(' ')) {
+    for (const pair of node
+      .getAttribute('d')!
+      .split(/[MZ ]+/)
+      .filter(Boolean)) {
       const [x, z] = pair.split(',').map(Number);
       extent.minX = Math.min(extent.minX, x);
       extent.maxX = Math.max(extent.maxX, x);
@@ -1084,9 +1088,7 @@ function gesture(first: RoomHexCell, last = first): void {
   fireEvent.pointerUp(surface(), { ...at(last), pointerId: 7, button: 0 });
 }
 function cells(): string[] {
-  return [...surface().querySelectorAll('[data-walkable="true"]')].map(
-    (node) => node.getAttribute('data-cell')!
-  );
+  return drawnCells(surface(), 'floor');
 }
 function viewport(): WorldBuildingViewportProps {
   expect(screen.getByTestId('webgl-boundary')).not.toBeNull();
@@ -2323,7 +2325,7 @@ describe('Task 6 populated workspace/label integration', () => {
     await settled();
     expect(screen.queryByLabelText('Width (hexes)')).toBeNull();
     const grid = workspaceCells(contentWorkspace(original.draft));
-    expect(surface().querySelectorAll('[data-cell]')).toHaveLength(grid.length);
+    expect(drawnCells(surface(), 'workspace')).toHaveLength(grid.length);
     paintWorkspace(storage);
     const painted = {
       ...original,
@@ -7171,6 +7173,78 @@ describe('S3 the overview through the real owner', () => {
     expect(framed.x).toBeCloseTo(bounds.width / 2, 3);
     expect(framed.y).toBeCloseTo(bounds.height / 2, 3);
     expect(framed.scale).toBeGreaterThan(before);
+  });
+
+  it('carries room focus both ways without painting, editing, or re-framing on palette switches', async () => {
+    const document = createCastleKeepDocument();
+    const storage = new MemoryStorage(document);
+    mount(storage);
+    await settled();
+    const writes = storage.roomWrites();
+    const roomButton = (name: string) =>
+      within(screen.getByRole('list', { name: 'Room list' })).getByRole(
+        'button',
+        { name: new RegExp(`^Room ${name},`) }
+      );
+    const roomBounds = (id: string) =>
+      cellsBounds(keepRoomCells(KEEP_ROOMS.find((room) => room.id === id)!))!;
+    fireEvent.click(roomButton('Gatehouse'));
+    switchTo('3D');
+    expect(viewport().cameraFrame?.bounds).toEqual(roomBounds('gatehouse'));
+    const palette = (name: string) =>
+      fireEvent.click(
+        within(
+          screen.getByRole('navigation', { name: 'Placement palette' })
+        ).getByRole('button', { name })
+      );
+    palette('Rooms');
+    expect(roomButton('Gatehouse').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByRole('radio', { name: /Paint into/ })).toBeNull();
+    fireEvent.click(roomButton('Chapel'));
+    const chapel = viewport().cameraFrame;
+    expect(chapel?.bounds).toEqual(roomBounds('chapel'));
+    palette('Props');
+    palette('Monsters & NPCs');
+    expect(viewport().cameraFrame).toBe(chapel);
+    palette('Rooms');
+    fireEvent.click(roomButton('Chapel'));
+    expect(viewport().cameraFrame).not.toBe(chapel);
+    switchTo('Layout');
+    const centre = onSurface(centreOf(roomBounds('chapel')));
+    expect(centre.x).toBeCloseTo(bounds.width / 2, 3);
+    expect(centre.y).toBeCloseTo(bounds.height / 2, 3);
+    switchTo('3D');
+    fireEvent.click(button('Show entire'));
+    expect(viewport().cameraFrame?.bounds).toEqual(
+      contentBounds(document.draft)
+    );
+    expect(roomButton('Chapel').getAttribute('aria-pressed')).toBe('false');
+    expect(storage.roomWrites()).toBe(writes);
+  });
+
+  it('does not replay a consumed 3D room jump after panning Layout and revisiting 3D', async () => {
+    mount(new MemoryStorage(createCastleKeepDocument()));
+    await settled();
+    switchTo('3D');
+    fireEvent.click(
+      within(
+        screen.getByRole('navigation', { name: 'Placement palette' })
+      ).getByRole('button', { name: 'Rooms' })
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^Room Chapel,/ }));
+    switchTo('Layout');
+    const centre = () => surface().getAttribute('data-frame-x');
+    const chapel = centre();
+    const start = { button: 1, pointerId: 9, clientX: 400, clientY: 300 };
+    const end = { ...start, clientX: 250, clientY: 240 };
+    fireEvent.pointerDown(surface(), start);
+    fireEvent.pointerMove(surface(), end);
+    fireEvent.pointerUp(surface(), end);
+    const panned = centre();
+    expect(panned).not.toBe(chapel);
+    switchTo('3D');
+    switchTo('Layout');
+    expect(centre()).toBe(panned);
   });
 
   it('Show entire frames the content bounds', async () => {
