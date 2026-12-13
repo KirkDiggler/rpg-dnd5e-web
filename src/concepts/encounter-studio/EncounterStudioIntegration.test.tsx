@@ -7222,6 +7222,31 @@ describe('S3 the overview through the real owner', () => {
     expect(storage.roomWrites()).toBe(writes);
   });
 
+  it('does not replay a consumed 3D room jump after panning Layout and revisiting 3D', async () => {
+    mount(new MemoryStorage(createCastleKeepDocument()));
+    await settled();
+    switchTo('3D');
+    fireEvent.click(
+      within(
+        screen.getByRole('navigation', { name: 'Placement palette' })
+      ).getByRole('button', { name: 'Rooms' })
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^Room Chapel,/ }));
+    switchTo('Layout');
+    const centre = () => surface().getAttribute('data-frame-x');
+    const chapel = centre();
+    const start = { button: 1, pointerId: 9, clientX: 400, clientY: 300 };
+    const end = { ...start, clientX: 250, clientY: 240 };
+    fireEvent.pointerDown(surface(), start);
+    fireEvent.pointerMove(surface(), end);
+    fireEvent.pointerUp(surface(), end);
+    const panned = centre();
+    expect(panned).not.toBe(chapel);
+    switchTo('3D');
+    switchTo('Layout');
+    expect(centre()).toBe(panned);
+  });
+
   it('Show entire frames the content bounds', async () => {
     const document = createCastleKeepDocument();
     mount(new MemoryStorage(document));

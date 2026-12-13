@@ -1133,6 +1133,9 @@ function StudioSurface({
     if (layoutTool === 'door') onLayoutToolChange('select');
     session.cancelTransients();
     setRenaming(false);
+    // Layout unmounts. Keep its live frame, not the jump it already applied.
+    // A new jump made in 3D must still reach the next Layout mount.
+    if (view === 'layout') setFrameTarget(undefined);
     onViewChange(next);
   };
   const spatial = home !== 'encounter';
@@ -2269,12 +2272,7 @@ function StudioSurface({
                       // A map click keeps Layout where the author clicked.
                       const size = overview.sizes.get(id);
                       const bounds = size && cellsBounds(size.cells);
-                      if (bounds) {
-                        setCameraFrame({ regionId: id, bounds });
-                        // A map click is not a Layout jump. On remount keep
-                        // the working frame rather than replaying an old fit.
-                        setFrameTarget(undefined);
-                      }
+                      if (bounds) setCameraFrame({ regionId: id, bounds });
                     }}
                     patternStart={
                       session.regionEditing.finishes?.projection.regions.find(

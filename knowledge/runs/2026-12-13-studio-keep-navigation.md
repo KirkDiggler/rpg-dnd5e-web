@@ -8,7 +8,9 @@ Slice [web#1586](https://github.com/KirkDiggler/rpg-dnd5e-web/issues/1586) of [r
 
 ## Decided
 
-- KirkDiggler approved camera-only room navigation on 2026-12-13: keep the current angle, free editing and the whole site; no loading or format change — [web#1586](https://github.com/KirkDiggler/rpg-dnd5e-web/issues/1586).
+- KirkDiggler approved camera-only room navigation on 2026-12-13 because furnishing needs faster access, not restrictions on neighboring rooms or a new loading format — [web#1586](https://github.com/KirkDiggler/rpg-dnd5e-web/issues/1586).
+
+- A room-list jump frames both views once; a map click targets only 3D so returning to Layout keeps the working paint area, including any subsequent pan — [review](https://github.com/KirkDiggler/rpg-dnd5e-web/pull/1587#discussion_r4906165932).
 
 ## Found
 

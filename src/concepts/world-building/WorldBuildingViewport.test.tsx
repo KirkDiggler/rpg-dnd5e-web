@@ -713,12 +713,15 @@ describe('controlled rectangular 3D authoring', () => {
       return null;
     }
     const request = { bounds: { minX: 23, maxX: 43, minZ: -20, maxZ: -14 } };
-    const render = (cameraFrame?: typeof request) => (
+    const render = (
+      cameraFrame?: typeof request,
+      workspace = authoring.workspace
+    ) => (
       <>
         <Probe />
         <WorldSceneContents
           {...base}
-          roomAuthoring={authoring}
+          roomAuthoring={{ ...authoring, workspace }}
           cameraFrame={cameraFrame}
         />
       </>
@@ -744,7 +747,8 @@ describe('controlled rectangular 3D authoring', () => {
         }
       const fit = camera.position.clone();
       camera.position.set(-4, 8.6, 3);
-      await view.update(render(request));
+      // A grown workspace re-runs the fit effect, but not the old jump.
+      await view.update(render(request, centeredRoomWorkspace(90, 60)));
       expect(camera.position.toArray()).toEqual([-4, 8.6, 3]);
       await view.update(render({ ...request }));
       expect(camera.position.distanceTo(fit)).toBeLessThan(1e-6);
