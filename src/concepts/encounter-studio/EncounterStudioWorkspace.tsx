@@ -1133,11 +1133,6 @@ function StudioSurface({
     if (layoutTool === 'door') onLayoutToolChange('select');
     session.cancelTransients();
     setRenaming(false);
-    // A region selected directly on the map did not move Layout at click
-    // time. On return from 3D, fit it instead of replaying an older jump.
-    if (next === 'layout' && cameraFrame?.regionId) {
-      frameBounds(cameraFrame.bounds);
-    }
     onViewChange(next);
   };
   const spatial = home !== 'encounter';
@@ -2274,7 +2269,12 @@ function StudioSurface({
                       // A map click keeps Layout where the author clicked.
                       const size = overview.sizes.get(id);
                       const bounds = size && cellsBounds(size.cells);
-                      if (bounds) setCameraFrame({ regionId: id, bounds });
+                      if (bounds) {
+                        setCameraFrame({ regionId: id, bounds });
+                        // A map click is not a Layout jump. On remount keep
+                        // the working frame rather than replaying an old fit.
+                        setFrameTarget(undefined);
+                      }
                     }}
                     patternStart={
                       session.regionEditing.finishes?.projection.regions.find(
