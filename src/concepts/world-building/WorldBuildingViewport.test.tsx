@@ -699,6 +699,60 @@ describe('controlled rectangular 3D authoring', () => {
     onAssetState: vi.fn(),
     showCompositionBounds: false,
   };
+  it('fits a room away from the origin once per jump at the current orbit angle', async () => {
+    const authoring = {
+      workspace: centeredRoomWorkspace(80, 60),
+      tool: 'paint' as const,
+      floorCells: [],
+      propDeclarations: {},
+      onWalkableGesture: vi.fn(),
+    };
+    let camera!: THREE.PerspectiveCamera;
+    function Probe() {
+      camera = useThree((state) => state.camera) as THREE.PerspectiveCamera;
+      return null;
+    }
+    const request = { bounds: { minX: 23, maxX: 43, minZ: -20, maxZ: -14 } };
+    const render = (cameraFrame?: typeof request) => (
+      <>
+        <Probe />
+        <WorldSceneContents
+          {...base}
+          roomAuthoring={authoring}
+          cameraFrame={cameraFrame}
+        />
+      </>
+    );
+    const view = await ReactThreeTestRenderer.create(render());
+    try {
+      camera.position.set(-4, 8.6, 3);
+      camera.aspect = 0.7;
+      const direction = new THREE.Vector3(-4, 8, 3).normalize();
+      const centre = new THREE.Vector3(33, 0.6, -17);
+      await view.update(render(request));
+      expect(
+        camera.position.clone().sub(centre).normalize().distanceTo(direction)
+      ).toBeLessThan(1e-6);
+      camera.lookAt(centre);
+      camera.updateMatrixWorld();
+      for (const x of [23, 43])
+        for (const z of [-20, -14]) {
+          const p = new THREE.Vector3(x, 0, z).project(camera);
+          expect(
+            Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z))
+          ).toBeLessThan(1);
+        }
+      const fit = camera.position.clone();
+      camera.position.set(-4, 8.6, 3);
+      await view.update(render(request));
+      expect(camera.position.toArray()).toEqual([-4, 8.6, 3]);
+      await view.update(render({ ...request }));
+      expect(camera.position.distanceTo(fit)).toBeLessThan(1e-6);
+    } finally {
+      await view.unmount();
+    }
+  });
+
   it('keeps a zoomed-in working view when the inspector changes the canvas aspect', async () => {
     const authoring = {
       workspace: centeredRoomWorkspace(40, 30),

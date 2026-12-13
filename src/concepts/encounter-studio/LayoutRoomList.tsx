@@ -13,7 +13,8 @@ import { RevealLi } from './RevealDiv';
  * Selecting a row selects the region, the one selection the inspector reads,
  * and frames it. The radio picks the ACTIVE region, where Paint and Rectangle
  * put the cells they brush. New region creates one, named, and makes it
- * active. */
+ * active. The 3D palette omits both authoring controls: its rows only
+ * navigate, so an unpainted region has no action there. */
 export function LayoutRoomList({
   draft,
   overview,
@@ -36,12 +37,12 @@ export function LayoutRoomList({
   overview: RegionOverview;
   selectedRegionId: string | null;
   /** The region paint lands in. */
-  activeRegionId: string;
+  activeRegionId?: string;
   /** Bounds are null for an unpainted region: it is selected, not framed. */
   onSelect(regionId: string, bounds: WorkspaceBounds | null): void;
-  onActivate(regionId: string): void;
+  onActivate?(regionId: string): void;
   /** False when the owner refuses the name; the field keeps it. */
-  onCreate(name: string): boolean;
+  onCreate?(name: string): boolean;
   onShowEntire(): void;
 }): React.JSX.Element {
   const regions = draft.room.regions;
@@ -49,7 +50,10 @@ export function LayoutRoomList({
   // Benchmark harness: the list's commit of an opened document. A layout
   // effect, so in the commit the grid shares it lands before the grid's
   // passive first-paint mark.
-  useLayoutEffect(() => markIfArmed('studio:regions:rendered'), [draft]);
+  const navigationOnly = !onActivate;
+  useLayoutEffect(() => {
+    if (!navigationOnly) markIfArmed('studio:regions:rendered');
+  }, [draft, navigationOnly]);
   return (
     <aside className="es-room-list wb-panel" aria-label="Rooms">
       <div className="es-room-list-header">
@@ -77,14 +81,17 @@ export function LayoutRoomList({
                 revealKey={{ kind: 'region', id: region.id }}
                 className="es-region-row"
               >
-                <input
-                  type="radio"
-                  name="es-active-region"
-                  aria-label={`Paint into ${text}`}
-                  checked={activeRegionId === region.id}
-                  onChange={() => onActivate(region.id)}
-                />
+                {onActivate && (
+                  <input
+                    type="radio"
+                    name="es-active-region"
+                    aria-label={`Paint into ${text}`}
+                    checked={activeRegionId === region.id}
+                    onChange={() => onActivate(region.id)}
+                  />
+                )}
                 <button
+                  disabled={navigationOnly && !size}
                   type="button"
                   data-region-row={region.id}
                   aria-pressed={selectedRegionId === region.id}
@@ -114,25 +121,27 @@ export function LayoutRoomList({
           })}
         </ul>
       )}
-      <form
-        className="es-buttons"
-        aria-label="New region"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (onCreate(name)) setName('');
-        }}
-      >
-        <input
-          aria-label="New region name"
-          placeholder="Region name"
-          value={name}
-          maxLength={120}
-          onChange={(event) => setName(event.target.value)}
-        />
-        <button type="submit" disabled={!name.trim()}>
-          New region
-        </button>
-      </form>
+      {onCreate && (
+        <form
+          className="es-buttons"
+          aria-label="New region"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (onCreate(name)) setName('');
+          }}
+        >
+          <input
+            aria-label="New region name"
+            placeholder="Region name"
+            value={name}
+            maxLength={120}
+            onChange={(event) => setName(event.target.value)}
+          />
+          <button type="submit" disabled={!name.trim()}>
+            New region
+          </button>
+        </form>
+      )}
       {children}
     </aside>
   );

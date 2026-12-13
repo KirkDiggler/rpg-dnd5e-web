@@ -1254,6 +1254,21 @@
   padding: 0.6rem;
   border-right: 1px solid var(--wb-border);
 }
+/* Keep the palette tabs and Show entire within reach on long sites. */
+.es-palette > div:has(> .es-room-list):not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  height: 100%;
+}
+.es-palette .es-room-list {
+  padding: 0;
+  border: 0;
+  max-height: none;
+}
+.es-palette .es-region-list {
+  overflow: auto;
+}
 .es-room-list-header {
   display: flex;
   align-items: center;
