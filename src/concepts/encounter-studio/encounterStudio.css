@@ -367,6 +367,20 @@
   min-width: 0;
 }
 
+.es-footprint-row {
+  display: grid;
+  grid-template-columns: 4rem minmax(3rem, 1fr) 5rem;
+  align-items: center;
+  gap: 0.45rem;
+  margin-block: 0.35rem;
+}
+.es-footprint-row input {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Stacked precision rows; units are canonical scene units, never meters/feet. */
 .es-arrange[hidden] {
   display: none;

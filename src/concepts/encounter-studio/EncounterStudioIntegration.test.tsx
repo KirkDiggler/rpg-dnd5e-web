@@ -821,6 +821,132 @@ it('authors the front room goblin’s two lines, and emits the engine’s own op
   // ~13s alone at the base revision; the default 15s limit trips under full-suite load.
 }, 30000);
 
+describe('Studio multi-prop footprints', () => {
+  function tables() {
+    const document = seed();
+    const table = document.draft.scene.items.find(
+      (item) => item.id === 'table'
+    )!;
+    delete table.parentId;
+    for (const id of ['second', 'third'])
+      document.draft.scene.items.push({
+        id,
+        kind: 'prop',
+        assetRef: table.assetRef,
+        label: id,
+        transform: {
+          x: id === 'second' ? 1 : 3,
+          y: 0,
+          z: 1,
+          rotationY: Math.PI / 2,
+        },
+      });
+    const storage = new MemoryStorage(document);
+    mount(storage);
+    switchTo('3D');
+    const select = (...ids: string[]) => act(() => viewport().onSelect(ids));
+    act(() =>
+      viewport().onMeasuredBounds!('second', {
+        assetRef: table.assetRef,
+        bounds: { minY: 0, maxY: 1, height: 1, width: 2, depth: 1 },
+      })
+    );
+    return {
+      storage,
+      select,
+      read: () => storage.document().draft.room.propDeclarations,
+    };
+  }
+
+  it('adds only missing measured footprints and patches mixed blocking independently in one undo', () => {
+    const { storage, select, read } = tables();
+    const before = read();
+    select('table', 'second', 'third');
+    const writes = storage.roomWrites();
+    fireEvent.click(button('Add authored footprint to 2 props'));
+    const seeded = read();
+    expect(storage.roomWrites()).toBe(writes + 1);
+    expect(seeded.table).toEqual(before.table);
+    expect(seeded.second.footprint.width).toBe(2);
+    expect(seeded.third.footprint.width).toBe(1);
+    expect(seeded['studio-decoration']).toBeUndefined();
+    const movement = screen.getByLabelText(
+      'Blocks movement'
+    ) as HTMLInputElement;
+    expect(movement.indeterminate).toBe(true);
+    fireEvent.click(movement);
+    expect(storage.roomWrites()).toBe(writes + 2);
+    for (const id of ['table', 'second', 'third'])
+      expect(read()[id]).toEqual({ ...seeded[id], blocksMovement: true });
+    fireEvent.click(button('Undo'));
+    expect(read()).toEqual(seeded);
+    fireEvent.click(button('Undo'));
+    expect(read()).toEqual(before);
+  });
+
+  it('previews only the edited axis on matching rotated props, commits once and cancels on selection change', () => {
+    const { storage, select, read } = tables();
+    select('table', 'second');
+    fireEvent.click(button('Add authored footprint'));
+    const before = read();
+    const writes = storage.roomWrites();
+    const width = screen.getByLabelText('Footprint width');
+    expect(width.getAttribute('aria-valuetext')).toBe('Mixed');
+    fireEvent.change(width, { target: { value: '3.5' } });
+    expect(storage.roomWrites()).toBe(writes);
+    const preview = viewport().roomAuthoring!.propDeclarations;
+    for (const id of ['table', 'second'])
+      expect(preview[id]).toEqual({
+        ...before[id],
+        footprint: { ...before[id].footprint, width: 3.5 },
+      });
+    fireEvent.pointerUp(width);
+    expect(storage.roomWrites()).toBe(writes + 1);
+    expect(read()).toEqual(preview);
+    fireEvent.change(screen.getByLabelText('Footprint offsetZ'), {
+      target: { value: '0.75' },
+    });
+    select('third');
+    expect(viewport().roomAuthoring!.propDeclarations).toEqual(preview);
+    fireEvent.click(button('Undo'));
+    expect(read()).toEqual(before);
+  });
+
+  it('accepts precise local offsets once, preserves rotation and reloads the edit', () => {
+    const { storage, select, read } = tables();
+    select('table', 'second');
+    fireEvent.click(button('Add authored footprint'));
+    const before = storage.document().draft.scene;
+    const writes = storage.roomWrites();
+    const offset = screen.getByLabelText('Exact offset X');
+    fireEvent.change(offset, { target: { value: '-0.137' } });
+    expect(storage.roomWrites()).toBe(writes);
+    fireEvent.blur(offset);
+    expect(storage.roomWrites()).toBe(writes + 1);
+    expect(storage.document().draft.scene).toEqual(before);
+    cleanup();
+    mount(storage);
+    switchTo('3D');
+    for (const id of ['table', 'second'])
+      expect(
+        viewport().roomAuthoring!.propDeclarations[id].footprint.offsetX
+      ).toBe(-0.137);
+    expect(read().table.footprint.offsetZ).toBe(-0.2);
+  });
+
+  it('keeps mixed assets editable for flags but not dimensions or individual orders', () => {
+    const { select, read } = tables();
+    select('table', 'studio-decoration');
+    fireEvent.click(button('Add authored footprint'));
+    const before = read();
+    expect(screen.queryByLabelText('Footprint width')).toBeNull();
+    expect(screen.queryByLabelText('Give table an intel record')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Blocks line of sight'));
+    for (const id of ['table', 'studio-decoration'])
+      expect(read()[id]).toEqual({ ...before[id], blocksLineOfSight: true });
+  });
+});
+
 it('requires explicit prop declaration before attaching intel and scopes controls to one selection', () => {
   const storage = new MemoryStorage(seed());
   mount(storage);

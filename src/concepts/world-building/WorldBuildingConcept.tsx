@@ -74,6 +74,8 @@ import { setActorName } from './creaturePalette';
 import {
   declarationMapForSelection,
   seedDeclarations,
+  withFootprintChange,
+  type FootprintChange,
 } from './declarationFootprint';
 import {
   concealmentReferrers,
@@ -182,6 +184,7 @@ import {
   ungroup,
   updateHistory,
 } from './sceneState';
+import { SelectionFootprints } from './SelectionFootprints';
 import {
   loadLibrary,
   loadScene,
@@ -494,6 +497,7 @@ export function WorldBuildingConcept({
       )
         return;
       setPreviewDoor(null);
+      setBulkPreview(null);
       activeStudioTargetRef.current = target;
       selectionRevisionRef.current += 1;
       setSelectionRevision(selectionRevisionRef.current);
@@ -553,6 +557,7 @@ export function WorldBuildingConcept({
   const [search, setSearch] = useState('');
   const [arrangementName, setArrangementName] = useState('New arrangement');
   const [portableJson, setPortableJson] = useState('');
+  const [bulkPreview, setBulkPreview] = useState<FootprintChange | null>(null);
   const [footprintPreview, setFootprintPreview] =
     useState<RoomPropDeclaration | null>(null);
   /** Each placed prop's measured world bounds, keyed by scene item id. The
@@ -770,6 +775,7 @@ export function WorldBuildingConcept({
     setPreviewWall(null);
     setPreviewDoor(null);
     setFootprintPreview(null);
+    setBulkPreview(null);
     setActiveDrag(null);
     setPaintingConcealmentId(null);
   }, []);
@@ -779,6 +785,7 @@ export function WorldBuildingConcept({
     setPreviewWall(null);
     setPreviewDoor(null);
     setFootprintPreview(null);
+    setBulkPreview(null);
     setActiveDrag(null);
   }, [
     studioView,
@@ -2661,7 +2668,8 @@ export function WorldBuildingConcept({
   const selectedDeclaration = selectedProp
     ? roomDraft.room.propDeclarations[selectedProp.id]
     : undefined;
-  const selectedHeightValues = [...selectionPropIds(scene, selectedIds)]
+  const declarationIds = [...selectionPropIds(scene, selectedIds)];
+  const selectedHeightValues = declarationIds
     .map((id) => scene.items.find((item) => item.id === id)?.heightScale ?? 1)
     .filter((value): value is number => Number.isFinite(value));
   const selectedHeightMixed =
@@ -2688,12 +2696,26 @@ export function WorldBuildingConcept({
    * same way visual height resolves it — group members in, support-linked
    * decorations out (`selectionPropIds`). Not `selectedProp`, which is only
    * ever defined for a single selection and made the panel inert for several. */
-  const declarationIds = [...selectionPropIds(scene, selectedIds)];
+  const bulkProps =
+    studioPresentation && !selectedProp && declarationIds.length > 0
+      ? selectedSceneItems(scene, declarationIds)
+      : [];
+  const sameAsset =
+    bulkProps.length > 0 &&
+    bulkProps.every((item) => item.assetRef === bulkProps[0].assetRef);
   /** Selected props that have NO declaration yet. `Add` adds; it must not
    * silently reset a blocker an author already tuned. */
   const undeclaredIds = declarationIds.filter(
     (id) => roomDraft.room.propDeclarations[id] === undefined
   );
+  const previewDeclarations =
+    bulkPreview && sameAsset && !undeclaredIds.length
+      ? withFootprintChange(
+          roomDraft.room.propDeclarations,
+          declarationIds,
+          bulkPreview
+        )
+      : null;
   /** The declaration the panel edits. `selectedProp` is undefined for a
    * multi-selection, so a multi-selection edits its first prop's values as
    * the visible state — and every edit is applied to ALL selected props, not
@@ -4680,7 +4702,7 @@ export function WorldBuildingConcept({
                   ...roomDraft.room.propDeclarations,
                   [selectedProp.id]: footprintPreview,
                 }
-              : roomDraft.room.propDeclarations,
+              : (previewDeclarations ?? roomDraft.room.propDeclarations),
           onWalkableGesture: (cells, mode) => {
             if (activeConcealmentId) return;
             commitFloor(cells, mode);
@@ -6073,6 +6095,40 @@ export function WorldBuildingConcept({
                   activeStudioTarget?.kind === 'scene' ? (
                     <>
                       <div className="wb-actions">{duplicateDeleteButtons}</div>
+                      {bulkProps.length > 0 && (
+                        <SelectionFootprints
+                          key={selectionRevision}
+                          declarations={declarationIds.flatMap(
+                            (id) => roomDraft.room.propDeclarations[id] ?? []
+                          )}
+                          missing={undeclaredIds.length}
+                          sameAsset={sameAsset}
+                          preview={bulkPreview}
+                          onAdd={addDeclarationsToSelection}
+                          onFlag={commitSelectedFlags}
+                          onPreview={(change) => {
+                            if (
+                              socialSelectionActive() &&
+                              sceneryActionsActive()
+                            )
+                              setBulkPreview(change);
+                          }}
+                          onCommit={(change) => {
+                            if (
+                              !socialSelectionActive() ||
+                              !sceneryActionsActive() ||
+                              !previewDeclarations ||
+                              change !== bulkPreview
+                            )
+                              return;
+                            commit(scene, selectedIds, {
+                              ...roomDraft.room,
+                              propDeclarations: previewDeclarations,
+                            });
+                            setBulkPreview(null);
+                          }}
+                        />
+                      )}
                       {pointLightEditor}
                     </>
                   ) : null,
