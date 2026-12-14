@@ -7,10 +7,12 @@ import {
   compositionGuideBounds,
   type MeasuredWorldPropBounds,
 } from './placementGuides';
+import { projectedSpan, spacedRow } from './rowSpacing';
 import {
   entityById,
   rotatedAround,
   selectionClosure,
+  selectionPivot,
   selectionPropIds,
   topLevelSelectedIds,
 } from './sceneState';
@@ -21,6 +23,7 @@ export type SelectionOperation =
   | { kind: 'match' | 'reset' | 'snap' }
   | { kind: 'align' | 'distribute'; axis: Axis }
   | { kind: 'row'; spacing: number }
+  | { kind: 'space'; mode: 'edge' | 'custom'; distance: number }
   | { kind: 'gap'; axis: Axis; gap: number };
 
 export function orderedRoots(scene: WorldScene, ids: readonly string[]) {
@@ -75,6 +78,16 @@ function hexRow(points: WorldTransform[], spacing: number) {
   return targets;
 }
 
+/** Repeated rows are ordinary groups. Expand only a single flat group for
+ * explicit row spacing; other operations still treat the group as rigid. */
+export function rowMembers(scene: WorldScene, ids: readonly string[]) {
+  if (ids.length !== 1 || scene.groups.some((g) => g.parentId === ids[0]))
+    return [];
+  return scene.items
+    .filter((i) => i.parentId === ids[0] && !i.supportId)
+    .map((i) => i.id);
+}
+
 export function arrangeSelection(
   scene: WorldScene,
   ids: readonly string[],
@@ -83,12 +96,55 @@ export function arrangeSelection(
 ): WorldScene {
   const roots = orderedRoots(scene, ids);
   if (!roots.length) return scene;
+  if (
+    (op.kind === 'row' || op.kind === 'space') &&
+    roots.length === 1 &&
+    roots[0].kind === 'group'
+  ) {
+    const group = roots[0];
+    const members = rowMembers(scene, [group.id]);
+    if (members.length < 2) return scene;
+    const next = arrangeSelection(scene, members, op, measured);
+    const pivot = selectionPivot(next, members)!;
+    return {
+      ...next,
+      groups: next.groups.map((g) =>
+        g.id === group.id
+          ? { ...g, transform: { ...g.transform, x: pivot.x, z: pivot.z } }
+          : g
+      ),
+    };
+  }
   const points = roots.map((root) => root.transform);
   const anchor = points[0];
   const targets =
     op.kind === 'row'
       ? hexRow(points, op.spacing)
-      : points.map((p) => ({ ...p }));
+      : op.kind === 'space'
+        ? spacedRow(
+            points,
+            op.distance,
+            op.mode === 'custom'
+              ? undefined
+              : (i, yaw) => {
+                  const root = roots[i];
+                  const measurement = measured.get(root.id);
+                  if (
+                    root.kind !== 'prop' ||
+                    !measurement ||
+                    measurement.assetRef !== root.assetRef
+                  )
+                    throw new Error(
+                      'Edge spacing needs loaded mesh bounds for each prop. Select a single row or individual props.'
+                    );
+                  return projectedSpan(
+                    measurement.bounds,
+                    root.transform.rotationY,
+                    yaw
+                  );
+                }
+          )
+        : points.map((p) => ({ ...p }));
   if (op.kind === 'snap') targets.forEach((p) => Object.assign(p, center(p)));
   if (op.kind === 'reset' || op.kind === 'match')
     for (const p of targets)

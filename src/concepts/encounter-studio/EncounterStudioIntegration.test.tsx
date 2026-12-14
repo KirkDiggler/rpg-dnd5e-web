@@ -821,6 +821,60 @@ it('authors the front room goblin’s two lines, and emits the engine’s own op
   // ~13s alone at the base revision; the default 15s limit trips under full-suite load.
 }, 30000);
 
+it('measures touching Repeat and edits a grouped row without ungrouping', () => {
+  const storage = new MemoryStorage(seed());
+  mount(storage);
+  switchTo('3D');
+  fireEvent.click(button('Repeat Torture Table'));
+  const assetRef = viewport().roomAuthoring!.repeat!.assetRef;
+  fireEvent.change(screen.getByLabelText('Spacing'), {
+    target: { value: 'touching' },
+  });
+  expect(viewport().roomAuthoring!.repeat).toBeUndefined();
+  const bounds = { width: 2, depth: 1, height: 1, minY: 0, maxY: 1 };
+  act(() => viewport().roomAuthoring!.repeatProbe!.onBounds(bounds));
+  expect(viewport().roomAuthoring!.repeat!.edge).toEqual({
+    width: 2,
+    depth: 1,
+    gap: 0,
+  });
+  act(() =>
+    viewport().roomAuthoring!.onRepeatGesture!(
+      assetRef,
+      [0, 2, 4].map((x) => ({ x, y: 0, z: 0, rotationY: 0 }))
+    )
+  );
+  fireEvent.click(button('Done repeating'));
+  const scene = () => storage.document().draft.scene;
+  const before = scene();
+  const group = before.groups.at(-1)!;
+  const members = () => scene().items.filter((i) => i.parentId === group.id);
+  act(() => {
+    for (const item of members())
+      viewport().onMeasuredBounds!(item.id, { assetRef, bounds });
+  });
+  fireEvent.change(screen.getByLabelText('Row spacing'), {
+    target: { value: 'gap' },
+  });
+  fireEvent.change(screen.getByLabelText('Row edge gap'), {
+    target: { value: '1' },
+  });
+  fireEvent.click(button('Apply row spacing'));
+  expect(members().map((i) => i.transform.x)).toEqual([0, 3, 6]);
+  expect(scene().groups.at(-1)!.transform.x).toBe(3);
+  fireEvent.change(screen.getByLabelText('Row spacing'), {
+    target: { value: 'hex' },
+  });
+  fireEvent.change(screen.getByLabelText('Row hexes apart'), {
+    target: { value: '3' },
+  });
+  fireEvent.click(button('Arrange hex row'));
+  expect(members()[1].transform.x).toBeCloseTo(3 * Math.sqrt(3));
+  fireEvent.click(button('Undo'));
+  fireEvent.click(button('Undo'));
+  expect(scene()).toEqual(before);
+});
+
 it('keeps hex Repeat armed across grouped strokes and undoes one row at a time', () => {
   const storage = new MemoryStorage(seed());
   mount(storage);

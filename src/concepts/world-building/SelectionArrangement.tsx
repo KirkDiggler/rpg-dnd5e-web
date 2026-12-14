@@ -1,14 +1,39 @@
 import { useState } from 'react';
 import type { SelectionOperation } from './selectionArrangement';
+import { SpacingFields, type SpacingValues } from './SpacingFields';
 
 export function SelectionArrangement({
   count,
+  members,
   apply,
 }: {
   count: number;
+  members: number;
   apply: (op: SelectionOperation) => void;
 }) {
-  const [spacing, setSpacing] = useState('2');
+  const [spacing, setSpacing] = useState<SpacingValues>({
+    mode: 'hex',
+    hexes: '2',
+    distance: '2',
+    gap: '0.5',
+  });
+  const hex = spacing.mode === 'hex';
+  const distance =
+    spacing.mode === 'touching'
+      ? '0'
+      : spacing.mode === 'gap'
+        ? spacing.gap
+        : hex
+          ? spacing.hexes
+          : spacing.distance;
+  const valid =
+    distance !== '' &&
+    Number.isFinite(Number(distance)) &&
+    (hex
+      ? Number.isSafeInteger(Number(distance)) && Number(distance) > 0
+      : spacing.mode === 'custom'
+        ? Number(distance) > 0
+        : Number(distance) >= 0);
   const [gap, setGap] = useState('0');
   const multiple = count > 1;
   return (
@@ -35,33 +60,35 @@ export function SelectionArrangement({
           Snap to hex centers
         </button>
       </div>
+      {(multiple || members > 1) && (
+        <div className="wb-brush wb-repeat-options">
+          {members > 1 && (
+            <strong>
+              Space {members} group members · first member anchors
+            </strong>
+          )}
+          <SpacingFields row values={spacing} change={setSpacing} />
+          <button
+            type="button"
+            disabled={!valid}
+            onClick={() =>
+              apply(
+                hex
+                  ? { kind: 'row', spacing: Number(distance) }
+                  : {
+                      kind: 'space',
+                      mode: spacing.mode === 'custom' ? 'custom' : 'edge',
+                      distance: Number(distance),
+                    }
+              )
+            }
+          >
+            {hex ? 'Arrange hex row' : 'Apply row spacing'}
+          </button>
+        </div>
+      )}
       {multiple && (
         <>
-          <div className="es-buttons">
-            <label>
-              Hexes apart{' '}
-              <input
-                type="number"
-                min="1"
-                step="1"
-                value={spacing}
-                onChange={(e) => setSpacing(e.target.value)}
-              />
-            </label>
-            <button
-              type="button"
-              disabled={
-                !Number.isSafeInteger(Number(spacing)) || Number(spacing) < 1
-              }
-              onClick={() => apply({ kind: 'row', spacing: Number(spacing) })}
-            >
-              Arrange hex row
-            </button>
-          </div>
-          <p className="es-help">
-            Center to center, along the nearest hex direction. Keeps each
-            facing.
-          </p>
           <details>
             <summary>Align &amp; space on world axes</summary>
             <div className="es-buttons">

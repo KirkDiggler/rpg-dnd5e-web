@@ -187,7 +187,11 @@ import {
   updateHistory,
 } from './sceneState';
 import { SelectionArrangement } from './SelectionArrangement';
-import { arrangeSelection, orderedRoots } from './selectionArrangement';
+import {
+  arrangeSelection,
+  orderedRoots,
+  rowMembers,
+} from './selectionArrangement';
 import { SelectionFootprints } from './SelectionFootprints';
 import {
   loadLibrary,
@@ -526,6 +530,7 @@ export function WorldBuildingConcept({
   const [repeatSettings, setRepeatSettings] = useState<RepeatSettings>({
     mode: 'width',
     hexes: '2',
+    gap: '0.5',
     distance: '2',
     centered: true,
     lock: false,
@@ -1827,6 +1832,11 @@ export function WorldBuildingConcept({
   const repeatEntry = repeatAssetRef
     ? WORLD_BUILDING_CATALOG_BY_REF.get(repeatAssetRef)
     : undefined;
+  const [probe, setProbe] = useState<MeasuredWorldPropBounds | null>(null);
+  const repeatBounds =
+    probe && probe.assetRef === repeatEntry?.ref ? probe.bounds : null;
+  const needsBounds =
+    repeatSettings.mode === 'touching' || repeatSettings.mode === 'gap';
   const repeatDescriptor = useMemo(() => {
     if (!roomMode || !repeatEntry) return undefined;
     const { mode, hexes, distance, centered, lock } = repeatSettings;
@@ -1842,6 +1852,24 @@ export function WorldBuildingConcept({
       const width = repeatEntry.asset.boundsMeters[0];
       if (!Number.isFinite(width) || width <= 0) return undefined;
       return { ...base, step: width, originOffset: width / 2 };
+    }
+    if (needsBounds) {
+      const gap = mode === 'touching' ? 0 : Number(repeatSettings.gap);
+      if (
+        !repeatBounds ||
+        !Number.isFinite(gap) ||
+        gap < 0 ||
+        (mode === 'gap' && !repeatSettings.gap)
+      )
+        return undefined;
+      const { width, depth } = repeatBounds;
+      return {
+        ...base,
+        step: width,
+        originOffset: 0,
+        includeStart: true,
+        edge: { width, depth, gap },
+      };
     }
     if (mode === 'hex' && !Number.isSafeInteger(Number(hexes)))
       return undefined;
@@ -1860,6 +1888,8 @@ export function WorldBuildingConcept({
   }, [
     repeatEntry,
     repeatSettings,
+    needsBounds,
+    repeatBounds,
     placementDegrees,
     roomMode,
     scene.items.length,
@@ -3243,6 +3273,7 @@ export function WorldBuildingConcept({
           degrees={placementDegrees}
           turn={turnBrush}
           valid={!!repeatDescriptor}
+          waiting={needsBounds && !repeatBounds}
           cancel={() => {
             setRepeatAssetRef(null);
             setRoomTool('select');
@@ -4700,6 +4731,20 @@ export function WorldBuildingConcept({
             );
           },
           repeat: repeatDescriptor,
+          repeatProbe:
+            roomTool === 'repeat' && needsBounds && !repeatBounds && repeatEntry
+              ? {
+                  assetRef: repeatEntry.ref,
+                  onBounds: (bounds) => {
+                    if (
+                      [bounds.width, bounds.depth].every(
+                        (value) => Number.isFinite(value) && value > 0
+                      )
+                    )
+                      setProbe({ assetRef: repeatEntry.ref, bounds });
+                  },
+                }
+              : undefined,
           walls,
           doorBindings: roomDraft.room.doorBindings,
           selectedWallId,
@@ -6154,6 +6199,7 @@ export function WorldBuildingConcept({
                       <div className="wb-actions">{duplicateDeleteButtons}</div>
                       <SelectionArrangement
                         count={orderedRoots(scene, selectedIds).length}
+                        members={rowMembers(scene, selectedIds).length}
                         apply={(operation) => {
                           if (socialSelectionActive() && sceneryActionsActive())
                             applyToSelection((current) =>

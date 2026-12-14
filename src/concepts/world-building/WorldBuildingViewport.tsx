@@ -176,6 +176,10 @@ export interface WorldBuildingViewportProps {
       mode: 'paint' | 'erase'
     ) => void;
     repeat?: Omit<RepeatLayoutInput, 'start' | 'end'> & { assetRef: string };
+    repeatProbe?: {
+      assetRef: string;
+      onBounds: (bounds: PropModelBounds) => void;
+    };
     onRepeatGesture?: (
       assetRef: string,
       transforms: readonly WorldTransform[]
@@ -996,6 +1000,7 @@ export function WorldSceneContents(
     props.roomAuthoring?.tool,
     props.roomAuthoring?.intentEpoch,
     props.roomAuthoring?.repeat?.step,
+    props.roomAuthoring?.repeat?.edge?.gap,
     props.roomAuthoring?.repeat?.rotationY,
     props.roomAuthoring?.repeat?.centerHex,
     props.roomAuthoring?.repeat?.includeStart,
@@ -1030,6 +1035,25 @@ export function WorldSceneContents(
       <directionalLight position={[7, 12, 6]} intensity={1.35} castShadow />
       <hemisphereLight args={['#a5f3fc', '#172026', 0.55]} />
       <VisualPointLights lights={pointLights} />
+      {props.roomAuthoring?.repeatProbe &&
+        (() => {
+          const probe = props.roomAuthoring.repeatProbe;
+          const entry = WORLD_BUILDING_CATALOG_BY_REF.get(probe.assetRef);
+          return entry ? (
+            <group visible={false} key={probe.assetRef}>
+              <Suspense fallback={null}>
+                <ErrorBoundary fallback={null}>
+                  <WorldPropModel
+                    entry={entry}
+                    position={[0, 0, 0]}
+                    rotationY={0}
+                    onBoundsMeasured={probe.onBounds}
+                  />
+                </ErrorBoundary>
+              </Suspense>
+            </group>
+          ) : null;
+        })()}
       {repeatPreview &&
         (() => {
           const entry = WORLD_BUILDING_CATALOG_BY_REF.get(

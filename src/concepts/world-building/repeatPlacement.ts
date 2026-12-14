@@ -3,6 +3,7 @@ import {
   HEX_SIZE,
   worldToCube,
 } from '@/components/hex-grid/hexMath';
+import { projectedSpan } from './rowSpacing';
 import { addProp, groupSelection } from './sceneState';
 import { MAX_ITEMS } from './serialization';
 import type {
@@ -21,6 +22,7 @@ export interface RepeatLayoutInput {
   /** Center spacing includes both endpoints; width tiling counts segments. */
   includeStart?: boolean;
   centerHex?: boolean;
+  edge?: { width: number; depth: number; gap: number };
   rotationY?: number;
 }
 
@@ -83,8 +85,15 @@ export function layoutRepeatedProps(input: RepeatLayoutInput): RepeatLayout {
     uz = Math.sin(angle);
   }
   const length = input.centerHex ? dx * ux + dz * uz : distance;
-  const rawCount =
-    Math.round(length / input.step) + (input.includeStart ? 1 : 0);
+  const rowYaw = Math.atan2(-uz, ux);
+  const rotationY = input.rotationY ?? rowYaw;
+  let step = input.step;
+  if (input.edge) {
+    if (!Number.isFinite(input.edge.gap) || input.edge.gap < 0)
+      throw new Error('Invalid edge gap.');
+    step = projectedSpan(input.edge, rotationY, rowYaw) + input.edge.gap;
+  }
+  const rawCount = Math.round(length / step) + (input.includeStart ? 1 : 0);
   if (!Number.isSafeInteger(rawCount))
     throw new Error('Repeat count is not safe.');
   const count = Math.max(1, rawCount);
@@ -93,7 +102,6 @@ export function layoutRepeatedProps(input: RepeatLayoutInput): RepeatLayout {
       `Repeat run exceeds the remaining capacity of ${input.maxCount}.`
     );
   }
-  const rotationY = input.rotationY ?? Math.atan2(-uz, ux);
   const pointAt = (distance: number) => {
     const point = { x: start.x + ux * distance, z: start.z + uz * distance };
     return input.centerHex
@@ -101,14 +109,14 @@ export function layoutRepeatedProps(input: RepeatLayoutInput): RepeatLayout {
       : point;
   };
   const transforms = Array.from({ length: count }, (_, index) => ({
-    ...pointAt(input.originOffset + index * input.step),
+    ...pointAt(input.originOffset + index * step),
     y: 0,
     rotationY,
   }));
   return {
     transforms,
     count,
-    snappedEnd: pointAt((input.includeStart ? count - 1 : count) * input.step),
+    snappedEnd: pointAt((input.includeStart ? count - 1 : count) * step),
   };
 }
 

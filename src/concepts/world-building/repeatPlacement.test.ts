@@ -6,6 +6,34 @@ import { MAX_ITEMS, stringifyScene } from './serialization';
 const REF = 'dnd5e:props:dark-fortress:barricade_02';
 
 describe('layoutRepeatedProps', () => {
+  it('spaces touching and gapped copies from the projected mesh along the actual stroke', () => {
+    const input = {
+      start: { x: 0, z: 0 },
+      end: { x: 10, z: 0 },
+      step: 4,
+      originOffset: 0,
+      includeStart: true,
+      maxCount: 20,
+      edge: { width: 4, depth: 2, gap: 0 },
+    };
+    expect(
+      layoutRepeatedProps({ ...input, rotationY: Math.PI / 2 }).transforms[1].x
+    ).toBeCloseTo(2);
+    expect(
+      layoutRepeatedProps({
+        ...input,
+        end: { x: 0, z: 10 },
+        rotationY: Math.PI / 2,
+      }).transforms[1].z
+    ).toBeCloseTo(4);
+    expect(
+      layoutRepeatedProps({ ...input, edge: { ...input.edge, gap: 0.5 } })
+        .transforms[1].x
+    ).toBeCloseTo(4.5);
+    expect(() =>
+      layoutRepeatedProps({ ...input, edge: { ...input.edge, width: 0 } })
+    ).toThrow(/bounds/);
+  });
   const centered = {
     step: 2 * Math.sqrt(3),
     originOffset: 0,

@@ -1,9 +1,7 @@
 import { PropTurnButtons } from './PropTurnButtons';
+import { SpacingFields, type SpacingValues } from './SpacingFields';
 
-export interface RepeatSettings {
-  mode: 'width' | 'hex' | 'custom';
-  hexes: string;
-  distance: string;
+export interface RepeatSettings extends SpacingValues {
   centered: boolean;
   lock: boolean;
 }
@@ -17,6 +15,7 @@ export function RepeatOptions({
   turn,
   cancel,
   valid,
+  waiting,
 }: {
   label: string;
   settings: RepeatSettings;
@@ -26,6 +25,7 @@ export function RepeatOptions({
   turn: (delta: number) => void;
   cancel: () => void;
   valid: boolean;
+  waiting: boolean;
 }) {
   const hex = settings.mode === 'hex';
   return (
@@ -34,40 +34,24 @@ export function RepeatOptions({
       className="wb-brush wb-repeat-options"
     >
       <strong>Repeat · {label}</strong>
-      <label>
-        Spacing
-        <select
-          value={settings.mode}
-          onChange={(event) => {
-            const mode = event.target.value as RepeatSettings['mode'];
-            change({ ...settings, mode, lock: mode !== 'width' });
-          }}
-        >
-          {hasWidth && <option value="width">Asset width</option>}
-          <option value="hex">Hexes</option>
-          <option value="custom">Custom distance</option>
-        </select>
-      </label>
-      {settings.mode !== 'width' && (
-        <>
-          <label>
-            {hex ? 'Hexes apart' : 'Scene units'}
-            <input
-              type="number"
-              min={hex ? 1 : 0}
-              step={hex ? 1 : 'any'}
-              value={hex ? settings.hexes : settings.distance}
-              onChange={(e) =>
-                change({
-                  ...settings,
-                  [hex ? 'hexes' : 'distance']: e.target.value,
-                })
-              }
-            />
-          </label>
-          <small>Center to center</small>
-        </>
-      )}
+      <SpacingFields
+        values={settings}
+        hasWidth={hasWidth}
+        change={(next) =>
+          change({
+            ...settings,
+            ...next,
+            lock:
+              next.mode === settings.mode
+                ? settings.lock
+                : next.mode === 'width'
+                  ? false
+                  : settings.mode === 'width'
+                    ? true
+                    : settings.lock,
+          })
+        }
+      />
       {hex && (
         <label>
           <input
@@ -97,9 +81,13 @@ export function RepeatOptions({
         </small>
       ) : (
         <small role="alert">
-          {hex
-            ? 'Enter a positive whole number of hexes.'
-            : 'Enter a positive distance.'}
+          {waiting
+            ? 'Mesh bounds unavailable. Wait for the model or use center spacing.'
+            : hex
+              ? 'Enter a positive whole number of hexes.'
+              : settings.mode === 'gap'
+                ? 'Enter a non-negative gap.'
+                : 'Enter a positive distance.'}
         </small>
       )}
       <button type="button" onClick={cancel}>

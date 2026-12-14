@@ -33,6 +33,22 @@ const measured = new Map<string, MeasuredWorldPropBounds>(
 );
 
 describe('arrange selected roots', () => {
+  it('re-spaces a row from a middle anchor using each facing and keeps supports attached', () => {
+    const scene = fixture();
+    for (const item of scene.items) item.transform.z = 0;
+    const op = { kind: 'space', mode: 'edge', distance: 0 } as const;
+    expect(() => arrangeSelection(scene, ids, op)).toThrow(/bounds/);
+    const result = arrangeSelection(scene, ids, op, measured);
+    expect(result.items[0].transform.x).toBeCloseTo(-2.9);
+    expect(result.items[2].transform.x).toBeCloseTo(3.1);
+    expect(result.items[3].transform.x).toBeCloseTo(-1.9);
+    const custom = arrangeSelection(scene, ids, {
+      kind: 'space',
+      mode: 'custom',
+      distance: 1.5,
+    });
+    expect(custom.items[2].transform.x).toBeCloseTo(1.6);
+  });
   it('aligns to first pick and translates supported props once', () => {
     const scene = fixture();
     const result = arrangeSelection(scene, ids, { kind: 'align', axis: 'x' });
