@@ -906,6 +906,134 @@ it('keeps hex Repeat armed across grouped strokes and undoes one row at a time',
   expect(storage.document().draft.scene.groups).toHaveLength(2);
 });
 
+describe('Studio placement presets', () => {
+  const assetRef = 'dnd5e:props:torture-table';
+  const drop = () =>
+    act(() =>
+      viewport().onDrop(
+        { kind: 'prop', id: assetRef },
+        { kind: 'ground', point: { x: 2, z: 1 } }
+      )
+    );
+  const select = (...ids: string[]) => act(() => viewport().onSelect(ids));
+  it('saves outside history, applies after reopening a different site, and resets without changing placed props', () => {
+    const storage = new MemoryStorage(seed());
+    mount(storage);
+    switchTo('3D');
+    select('table');
+    const saved = storage.document().draft.room.propDeclarations.table;
+    const before = storage.roomWrites();
+    fireEvent.click(button('Save placement preset'));
+    expect(storage.roomWrites()).toBe(before);
+    cleanup();
+    const other = seed();
+    other.draft.id = 'other-site';
+    other.draft.room.propDeclarations.table.footprint.width = 4;
+    storage.bytes.set(
+      ROOM_DRAFT_STORAGE_KEY,
+      stringifyRoomDraft(other.draft, other.scope)
+    );
+    mount(storage);
+    switchTo('3D');
+    const writes = storage.roomWrites();
+    drop();
+    const placed = storage.document().draft.scene.items.at(-1)!.id;
+    const declarations = () => storage.document().draft.room.propDeclarations;
+    expect(storage.roomWrites()).toBe(writes + 1);
+    expect(declarations()[placed]).toEqual(saved);
+    expect(declarations().table.footprint.width).toBe(4);
+    fireEvent.click(button('Reset placement preset'));
+    expect(storage.roomWrites()).toBe(writes + 1);
+    drop();
+    const next = storage.document().draft.scene.items.at(-1)!.id;
+    expect(declarations()[next]).toBeUndefined();
+    expect(declarations()[placed]).toEqual(saved);
+    fireEvent.click(button('Undo'));
+    fireEvent.click(button('Undo'));
+    expect(declarations()[placed]).toBeUndefined();
+  });
+  it('applies once to each repeated prop, never the group, and permits saving a uniform selection only', () => {
+    const storage = new MemoryStorage(seed());
+    mount(storage);
+    switchTo('3D');
+    select('table');
+    fireEvent.click(button('Save placement preset'));
+    const before = storage.document();
+    const writes = storage.roomWrites();
+    fireEvent.click(button('Repeat Torture Table'));
+    act(() =>
+      viewport().roomAuthoring!.onRepeatGesture!(
+        assetRef,
+        [0, 2].map((x) => ({ x, y: 0, z: 2, rotationY: 1 }))
+      )
+    );
+    const draft = storage.document().draft;
+    const group = draft.scene.groups.at(-1)!;
+    expect(storage.roomWrites()).toBe(writes + 1);
+    expect(draft.room.propDeclarations[group.id]).toBeUndefined();
+    for (const item of draft.scene.items.slice(-2))
+      expect(draft.room.propDeclarations[item.id]).toEqual(
+        before.draft.room.propDeclarations.table
+      );
+    fireEvent.click(button('Reset placement preset'));
+    fireEvent.click(button('Save placement preset'));
+    fireEvent.click(button('Undo'));
+    expect(storage.document()).toEqual(before);
+  });
+  it('preserves a customized duplicate and only updates future drops on explicit request', () => {
+    const storage = new MemoryStorage(seed());
+    mount(storage);
+    switchTo('3D');
+    select('table');
+    fireEvent.click(button('Save placement preset'));
+    fireEvent.click(screen.getByLabelText('Blocks movement'));
+    const customized = storage.document().draft.room.propDeclarations.table;
+    const oldIds = new Set(
+      storage.document().draft.scene.items.map((i) => i.id)
+    );
+    fireEvent.click(button('Duplicate'));
+    const copy = storage
+      .document()
+      .draft.scene.items.find(
+        (i) => !oldIds.has(i.id) && i.assetRef === assetRef
+      )!;
+    expect(storage.document().draft.room.propDeclarations[copy.id]).toEqual(
+      customized
+    );
+    drop();
+    const originalDrop = storage.document().draft.scene.items.at(-1)!.id;
+    expect(
+      storage.document().draft.room.propDeclarations[originalDrop]
+        .blocksMovement
+    ).toBe(true);
+    select('table');
+    fireEvent.click(button('Update placement preset'));
+    drop();
+    const draft = storage.document().draft;
+    expect(draft.room.propDeclarations[draft.scene.items.at(-1)!.id]).toEqual(
+      customized
+    );
+    expect(draft.room.propDeclarations[originalDrop].blocksMovement).toBe(true);
+  });
+  it('reports failed persistence and leaves ordinary placement usable', () => {
+    const storage = new MemoryStorage(seed());
+    mount(storage);
+    switchTo('3D');
+    select('table');
+    storage.failWrites = true;
+    fireEvent.click(button('Save placement preset'));
+    expect(
+      screen.getByText(/Could not save the placement preset/)
+    ).toBeTruthy();
+    storage.failWrites = false;
+    drop();
+    const draft = storage.document().draft;
+    expect(
+      draft.room.propDeclarations[draft.scene.items.at(-1)!.id]
+    ).toBeUndefined();
+  });
+});
+
 describe('Studio multi-prop footprints', () => {
   function tables() {
     const document = seed();
@@ -995,6 +1123,19 @@ describe('Studio multi-prop footprints', () => {
     expect(viewport().roomAuthoring!.propDeclarations).toEqual(preview);
     fireEvent.click(button('Undo'));
     expect(read()).toEqual(before);
+  });
+
+  it('does not offer a placement preset for mixed assets or differing declarations', () => {
+    const { select } = tables();
+    select('table', 'studio-decoration');
+    expect(
+      screen.queryByRole('button', { name: 'Save placement preset' })
+    ).toBeNull();
+    select('table', 'second');
+    fireEvent.click(button('Add authored footprint'));
+    expect(
+      (button('Save placement preset') as HTMLButtonElement).disabled
+    ).toBe(true);
   });
 
   it('arranges a Shift-pick around the first table in one undo per action', () => {

@@ -42,6 +42,7 @@ import type {
   StudioWallAppearanceOption,
 } from '../encounter-studio/studioSession';
 import type { OptionShape } from './answerTableShape';
+import { readPreset, withPlacementPreset } from './assetPresets';
 import { SiteBundlesContext } from './bundlesContext';
 import {
   adoptCastMember,
@@ -112,6 +113,7 @@ import { withSharing, type SharingWord } from './partySharing';
 import { PlacedMonstersContext } from './placedMonstersContext';
 import type { MeasuredWorldPropBounds } from './placementGuides';
 import { documentPlacementNames } from './placementNames';
+import { PlacementPresetControls } from './PlacementPresetControls';
 import { withPropBinding } from './propBindingEdits';
 import {
   selectedSceneItems,
@@ -1149,6 +1151,18 @@ export function WorldBuildingConcept({
     ]
   );
 
+  const roomForPlacement = useCallback(
+    (assetRef: string, ids: Iterable<string>) => {
+      if (!isStudio || !roomMode) return roomDraft.room;
+      return withPlacementPreset(
+        roomDraft.room,
+        ids,
+        readPreset(effectiveStorage, assetRef).value
+      );
+    },
+    [effectiveStorage, isStudio, roomDraft.room, roomMode]
+  );
+
   const dropIntoScene = useCallback(
     (payload: WorldBuildingDragPayload, target: WorldBuildingDropTarget) => {
       if (payload.kind === 'prop') {
@@ -1171,7 +1185,8 @@ export function WorldBuildingConcept({
                 ? { supportId: target.supportId }
                 : undefined
             ),
-            [id]
+            [id],
+            roomForPlacement(payload.id, [id])
           );
           if (roomMode && !accepted) return;
           setTool('move');
@@ -1235,6 +1250,7 @@ export function WorldBuildingConcept({
       idFactory,
       library.arrangements,
       roomDraft.room,
+      roomForPlacement,
       roomMode,
       scene,
       placementDegrees,
@@ -3617,6 +3633,22 @@ export function WorldBuildingConcept({
         </p>
       </div>
     ) : null;
+  const presetRef =
+    selectedProp?.assetRef ?? (sameAsset ? bulkProps[0].assetRef : undefined);
+  const presetControls =
+    studioPresentation && presetRef ? (
+      <PlacementPresetControls
+        key={`${selectionRevision}:${presetRef}`}
+        assetRef={presetRef}
+        label={WORLD_BUILDING_CATALOG_BY_REF.get(presetRef)?.label ?? presetRef}
+        storage={effectiveStorage}
+        declarations={declarationIds.map(
+          (id) => roomDraft.room.propDeclarations[id]
+        )}
+        active={() => socialSelectionActive() && sceneryActionsActive()}
+        previewing={!!footprintPreview || !!bulkPreview}
+      />
+    ) : null;
   const declarationEditor =
     roomMode && declarationIds.length > 0 ? (
       <div className="wb-light-editor" aria-label="Authored prop declarations">
@@ -4818,7 +4850,14 @@ export function WorldBuildingConcept({
                 idFactory,
                 label: 'Repeated pieces',
               });
-              commit(result.scene, result.selectedIds);
+              commit(
+                result.scene,
+                result.selectedIds,
+                roomForPlacement(
+                  assetRef,
+                  selectionPropIds(result.scene, result.selectedIds)
+                )
+              );
             } catch (error) {
               setNotice(error instanceof Error ? error.message : String(error));
             }
@@ -6140,6 +6179,7 @@ export function WorldBuildingConcept({
                     selectedProp && optionSections.single ? (
                       <>
                         {declarationEditor}
+                        {presetControls}
                         {optionSections.orders ? (
                           <PropOrders
                             items={[selectedProp]}
@@ -6246,6 +6286,7 @@ export function WorldBuildingConcept({
                           }}
                         />
                       )}
+                      {!selectedProp && presetControls}
                       {pointLightEditor}
                     </>
                   ) : null,
