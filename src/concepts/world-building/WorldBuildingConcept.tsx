@@ -1,4 +1,5 @@
 import { PALETTE_MONSTERS, paletteNameForRef } from '@/author/paletteData';
+import { HEX_SIZE } from '@/components/hex-grid/hexMath';
 import { useGroundCatalog } from '@/components/session/useGroundCatalog';
 import { compositionMetadata } from '@/compositions/compositionMetadata';
 import {
@@ -129,6 +130,7 @@ import { setRegionWallFinish } from './regionFinishEdits';
 import type { RegionWallFinishPatch } from './regionFinishTypes';
 import { paintRegionGround, setRegionGroundBase } from './regionGround';
 import { projectRegionLighting } from './regionLighting';
+import { RepeatOptions, type RepeatSettings } from './RepeatOptions';
 import { addRepeatedProps } from './repeatPlacement';
 import {
   assertRoomDocumentSize,
@@ -521,6 +523,13 @@ export function WorldBuildingConcept({
     | 'door'
   >('select');
   const [repeatAssetRef, setRepeatAssetRef] = useState<string | null>(null);
+  const [repeatSettings, setRepeatSettings] = useState<RepeatSettings>({
+    mode: 'width',
+    hexes: '2',
+    distance: '2',
+    centered: true,
+    lock: false,
+  });
   /** Wall drawing arms a repeatable asset; the authored asset stays explicit
    * and drawing is refused until one is chosen. Snap is optional. */
   const [wallAssetRef, setWallAssetRef] = useState<string | null>(null);
@@ -1815,20 +1824,46 @@ export function WorldBuildingConcept({
     undo,
   ]);
 
+  const repeatEntry = repeatAssetRef
+    ? WORLD_BUILDING_CATALOG_BY_REF.get(repeatAssetRef)
+    : undefined;
   const repeatDescriptor = useMemo(() => {
-    if (!roomMode || !repeatAssetRef) return undefined;
-    const entry = WORLD_BUILDING_CATALOG_BY_REF.get(repeatAssetRef);
-    if (entry?.source !== 'generated') return undefined;
-    const width = entry.asset.boundsMeters[0];
+    if (!roomMode || !repeatEntry) return undefined;
+    const { mode, hexes, distance, centered, lock } = repeatSettings;
     const maxCount = MAX_ITEMS - scene.items.length;
-    if (!Number.isFinite(width) || width <= 0 || maxCount < 1) return undefined;
-    return {
-      assetRef: entry.ref,
-      step: width,
-      originOffset: width / 2,
+    if (maxCount < 1) return undefined;
+    const base = {
+      assetRef: repeatEntry.ref,
       maxCount,
+      ...(lock ? { rotationY: (placementDegrees * Math.PI) / 180 } : {}),
     };
-  }, [repeatAssetRef, roomMode, scene.items.length]);
+    if (mode === 'width') {
+      if (repeatEntry.source !== 'generated') return undefined;
+      const width = repeatEntry.asset.boundsMeters[0];
+      if (!Number.isFinite(width) || width <= 0) return undefined;
+      return { ...base, step: width, originOffset: width / 2 };
+    }
+    if (mode === 'hex' && !Number.isSafeInteger(Number(hexes)))
+      return undefined;
+    const step =
+      mode === 'hex'
+        ? Number(hexes) * Math.sqrt(3) * HEX_SIZE
+        : Number(distance);
+    if (!Number.isFinite(step) || step <= 0) return undefined;
+    return {
+      ...base,
+      step,
+      originOffset: 0,
+      includeStart: true,
+      centerHex: mode === 'hex' && centered,
+    };
+  }, [
+    repeatEntry,
+    repeatSettings,
+    placementDegrees,
+    roomMode,
+    scene.items.length,
+  ]);
 
   // Authored structural walls (Task 3). Derived visual pieces are never scene
   // props; every wall edit goes through the existing validated room commit.
@@ -3149,6 +3184,12 @@ export function WorldBuildingConcept({
   const repeatPaletteAsset = useCallback((ref: string): void => {
     setPreviewScene(null);
     setRepeatAssetRef(ref);
+    if (WORLD_BUILDING_CATALOG_BY_REF.get(ref)?.source === 'legacy')
+      setRepeatSettings((current) =>
+        current.mode === 'width'
+          ? { ...current, mode: 'hex', lock: true }
+          : current
+      );
     setRoomTool('repeat');
     setNotice('');
   }, []);
@@ -3193,7 +3234,21 @@ export function WorldBuildingConcept({
           onSearch={setSearch}
         />
       )}
-      {placementStudio ? (
+      {placementStudio && roomTool === 'repeat' && repeatEntry ? (
+        <RepeatOptions
+          label={repeatEntry.label}
+          settings={repeatSettings}
+          change={setRepeatSettings}
+          hasWidth={repeatEntry.source === 'generated'}
+          degrees={placementDegrees}
+          turn={turnBrush}
+          valid={!!repeatDescriptor}
+          cancel={() => {
+            setRepeatAssetRef(null);
+            setRoomTool('select');
+          }}
+        />
+      ) : placementStudio ? (
         <section className="wb-brush" aria-label="Prop placement">
           <strong>Next placement · {placementDegrees}°</strong>
           <PropTurnButtons label="Turn next placement" onTurn={turnBrush} />

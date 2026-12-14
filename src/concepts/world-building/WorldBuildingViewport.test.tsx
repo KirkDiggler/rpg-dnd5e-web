@@ -1241,6 +1241,20 @@ describe('room repeat pointer ownership', () => {
       renderer.scene.findByProps({ name: 'repeat-placement-preview' }).props
         .userData.count
     ).toBe(3);
+    // R3F replays the captured pointer-down intersection outside the mesh.
+    // The current ray is still live: don't collapse the row to the first copy.
+    await renderer.fireEvent(ground, 'pointerMove', {
+      ...event(7, 0),
+      ray: new THREE.Ray(
+        new THREE.Vector3(8, 10, 0),
+        new THREE.Vector3(0, -1, 0)
+      ),
+    });
+    expect(
+      renderer.scene.findByProps({ name: 'repeat-placement-preview' }).props
+        .userData.count
+    ).toBe(4);
+    await renderer.fireEvent(ground, 'pointerMove', event(7, 6.2));
     await renderer.fireEvent(ground, 'pointerUp', event(8, 6.2));
     expect(onRepeatGesture).not.toHaveBeenCalled();
     await renderer.fireEvent(ground, 'pointerUp', event(7, 50));

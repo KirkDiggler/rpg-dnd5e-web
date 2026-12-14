@@ -913,6 +913,21 @@ button.wb-tree-row[aria-pressed='true'] {
   flex-wrap: wrap;
   gap: 0.25rem;
 }
+.wb-repeat-options {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.wb-repeat-options label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+}
+.wb-repeat-options :is(select, input[type='number']) {
+  flex: 1;
+  min-width: 0;
+  padding: 0.25rem;
+}
 .wb-brush small {
   line-height: 1.35;
 }

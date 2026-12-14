@@ -821,6 +821,37 @@ it('authors the front room goblin’s two lines, and emits the engine’s own op
   // ~13s alone at the base revision; the default 15s limit trips under full-suite load.
 }, 30000);
 
+it('keeps hex Repeat armed across grouped strokes and undoes one row at a time', () => {
+  const storage = new MemoryStorage(seed());
+  mount(storage);
+  switchTo('3D');
+  fireEvent.click(button('Repeat Torture Table'));
+  const repeat = () => viewport().roomAuthoring!.repeat!;
+  expect(repeat()).toMatchObject({
+    centerHex: true,
+    rotationY: 0,
+    step: 2 * Math.sqrt(3),
+  });
+  fireEvent.change(screen.getByLabelText('Hexes apart'), {
+    target: { value: '3' },
+  });
+  const writes = storage.roomWrites();
+  for (const z of [0, 3]) {
+    expect(repeat().step).toBeCloseTo(3 * Math.sqrt(3));
+    expect(viewport().roomAuthoring!.tool).toBe('repeat');
+    act(() =>
+      viewport().roomAuthoring!.onRepeatGesture!(
+        repeat().assetRef,
+        [0, 3 * Math.sqrt(3)].map((x) => ({ x, y: 0, z, rotationY: 0 }))
+      )
+    );
+  }
+  expect(storage.roomWrites()).toBe(writes + 2);
+  expect(storage.document().draft.scene.groups).toHaveLength(3);
+  fireEvent.click(button('Undo'));
+  expect(storage.document().draft.scene.groups).toHaveLength(2);
+});
+
 describe('Studio multi-prop footprints', () => {
   function tables() {
     const document = seed();

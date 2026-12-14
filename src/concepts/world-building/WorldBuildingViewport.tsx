@@ -45,7 +45,7 @@ import {
 import { hasGroundAppearance } from './regionGroundTiles';
 import { RegionLabels3D, type RegionLabel3D } from './RegionLabels3D';
 import type { RegionLightingProjection } from './regionLighting';
-import { layoutRepeatedProps } from './repeatPlacement';
+import { layoutRepeatedProps, type RepeatLayoutInput } from './repeatPlacement';
 import { RepeatPlacementPreview } from './RepeatPlacementPreview';
 import {
   ROOM_MONSTER_COLOR,
@@ -175,12 +175,7 @@ export interface WorldBuildingViewportProps {
       cells: readonly RoomHexCell[],
       mode: 'paint' | 'erase'
     ) => void;
-    repeat?: {
-      assetRef: string;
-      step: number;
-      originOffset: number;
-      maxCount: number;
-    };
+    repeat?: Omit<RepeatLayoutInput, 'start' | 'end'> & { assetRef: string };
     onRepeatGesture?: (
       assetRef: string,
       transforms: readonly WorldTransform[]
@@ -1000,6 +995,10 @@ export function WorldSceneContents(
     cancelFloorGesture,
     props.roomAuthoring?.tool,
     props.roomAuthoring?.intentEpoch,
+    props.roomAuthoring?.repeat?.step,
+    props.roomAuthoring?.repeat?.rotationY,
+    props.roomAuthoring?.repeat?.centerHex,
+    props.roomAuthoring?.repeat?.includeStart,
     props.roomAuthoring?.activeConcealmentId,
     scene,
     props.roomAuthoring?.workspace,
@@ -1036,7 +1035,7 @@ export function WorldSceneContents(
           const entry = WORLD_BUILDING_CATALOG_BY_REF.get(
             repeatPreview.assetRef
           );
-          return entry?.source === 'generated' ? (
+          return entry ? (
             <RepeatPlacementPreview
               entry={entry}
               transforms={repeatPreview.transforms}
@@ -1213,9 +1212,7 @@ export function WorldSceneContents(
               const layout = layoutRepeatedProps({
                 start,
                 end: start,
-                step: descriptor.step,
-                originOffset: descriptor.originOffset,
-                maxCount: descriptor.maxCount,
+                ...descriptor,
               });
               if (
                 rectangular &&
@@ -1339,7 +1336,17 @@ export function WorldSceneContents(
         }}
         onPointerMove={(event) => {
           const roomTool = props.roomAuthoring?.tool;
-          const cell = pickGroundCell(event.point);
+          // Outside the finite mesh R3F reuses the captured down intersection.
+          // Use the live ray so leaving the grid retains the last valid row.
+          const point =
+            roomTool === 'repeat' && event.ray
+              ? event.ray.intersectPlane(
+                  new THREE.Plane(new THREE.Vector3(0, 1, 0), -event.point.y),
+                  new THREE.Vector3()
+                )
+              : event.point;
+          if (!point) return;
+          const cell = pickGroundCell(point);
           if (rectangular && !cell) {
             setActorHoverCell(null);
             return;
@@ -1357,10 +1364,8 @@ export function WorldSceneContents(
             try {
               const layout = layoutRepeatedProps({
                 start: gesture.start,
-                end: { x: event.point.x, z: event.point.z },
-                step: gesture.descriptor.step,
-                originOffset: gesture.descriptor.originOffset,
-                maxCount: gesture.descriptor.maxCount,
+                end: { x: point.x, z: point.z },
+                ...gesture.descriptor,
               });
               if (
                 rectangular &&
