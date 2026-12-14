@@ -912,6 +912,33 @@ describe('Studio multi-prop footprints', () => {
     expect(read()).toEqual(before);
   });
 
+  it('arranges a Shift-pick around the first table in one undo per action', () => {
+    const { storage, select } = tables();
+    const scene = () => storage.document().draft.scene;
+    const before = scene();
+    select('third', 'table', 'second');
+    const writes = storage.roomWrites();
+    fireEvent.click(button('Match rotation'));
+    expect(
+      scene().items.find((i) => i.id === 'table')!.transform.rotationY
+    ).toBeCloseTo(Math.PI / 2);
+    expect(storage.roomWrites()).toBe(writes + 1);
+    const straight = scene();
+    fireEvent.click(button('Arrange hex row'));
+    expect(storage.roomWrites()).toBe(writes + 2);
+    const row = scene().items.filter((i) =>
+      ['third', 'table', 'second'].includes(i.id)
+    );
+    expect(row[2].transform.x - row[1].transform.x).toBeCloseTo(
+      2 * Math.sqrt(3)
+    );
+    expect(row[0].transform.z).toBe(row[2].transform.z);
+    fireEvent.click(button('Undo'));
+    expect(scene()).toEqual(straight);
+    fireEvent.click(button('Undo'));
+    expect(scene()).toEqual(before);
+  });
+
   it('accepts precise local offsets once, preserves rotation and reloads the edit', () => {
     const { storage, select, read } = tables();
     select('table', 'second');

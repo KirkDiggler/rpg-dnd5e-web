@@ -367,6 +367,18 @@
   min-width: 0;
 }
 
+.es-row-tools .es-buttons {
+  align-items: center;
+  margin-block: 0.35rem;
+}
+.es-row-tools input[type='number'] {
+  width: 4.5rem;
+  padding: 0.3rem;
+}
+.es-row-tools summary {
+  cursor: pointer;
+  font-size: 0.8rem;
+}
 .es-footprint-row {
   display: grid;
   grid-template-columns: 4rem minmax(3rem, 1fr) 5rem;

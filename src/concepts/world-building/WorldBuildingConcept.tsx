@@ -184,6 +184,8 @@ import {
   ungroup,
   updateHistory,
 } from './sceneState';
+import { SelectionArrangement } from './SelectionArrangement';
+import { arrangeSelection, orderedRoots } from './selectionArrangement';
 import { SelectionFootprints } from './SelectionFootprints';
 import {
   loadLibrary,
@@ -6095,6 +6097,20 @@ export function WorldBuildingConcept({
                   activeStudioTarget?.kind === 'scene' ? (
                     <>
                       <div className="wb-actions">{duplicateDeleteButtons}</div>
+                      <SelectionArrangement
+                        count={orderedRoots(scene, selectedIds).length}
+                        apply={(operation) => {
+                          if (socialSelectionActive() && sceneryActionsActive())
+                            applyToSelection((current) =>
+                              arrangeSelection(
+                                current,
+                                selectedIds,
+                                operation,
+                                measuredBounds
+                              )
+                            );
+                        }}
+                      />
                       {bulkProps.length > 0 && (
                         <SelectionFootprints
                           key={selectionRevision}
