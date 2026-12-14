@@ -2,7 +2,7 @@
 
 ## shipped
 
-- [S7](https://github.com/KirkDiggler/rpg-project/issues/1786) and [S8](https://github.com/KirkDiggler/rpg-project/issues/1788) add 54 searchable placements via the existing generated catalogs. One texture target per bulk choice, two for the brazier. [Private evidence](https://github.com/KirkDiggler/rpg-game-assets/tree/8920faebeb45ce4280ae7dd834124cebd6c55ce9/evidence/keep-furnishings-1788)
+- [S7](https://github.com/KirkDiggler/rpg-project/issues/1786) and [S8](https://github.com/KirkDiggler/rpg-project/issues/1788) add 54 searchable placements via the existing generated catalogs. One texture target per bulk choice, two for the brazier. [Private evidence](https://github.com/KirkDiggler/rpg-game-assets/tree/3a718f59e8b88a6bda28101ab307295bc22c1e47/evidence/keep-furnishings-1788)
 
 ## decided
 
