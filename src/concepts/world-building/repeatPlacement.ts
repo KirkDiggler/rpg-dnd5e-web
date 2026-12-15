@@ -1,3 +1,9 @@
+import {
+  cubeToWorld,
+  HEX_SIZE,
+  worldToCube,
+} from '@/components/hex-grid/hexMath';
+import { projectedSpan } from './rowSpacing';
 import { addProp, groupSelection } from './sceneState';
 import { MAX_ITEMS } from './serialization';
 import type {
@@ -13,6 +19,11 @@ export interface RepeatLayoutInput {
   step: number;
   originOffset: number;
   maxCount: number;
+  /** Center spacing includes both endpoints; width tiling counts segments. */
+  includeStart?: boolean;
+  centerHex?: boolean;
+  edge?: { width: number; depth: number; gap: number };
+  rotationY?: number;
 }
 
 export interface RepeatLayout {
@@ -56,10 +67,33 @@ export function layoutRepeatedProps(input: RepeatLayoutInput): RepeatLayout {
     throw new Error(`maxCount must be an integer between 1 and ${MAX_ITEMS}.`);
   }
 
-  const dx = input.end.x - input.start.x;
-  const dz = input.end.z - input.start.z;
+  if (input.rotationY !== undefined) finite(input.rotationY, 'rotationY');
+  const start = input.centerHex
+    ? cubeToWorld(worldToCube(input.start, HEX_SIZE), HEX_SIZE)
+    : input.start;
+  const dx = input.end.x - start.x;
+  const dz = input.end.z - start.z;
   const distance = Math.hypot(dx, dz);
-  const rawCount = Math.round(distance / input.step);
+  let ux = distance === 0 ? 1 : dx / distance;
+  let uz = distance === 0 ? 0 : dz / distance;
+  if (input.centerHex) {
+    // The six neighbor directions of the pointy-top grid. Project the drag
+    // onto the chosen line so sideways motion does not add extra copies.
+    const angle =
+      Math.round(Math.atan2(dz, dx) / (Math.PI / 3)) * (Math.PI / 3);
+    ux = Math.cos(angle);
+    uz = Math.sin(angle);
+  }
+  const length = input.centerHex ? dx * ux + dz * uz : distance;
+  const rowYaw = Math.atan2(-uz, ux);
+  const rotationY = input.rotationY ?? rowYaw;
+  let step = input.step;
+  if (input.edge) {
+    if (!Number.isFinite(input.edge.gap) || input.edge.gap < 0)
+      throw new Error('Invalid edge gap.');
+    step = projectedSpan(input.edge, rotationY, rowYaw) + input.edge.gap;
+  }
+  const rawCount = Math.round(length / step) + (input.includeStart ? 1 : 0);
   if (!Number.isSafeInteger(rawCount))
     throw new Error('Repeat count is not safe.');
   const count = Math.max(1, rawCount);
@@ -68,22 +102,21 @@ export function layoutRepeatedProps(input: RepeatLayoutInput): RepeatLayout {
       `Repeat run exceeds the remaining capacity of ${input.maxCount}.`
     );
   }
-  const ux = distance === 0 ? 1 : dx / distance;
-  const uz = distance === 0 ? 0 : dz / distance;
-  const rotationY = Math.atan2(-uz, ux);
+  const pointAt = (distance: number) => {
+    const point = { x: start.x + ux * distance, z: start.z + uz * distance };
+    return input.centerHex
+      ? cubeToWorld(worldToCube(point, HEX_SIZE), HEX_SIZE)
+      : point;
+  };
   const transforms = Array.from({ length: count }, (_, index) => ({
-    x: input.start.x + ux * (input.originOffset + index * input.step),
+    ...pointAt(input.originOffset + index * step),
     y: 0,
-    z: input.start.z + uz * (input.originOffset + index * input.step),
     rotationY,
   }));
   return {
     transforms,
     count,
-    snappedEnd: {
-      x: input.start.x + ux * count * input.step,
-      z: input.start.z + uz * count * input.step,
-    },
+    snappedEnd: pointAt((input.includeStart ? count - 1 : count) * step),
   };
 }
 

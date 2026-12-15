@@ -1,4 +1,5 @@
 import { PALETTE_MONSTERS, paletteNameForRef } from '@/author/paletteData';
+import { HEX_SIZE } from '@/components/hex-grid/hexMath';
 import { useGroundCatalog } from '@/components/session/useGroundCatalog';
 import { compositionMetadata } from '@/compositions/compositionMetadata';
 import {
@@ -41,6 +42,7 @@ import type {
   StudioWallAppearanceOption,
 } from '../encounter-studio/studioSession';
 import type { OptionShape } from './answerTableShape';
+import { readPreset, withPlacementPreset } from './assetPresets';
 import { SiteBundlesContext } from './bundlesContext';
 import {
   adoptCastMember,
@@ -74,6 +76,8 @@ import { setActorName } from './creaturePalette';
 import {
   declarationMapForSelection,
   seedDeclarations,
+  withFootprintChange,
+  type FootprintChange,
 } from './declarationFootprint';
 import {
   concealmentReferrers,
@@ -109,6 +113,7 @@ import { withSharing, type SharingWord } from './partySharing';
 import { PlacedMonstersContext } from './placedMonstersContext';
 import type { MeasuredWorldPropBounds } from './placementGuides';
 import { documentPlacementNames } from './placementNames';
+import { PlacementPresetControls } from './PlacementPresetControls';
 import { withPropBinding } from './propBindingEdits';
 import {
   selectedSceneItems,
@@ -127,6 +132,7 @@ import { setRegionWallFinish } from './regionFinishEdits';
 import type { RegionWallFinishPatch } from './regionFinishTypes';
 import { paintRegionGround, setRegionGroundBase } from './regionGround';
 import { projectRegionLighting } from './regionLighting';
+import { RepeatOptions, type RepeatSettings } from './RepeatOptions';
 import { addRepeatedProps } from './repeatPlacement';
 import {
   assertRoomDocumentSize,
@@ -182,6 +188,13 @@ import {
   ungroup,
   updateHistory,
 } from './sceneState';
+import { SelectionArrangement } from './SelectionArrangement';
+import {
+  arrangeSelection,
+  orderedRoots,
+  rowMembers,
+} from './selectionArrangement';
+import { SelectionFootprints } from './SelectionFootprints';
 import {
   loadLibrary,
   loadScene,
@@ -494,6 +507,7 @@ export function WorldBuildingConcept({
       )
         return;
       setPreviewDoor(null);
+      setBulkPreview(null);
       activeStudioTargetRef.current = target;
       selectionRevisionRef.current += 1;
       setSelectionRevision(selectionRevisionRef.current);
@@ -515,6 +529,14 @@ export function WorldBuildingConcept({
     | 'door'
   >('select');
   const [repeatAssetRef, setRepeatAssetRef] = useState<string | null>(null);
+  const [repeatSettings, setRepeatSettings] = useState<RepeatSettings>({
+    mode: 'width',
+    hexes: '2',
+    gap: '0.5',
+    distance: '2',
+    centered: true,
+    lock: false,
+  });
   /** Wall drawing arms a repeatable asset; the authored asset stays explicit
    * and drawing is refused until one is chosen. Snap is optional. */
   const [wallAssetRef, setWallAssetRef] = useState<string | null>(null);
@@ -553,6 +575,7 @@ export function WorldBuildingConcept({
   const [search, setSearch] = useState('');
   const [arrangementName, setArrangementName] = useState('New arrangement');
   const [portableJson, setPortableJson] = useState('');
+  const [bulkPreview, setBulkPreview] = useState<FootprintChange | null>(null);
   const [footprintPreview, setFootprintPreview] =
     useState<RoomPropDeclaration | null>(null);
   /** Each placed prop's measured world bounds, keyed by scene item id. The
@@ -770,6 +793,7 @@ export function WorldBuildingConcept({
     setPreviewWall(null);
     setPreviewDoor(null);
     setFootprintPreview(null);
+    setBulkPreview(null);
     setActiveDrag(null);
     setPaintingConcealmentId(null);
   }, []);
@@ -779,6 +803,7 @@ export function WorldBuildingConcept({
     setPreviewWall(null);
     setPreviewDoor(null);
     setFootprintPreview(null);
+    setBulkPreview(null);
     setActiveDrag(null);
   }, [
     studioView,
@@ -1126,6 +1151,18 @@ export function WorldBuildingConcept({
     ]
   );
 
+  const roomForPlacement = useCallback(
+    (assetRef: string, ids: Iterable<string>) => {
+      if (!isStudio || !roomMode) return roomDraft.room;
+      return withPlacementPreset(
+        roomDraft.room,
+        ids,
+        readPreset(effectiveStorage, assetRef).value
+      );
+    },
+    [effectiveStorage, isStudio, roomDraft.room, roomMode]
+  );
+
   const dropIntoScene = useCallback(
     (payload: WorldBuildingDragPayload, target: WorldBuildingDropTarget) => {
       if (payload.kind === 'prop') {
@@ -1148,7 +1185,8 @@ export function WorldBuildingConcept({
                 ? { supportId: target.supportId }
                 : undefined
             ),
-            [id]
+            [id],
+            roomForPlacement(payload.id, [id])
           );
           if (roomMode && !accepted) return;
           setTool('move');
@@ -1212,6 +1250,7 @@ export function WorldBuildingConcept({
       idFactory,
       library.arrangements,
       roomDraft.room,
+      roomForPlacement,
       roomMode,
       scene,
       placementDegrees,
@@ -1806,20 +1845,71 @@ export function WorldBuildingConcept({
     undo,
   ]);
 
+  const repeatEntry = repeatAssetRef
+    ? WORLD_BUILDING_CATALOG_BY_REF.get(repeatAssetRef)
+    : undefined;
+  const [probe, setProbe] = useState<MeasuredWorldPropBounds | null>(null);
+  const repeatBounds =
+    probe && probe.assetRef === repeatEntry?.ref ? probe.bounds : null;
+  const needsBounds =
+    repeatSettings.mode === 'touching' || repeatSettings.mode === 'gap';
   const repeatDescriptor = useMemo(() => {
-    if (!roomMode || !repeatAssetRef) return undefined;
-    const entry = WORLD_BUILDING_CATALOG_BY_REF.get(repeatAssetRef);
-    if (entry?.source !== 'generated') return undefined;
-    const width = entry.asset.boundsMeters[0];
+    if (!roomMode || !repeatEntry) return undefined;
+    const { mode, hexes, distance, centered, lock } = repeatSettings;
     const maxCount = MAX_ITEMS - scene.items.length;
-    if (!Number.isFinite(width) || width <= 0 || maxCount < 1) return undefined;
-    return {
-      assetRef: entry.ref,
-      step: width,
-      originOffset: width / 2,
+    if (maxCount < 1) return undefined;
+    const base = {
+      assetRef: repeatEntry.ref,
       maxCount,
+      ...(lock ? { rotationY: (placementDegrees * Math.PI) / 180 } : {}),
     };
-  }, [repeatAssetRef, roomMode, scene.items.length]);
+    if (mode === 'width') {
+      if (repeatEntry.source !== 'generated') return undefined;
+      const width = repeatEntry.asset.boundsMeters[0];
+      if (!Number.isFinite(width) || width <= 0) return undefined;
+      return { ...base, step: width, originOffset: width / 2 };
+    }
+    if (needsBounds) {
+      const gap = mode === 'touching' ? 0 : Number(repeatSettings.gap);
+      if (
+        !repeatBounds ||
+        !Number.isFinite(gap) ||
+        gap < 0 ||
+        (mode === 'gap' && !repeatSettings.gap)
+      )
+        return undefined;
+      const { width, depth } = repeatBounds;
+      return {
+        ...base,
+        step: width,
+        originOffset: 0,
+        includeStart: true,
+        edge: { width, depth, gap },
+      };
+    }
+    if (mode === 'hex' && !Number.isSafeInteger(Number(hexes)))
+      return undefined;
+    const step =
+      mode === 'hex'
+        ? Number(hexes) * Math.sqrt(3) * HEX_SIZE
+        : Number(distance);
+    if (!Number.isFinite(step) || step <= 0) return undefined;
+    return {
+      ...base,
+      step,
+      originOffset: 0,
+      includeStart: true,
+      centerHex: mode === 'hex' && centered,
+    };
+  }, [
+    repeatEntry,
+    repeatSettings,
+    needsBounds,
+    repeatBounds,
+    placementDegrees,
+    roomMode,
+    scene.items.length,
+  ]);
 
   // Authored structural walls (Task 3). Derived visual pieces are never scene
   // props; every wall edit goes through the existing validated room commit.
@@ -2661,7 +2751,8 @@ export function WorldBuildingConcept({
   const selectedDeclaration = selectedProp
     ? roomDraft.room.propDeclarations[selectedProp.id]
     : undefined;
-  const selectedHeightValues = [...selectionPropIds(scene, selectedIds)]
+  const declarationIds = [...selectionPropIds(scene, selectedIds)];
+  const selectedHeightValues = declarationIds
     .map((id) => scene.items.find((item) => item.id === id)?.heightScale ?? 1)
     .filter((value): value is number => Number.isFinite(value));
   const selectedHeightMixed =
@@ -2688,12 +2779,26 @@ export function WorldBuildingConcept({
    * same way visual height resolves it — group members in, support-linked
    * decorations out (`selectionPropIds`). Not `selectedProp`, which is only
    * ever defined for a single selection and made the panel inert for several. */
-  const declarationIds = [...selectionPropIds(scene, selectedIds)];
+  const bulkProps =
+    studioPresentation && !selectedProp && declarationIds.length > 0
+      ? selectedSceneItems(scene, declarationIds)
+      : [];
+  const sameAsset =
+    bulkProps.length > 0 &&
+    bulkProps.every((item) => item.assetRef === bulkProps[0].assetRef);
   /** Selected props that have NO declaration yet. `Add` adds; it must not
    * silently reset a blocker an author already tuned. */
   const undeclaredIds = declarationIds.filter(
     (id) => roomDraft.room.propDeclarations[id] === undefined
   );
+  const previewDeclarations =
+    bulkPreview && sameAsset && !undeclaredIds.length
+      ? withFootprintChange(
+          roomDraft.room.propDeclarations,
+          declarationIds,
+          bulkPreview
+        )
+      : null;
   /** The declaration the panel edits. `selectedProp` is undefined for a
    * multi-selection, so a multi-selection edits its first prop's values as
    * the visible state — and every edit is applied to ALL selected props, not
@@ -3125,6 +3230,12 @@ export function WorldBuildingConcept({
   const repeatPaletteAsset = useCallback((ref: string): void => {
     setPreviewScene(null);
     setRepeatAssetRef(ref);
+    if (WORLD_BUILDING_CATALOG_BY_REF.get(ref)?.source === 'legacy')
+      setRepeatSettings((current) =>
+        current.mode === 'width'
+          ? { ...current, mode: 'hex', lock: true }
+          : current
+      );
     setRoomTool('repeat');
     setNotice('');
   }, []);
@@ -3169,7 +3280,22 @@ export function WorldBuildingConcept({
           onSearch={setSearch}
         />
       )}
-      {placementStudio ? (
+      {placementStudio && roomTool === 'repeat' && repeatEntry ? (
+        <RepeatOptions
+          label={repeatEntry.label}
+          settings={repeatSettings}
+          change={setRepeatSettings}
+          hasWidth={repeatEntry.source === 'generated'}
+          degrees={placementDegrees}
+          turn={turnBrush}
+          valid={!!repeatDescriptor}
+          waiting={needsBounds && !repeatBounds}
+          cancel={() => {
+            setRepeatAssetRef(null);
+            setRoomTool('select');
+          }}
+        />
+      ) : placementStudio ? (
         <section className="wb-brush" aria-label="Prop placement">
           <strong>Next placement · {placementDegrees}°</strong>
           <PropTurnButtons label="Turn next placement" onTurn={turnBrush} />
@@ -3506,6 +3632,22 @@ export function WorldBuildingConcept({
           stay unchanged.
         </p>
       </div>
+    ) : null;
+  const presetRef =
+    selectedProp?.assetRef ?? (sameAsset ? bulkProps[0].assetRef : undefined);
+  const presetControls =
+    studioPresentation && presetRef ? (
+      <PlacementPresetControls
+        key={`${selectionRevision}:${presetRef}`}
+        assetRef={presetRef}
+        label={WORLD_BUILDING_CATALOG_BY_REF.get(presetRef)?.label ?? presetRef}
+        storage={effectiveStorage}
+        declarations={declarationIds.map(
+          (id) => roomDraft.room.propDeclarations[id]
+        )}
+        active={() => socialSelectionActive() && sceneryActionsActive()}
+        previewing={!!footprintPreview || !!bulkPreview}
+      />
     ) : null;
   const declarationEditor =
     roomMode && declarationIds.length > 0 ? (
@@ -4621,6 +4763,20 @@ export function WorldBuildingConcept({
             );
           },
           repeat: repeatDescriptor,
+          repeatProbe:
+            roomTool === 'repeat' && needsBounds && !repeatBounds && repeatEntry
+              ? {
+                  assetRef: repeatEntry.ref,
+                  onBounds: (bounds) => {
+                    if (
+                      [bounds.width, bounds.depth].every(
+                        (value) => Number.isFinite(value) && value > 0
+                      )
+                    )
+                      setProbe({ assetRef: repeatEntry.ref, bounds });
+                  },
+                }
+              : undefined,
           walls,
           doorBindings: roomDraft.room.doorBindings,
           selectedWallId,
@@ -4680,7 +4836,7 @@ export function WorldBuildingConcept({
                   ...roomDraft.room.propDeclarations,
                   [selectedProp.id]: footprintPreview,
                 }
-              : roomDraft.room.propDeclarations,
+              : (previewDeclarations ?? roomDraft.room.propDeclarations),
           onWalkableGesture: (cells, mode) => {
             if (activeConcealmentId) return;
             commitFloor(cells, mode);
@@ -4694,7 +4850,14 @@ export function WorldBuildingConcept({
                 idFactory,
                 label: 'Repeated pieces',
               });
-              commit(result.scene, result.selectedIds);
+              commit(
+                result.scene,
+                result.selectedIds,
+                roomForPlacement(
+                  assetRef,
+                  selectionPropIds(result.scene, result.selectedIds)
+                )
+              );
             } catch (error) {
               setNotice(error instanceof Error ? error.message : String(error));
             }
@@ -6016,6 +6179,7 @@ export function WorldBuildingConcept({
                     selectedProp && optionSections.single ? (
                       <>
                         {declarationEditor}
+                        {presetControls}
                         {optionSections.orders ? (
                           <PropOrders
                             items={[selectedProp]}
@@ -6073,6 +6237,56 @@ export function WorldBuildingConcept({
                   activeStudioTarget?.kind === 'scene' ? (
                     <>
                       <div className="wb-actions">{duplicateDeleteButtons}</div>
+                      <SelectionArrangement
+                        count={orderedRoots(scene, selectedIds).length}
+                        members={rowMembers(scene, selectedIds).length}
+                        apply={(operation) => {
+                          if (socialSelectionActive() && sceneryActionsActive())
+                            applyToSelection((current) =>
+                              arrangeSelection(
+                                current,
+                                selectedIds,
+                                operation,
+                                measuredBounds
+                              )
+                            );
+                        }}
+                      />
+                      {bulkProps.length > 0 && (
+                        <SelectionFootprints
+                          key={selectionRevision}
+                          declarations={declarationIds.flatMap(
+                            (id) => roomDraft.room.propDeclarations[id] ?? []
+                          )}
+                          missing={undeclaredIds.length}
+                          sameAsset={sameAsset}
+                          preview={bulkPreview}
+                          onAdd={addDeclarationsToSelection}
+                          onFlag={commitSelectedFlags}
+                          onPreview={(change) => {
+                            if (
+                              socialSelectionActive() &&
+                              sceneryActionsActive()
+                            )
+                              setBulkPreview(change);
+                          }}
+                          onCommit={(change) => {
+                            if (
+                              !socialSelectionActive() ||
+                              !sceneryActionsActive() ||
+                              !previewDeclarations ||
+                              change !== bulkPreview
+                            )
+                              return;
+                            commit(scene, selectedIds, {
+                              ...roomDraft.room,
+                              propDeclarations: previewDeclarations,
+                            });
+                            setBulkPreview(null);
+                          }}
+                        />
+                      )}
+                      {!selectedProp && presetControls}
                       {pointLightEditor}
                     </>
                   ) : null,
