@@ -33,7 +33,7 @@ import {
 } from '@/rendering/doorFramePresentation';
 import { DUNGEON_SURFACE_Y } from '@/rendering/dungeonSurface';
 import { useWorldMaterialCatalog } from '@/rendering/useWorldMaterialCatalog';
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { WORLD_BUILDING_CATALOG_BY_REF } from './catalog';
 import { projectDoorFrameFinishes } from './doorFrameFinishes';
@@ -58,6 +58,7 @@ import {
 } from './structuralWallEditing';
 import type { StructuralWallSurface } from './structuralWalls';
 import { StructuralWallSections } from './StructuralWallSections';
+import { batchWallBodies } from './wallBatches';
 import type { WallEndFits } from './wallCornerFits';
 import { staticWallFit } from './wallSectionAssets';
 import { wallSectionSolidIntervals } from './wallSections';
@@ -177,8 +178,11 @@ export function StructuralWallSurfacePieces({
   remembered = false,
   fogStretches = [],
   replaceDoorFrames = false,
+  batchBodies = false,
 }: {
   wall: StructuralWallSurface;
+  /** Opt-in for Studio only. Captured surfaces keep their individual draws. */
+  batchBodies?: boolean;
   /** Fog of war (rpg-project#586): draw every piece in the remembered
    * treatment. The editor never sets it. */
   remembered?: boolean;
@@ -211,6 +215,31 @@ export function StructuralWallSurfacePieces({
       }
     });
   });
+  // Wall records and end fits can be freshly projected on unrelated edits.
+  // Only rebuild when this wall's render inputs change. Individual finishes
+  // and channel treatments retain their own material lifecycles.
+  const batchKey =
+    batchBodies &&
+    !remembered &&
+    !fogStretches.length &&
+    !finishSpans.length &&
+    !wall.appearance.materialChannels?.length &&
+    !wall.appearance.materialOverrides?.length
+      ? JSON.stringify([
+          wall.id,
+          wall.line,
+          wall.openings,
+          wall.appearance,
+          endFits,
+          maxPieces,
+          replaceDoorFrames,
+        ])
+      : null;
+  useEffect(() => {
+    // Child material treatments run in passive effects before this owner.
+    const root = piecesRef.current;
+    if (root && batchKey) return batchWallBodies(root, visualLighting);
+  }, [batchKey, visualLighting]);
   const anchor = wallAnchor(wall);
   const entry = WORLD_BUILDING_CATALOG_BY_REF.get(wall.appearance.assetRef);
   if (!entry || entry.source !== 'generated' || !isRepeatableWallAsset(entry)) {
@@ -414,6 +443,7 @@ export function StructuralWallSurfacePieces({
                   name={`structural-wall-piece-${wall.id}-${spanIndex}-${pieceIndex}${segmentIndex ? `-${segmentIndex}` : ''}`}
                   userData={{
                     wallId: wall.id,
+                    wallBody: !fixedFeature,
                     knowledge: pieceRemembered ? 'remembered' : 'seen',
                     span: layout.span,
                     baseY,
