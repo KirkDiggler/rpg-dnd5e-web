@@ -1,3 +1,4 @@
+import { GENERATED_WORLD_ATLAS_BINDINGS } from '@/generated/worldMaterialCatalog';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { applyWorldAtlasMaterials } from './worldAtlasMaterials';
@@ -217,4 +218,56 @@ describe('instance-owned authored-UV atlas choice', () => {
     expect(f.mesh.material).toBe(f.material);
     expect(f.material.map).toBe(f.map);
   });
+});
+
+it('applies the two coop selectors across reversed door slots without losing the wire cutoff', () => {
+  const assetRef = 'dnd5e:env:keep-details:farm_chicken_coop_cage_01';
+  const binding = GENERATED_WORLD_ATLAS_BINDINGS.find(
+    (b) => b.assetRef === assetRef
+  )!;
+  const root = new THREE.Group(),
+    cage = new THREE.Group(),
+    door = new THREE.Group();
+  cage.name = 'SM_Prop_Chicken_Coop_Cage_01';
+  door.name = 'SM_Prop_Chicken_Coop_Cage_Door_01';
+  root.add(cage);
+  cage.add(door);
+  const frame = fixture('Coop_Frame').material,
+    wire = fixture('Coop_Wire').material;
+  frame.map!.wrapT = wire.map!.wrapT = THREE.RepeatWrapping;
+  wire.map!.magFilter = THREE.LinearFilter;
+  wire.map!.minFilter = THREE.LinearMipmapLinearFilter;
+  wire.alphaTest = 0.5;
+  // GLTFLoader creates a mesh per primitive, in opposite order on the door.
+  const plane = new THREE.PlaneGeometry();
+  const cageFrame = new THREE.Mesh(plane, frame),
+    cageWire = new THREE.Mesh(plane, wire);
+  const doorWire = new THREE.Mesh(plane, wire),
+    doorFrame = new THREE.Mesh(plane, frame);
+  cage.add(cageFrame, cageWire);
+  door.add(doorWire, doorFrame);
+  const edit = (name: string, rgb: number[]) => ({
+    ...choice(name, rgb),
+    surfaceId: binding.surfaces.find((s) => s.material === name)!.id,
+  });
+  const wood = edit('Coop_Frame', [64, 48, 32]),
+    mesh = edit('Coop_Wire', [50, 55, 60]);
+  const input = { assetRef, binding, glbSha256: binding.glbSha256, root };
+  const frameOnly = applyWorldAtlasMaterials({ ...input, selections: [wood] });
+  for (const m of [cageFrame.material, doorFrame.material])
+    expect(m.map!.source).toBe(wood.texture.source);
+  expect(cageWire.material).toBe(wire);
+  expect(doorWire.material).toBe(wire);
+  frameOnly.dispose();
+  const wireOnly = applyWorldAtlasMaterials({ ...input, selections: [mesh] });
+  for (const m of [cageWire.material, doorWire.material]) {
+    expect(m.map!.source).toBe(mesh.texture.source);
+    expect(m.alphaTest).toBe(0.5);
+  }
+  expect(cageFrame.material).toBe(frame);
+  expect(doorFrame.material).toBe(frame);
+  wireOnly.dispose();
+  expect(() =>
+    applyWorldAtlasMaterials({ ...input, selections: [mesh, mesh] })
+  ).toThrow(/duplicate selected surface/);
 });
