@@ -7,7 +7,10 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { attachedDoorVisualPose } from './structuralDoorEditing';
 import type { StructuralWall } from './structuralWalls';
-import { FittedDoorSurface } from './StructuralWallSurfaces';
+import {
+  FittedDoorSurface,
+  StructuralWallSurfacePieces,
+} from './StructuralWallSurfaces';
 import { StructuralWallVisual } from './StructuralWallVisual';
 import type { StudioDoorEditing, StudioDoorTarget } from './studioDoorEditing';
 
@@ -98,6 +101,80 @@ function wall(overrides: Partial<StructuralWall> = {}): StructuralWall {
 }
 
 describe('StructuralWallVisual', () => {
+  it('leaves captured walls and memory treatments on the individual draw path', async () => {
+    modelState.mode = 'loaded';
+    const surface = wall({
+      openings: [],
+      line: { start: { x: 0, z: 0 }, end: { x: 40, z: 0 } },
+    });
+    const renderer = await ReactThreeTestRenderer.create(
+      <StructuralWallSurfacePieces wall={surface} />
+    );
+    const root = renderer.scene.findByProps({
+      name: 'structural-wall-pieces-wall-1',
+    }).instance;
+    expect(root.getObjectByName('Body')).toBeDefined();
+    expect(root.getObjectByName('wall-batch')).toBeUndefined();
+    await renderer.update(
+      <StructuralWallSurfacePieces wall={surface} batchBodies />
+    );
+    expect(root.getObjectByName('wall-batch')).toBeDefined();
+    await renderer.update(
+      <StructuralWallSurfacePieces wall={surface} batchBodies remembered />
+    );
+    expect(root.getObjectByName('wall-batch')).toBeUndefined();
+    expect(root.getObjectByName('Body')?.layers.mask).toBe(1);
+    await renderer.unmount();
+  });
+  it('retires only the edited wall batch when an opening moves and restores the original gap', async () => {
+    modelState.mode = 'loaded';
+    const view = (position: number) => (
+      <StructuralWallVisual
+        walls={[
+          wall({
+            line: { start: { x: 0, z: 0 }, end: { x: 40, z: 0 } },
+            openings: [{ id: 'opening-1', position, width: 3 }],
+          }),
+          wall({
+            id: 'other',
+            line: { start: { x: 0, z: 20 }, end: { x: 40, z: 20 } },
+            openings: [],
+          }),
+        ]}
+        selectedWallId={null}
+        selectable
+      />
+    );
+    const renderer = await ReactThreeTestRenderer.create(view(21));
+    const find = (id: string) =>
+      renderer.scene
+        .findByProps({ name: `structural-wall-pieces-${id}` })
+        .instance.getObjectByName('wall-batch') as THREE.InstancedMesh;
+    const first = find('wall-1'),
+      stable = find('other');
+    expect(first).toBeDefined();
+    expect(stable).toBeDefined();
+    const centers = (batch: THREE.InstancedMesh) =>
+      Array.from({ length: batch.count }, (_, i) => {
+        const t = new THREE.Matrix4();
+        batch.getMatrixAt(i, t);
+        return new THREE.Vector3().setFromMatrixPosition(
+          batch.matrix.clone().multiply(t)
+        ).x;
+      });
+    const initial = centers(first);
+    expect(initial.length).toBeGreaterThan(2);
+    expect(initial.every((x) => Math.abs(x - 21) >= 1.5)).toBe(true);
+    const release = vi.spyOn(first, 'dispose');
+    await renderer.update(view(22.37));
+    expect(release).toHaveBeenCalledOnce();
+    expect(find('other')).toBe(stable);
+    expect(centers(find('wall-1'))).not.toEqual(initial);
+    await renderer.update(view(21));
+    expect(centers(find('wall-1'))).toEqual(initial);
+    await renderer.unmount();
+    expect(stable.parent).toBeNull();
+  });
   it('keeps the first named face refusal on the deduplicated 3D wall marker', async () => {
     modelState.mode = 'loaded';
     const renderer = await ReactThreeTestRenderer.create(

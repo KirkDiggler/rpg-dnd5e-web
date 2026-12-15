@@ -157,6 +157,21 @@ if(rlRegion.y>0.0) outgoingLight = outgoingLight * rlRegion.x + diffuseColor.rgb
   return { vertexShader, fragmentShader };
 }
 
+// Only exact sibling clones of the same lit surface can share a draw. Shader
+// cache keys alone say nothing about the receiver's live uniform binding.
+const litOrigins = new WeakMap<
+  THREE.Material,
+  { source: THREE.Material; binding: RegionLightingMaterialBinding }
+>();
+
+export function litMaterialSource(
+  material: THREE.Material,
+  binding: RegionLightingMaterialBinding
+) {
+  const origin = litOrigins.get(material);
+  return origin?.binding === binding ? origin.source : undefined;
+}
+
 export function cloneRegionLightingMaterial(
   source: THREE.Material,
   binding: RegionLightingMaterialBinding,
@@ -223,6 +238,7 @@ export function cloneRegionLightingMaterial(
       });
     }
   };
+  if (receiver === 'lit') litOrigins.set(material, { source, binding });
   return { status: 'ready', material };
 }
 

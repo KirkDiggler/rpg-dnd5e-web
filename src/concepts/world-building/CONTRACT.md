@@ -172,6 +172,17 @@ apply immediately, outside the staged wall-placement form. Failed edits leave
 the document unchanged. Native files use the existing source-aware writer;
 captured Play requires the same facts through the wall's existing disclosure.
 
+## Studio wall draw ownership
+
+Studio can combine compatible opaque, rigid body parts after fitting. Each wall
+owns its local draw buffers; an opening changes the geometry, not the finish
+origin. Shared geometry uses instances. Merged geometry retains fitted vertex
+channels and separate spans. A draw shares the exact source material and, if
+lit, the same region lighting binding. Individual finishes, overrides, lighting
+incompatibilities, attached doors, fixed sections and play stay on their own
+paths. Suppressing one source draw never hides descendants or pick targets.
+Retiring a batch restores its source draws and releases only derived buffers.
+
 ## Distinct atlas appearances
 
 Optional provider appearance groups collapse equivalent looks per exact asset
