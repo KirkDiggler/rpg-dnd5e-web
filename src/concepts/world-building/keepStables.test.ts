@@ -1,5 +1,6 @@
 import { GENERATED_WORLD_ASSETS } from '@/generated/worldAssetCatalog';
 import { GENERATED_WORLD_ATLAS_BINDINGS } from '@/generated/worldMaterialCatalog';
+import { createHash } from 'node:crypto';
 import { expect, it } from 'vitest';
 import { WORLD_BUILDING_CATALOG } from './catalog';
 
@@ -93,14 +94,21 @@ const formerItems = [
   'dnd5e:items:fantasy-kingdom:wash_bucket_01',
 ];
 
-it('keeps the 77 stable selections distinct without duplicate item aliases', () => {
-  expect(selected).toHaveLength(77);
-  expect(new Set(selected).size).toBe(77);
+it('matches the approved 77 model and thumbnail pairs without item aliases', () => {
+  // SHA-256 of sorted ref, runtime hash and thumbnail hash triples from
+  // the approved selection summary and provider thumbnail receipt.
+  const pairs = [...selected].sort().map((ref) => {
+    const asset = GENERATED_WORLD_ASSETS[ref];
+    return `${ref} ${asset?.glbSha256} ${asset?.thumbnail?.sha256}`;
+  });
+  expect(createHash('sha256').update(pairs.join('\n')).digest('hex')).toBe(
+    'fec5d423b52bc3317c194fa0e176786066c02763119ef52791b61742327c42d5'
+  );
   for (const ref of formerItems)
     expect(GENERATED_WORLD_ASSETS[ref]).toBeUndefined();
 });
 
-it('keeps the chicken cage wire and frame independently editable', () => {
+it('binds exactly the coop frame and wire selectors on the parent cage', () => {
   const binding = GENERATED_WORLD_ATLAS_BINDINGS.find(
     (b) => b.assetRef === 'dnd5e:env:keep-details:farm_chicken_coop_cage_01'
   );

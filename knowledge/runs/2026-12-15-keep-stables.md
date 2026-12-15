@@ -6,7 +6,7 @@
 
 ## decided
 
-- Pin [exact selected refs and aliases](../../src/concepts/world-building/keepStables.test.ts) instead of a general ban on item refs. Rails and posts stay independent. No changes to saved sites, placement, snapping or Lab controls.
+- Pin [exact selected refs and aliases](../../src/concepts/world-building/keepStables.test.ts) because only the seven remapped items would duplicate this selection. Unrelated future items remain valid. Rails and posts stay independent. No changes to saved sites, placement, snapping or Lab controls.
 
 ## found
 
