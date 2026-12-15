@@ -5,7 +5,7 @@ import {
   hasGroundAppearance,
 } from '../world-building/regionGroundTiles';
 import type { RoomHexCell, RoomRegion } from '../world-building/roomDraft';
-import { layoutCellCorners } from './layoutGeometry';
+import { silhouette } from './layoutSilhouette';
 
 /** World-anchored texture feedback for the same cell assignments the 3D view uses. */
 export function LayoutGroundOverlay({
@@ -21,17 +21,29 @@ export function LayoutGroundOverlay({
   const [failedImages, setFailedImages] = useState<ReadonlySet<string>>(
     new Set()
   );
-  const assignments = useMemo(() => {
-    if (!hasGroundAppearance(regions))
-      return new Map<string, string | undefined>();
-    return new Map(
-      groundTilesFromRegions(regions).map((tile) => [
-        `${tile.cell.x},${tile.cell.z}`,
-        tile.ref,
+  // Coverage changes with the document, not with the camera or image status.
+  const surfaces = useMemo(() => {
+    if (!hasGroundAppearance(regions)) return [];
+    const assignments = new Map(
+      groundTilesFromRegions(regions).map(({ cell, ref }) => [
+        `${cell.x},${cell.z}`,
+        ref,
       ])
     );
-  }, [regions]);
-  if (assignments.size === 0)
+    const byMaterial = new Map<string, RoomHexCell[]>();
+    for (const cell of cells) {
+      const ref = assignments.get(`${cell.q},${cell.r}`);
+      if (ref === undefined) continue;
+      const group = byMaterial.get(ref) ?? [];
+      group.push(cell);
+      byMaterial.set(ref, group);
+    }
+    return Array.from(byMaterial, ([ref, group]) => ({
+      ref,
+      d: silhouette(group),
+    }));
+  }, [regions, cells]);
+  if (surfaces.length === 0)
     return <g aria-label="Ground appearances" pointerEvents="none" />;
   const styles = catalog?.status === 'ready' ? catalog.catalog.styles : [];
   const indexed = new Map(
@@ -68,32 +80,24 @@ export function LayoutGroundOverlay({
           </pattern>
         ))}
       </defs>
-      {cells.map((cell) => {
-        const key = `${cell.q},${cell.r}`;
-        const ref = assignments.get(key);
-        if (ref === undefined) return null;
+      {surfaces.map(({ ref, d }) => {
         const resource = indexed.get(ref);
         const available = resource && !failedImages.has(resource.style.sha256);
         return (
-          <polygon
-            key={key}
-            data-ground-cell={key}
+          <path
+            key={ref}
+            d={d}
+            fillRule="evenodd"
             data-ground-ref={ref}
             data-ground-error={!available || undefined}
-            points={layoutCellCorners(cell)
-              .map((p) => `${p.x},${p.z}`)
-              .join(' ')}
             fill={available ? `url(#${resource.id})` : '#d850a0'}
-            stroke="#2d414e"
-            strokeWidth={1}
-            vectorEffect="non-scaling-stroke"
           >
             <title>
               {available
                 ? resource.style.displayName
                 : `Ground appearance unavailable: ${ref}`}
             </title>
-          </polygon>
+          </path>
         );
       })}
     </g>

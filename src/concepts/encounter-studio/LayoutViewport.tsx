@@ -1212,12 +1212,13 @@ export function LayoutViewport({
             cells={workspace}
             committed={committed}
             scale={transform.scale}
-          />
-          <LayoutGroundOverlay
-            cells={workspace}
-            regions={draft.room.regions}
-            catalog={groundCatalog}
-          />
+          >
+            <LayoutGroundOverlay
+              cells={workspace}
+              regions={draft.room.regions}
+              catalog={groundCatalog}
+            />
+          </LayoutGrid>
         </g>
       )}
       {transform && patternStart && (
