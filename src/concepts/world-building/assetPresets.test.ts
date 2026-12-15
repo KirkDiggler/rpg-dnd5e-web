@@ -47,6 +47,9 @@ describe('placement presets', () => {
     for (const different of [
       { ...preset, blocksMovement: false },
       { ...preset, blocksLineOfSight: true },
+      { ...preset, footprint: { ...preset.footprint, width: 3 } },
+      { ...preset, footprint: { ...preset.footprint, depth: 3 } },
+      { ...preset, footprint: { ...preset.footprint, offsetX: 0 } },
       { ...preset, footprint: { ...preset.footprint, offsetZ: 0 } },
     ])
       expect(uniformPreset([preset, different])).toBeNull();
@@ -64,6 +67,8 @@ describe('placement presets', () => {
         value: null,
         status: 'invalid',
       });
+    const silent = { getItem: () => null, setItem: () => undefined };
+    expect(writePreset(silent, 'table', preset)).toBe(false);
     const blocked = () => {
       throw new Error('quota');
     };

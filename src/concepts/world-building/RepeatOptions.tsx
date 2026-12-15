@@ -72,6 +72,12 @@ export function RepeatOptions({
         />{' '}
         Lock rotation{settings.lock ? ` · ${degrees}°` : ''}
       </label>
+      {settings.mode === 'width' && settings.lock && (
+        <small>
+          Asset width keeps a fixed step when rotated. Choose Touching to fit
+          edges to the direction of the row.
+        </small>
+      )}
       {settings.lock && (
         <PropTurnButtons label="Turn repeat placement" onTurn={turn} />
       )}

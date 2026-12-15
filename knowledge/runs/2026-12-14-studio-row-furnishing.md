@@ -11,7 +11,9 @@ Story [rpg-project#1787](https://github.com/KirkDiggler/rpg-project/issues/1787)
 ## Decided
 
 - Kirk chose center-to-center hex steps and independent facing so drawing the second row backwards does not flip it — [web#1591](https://github.com/KirkDiggler/rpg-dnd5e-web/issues/1591).
-- The first selected root anchors alignment, not the sorted root list; match rotation turns each table in place rather than rotating the whole selection — [web#1589](https://github.com/KirkDiggler/rpg-dnd5e-web/issues/1589).
+- The first selected root anchors alignment, not the sorted root list; match rotation turns each table in place because correcting a facing must not disturb a row already laid out — [web#1589](https://github.com/KirkDiggler/rpg-dnd5e-web/issues/1589).
+- Free spacing uses the farthest root from the first pick to define direction because a nearby table slightly out of line would skew the row more — [web#1592](https://github.com/KirkDiggler/rpg-dnd5e-web/issues/1592).
+- Switching to width tiling unlocks facing to follow the stroke as before; leaving it locks facing so alternating strokes keep furniture oriented alike — [web#1591](https://github.com/KirkDiggler/rpg-dnd5e-web/issues/1591).
 
 ## Found
 

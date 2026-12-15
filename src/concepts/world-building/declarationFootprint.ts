@@ -32,7 +32,8 @@ export interface FootprintChange {
 }
 
 /** Preview and commit the same single local coordinate, retaining each
- * instance's other dimensions and blocking flags. */
+ * instance's other dimensions and blocking flags. Every ID must already have
+ * a declaration: the inspector offers this only after seeding missing ones. */
 export function withFootprintChange(
   declarations: Record<string, RoomPropDeclaration>,
   ids: readonly string[],

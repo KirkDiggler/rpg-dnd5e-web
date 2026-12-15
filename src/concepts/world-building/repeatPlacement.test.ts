@@ -63,6 +63,16 @@ describe('layoutRepeatedProps', () => {
       layoutRepeatedProps({ ...centered, start, end, maxCount: 3 })
     ).toThrow(/capacity/);
   });
+  it('counts only distance along the snapped line on an off-axis drag', () => {
+    const row = layoutRepeatedProps({
+      ...centered,
+      start: { x: 0, z: 0 },
+      end: { x: 0, z: 9 },
+    });
+    // 9 units projects to 4.5 hex intervals, not 5.2. Include the start.
+    expect(row.transforms).toHaveLength(3);
+    expect(row.transforms[2].z).toBeCloseTo(6);
+  });
   it('snaps a diagonal to the grid, and leaves custom center spacing free', () => {
     const start = { x: 0.1, z: 0.1 };
     const diagonal = layoutRepeatedProps({
