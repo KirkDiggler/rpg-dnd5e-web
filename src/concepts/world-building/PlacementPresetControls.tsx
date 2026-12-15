@@ -40,7 +40,7 @@ export function PlacementPresetControls({
         Use this footprint and blocking for new placements and Repeat across
         sites in this browser. Existing props stay unchanged.
       </p>
-      <p className="es-help" role="status">
+      <p className="es-help" aria-live="polite" aria-atomic="true">
         {failure ||
           (stored.status === 'unavailable'
             ? 'Browser storage unavailable.'
