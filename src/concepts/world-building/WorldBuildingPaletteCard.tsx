@@ -63,7 +63,7 @@ export const WorldBuildingPaletteCard = memo(function WorldBuildingPaletteCard({
             Place
           </button>
         )}
-        {roomMode && entry.source === 'generated' && (
+        {roomMode && (entry.source === 'generated' || onPlace) && (
           <button
             type="button"
             className="wb-repeat-action"

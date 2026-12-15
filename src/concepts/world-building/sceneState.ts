@@ -198,7 +198,7 @@ export function moveSelection(
   }));
 }
 
-function rotatedAround(
+export function rotatedAround(
   transform: WorldTransform,
   pivot: WorldTransform,
   angle: number

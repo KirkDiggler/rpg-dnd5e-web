@@ -2,7 +2,7 @@ import { ErrorBoundary } from '@/components/ui/Feedback/ErrorBoundary';
 import { DUNGEON_SURFACE_Y } from '@/rendering/dungeonSurface';
 import { Html } from '@react-three/drei';
 import { Suspense } from 'react';
-import type { GeneratedWorldBuildingCatalogEntry } from './catalog';
+import type { WorldBuildingCatalogEntry } from './catalog';
 import type { WorldTransform } from './types';
 import { WorldPropModel } from './WorldPropModel';
 
@@ -18,11 +18,13 @@ export function RepeatPlacementPreview({
   entry,
   transforms,
 }: {
-  entry: GeneratedWorldBuildingCatalogEntry;
+  entry: WorldBuildingCatalogEntry;
   transforms: readonly WorldTransform[];
 }) {
   if (transforms.length === 0) return null;
   const last = transforms[transforms.length - 1]!;
+  const dimensions =
+    entry.source === 'generated' ? entry.asset.boundsMeters : undefined;
   return (
     <group
       name="repeat-placement-preview"
@@ -44,7 +46,7 @@ export function RepeatPlacementPreview({
             rotation={[-Math.PI / 2, 0, transform.rotationY]}
             raycast={() => null}
           >
-            <planeGeometry args={[entry.asset.boundsMeters[0], 0.08]} />
+            <planeGeometry args={[dimensions?.[0] ?? 1, 0.08]} />
             <meshBasicMaterial
               color="#67e8f9"
               transparent
@@ -57,7 +59,7 @@ export function RepeatPlacementPreview({
       <Html
         position={[
           last.x,
-          DUNGEON_SURFACE_Y + entry.asset.boundsMeters[1] + 0.25,
+          DUNGEON_SURFACE_Y + (dimensions?.[1] ?? 1) + 0.25,
           last.z,
         ]}
         center

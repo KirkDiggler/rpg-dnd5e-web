@@ -26,6 +26,30 @@ import {
   type RoomPropDeclaration,
 } from './roomDraft';
 
+export interface FootprintChange {
+  field: keyof RoomFootprint;
+  value: number;
+}
+
+/** Preview and commit the same single local coordinate, retaining each
+ * instance's other dimensions and blocking flags. Every ID must already have
+ * a declaration: the inspector offers this only after seeding missing ones. */
+export function withFootprintChange(
+  declarations: Record<string, RoomPropDeclaration>,
+  ids: readonly string[],
+  { field, value }: FootprintChange
+): Record<string, RoomPropDeclaration> {
+  const next = { ...declarations };
+  for (const id of ids) {
+    const current = declarations[id];
+    next[id] = {
+      ...current,
+      footprint: { ...current.footprint, [field]: value },
+    };
+  }
+  return next;
+}
+
 /** What an author got before this existed, and still gets when nothing has
  * been measured yet: a 1×1 box they must size by hand. Kept as the honest
  * fallback rather than a guess dressed up as a measurement. */

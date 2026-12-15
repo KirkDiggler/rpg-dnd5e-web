@@ -6,6 +6,91 @@ import { MAX_ITEMS, stringifyScene } from './serialization';
 const REF = 'dnd5e:props:dark-fortress:barricade_02';
 
 describe('layoutRepeatedProps', () => {
+  it('spaces touching and gapped copies from the projected mesh along the actual stroke', () => {
+    const input = {
+      start: { x: 0, z: 0 },
+      end: { x: 10, z: 0 },
+      step: 4,
+      originOffset: 0,
+      includeStart: true,
+      maxCount: 20,
+      edge: { width: 4, depth: 2, gap: 0 },
+    };
+    expect(
+      layoutRepeatedProps({ ...input, rotationY: Math.PI / 2 }).transforms[1].x
+    ).toBeCloseTo(2);
+    expect(
+      layoutRepeatedProps({
+        ...input,
+        end: { x: 0, z: 10 },
+        rotationY: Math.PI / 2,
+      }).transforms[1].z
+    ).toBeCloseTo(4);
+    expect(
+      layoutRepeatedProps({ ...input, edge: { ...input.edge, gap: 0.5 } })
+        .transforms[1].x
+    ).toBeCloseTo(4.5);
+    expect(() =>
+      layoutRepeatedProps({ ...input, edge: { ...input.edge, width: 0 } })
+    ).toThrow(/bounds/);
+  });
+  const centered = {
+    step: 2 * Math.sqrt(3),
+    originOffset: 0,
+    maxCount: 4,
+    centerHex: true,
+    includeStart: true,
+    rotationY: Math.PI / 2,
+  };
+  it('draws every second hex from the first through the last center, keeping facing when reversed', () => {
+    const start = { x: 0.15, z: 0.1 },
+      end = { x: 6 * Math.sqrt(3), z: 0.35 };
+    const forward = layoutRepeatedProps({ ...centered, start, end });
+    const reverse = layoutRepeatedProps({
+      ...centered,
+      start: end,
+      end: start,
+    });
+    expect(forward.transforms).toHaveLength(4);
+    forward.transforms.forEach((p, i) => {
+      expect(p.x).toBeCloseTo(i * 2 * Math.sqrt(3));
+      expect(p.z).toBeCloseTo(0);
+      expect(p.rotationY).toBe(Math.PI / 2);
+      expect(reverse.transforms[3 - i].x).toBeCloseTo(p.x);
+      expect(reverse.transforms[3 - i].rotationY).toBe(p.rotationY);
+    });
+    expect(() =>
+      layoutRepeatedProps({ ...centered, start, end, maxCount: 3 })
+    ).toThrow(/capacity/);
+  });
+  it('counts only distance along the snapped line on an off-axis drag', () => {
+    const row = layoutRepeatedProps({
+      ...centered,
+      start: { x: 0, z: 0 },
+      end: { x: 0, z: 9 },
+    });
+    // 9 units projects to 4.5 hex intervals, not 5.2. Include the start.
+    expect(row.transforms).toHaveLength(3);
+    expect(row.transforms[2].z).toBeCloseTo(6);
+  });
+  it('snaps a diagonal to the grid, and leaves custom center spacing free', () => {
+    const start = { x: 0.1, z: 0.1 };
+    const diagonal = layoutRepeatedProps({
+      ...centered,
+      start,
+      end: { x: 1.8, z: 3.1 },
+    });
+    expect(diagonal.transforms[1].x).toBeCloseTo(Math.sqrt(3));
+    expect(diagonal.transforms[1].z).toBeCloseTo(3);
+    const free = layoutRepeatedProps({
+      ...centered,
+      centerHex: false,
+      step: 1.25,
+      start,
+      end: { x: 0.1, z: 2.6 },
+    });
+    expect(free.transforms.map((p) => p.z)).toEqual([0.1, 1.35, 2.6]);
+  });
   it('snaps a cardinal run to whole copies', () => {
     const layout = layoutRepeatedProps({
       start: { x: 0, z: 0 },

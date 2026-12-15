@@ -1076,7 +1076,10 @@ function validateFootprint(value: unknown, owner: string): RoomFootprint {
   });
 }
 
-function validateDeclaration(value: unknown, id: string): RoomPropDeclaration {
+export function validateDeclaration(
+  value: unknown,
+  id: string
+): RoomPropDeclaration {
   const source = objectShape(value, `Prop declaration for ${id}`);
   if (
     typeof source.blocksMovement !== 'boolean' ||

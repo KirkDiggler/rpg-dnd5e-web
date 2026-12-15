@@ -45,7 +45,7 @@ import {
 import { hasGroundAppearance } from './regionGroundTiles';
 import { RegionLabels3D, type RegionLabel3D } from './RegionLabels3D';
 import type { RegionLightingProjection } from './regionLighting';
-import { layoutRepeatedProps } from './repeatPlacement';
+import { layoutRepeatedProps, type RepeatLayoutInput } from './repeatPlacement';
 import { RepeatPlacementPreview } from './RepeatPlacementPreview';
 import {
   ROOM_MONSTER_COLOR,
@@ -175,11 +175,10 @@ export interface WorldBuildingViewportProps {
       cells: readonly RoomHexCell[],
       mode: 'paint' | 'erase'
     ) => void;
-    repeat?: {
+    repeat?: Omit<RepeatLayoutInput, 'start' | 'end'> & { assetRef: string };
+    repeatProbe?: {
       assetRef: string;
-      step: number;
-      originOffset: number;
-      maxCount: number;
+      onBounds: (bounds: PropModelBounds) => void;
     };
     onRepeatGesture?: (
       assetRef: string,
@@ -1000,6 +999,11 @@ export function WorldSceneContents(
     cancelFloorGesture,
     props.roomAuthoring?.tool,
     props.roomAuthoring?.intentEpoch,
+    props.roomAuthoring?.repeat?.step,
+    props.roomAuthoring?.repeat?.edge?.gap,
+    props.roomAuthoring?.repeat?.rotationY,
+    props.roomAuthoring?.repeat?.centerHex,
+    props.roomAuthoring?.repeat?.includeStart,
     props.roomAuthoring?.activeConcealmentId,
     scene,
     props.roomAuthoring?.workspace,
@@ -1031,12 +1035,31 @@ export function WorldSceneContents(
       <directionalLight position={[7, 12, 6]} intensity={1.35} castShadow />
       <hemisphereLight args={['#a5f3fc', '#172026', 0.55]} />
       <VisualPointLights lights={pointLights} />
+      {props.roomAuthoring?.repeatProbe &&
+        (() => {
+          const probe = props.roomAuthoring.repeatProbe;
+          const entry = WORLD_BUILDING_CATALOG_BY_REF.get(probe.assetRef);
+          return entry ? (
+            <group visible={false} key={probe.assetRef}>
+              <Suspense fallback={null}>
+                <ErrorBoundary fallback={null}>
+                  <WorldPropModel
+                    entry={entry}
+                    position={[0, 0, 0]}
+                    rotationY={0}
+                    onBoundsMeasured={probe.onBounds}
+                  />
+                </ErrorBoundary>
+              </Suspense>
+            </group>
+          ) : null;
+        })()}
       {repeatPreview &&
         (() => {
           const entry = WORLD_BUILDING_CATALOG_BY_REF.get(
             repeatPreview.assetRef
           );
-          return entry?.source === 'generated' ? (
+          return entry ? (
             <RepeatPlacementPreview
               entry={entry}
               transforms={repeatPreview.transforms}
@@ -1213,9 +1236,7 @@ export function WorldSceneContents(
               const layout = layoutRepeatedProps({
                 start,
                 end: start,
-                step: descriptor.step,
-                originOffset: descriptor.originOffset,
-                maxCount: descriptor.maxCount,
+                ...descriptor,
               });
               if (
                 rectangular &&
@@ -1339,7 +1360,17 @@ export function WorldSceneContents(
         }}
         onPointerMove={(event) => {
           const roomTool = props.roomAuthoring?.tool;
-          const cell = pickGroundCell(event.point);
+          // Outside the finite mesh R3F reuses the captured down intersection.
+          // Use the live ray so leaving the grid retains the last valid row.
+          const point =
+            roomTool === 'repeat' && event.ray
+              ? event.ray.intersectPlane(
+                  new THREE.Plane(new THREE.Vector3(0, 1, 0), -event.point.y),
+                  new THREE.Vector3()
+                )
+              : event.point;
+          if (!point) return;
+          const cell = pickGroundCell(point);
           if (rectangular && !cell) {
             setActorHoverCell(null);
             return;
@@ -1357,10 +1388,8 @@ export function WorldSceneContents(
             try {
               const layout = layoutRepeatedProps({
                 start: gesture.start,
-                end: { x: event.point.x, z: event.point.z },
-                step: gesture.descriptor.step,
-                originOffset: gesture.descriptor.originOffset,
-                maxCount: gesture.descriptor.maxCount,
+                end: { x: point.x, z: point.z },
+                ...gesture.descriptor,
               });
               if (
                 rectangular &&
