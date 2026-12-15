@@ -500,6 +500,7 @@ function WallVisual({
         <StructuralWallSurfacePieces
           wall={wall}
           replaceDoorFrames
+          batchBodies
           endFits={endFits}
           finishSpans={finishSpans}
           maxPieces={maxPieces}
