@@ -6,14 +6,13 @@ import { batchWallBodies } from './wallBatches';
 
 function fixture() {
   const root = new THREE.Group();
-  root.position.set(2000, 0, 3000);
-  root.rotation.y = 0.25;
+  // Pieces carry the document coordinates, not their common parent.
   const geometry = new THREE.PlaneGeometry(2, 3),
     material = new THREE.MeshStandardMaterial();
   const items = [-4, 4].map((x) => {
     const piece = new THREE.Group();
     piece.userData.wallBody = true;
-    piece.position.x = x;
+    piece.position.set(2000 + x, 0, 3000);
     const mesh = new THREE.Mesh(geometry, material);
     piece.add(mesh);
     root.add(piece);
@@ -63,6 +62,7 @@ it('keeps fitted faces separate across a doorway with their own UVs, UV2 and loc
   b.geometry = geometry.clone();
   b.geometry.attributes.uv.setX(0, 7);
   b.geometry.attributes.uv2.setX(0, 12);
+  const source = b.geometry.attributes.position.array.slice();
   const retire = batchWallBodies(root);
   const batch = root.getObjectByName('wall-batch') as THREE.Mesh;
   const g = batch.geometry;
@@ -72,10 +72,11 @@ it('keeps fitted faces separate across a doorway with their own UVs, UV2 and loc
   expect(geometry.attributes.uv.getX(0)).toBe(0);
   const pt = new THREE.Vector3().fromBufferAttribute(g.attributes.position, 4);
   expect(pt.length()).toBeLessThan(20);
-  expect(pt.applyMatrix4(batch.matrix).x).toBeCloseTo(3);
+  expect(pt.applyMatrix4(batch.matrix).x).toBeCloseTo(2003);
   expect(g.index?.count).toBe(12);
   const freed = vi.spyOn(g, 'dispose');
   retire();
+  expect(b.geometry.attributes.position.array).toEqual(source);
   expect(freed).toHaveBeenCalledOnce();
 });
 it('combines lighting clones only under their own exact shared binding', () => {
@@ -106,8 +107,42 @@ it.each([
   'different material',
   'custom layer',
   'partial draw',
+  'shear',
+  'hidden parent',
+  'hidden material',
+  'before render',
+  'after render',
+  'morph',
+  'order',
+  'clipping',
+  'cast shadow',
+  'receive shadow',
+  'array',
+  'physical',
+  'different layout',
+  'different index',
 ] as const)('falls back without suppressing originals for %s', (kind) => {
   const { root, a, b, material } = fixture();
+  if (kind === 'shear') {
+    a.scale.x = 2;
+    b.rotation.z = 0.5;
+  }
+  if (kind === 'hidden parent') b.parent!.visible = false;
+  if (kind === 'hidden material') material.visible = false;
+  if (kind === 'before render') b.onBeforeRender = () => {};
+  if (kind === 'after render') b.onAfterRender = () => {};
+  if (kind === 'morph') b.morphTargetInfluences = [0];
+  if (kind === 'order') b.renderOrder = 1;
+  if (kind === 'clipping') material.clippingPlanes = [new THREE.Plane()];
+  if (kind === 'cast shadow') b.castShadow = true;
+  if (kind === 'receive shadow') b.receiveShadow = true;
+  if (kind === 'array') (b as THREE.Mesh).material = [material];
+  if (kind === 'physical')
+    a.material = b.material = new THREE.MeshPhysicalMaterial();
+  if (kind === 'different layout')
+    b.geometry = b.geometry.clone().deleteAttribute('uv');
+  if (kind === 'different index')
+    (b as THREE.Mesh).geometry = b.geometry.toNonIndexed();
   if (kind === 'hook') material.onBeforeCompile = () => {};
   if (kind === 'glass') material.transparent = true;
   if (kind === 'mirrored') b.scale.x = -1;
