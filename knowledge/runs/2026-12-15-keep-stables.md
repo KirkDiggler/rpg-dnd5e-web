@@ -2,7 +2,7 @@
 
 ## shipped
 
-- [77 selected placements](https://github.com/KirkDiggler/rpg-project/issues/1799) from Farm and Fantasy Kingdom join the existing generated catalogs. 501 generated entries and 552 selectable assets in total. [Private proof](https://github.com/KirkDiggler/rpg-game-assets/tree/0c095d5f641a3c4ae996f1d6c609875fe11e9af7/evidence/keep-stables-1799)
+- [77 selected placements](https://github.com/KirkDiggler/rpg-project/issues/1799) from Farm and Fantasy Kingdom join the existing generated catalogs. 501 generated entries and 552 selectable assets in total. [Private proof](https://github.com/KirkDiggler/rpg-game-assets/tree/16b10058c1e8df3ee2334348a4934cabf12a6ed9/evidence/keep-stables-1799)
 
 ## decided
 
