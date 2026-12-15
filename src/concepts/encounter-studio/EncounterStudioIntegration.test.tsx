@@ -7423,14 +7423,14 @@ describe('the studio 3D canvas stays mounted across view switches (#1271)', () =
     expect(boundary.mounts).toBe(0);
     switchTo('3D');
     expect(boundary.mounts).toBe(1);
-    expect(boundary.frameloop).toBe('always');
+    expect(boundary.frameloop).toBe('demand');
     const canvas = screen.getByTestId('webgl-boundary');
     switchTo('Layout');
     expect(screen.getByTestId('webgl-boundary')).toBe(canvas);
     expect(boundary.frameloop).toBe('never');
     switchTo('3D');
     expect(boundary.mounts).toBe(1);
-    expect(boundary.frameloop).toBe('always');
+    expect(boundary.frameloop).toBe('demand');
     // One more pair proves a later switch does not remount either.
     switchTo('Layout');
     switchTo('3D');
@@ -7440,7 +7440,7 @@ describe('the studio 3D canvas stays mounted across view switches (#1271)', () =
     fireEvent.click(button('Encounter'));
     expect(boundary.frameloop).toBe('never');
     fireEvent.click(button('Build'));
-    expect(boundary.frameloop).toBe('always');
+    expect(boundary.frameloop).toBe('demand');
     // Studio profile: capped pixel ratio, no shadow pass.
     expect(boundary.dpr).toEqual([1, 1.25]);
     expect(boundary.shadows).toBe(false);

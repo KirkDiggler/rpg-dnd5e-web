@@ -109,6 +109,45 @@ function motionTarget(
 }
 
 describe('Bard idle/walk playback through ClassCharacterModel', () => {
+  it('only sustains an opted-in clip after a body draw, and releases the hook on unmount', async () => {
+    const actor = (remembered = false) => (
+      <>
+        <CaptureState />
+        <ClassCharacterModel
+          url="/body.glb"
+          remembered={remembered}
+          sustainOnDraw
+        />
+      </>
+    );
+    const renderer = await ReactThreeTestRenderer.create(actor());
+    const mesh = motionTarget(renderer) as THREE.Mesh;
+    const invalidate = vi.spyOn(state, 'invalidate');
+    const draw = () =>
+      mesh.onAfterRender(
+        state.gl,
+        state.scene,
+        state.camera,
+        mesh.geometry,
+        mesh.material as THREE.Material,
+        new THREE.Group()
+      );
+    await renderer.advanceFrames(2, 0.1);
+    expect(invalidate).not.toHaveBeenCalled();
+    draw();
+    draw();
+    expect(invalidate).toHaveBeenCalledTimes(1);
+    await renderer.advanceFrames(1, 0.1);
+    draw();
+    expect(invalidate).toHaveBeenCalledTimes(2);
+    await renderer.update(actor(true));
+    invalidate.mockClear();
+    await renderer.advanceFrames(1, 0.1);
+    draw();
+    expect(invalidate).not.toHaveBeenCalled();
+    await renderer.unmount();
+    expect(mesh.onAfterRender).toBe(THREE.Object3D.prototype.onAfterRender);
+  });
   it('holds an unprofiled moving pose during displacement instead of starting an idle or another walk', async () => {
     fixture.animations.push(
       new THREE.AnimationClip('Walk_Forward', 1, [
