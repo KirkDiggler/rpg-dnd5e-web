@@ -4,7 +4,20 @@ export function drawnCells(
   surface: Element,
   layer: 'workspace' | 'floor'
 ): string[] {
-  const d = surface.querySelector(`[data-grid="${layer}"]`)!.getAttribute('d')!;
+  return outlineCells(surface.querySelector(`[data-grid="${layer}"]`)!);
+}
+
+export function drawnGroundAt(
+  surface: Element,
+  cell: { q: number; r: number }
+) {
+  return Array.from(surface.querySelectorAll('path[data-ground-ref]'))
+    .find((path) => outlineCells(path).includes(`${cell.q},${cell.r}`))
+    ?.getAttribute('data-ground-ref');
+}
+
+export function outlineCells(path: Element): string[] {
+  const d = path.getAttribute('d')!;
   const rows = new Map<number, number[]>();
   for (const ring of d.split('Z').filter(Boolean)) {
     const points = ring

@@ -93,7 +93,7 @@ import { WorldBuilderWorkspace } from '../world-building/WorldBuilderWorkspace';
 import { WorldBuildingConcept } from '../world-building/WorldBuildingConcept';
 import type { WorldBuildingViewportProps } from '../world-building/WorldBuildingViewport';
 import { defaultDraftKey, exportDraftYaml, readDraftYaml } from './draftFile';
-import { drawnCells } from './drawnGrid.test-support';
+import { drawnCells, drawnGroundAt } from './drawnGrid.test-support';
 import { EncounterStudioWorkspace } from './EncounterStudioWorkspace';
 import { equipmentOf } from './equipEdit';
 import {
@@ -1817,18 +1817,18 @@ describe('region ground through the real Studio owner', () => {
     ).toBe('0');
     expect(ground?.baseRef).toBe(grass);
     expect(ground?.paint?.[0].ref).toBe(dirt);
-    expect(
-      surface()
-        .querySelector(`[data-ground-cell="${first.q},${first.r}"]`)
-        ?.getAttribute('data-ground-ref')
-    ).toBe(dirt);
+    expect(drawnGroundAt(surface(), first)).toBe(dirt);
+    const committed = surface().querySelector(
+      '.encounter-studio-layout-committed'
+    )!;
+    expect(committed.lastElementChild?.getAttribute('fill')).toMatch(/^url\(#/);
+    expect(committed.lastElementChild?.tagName).toBe('path');
+    expect(committed.lastElementChild?.hasAttribute('data-ground-ref')).toBe(
+      false
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Erase ground paint' }));
     gesture(first);
-    expect(
-      surface()
-        .querySelector(`[data-ground-cell="${first.q},${first.r}"]`)
-        ?.getAttribute('data-ground-ref')
-    ).toBe(grass);
+    expect(drawnGroundAt(surface(), first)).toBe(grass);
   });
 });
 
