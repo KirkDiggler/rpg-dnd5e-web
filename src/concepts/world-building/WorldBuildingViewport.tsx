@@ -779,7 +779,12 @@ export function WorldSceneContents(
     onSelect,
     onMeasuredBounds,
   } = props;
-  const { gl, camera, viewport: cameraViewport, size } = useThree();
+  const { gl, camera, viewport: cameraViewport, size, invalidate } = useThree();
+  // A room edit can change only imperative materials, batches or camera
+  // projection. Present the committed result even without a pointer event.
+  useEffect(() => {
+    invalidate();
+  });
   const wallScale = (p: WorldPoint) =>
     size.width /
     cameraViewport.getCurrentViewport(camera, new THREE.Vector3(p.x, 0, p.z))
@@ -1808,7 +1813,7 @@ export function WorldBuildingViewport({
         camera={{ position: [8, 9, 8], fov: 48, near: 0.1, far: 100 }}
         dpr={studioCanvas ? STUDIO_CANVAS_DPR : [1, 1.6]}
         shadows={!studioCanvas}
-        frameloop={active ? 'always' : 'never'}
+        frameloop={!active ? 'never' : studioCanvas ? 'demand' : 'always'}
         onCreated={
           studioCanvas ? ({ gl }) => watchContext(gl.domElement) : undefined
         }

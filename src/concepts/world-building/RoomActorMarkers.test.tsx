@@ -30,14 +30,16 @@ vi.mock('@react-three/drei', () => ({
 vi.mock('@/components/hex-grid/ClassCharacterModel', () => ({
   ClassCharacterModel: ({
     url,
+    sustainOnDraw,
     mainHandPresentation,
   }: {
     url: string;
+    sustainOnDraw?: boolean;
     mainHandPresentation?: MainHandPresentation;
   }) => (
     <group
       name="shared-room-monster-model"
-      userData={{ url, mainHandPresentation }}
+      userData={{ url, mainHandPresentation, sustainOnDraw }}
     />
   ),
 }));
@@ -212,6 +214,7 @@ it('uses the shared skeleton-safe model renderer inside each snapped actor trans
         name: `room-monster-${monster.id}`,
       });
       const model = marker.findByProps({ name: 'shared-room-monster-model' });
+      expect(model.instance.userData.sustainOnDraw).toBe(true);
       expect(model.instance.userData.url).toBe(
         '/models/synty/npcs/skeleton-soldier-01.glb'
       );

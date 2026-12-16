@@ -101,6 +101,8 @@ import {
 
 export interface ClassCharacterModelProps {
   url: string;
+  /** Authoring preview only. A culled body need not drive the entire view. */
+  sustainOnDraw?: boolean;
   /** Verified body identity and captured intent; never equipment/customization. */
   materialChannelTreatment?: MaterialChannelTreatment;
   isSelected?: boolean;
@@ -224,6 +226,7 @@ export function ClassCharacterModel({
   facingRotation = 0,
   isMoving = false,
   isDisplaced = false,
+  sustainOnDraw = false,
   presentationSpeed = 1,
   transitionSpeed = 1.5,
   activity,
@@ -625,11 +628,36 @@ export function ClassCharacterModel({
   // component has a clip playing. Provider playback intentionally bypasses
   // resolvedClipName, so its active phase owns the same demand-frame request.
   // Memory, downed and stopped playback must not sustain a render loop.
+  // Studio can have actors in dozens of other rooms. Let Three decide which
+  // bodies actually draw, rather than maintaining a second visibility test.
+  // A camera or scene change supplies the first frame back in view.
+  const continueClip = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => {
+    if (!sustainOnDraw) return;
+    const originals = new Map<THREE.Mesh, THREE.Mesh['onAfterRender']>();
+    for (const mesh of materialOwnership.baseByMesh.keys()) {
+      const previous = mesh.onAfterRender;
+      originals.set(mesh, previous);
+      mesh.onAfterRender = function (...args) {
+        previous.apply(this, args);
+        const request = continueClip.current;
+        continueClip.current = null;
+        request?.();
+      };
+    }
+    return () => {
+      continueClip.current = null;
+      for (const [mesh, previous] of originals) mesh.onAfterRender = previous;
+    };
+  }, [materialOwnership, sustainOnDraw]);
   useFrame((state) => {
+    continueClip.current = null;
     if (remembered || isDownedVariant || isDisplaced) return;
     const providerPlaying =
       playbackRef.current && playbackRef.current.state.phase !== 'stopped';
-    if (resolvedClipName || providerPlaying) state.invalidate();
+    if (!resolvedClipName && !providerPlaying) return;
+    if (sustainOnDraw) continueClip.current = state.invalidate;
+    else state.invalidate();
   });
 
   const effectiveOffHandPresentation = useMemo(

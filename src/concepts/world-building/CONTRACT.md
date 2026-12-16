@@ -172,6 +172,16 @@ apply immediately, outside the staged wall-placement form. Failed edits leave
 the document unchanged. Native files use the existing source-aware writer;
 captured Play requires the same facts through the wall's existing disclosure.
 
+## Studio frame scheduling
+
+Studio's visible 3D canvas renders on demand. Camera controls, committed scene
+changes, placement previews and arriving resources wake the view. A mounted
+but hidden canvas renders no frames. The legacy builder keeps its continuous
+loop. Room actor previews sustain playing clips when Three draws a body mesh;
+a culled actor alone does not keep a still room rendering. This is a draw
+scheduling decision, not a gameplay visibility rule. Gameplay playback keeps
+its own frame requests. Measure idle without the frame-forcing perf probe.
+
 ## Studio wall draw ownership
 
 Studio can combine compatible opaque, rigid body parts after fitting. Each wall

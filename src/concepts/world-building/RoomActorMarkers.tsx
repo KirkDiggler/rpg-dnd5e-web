@@ -207,6 +207,7 @@ function MonsterMarker({
             {/* Reuse the game's skeleton-safe cloning, scale and idle pose.
                 A plain scene.clone leaves skinned bodies at the source origin. */}
             <ActivityCharacterModel
+              sustainOnDraw
               url={modelUrl}
               appearanceRef={placement.appearanceRef}
               materialChannels={placement.materialChannels}
