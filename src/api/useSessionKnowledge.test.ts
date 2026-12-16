@@ -323,6 +323,61 @@ describe('supplied prop presentation', () => {
   });
 });
 
+it('carries Loot only on a current placed sighting and omits observed empty', async () => {
+  const current = create(GetViewResponseSchema, {
+    props: [
+      {
+        currentVia: ['sight'],
+        shape: {
+          case: 'placed',
+          value: {
+            id: 'floor-sword',
+            lootable: true,
+            placement: { origin: { x: 5, y: 0 }, width: 1, depth: 1 },
+            cells: [{ x: 1, y: 0 }],
+          },
+        },
+      },
+    ],
+  });
+  const initial = snapshot();
+  initial.view = current;
+  client.getKnowledge.mockResolvedValue(initial);
+  const { result } = renderHook(() => useSessionKnowledge('run', 'a'));
+  await waitFor(() =>
+    expect(result.current.atlas?.placed).toMatchObject([
+      { id: 'floor-sword', lootable: true },
+    ])
+  );
+
+  client.getView.mockResolvedValue(
+    create(GetViewResponseSchema, {
+      props: [{ ...current.props[0], currentVia: [] }],
+    })
+  );
+  await act(async () => {
+    await result.current.refetchView();
+  });
+  expect(result.current.atlas?.placed).toMatchObject([
+    { id: 'floor-sword', lootable: false },
+  ]);
+
+  client.getView.mockResolvedValue(
+    create(GetViewResponseSchema, {
+      props: [
+        {
+          observedEmpty: true,
+          shape: { case: 'placed', value: { id: 'floor-sword' } },
+        },
+      ],
+    })
+  );
+  await act(async () => {
+    await result.current.refetchView();
+  });
+  expect(result.current.atlas?.placed).toEqual([]);
+});
+
 describe('supplied structural layout', () => {
   it('carries the snapshot’s permitted walls and independent doors', async () => {
     client.getKnowledge.mockResolvedValue(

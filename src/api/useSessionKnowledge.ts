@@ -16,6 +16,7 @@ import { clone, create, toBinary } from '@bufbuild/protobuf';
 import {
   GetKnowledgeResponseSchema,
   GetViewResponseSchema,
+  type GetAtlasResponse,
   type GetKnowledgeResponse,
   type GetViewResponse,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha1/service_pb';
@@ -302,7 +303,9 @@ export function useSessionKnowledge(session: string, member: string) {
   const atlas = useMemo(() => {
     if (!snapshot?.atlas) return null;
     const props = [...snapshot.atlas.props];
-    const placed = [...snapshot.atlas.placed];
+    const placed: (GetAtlasResponse['placed'][number] & { name?: string })[] = [
+      ...snapshot.atlas.placed,
+    ];
     const propPresentations = [...(snapshot.atlas.propPresentations ?? [])];
     for (const sighting of snapshot.view?.props ?? []) {
       if (sighting.observedEmpty) continue;
@@ -322,7 +325,9 @@ export function useSessionKnowledge(session: string, member: string) {
         const prop = sighting.shape.value;
         placed.push({
           ...prop,
+          name: sighting.name,
           holdable: current && prop.holdable,
+          lootable: current && prop.lootable,
           blocksMovement: current && prop.blocksMovement,
         });
       }

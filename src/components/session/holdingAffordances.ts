@@ -1,6 +1,6 @@
 /**
- * holdingAffordances — which bodies the viewer may loot and which props
- * they may pick up, from what this member can already see
+ * holdingAffordances — which bodies and placed things the viewer may loot,
+ * and which props they may pick up, from what this member perceives
  * (rpg-project#368 §4.2/§4.3).
  *
  * # The client computes ONE thing, and it is not a rule
@@ -20,7 +20,8 @@
  * "carries something", no ordering that puts the captain first, and
  * nothing on the wire that would let one be written — `Sighting` says a
  * subject is down and says no more. The same law as search: the answer
- * never leaks the question.
+ * never leaks the question. Placed things use the same Loot call, but offer
+ * it only when the current sighting says lootable and a traced cell is in reach.
  *
  * # Hold is offered where the wire says holdable, and never guessed
  *
@@ -62,7 +63,10 @@
 import { hexDistance, type CubeCoord } from '@/components/hex-grid/hexMath';
 import { refLabel } from '@/utils/refs';
 import type { GetAtlasResponse } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha1/service_pb';
-import type { AtlasExit } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha1/types_pb';
+import type {
+  AtlasExit,
+  AtlasPlacedProp,
+} from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha1/types_pb';
 import { Standing } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha1/types_pb';
 import { positionToCube } from './positionBridge';
 import type { SightedMember } from './sightingEntities';
@@ -72,11 +76,11 @@ import type { SightedMember } from './sightingEntities';
  * so both offers mean the same thing by the same number. */
 export const ADJACENT = 1;
 
-/** One body the viewer may loot. */
+/** One body or placed thing the viewer is offered Loot on. */
 export interface LootTarget {
-  /** The wire subject id — what `LootRequest.target` carries. */
+  /** The member or placement id — what `LootRequest.target` carries. */
   subject: string;
-  /** `Sighting.name`, for the button. */
+  /** The sighting's name, or the placement id read as words. */
   name: string;
 }
 
@@ -97,19 +101,36 @@ export interface HoldTarget {
  * no longer see is still a body they can reach, and excluding it would
  * make the offer a statement about line of sight, which is a rule. If the
  * memory is stale the seam refuses; nothing is decided here.
+ * Named and lootable placements follow bodies, in atlas order. The knowledge
+ * fold clears the flag for memories; only the supplied cells determine reach.
  */
 export function lootTargets(
   sighted: readonly SightedMember[],
-  at: CubeCoord | null
+  at: CubeCoord | null,
+  atlas?: { placed: readonly (AtlasPlacedProp & { name?: string })[] } | null
 ): LootTarget[] {
   if (!at) return [];
-  return sighted
+  const targets = sighted
     .filter(
       (s) =>
         s.standing === Standing.DOWNED &&
         hexDistance(s.position, at) <= ADJACENT
     )
     .map((s) => ({ subject: s.subject, name: s.name }));
+  for (const placed of atlas?.placed ?? []) {
+    if (!placed.lootable || !placed.id) continue;
+    if (
+      !(placed.cells ?? []).some(
+        (cell) => hexDistance(positionToCube(cell), at) <= ADJACENT
+      )
+    )
+      continue;
+    targets.push({
+      subject: placed.id,
+      name: placed.name || propLabel({ id: placed.id, ref: '' }),
+    });
+  }
+  return targets;
 }
 
 /**

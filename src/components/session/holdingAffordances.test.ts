@@ -5,6 +5,7 @@ import {
   type GetAtlasResponse,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha1/service_pb';
 import {
+  AtlasPlacedPropSchema,
   MemberKind,
   Standing,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha1/types_pb';
@@ -96,6 +97,72 @@ describe('lootTargets — every downed body in reach, and only reach is computed
     expect(
       lootTargets([sighted('captain', [1, 0], Standing.DOWNED)], null)
     ).toEqual([]);
+  });
+});
+
+describe('placed Loot offers', () => {
+  const viewer = at(0, 0);
+  const sword = {
+    ...create(AtlasPlacedPropSchema, {
+      id: 'floor-sword',
+      lootable: true,
+      cells: [{ x: 1, y: 0 }],
+    }),
+    name: 'Decorated Longsword',
+  };
+  const swordOffer = { subject: 'floor-sword', name: 'Decorated Longsword' };
+
+  it('offers an adjacent lootable placement with its supplied name and id', () => {
+    expect(lootTargets([], viewer, { placed: [sword] })).toEqual([swordOffer]);
+  });
+
+  it.each([
+    [
+      'not lootable',
+      create(AtlasPlacedPropSchema, {
+        ...sword,
+        id: 'scenery',
+        lootable: false,
+      }),
+    ],
+    ['missing an id', create(AtlasPlacedPropSchema, { ...sword, id: '' })],
+    [
+      'too far away on every cell',
+      create(AtlasPlacedPropSchema, {
+        id: 'remote-sword',
+        lootable: true,
+        placement: { origin: { x: 5, y: 0 }, width: 1, depth: 1 },
+        cells: [
+          { x: 2, y: 0 },
+          { x: 3, y: 0 },
+        ],
+      }),
+    ],
+  ])('does not offer a placement that is %s', (_, rejected) => {
+    expect(lootTargets([], viewer, { placed: [rejected, sword] })).toEqual([
+      swordOffer,
+    ]);
+  });
+
+  it('offers Loot and Hold independently and uses any traced cell, not the placement', () => {
+    const placed = create(AtlasPlacedPropSchema, {
+      id: 'vault_key-ring',
+      holdable: true,
+      lootable: true,
+      placement: { origin: { x: 15, y: 0 }, width: 10, depth: 1 },
+      cells: [
+        { x: 3, y: 0 },
+        { x: 2, y: 0 },
+        { x: 1, y: 0 },
+      ],
+    });
+    const atlas = create(GetAtlasResponseSchema, { placed: [placed] });
+    expect(lootTargets([], viewer, atlas)).toEqual([
+      { subject: 'vault_key-ring', name: 'vault key ring' },
+    ]);
+    expect(holdTargets(atlas, viewer)).toEqual([
+      { id: 'vault_key-ring', ref: '' },
+    ]);
   });
 });
 

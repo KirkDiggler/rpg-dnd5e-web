@@ -1900,13 +1900,11 @@ function SessionEncounterScope({
     () => (wherePosition ? positionToCube(wherePosition) : null),
     [wherePosition]
   );
-  // EVERY downed body beside the viewer, and every NAMED prop beside them.
-  // `holdingAffordances.ts` holds the reasoning; the only thing computed
-  // is adjacency, and P3's law — no filter that would say which body is
-  // worth looting — lives there with its own comment.
-  const bodiesToLoot = useMemo(
-    () => lootTargets(otherMembers, viewerCube),
-    [otherMembers, viewerCube]
+  // Bodies and current lootable placements share the Loot menu. The
+  // affordance helper checks reach, never which body is worth looting.
+  const targetsToLoot = useMemo(
+    () => lootTargets(otherMembers, viewerCube, atlas),
+    [otherMembers, viewerCube, atlas]
   );
   const propsToHold = useMemo(
     () => holdTargets(atlas, viewerCube),
@@ -1925,9 +1923,9 @@ function SessionEncounterScope({
   // fruitful loot and an empty body land on the identical silent success;
   // only a genuine RPC failure says anything, and it says the server's own
   // refusal. What the looter gained arrives later as their own
-  // DOOR_REVEALED beat, never through this call.
-  // An item the body had equipped lands on the looter's sheet, which the
-  // looter re-reads on their own `loot` act.
+  // DOOR_REVEALED beat or the refreshed sheet, never through this call.
+  // A delivered `loot` act refreshes the recipient's view and, for the
+  // looter alone, their sheet.
   const handleLoot = useCallback(
     (target: string) => {
       if (!member) return;
@@ -2620,7 +2618,7 @@ function SessionEncounterScope({
                 : undefined
             }
             equipmentOpen={visibleCharacterData ? equipmentOpen : false}
-            lootTargets={bodiesToLoot}
+            lootTargets={targetsToLoot}
             onLoot={runEnded === null ? handleLoot : undefined}
             lootPending={looting}
             onWait={runEnded === null ? handleWait : undefined}

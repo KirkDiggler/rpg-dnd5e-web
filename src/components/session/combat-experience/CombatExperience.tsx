@@ -400,8 +400,8 @@ function CombatExperienceContent({
     });
   }
   if (onLoot) {
-    // ONE PER DOWNED BODY, all of them, in the order given (design P3):
-    // a body with nothing to give offers exactly what the captain does.
+    // One button per supplied target, in order. Every downed body in reach
+    // is offered alike (design P3); lootable placements follow them.
     for (const target of lootTargets) {
       standingActions.push({
         key: `session-combat-loot-${target.subject}`,
