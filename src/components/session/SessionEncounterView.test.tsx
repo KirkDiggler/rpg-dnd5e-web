@@ -15,6 +15,7 @@ import {
 import {
   GetKnowledgeResponseSchema,
   GetViewResponseSchema,
+  LootResponseSchema,
   PartySharing,
   VendorStockMode,
   WatchZoneSchema,
@@ -45,6 +46,7 @@ import {
   MemberKind,
   Passage,
   PositionSchema,
+  PropSightingSchema,
   ReactionRefSchema,
   ShortfallReason,
   ShortfallSchema,
@@ -181,6 +183,7 @@ const hoisted = vi.hoisted(() => ({
   closeDoorFn: vi.fn(),
   unlockFn: vi.fn(),
   searchFn: vi.fn(),
+  lootFn: vi.fn(),
   setDiscoverySharingFn: vi.fn(),
   discoverySharing: undefined as boolean | undefined,
   setSneakingFn: vi.fn(),
@@ -282,6 +285,7 @@ vi.mock('@/api/client', () => ({
     closeDoor: hoisted.closeDoorFn,
     unlock: hoisted.unlockFn,
     search: hoisted.searchFn,
+    loot: hoisted.lootFn,
     setDiscoverySharing: hoisted.setDiscoverySharingFn,
     setSneaking: hoisted.setSneakingFn,
     interact: hoisted.interactFn,
@@ -878,6 +882,7 @@ beforeEach(() => {
     hoisted.openDoorFn,
     hoisted.closeDoorFn,
     hoisted.unlockFn,
+    hoisted.lootFn,
     hoisted.affordFn,
     hoisted.turnFn,
     hoisted.attackFn,
@@ -6419,6 +6424,112 @@ describe('SessionEncounterView production combat integration', () => {
     expect(hoisted.attackFn).not.toHaveBeenCalled();
     expect(hoisted.moveFn).not.toHaveBeenCalled();
     expect(hoisted.endTurnFn).not.toHaveBeenCalled();
+  });
+});
+
+describe('Loot on a placed thing (rpg-project#1842)', () => {
+  function placedSighting(id: string, name: string) {
+    return create(PropSightingSchema, {
+      name,
+      currentVia: ['sight'],
+      shape: {
+        case: 'placed',
+        value: {
+          id,
+          lootable: true,
+          placement: { origin: { x: 5, y: 0 }, width: 1, depth: 1 },
+          cells: [{ x: 1, y: 0 }],
+        },
+      },
+      presentation: {
+        id,
+        ref: 'dnd5e:props:dagger',
+        origin: { x: 5, y: 0 },
+        heightScale: 1,
+      },
+    });
+  }
+
+  it('lists bodies first, then placed targets in sighting order, and sends the placement id', async () => {
+    readyScene();
+    hoisted.lootFn.mockResolvedValue(create(LootResponseSchema));
+    hoisted.getViewFn.mockResolvedValue(
+      create(GetViewResponseSchema, {
+        sightings: ['skeleton-2', 'skeleton-1'].map((id) => ({
+          subject: id,
+          name: id,
+          kind: MemberKind.MONSTER,
+          currentVia: ['sight'],
+          seen: { position: { x: 1, y: 0 }, standing: Standing.DOWNED },
+        })),
+        props: [
+          placedSighting('z-sword', 'Ceremonial Blade'),
+          placedSighting('a-dagger', ''),
+        ],
+      })
+    );
+    renderView();
+
+    await screen.findByTestId('session-combat-loot-skeleton-1');
+    expect(
+      screen
+        .getAllByTestId(/session-combat-loot-/)
+        .map((button) => button.textContent)
+    ).toEqual([
+      '🖐Loot skeleton-2',
+      '🖐Loot skeleton-1',
+      '🖐Loot Ceremonial Blade',
+      '🖐Loot a dagger',
+    ]);
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('session-combat-loot-z-sword'));
+    });
+    expect(hoisted.lootFn).toHaveBeenCalledWith({
+      session: 'enc-1',
+      member: 'char-1',
+      target: 'z-sword',
+    });
+  });
+
+  it('after a loot act, stops drawing and offering a placement the next view reports empty', async () => {
+    readyScene();
+    const stream = liveActs();
+    hoisted.getViewFn.mockResolvedValue(
+      create(GetViewResponseSchema, {
+        props: [placedSighting('floor-sword', 'Longsword')],
+      })
+    );
+    renderView();
+    const drawnIds = () =>
+      hoisted.lastCanvasProps.current?.scene.propPresentations?.map(
+        (prop) => prop.id
+      );
+    await waitFor(() => expect(drawnIds()).toContain('floor-sword'));
+    const initialOffer = screen.queryByTestId(
+      'session-combat-loot-floor-sword'
+    );
+
+    hoisted.getViewFn.mockResolvedValue(
+      create(GetViewResponseSchema, {
+        props: [
+          {
+            observedEmpty: true,
+            shape: { case: 'placed', value: { id: 'floor-sword' } },
+          },
+        ],
+      })
+    );
+    stream.push(
+      create(ActSchema, {
+        session: 'enc-1',
+        id: actId(),
+        family: Family.ACT,
+        body: { case: 'loot', value: { by: memberParty('char-1') } },
+      })
+    );
+    await waitFor(() => expect(drawnIds()).toEqual([]));
+    expect(initialOffer).not.toBeNull();
+    expect(screen.queryByTestId('session-combat-loot-floor-sword')).toBeNull();
   });
 });
 

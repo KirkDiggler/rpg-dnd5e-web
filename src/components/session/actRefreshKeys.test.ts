@@ -170,11 +170,15 @@ const PAIRS: [string, ReturnType<typeof act>, string[]][] = [
     ['afford', 'characterData', 'view'],
   ],
   [
-    'own loot',
+    'own loot refreshes view and sheet',
     act(Family.ACT, { case: 'loot', value: { by: me } }),
-    ['characterData'],
+    ['characterData', 'view'],
   ],
-  ['their loot', act(Family.ACT, { case: 'loot', value: { by: them } }), []],
+  [
+    'witnessed loot refreshes view, not sheet',
+    act(Family.ACT, { case: 'loot', value: { by: them } }),
+    ['view'],
+  ],
   ['hold', act(Family.ACT, { case: 'hold', value: { by: me } }), ['view']],
   ['drop', act(Family.ACT, { case: 'drop', value: { by: me } }), ['view']],
   [
