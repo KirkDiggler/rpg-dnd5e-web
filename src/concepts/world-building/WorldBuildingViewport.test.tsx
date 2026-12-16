@@ -101,7 +101,7 @@ vi.mock('@/components/session/useGroundCatalog', () => ({
   }),
 }));
 
-import { useThree } from '@react-three/fiber';
+import { useThree, type RootState } from '@react-three/fiber';
 import { useEffect } from 'react';
 import type { RoomHexCell } from './roomDraft';
 import { createWalkableHexFillGeometry } from './roomHexGeometry';
@@ -546,6 +546,34 @@ describe('room boundary lifetime and floor layering', () => {
     floorCells,
     propDeclarations: {},
     onWalkableGesture: vi.fn(),
+  });
+
+  it('requests a frame on a scene commit with no changed geometry or pointer input', async () => {
+    let state!: RootState;
+    const resetAfterReconciliation = vi.fn();
+    function Capture() {
+      state = useThree();
+      // Ignore R3F's own mutation-time wakeups. Only count passive effects
+      // that run after the scene's imperative resources have committed.
+      useEffect(() => {
+        resetAfterReconciliation();
+      });
+      return null;
+    }
+    const room = authoring(12);
+    const view = () => (
+      <>
+        <Capture />
+        <WorldSceneContents {...baseProps} roomAuthoring={room} />
+      </>
+    );
+    const renderer = await ReactThreeTestRenderer.create(view());
+    const invalidate = vi.spyOn(state, 'invalidate');
+    resetAfterReconciliation.mockImplementation(() => invalidate.mockClear());
+    await renderer.update(view());
+    expect(invalidate).toHaveBeenCalled();
+    invalidate.mockRestore();
+    await renderer.unmount();
   });
 
   it('retains, replaces, and releases the owned boundary only when primitive inputs change', async () => {
