@@ -1316,6 +1316,25 @@ describe('room repeat pointer ownership', () => {
 });
 
 describe('WorldPropVisual surface and pointer ownership', () => {
+  it('keeps the measured prop box raycastable without submitting a draw', async () => {
+    const renderer = await renderVisual({ selected: true });
+    const box = renderer.scene.findByProps({
+      name: 'world-building-interaction-table',
+    }).instance as THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>;
+    const overlay = renderer.scene.findByProps({
+      name: 'world-building-selection-table',
+    }).instance as THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>;
+    const origin = box.getWorldPosition(new THREE.Vector3());
+    origin.y += 10;
+    const ray = new THREE.Raycaster(origin, new THREE.Vector3(0, -1, 0));
+    expect(
+      ray.intersectObject(box)[0]?.object.userData.worldBuildingInteractionId
+    ).toBe(TABLE.id);
+    expect(box.visible).toBe(true);
+    expect(overlay.material.visible).toBe(true);
+    expect(box.material.visible).toBe(false);
+    await renderer.unmount();
+  });
   it('routes generated exact refs through WorldAssetModel and reports their provider bounds to placement guides', async () => {
     const onAssetState = vi.fn();
     const onBoundsMeasured = vi.fn();
