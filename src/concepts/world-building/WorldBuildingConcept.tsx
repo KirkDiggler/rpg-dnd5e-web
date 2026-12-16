@@ -317,6 +317,7 @@ import {
 } from './WorldBuildingViewport';
 import { UnsafeWriteError } from './yamlSplice';
 
+const ASSET_PAGE_SIZE = 48;
 const EMPTY_STUDIO_SCENE_IDS: string[] = [];
 function studioTargetKey(target: StudioArrangeTarget | null): string {
   return JSON.stringify(
@@ -2272,18 +2273,15 @@ export function WorldBuildingConcept({
       : WORLD_BUILDING_CATALOG;
   }, [search]);
 
-  // Search the entire catalog before paging. Hundreds of interactive cards
-  // otherwise stay in the DOM even behind the Studio's inactive 3D view.
-  const [assetLimit, setAssetLimit] = useState(48);
+  // Filter before paging so every editor can find assets beyond the mounted cards.
+  const [assetLimit, setAssetLimit] = useState(ASSET_PAGE_SIZE);
   const matchingAssets =
     placementStudio && propDrawers.only
       ? filteredCatalog.filter((entry) =>
           propDrawers.drawer.refs.includes(entry.ref)
         )
       : filteredCatalog;
-  const shownAssets = isStudio
-    ? matchingAssets.slice(0, assetLimit)
-    : matchingAssets;
+  const shownAssets = matchingAssets.slice(0, assetLimit);
   const saveNow = () => {
     if (refuseWhilePublishing()) return;
     if (roomMode) {
@@ -3340,7 +3338,7 @@ export function WorldBuildingConcept({
         {shownAssets.length < matchingAssets.length && (
           <button
             type="button"
-            onClick={() => setAssetLimit((limit) => limit + 48)}
+            onClick={() => setAssetLimit((limit) => limit + ASSET_PAGE_SIZE)}
           >
             Show more assets ({matchingAssets.length - shownAssets.length}{' '}
             remaining)

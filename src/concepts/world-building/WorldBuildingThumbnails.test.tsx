@@ -7,6 +7,7 @@ import type {
 import { WORLD_BUILDING_CATALOG } from './catalog';
 import type { KeyValueStorage } from './types';
 import { WorldBuildingConcept } from './WorldBuildingConcept';
+import { WORLD_BUILDING_DRAG_MIME } from './worldBuildingDrag';
 
 const capture = vi.hoisted(() =>
   vi.fn(() => {
@@ -33,6 +34,43 @@ class MemoryStorage implements KeyValueStorage {
 }
 
 describe('World Builder provider thumbnails', () => {
+  it.each([true, false])(
+    'pages standalone cards but searches the full catalog (roomMode=%s)',
+    (roomMode) => {
+      const { container } = render(
+        <WorldBuildingConcept
+          roomMode={roomMode}
+          storage={new MemoryStorage()}
+        />
+      );
+      const refs = () =>
+        Array.from(container.querySelectorAll('[data-asset-ref]'), (card) =>
+          card.getAttribute('data-asset-ref')
+        );
+      const catalogRefs = WORLD_BUILDING_CATALOG.map((entry) => entry.ref);
+      expect(refs()).toEqual(catalogRefs.slice(0, 48));
+      fireEvent.click(screen.getByRole('button', { name: /Show more assets/ }));
+      expect(refs()).toEqual(catalogRefs.slice(0, 96));
+      const last = WORLD_BUILDING_CATALOG.at(-1)!;
+      expect(refs()).not.toContain(last.ref);
+      fireEvent.change(screen.getByLabelText('Search assets'), {
+        target: { value: last.ref },
+      });
+      expect(refs()).toContain(last.ref);
+      expect(
+        screen.queryByRole('button', { name: /Show more assets/ })
+      ).toBeNull();
+      const transfer = { setData: vi.fn() };
+      const card = container.querySelector(`[data-asset-ref="${last.ref}"]`)!;
+      fireEvent.dragStart(card, { dataTransfer: transfer });
+      expect(transfer.setData).toHaveBeenCalledWith(
+        WORLD_BUILDING_DRAG_MIME,
+        JSON.stringify({ kind: 'prop', id: last.ref })
+      );
+      fireEvent.dragEnd(card, { dataTransfer: transfer });
+    }
+  );
+
   it('uses static images across Studio views and preserves wall intents/history on load or error', () => {
     let session: EncounterStudioSession;
     let view: EncounterStudioView = 'layout';
@@ -114,6 +152,7 @@ describe('World Builder provider thumbnails', () => {
   it('never creates a capture worker in the legacy asset palette either', () => {
     render(<WorldBuildingConcept storage={new MemoryStorage()} />);
     expect(capture).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /Show more assets/ }));
     const generated = window.document.querySelectorAll(
       '[data-thumbnail-source="provider"]'
     );

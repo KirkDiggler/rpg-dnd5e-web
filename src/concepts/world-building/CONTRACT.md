@@ -58,6 +58,10 @@ composer; they do not narrow this current Studio boundary.
 
 ## Studio prop placement and lists
 
+Studio, standalone Site and Prop compositions initially show 48 asset cards.
+**Show more assets** adds up to 48 more in catalog order. Search and applicable
+drawer filters run before paging, so any matching asset can appear immediately.
+
 Build → 3D offers a one-shot **Place** command as well as drag and repeat. The
 pointer preview and the committed prop use the same ground or support target
 and facing; `[` / `]` turn 90°, `F` flips, and Escape cancels. The next-drop

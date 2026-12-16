@@ -1947,6 +1947,9 @@ describe('WorldBuildingConcept drag-to-add and gizmo shell', () => {
       'rectangle'
     );
 
+    fireEvent.change(screen.getByLabelText('Search assets'), {
+      target: { value: 'Barricade 02' },
+    });
     const card = screen.getByLabelText('Drag Barricade 02 into scene');
     const transfer = new TransferStub();
     fireEvent.dragStart(card, { dataTransfer: transfer });
@@ -6567,6 +6570,12 @@ describe('Studio owner facade', () => {
 });
 
 describe('Orbit thumbnail update isolation', () => {
+  // Provider cards follow the legacy cards, beyond the first page.
+  const showProviderCards = () =>
+    fireEvent.change(screen.getByLabelText('Search assets'), {
+      target: { value: 'dark-fortress' },
+    });
+
   const completeThumbnail = () => {
     const image = document.querySelector(
       '[data-thumbnail-source="provider"] img'
@@ -6588,6 +6597,7 @@ describe('Orbit thumbnail update isolation', () => {
       />
     );
     const mounted = render(element());
+    showProviderCards();
     const json = () => screen.getByTestId('room-draft-json').textContent!;
     const initial = json();
     serialize.mockClear();
@@ -6656,6 +6666,7 @@ describe('Orbit thumbnail update isolation', () => {
       'type'
     );
     render(<WorldBuildingConcept roomMode storage={new MemoryStorage()} />);
+    showProviderCards();
     const images = document.querySelectorAll(
       '[data-thumbnail-source="provider"] img'
     );
