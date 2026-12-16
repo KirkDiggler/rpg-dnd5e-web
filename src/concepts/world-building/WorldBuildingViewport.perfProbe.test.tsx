@@ -6,14 +6,22 @@ import { createEmptyScene } from './sceneState';
 import { WorldBuildingViewport } from './WorldBuildingViewport';
 
 let latest: ReactNode;
+let loop: string;
 vi.mock('@react-three/fiber', async (original) => {
   const actual = await original<typeof import('@react-three/fiber')>();
   // Capture the Canvas's children instead of a WebGL host: the question is
   // only whether the probe is mounted inside the studio 3D view's Canvas.
   return {
     ...actual,
-    Canvas: ({ children }: { children: ReactNode }) => {
+    Canvas: ({
+      children,
+      frameloop,
+    }: {
+      children: ReactNode;
+      frameloop: string;
+    }) => {
       latest = children;
+      loop = frameloop;
       return null;
     },
   };
@@ -43,6 +51,17 @@ afterEach(() => {
   cleanup();
   window.history.replaceState(null, '', url);
   vi.unstubAllEnvs();
+});
+
+it('requests demand rendering only for visible Studio, preserving the legacy loop', () => {
+  const view = render(<WorldBuildingViewport {...base} />);
+  expect(loop).toBe('always');
+  view.rerender(<WorldBuildingViewport {...base} studioCanvas />);
+  expect(loop).toBe('demand');
+  view.rerender(
+    <WorldBuildingViewport {...base} studioCanvas active={false} />
+  );
+  expect(loop).toBe('never');
 });
 
 function mountedProbe(): { windowMs?: number; label?: string } | null {

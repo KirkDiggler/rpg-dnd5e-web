@@ -109,6 +109,63 @@ function motionTarget(
 }
 
 describe('Bard idle/walk playback through ClassCharacterModel', () => {
+  it.each(['plain', 'provider'])(
+    'only sustains an opted-in %s clip after a body draw, and releases the hook on unmount',
+    async (kind) => {
+      const profile = NPC_ACTIVITY_PROFILES[0];
+      if (kind === 'provider')
+        fixture.animations.push(new THREE.AnimationClip('Walk_Forward', 1, []));
+      const activity =
+        kind === 'provider'
+          ? {
+              profile,
+              clips: profile.library.clips.map(
+                (name) => new THREE.AnimationClip(name, 1, [])
+              ),
+              defaultActivityRef: 'dnd5e:activities:thoughtful',
+              ready: vi.fn(),
+            }
+          : undefined;
+      const actor = (remembered = false) => (
+        <>
+          <CaptureState />
+          <ClassCharacterModel
+            url="/body.glb"
+            remembered={remembered}
+            activity={activity}
+            sustainOnDraw
+          />
+        </>
+      );
+      const renderer = await ReactThreeTestRenderer.create(actor());
+      const mesh = motionTarget(renderer) as THREE.Mesh;
+      const invalidate = vi.spyOn(state, 'invalidate');
+      const draw = () =>
+        mesh.onAfterRender(
+          state.gl,
+          state.scene,
+          state.camera,
+          mesh.geometry,
+          mesh.material as THREE.Material,
+          new THREE.Group()
+        );
+      await renderer.advanceFrames(2, 0.1);
+      expect(invalidate).not.toHaveBeenCalled();
+      draw();
+      draw();
+      expect(invalidate).toHaveBeenCalledTimes(1);
+      await renderer.advanceFrames(1, 0.1);
+      draw();
+      expect(invalidate).toHaveBeenCalledTimes(2);
+      await renderer.update(actor(true));
+      invalidate.mockClear();
+      await renderer.advanceFrames(1, 0.1);
+      draw();
+      expect(invalidate).not.toHaveBeenCalled();
+      await renderer.unmount();
+      expect(mesh.onAfterRender).toBe(THREE.Object3D.prototype.onAfterRender);
+    }
+  );
   it('holds an unprofiled moving pose during displacement instead of starting an idle or another walk', async () => {
     fixture.animations.push(
       new THREE.AnimationClip('Walk_Forward', 1, [
