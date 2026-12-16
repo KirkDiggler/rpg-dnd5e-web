@@ -4,11 +4,14 @@ import {
   hexCorners,
 } from '@/components/hex-grid/hexMath';
 import { DUNGEON_SURFACE_Y } from '@/rendering/dungeonSurface';
+import { litMaterialSource } from '@/rendering/regionLightingMaterials';
+import { createTestLightingBinding } from '@/rendering/regionLightingTestFixtures';
 import ReactThreeTestRenderer from '@react-three/test-renderer';
 import { cleanup, act as ownerAct, render } from '@testing-library/react';
 import * as THREE from 'three';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EncounterStudioSession } from '../encounter-studio/studioSession';
+import { FurnitureBatches } from './furnitureBatches';
 import {
   createRoomDraft,
   ROOM_DRAFT_STORAGE_KEY,
@@ -546,6 +549,69 @@ describe('room boundary lifetime and floor layering', () => {
     floorCells,
     propDeclarations: {},
     onWalkableGesture: vi.fn(),
+  });
+
+  it('instances only Studio furniture and restores individual models through a move and Undo', async () => {
+    const chair = {
+      ...TABLE,
+      assetRef: 'dnd5e:props:fantasy-kingdom:chair_wood_02',
+    };
+    const view = (studio: boolean, x: number, selected = false) => (
+      <WorldSceneContents
+        {...baseProps}
+        studioFurniture={studio}
+        scene={{
+          ...baseProps.scene,
+          items: [
+            {
+              ...chair,
+              id: 'one',
+              transform: { x: 1, y: 0, z: 2, rotationY: 0 },
+            },
+            { ...chair, id: 'two', transform: { x, y: 0, z: 2, rotationY: 1 } },
+          ],
+        }}
+        selectedIds={selected ? ['two'] : []}
+      />
+    );
+    const renderer = await ReactThreeTestRenderer.create(view(false, 4));
+    const body = () =>
+      renderer.scene.findByProps({ name: 'world-building-loaded-surface-two' })
+        .instance as THREE.Group;
+    const visible = () => {
+      let n = 0;
+      body().traverseVisible((o) => {
+        if ((o as THREE.Mesh).isMesh) n++;
+      });
+      return n;
+    };
+    await renderer.advanceFrames(1, 0.016);
+    expect(visible()).toBe(1);
+    await renderer.update(view(true, 4));
+    await renderer.advanceFrames(1, 0.016);
+    const batch = () =>
+      body().parent!.parent!.getObjectByName(
+        'studio-furniture-batch'
+      ) as THREE.InstancedMesh;
+    expect(batch()?.count).toBe(2);
+    expect(visible()).toBe(0);
+    expect(
+      renderer.scene.findByProps({ name: 'world-building-interaction-two' })
+    ).toBeTruthy();
+    await renderer.update(view(true, 4, true));
+    await renderer.advanceFrames(1, 0.016);
+    expect(batch()).toBeUndefined();
+    expect(visible()).toBe(1);
+    await renderer.update(view(true, 40));
+    await renderer.advanceFrames(1, 0.016);
+    expect(batch()).toBeUndefined();
+    expect(visible()).toBe(1);
+    await renderer.update(view(true, 4));
+    await renderer.advanceFrames(1, 0.016);
+    expect(batch()?.count).toBe(2);
+    const final = batch();
+    await renderer.unmount();
+    expect(final.parent).toBeNull();
   });
 
   it('requests a frame on a scene commit with no changed geometry or pointer input', async () => {
@@ -1334,6 +1400,44 @@ describe('WorldPropVisual surface and pointer ownership', () => {
     expect(overlay.material.visible).toBe(true);
     expect(box.material.visible).toBe(false);
     await renderer.unmount();
+  });
+  it('registers only after the model has its live lighting clone and retires it on replacement', async () => {
+    const furniture = new FurnitureBatches();
+    const first = createTestLightingBinding(),
+      second = createTestLightingBinding();
+    const observed: boolean[] = [];
+    const register = furniture.register.bind(furniture);
+    vi.spyOn(furniture, 'register').mockImplementation(
+      (root, ref, x, z, binding) => {
+        root.traverseVisible((mesh) => {
+          if (mesh instanceof THREE.Mesh && binding)
+            observed.push(Boolean(litMaterialSource(mesh.material, binding)));
+        });
+        return register(root, ref, x, z, binding);
+      }
+    );
+    const view = (lighting: typeof first) => (
+      <WorldPropVisual
+        item={{
+          ...GENERATED_PROP,
+          assetRef: 'dnd5e:props:fantasy-kingdom:chair_wood_02',
+        }}
+        furniture={furniture}
+        visualLighting={lighting}
+        selected={false}
+        selectedIds={[]}
+        onSelect={vi.fn()}
+        isGizmoPointer={() => false}
+        resolveSelectionId={() => null}
+        onAssetState={vi.fn()}
+      />
+    );
+    const renderer = await ReactThreeTestRenderer.create(view(first));
+    await renderer.update(view(second));
+    expect(observed).toEqual([true, true]);
+    await renderer.unmount();
+    first.dispose();
+    second.dispose();
   });
   it('routes generated exact refs through WorldAssetModel and reports their provider bounds to placement guides', async () => {
     const onAssetState = vi.fn();

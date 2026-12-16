@@ -12,7 +12,7 @@ interface Part {
 
 // Keep only plain rigid draws. In particular never substitute a texture name or
 // a program key for the material owner: a different finish is a different draw.
-function compatibleSource(
+export function compatibleSource(
   mesh: THREE.Mesh,
   lighting?: RegionLightingMaterialBinding
 ) {
@@ -43,6 +43,16 @@ function compatibleSource(
     return m;
 }
 
+export function hasShear(m: THREE.Matrix4) {
+  const x = new THREE.Vector3(),
+    y = x.clone(),
+    z = x.clone();
+  m.extractBasis(x, y, z);
+  return (
+    Math.max(Math.abs(x.dot(y)), Math.abs(y.dot(z)), Math.abs(z.dot(x))) > 1e-6
+  );
+}
+
 function assemble(parts: Part[]) {
   const { mesh: first } = parts[0];
   // A single local origin keeps small fitted coordinates precise even at the
@@ -53,19 +63,7 @@ function assemble(parts: Part[]) {
   let batch: THREE.Mesh;
   if (parts.every(({ mesh }) => mesh.geometry === first.geometry)) {
     // Three's instanced normal transform does not support shear.
-    if (
-      relative.some((m) => {
-        const x = new THREE.Vector3(),
-          y = x.clone(),
-          z = x.clone();
-        m.extractBasis(x, y, z);
-        return (
-          Math.max(Math.abs(x.dot(y)), Math.abs(y.dot(z)), Math.abs(z.dot(x))) >
-          1e-6
-        );
-      })
-    )
-      return;
+    if (relative.some(hasShear)) return;
     const instances = new THREE.InstancedMesh(
       first.geometry,
       first.material,

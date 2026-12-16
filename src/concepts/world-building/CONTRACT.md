@@ -172,6 +172,22 @@ apply immediately, outside the staged wall-placement form. Failed edits leave
 the document unchanged. Native files use the existing source-aware writer;
 captured Play requires the same facts through the wall's existing disclosure.
 
+## Studio furniture draw ownership
+
+Studio groups compatible opaque, rigid furniture mesh leaves by nearby position,
+exact asset, shared geometry, material source and lighting binding. Dense groups
+subdivide for closer culling. These partitions belong to the view, never to the
+room, an authored group or a file. Membership follows the resolved model after
+material preparation. A change retires affected draws, not the whole keep.
+
+Selected objects and their moving dependents draw individually. Unique parts,
+unsupported assets, explicit material customizations and role-driven models
+retain their ordinary path. Instanced draws have no raycast. The measured box
+owns selection; the original model retains its raycast layers and tagged support
+surface, including while its duplicate mesh draw is hidden. No slot is an ID.
+Unregistering restores individual visibility and releases the instance buffer,
+not the source model, geometry or materials. Play does not join Studio batches.
+
 ## Studio frame scheduling
 
 Studio's visible 3D canvas renders on demand. Camera controls, committed scene

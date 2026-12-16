@@ -20,7 +20,12 @@ import { RegionLightingSurfaceProvider } from '@/rendering/RegionLightingSurface
 import { VisualPointLights } from '@/rendering/visualPointLights';
 import { selectBoundedVisualPointLights } from '@/rendering/visualPointLightSelection';
 import { OrbitControls } from '@react-three/drei';
-import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
+import {
+  Canvas,
+  useFrame,
+  useThree,
+  type ThreeEvent,
+} from '@react-three/fiber';
 import {
   Suspense,
   useCallback,
@@ -37,6 +42,7 @@ import type {
 import type { StudioWallEditing } from '../encounter-studio/studioSession';
 import { WORLD_BUILDING_CATALOG_BY_REF } from './catalog';
 import { authoredActorName } from './creaturePalette';
+import { FurnitureBatches } from './furnitureBatches';
 import { createGroundBoundaryGeometry } from './groundBoundaryGeometry';
 import {
   compositionGuideBounds,
@@ -269,6 +275,7 @@ function ModelFallback({ tone }: { tone: 'loading' | 'error' }) {
 }
 
 interface WorldPropVisualProps {
+  furniture?: FurnitureBatches;
   item: WorldScene['items'][number];
   selected: boolean;
   onSelect: (ids: string[]) => void;
@@ -285,6 +292,7 @@ interface WorldPropVisualProps {
 }
 
 export function WorldPropVisual({
+  furniture,
   item,
   selected,
   onSelect,
@@ -302,11 +310,49 @@ export function WorldPropVisual({
     useState<MeasuredWorldPropBounds | null>(null);
   const bounds =
     measurement?.assetRef === item.assetRef ? measurement.bounds : null;
-  const position: [number, number, number] = [
-    item.transform.x,
-    item.transform.y,
-    item.transform.z,
-  ];
+  const { x, y, z, rotationY } = item.transform;
+  const position: [number, number, number] = [x, y, z];
+  // Register only the resolved model, never the fallback, proxy or overlay.
+  // A ref inside Suspense retires its draw on hide and reattaches on reveal.
+  const eligible =
+    furniture &&
+    !selected &&
+    !item.materialOverrides?.length &&
+    !item.materialChannels?.length &&
+    (entry?.source === 'generated'
+      ? entry.category === 'props' && !entry.asset.roles?.length
+      : entry?.source === 'legacy' && !entry.variant.companions?.length);
+  const [surface, setSurface] = useState<THREE.Group | null>(null);
+  const invalidate = useThree((state) => state.invalidate);
+  // Wait for the model's passive lighting and material effects. On a large
+  // import a frame can run between the host ref attaching and those effects.
+  useEffect(() => {
+    if (!surface || !eligible || !furniture) return;
+    const retire = furniture.register(
+      surface,
+      item.assetRef,
+      x,
+      z,
+      visualLighting
+    );
+    invalidate();
+    return () => {
+      retire();
+      invalidate();
+    };
+  }, [
+    surface,
+    eligible,
+    furniture,
+    item.assetRef,
+    x,
+    y,
+    z,
+    rotationY,
+    item.heightScale,
+    visualLighting,
+    invalidate,
+  ]);
   if (!entry) return null;
 
   const recordBounds = (measured: PropModelBounds) => {
@@ -354,6 +400,7 @@ export function WorldPropVisual({
           onError={() => onAssetState(item.id, 'error')}
         >
           <group
+            ref={eligible ? setSurface : undefined}
             name={`world-building-loaded-surface-${item.id}`}
             userData={
               entry.supportsDecoration
@@ -760,6 +807,7 @@ const IGNORE_LIGHTING_DIAGNOSTIC = (): void => {};
 export function WorldSceneContents(
   props: WorldBuildingViewportProps & {
     showCompositionBounds: boolean;
+    studioFurniture?: boolean;
     onLightingDiagnostic?: (diagnostic: RegionLightingDiagnostic) => void;
     onLightingDiagnosticsChange?: (
       diagnostics: readonly RegionLightingDiagnostic[]
@@ -800,6 +848,11 @@ export function WorldSceneContents(
     }
   };
   const displayScene = previewScene ?? scene;
+  const furniture = useMemo(
+    () => (props.studioFurniture ? new FurnitureBatches() : undefined),
+    [props.studioFurniture]
+  );
+  useFrame(() => furniture?.flush());
   const isRoomAuthoring = Boolean(props.roomAuthoring);
   const workspace = usePresentationWorkspace(props.roomAuthoring?.workspace);
   const rectangular = !!workspace && rectangleOf(workspace) !== null;
@@ -1642,9 +1695,11 @@ export function WorldSceneContents(
             }
           />
         )}
+      {furniture && <primitive object={furniture.group} />}
       {displayScene.items.map((item) => (
         <WorldPropVisual
           key={item.id}
+          furniture={furniture}
           item={item}
           visualLighting={visualLighting}
           selected={selectedClosure.has(item.id)}
@@ -1823,6 +1878,7 @@ export function WorldBuildingViewport({
         <WorldSceneContents
           {...props}
           showCompositionBounds={showCompositionBounds}
+          studioFurniture={studioCanvas}
           onLightingDiagnosticsChange={setLightingDiagnostics}
         />
         {perfProbe && (
