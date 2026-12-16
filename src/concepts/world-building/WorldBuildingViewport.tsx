@@ -394,12 +394,8 @@ export function WorldPropVisual({
               Math.max(0.08, bounds.depth),
             ]}
           />
-          <meshBasicMaterial
-            transparent
-            opacity={0}
-            depthWrite={false}
-            colorWrite={false}
-          />
+          {/* Three still raycasts the box, but skips its draw entirely. */}
+          <meshBasicMaterial visible={false} />
         </mesh>
       )}
       {(selected || memberColor) && bounds && (
