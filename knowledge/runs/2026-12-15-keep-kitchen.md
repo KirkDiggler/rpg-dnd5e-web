@@ -15,3 +15,4 @@
 ## mistaken
 
 - Runtime file size is not decoded texture cost. The 45,913,000 bytes of GLBs contain 280 maps that decode to 280 MiB before mipmaps. The [walk](https://github.com/KirkDiggler/rpg-project/issues/1820#issuecomment-7755568855) checks editing and persistence on a separate copy, not the author's keep.
+- The standalone palette was not bounded like Studio’s. At 832 entries [six tests timed out in CI](https://github.com/KirkDiggler/rpg-dnd5e-web/actions/runs/49693420609/job/153072604515) under runner load. [Web #1604](https://github.com/KirkDiggler/rpg-dnd5e-web/issues/1604) compares the same two suites with and without paging. Both standalone editors now use Studio’s 48-card page and still search all entries.
