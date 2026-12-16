@@ -6,7 +6,7 @@
 
 ## decided
 
-- The [selection test](../../src/concepts/world-building/keepKitchen.test.ts) checks the approved model and thumbnail pairs, one card and binding per ref, and absence of only the 64 remapped item aliases. Other items are outside the selection. The Lab changes remain local.
+- The [selection test](../../src/concepts/world-building/keepKitchen.test.ts) checks the approved model and thumbnail pairs, one card and binding per ref, and absence of only the 64 remapped item aliases. The material catalog accepts props and env, so only those new item suggestions become props. Leave unrelated items alone. Lab controls stay local because this batch changes the catalog, not review decisions.
 
 ## found
 

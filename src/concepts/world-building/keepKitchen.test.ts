@@ -354,15 +354,24 @@ const formerItems = [
   'dnd5e:items:fantasy-kingdom:tongs_04',
 ];
 
-it('matches the approved 280 model and thumbnail pairs without item aliases', () => {
-  // SHA-256 of sorted ref, runtime hash and thumbnail hash triples from
-  // the approved selection summary and provider thumbnail receipt.
-  const pairs = [...selected].sort().map((ref) => {
+it('matches the approved 280 assets, thumbnails and placement metadata without item aliases', () => {
+  // SHA-256 of newline-joined JSON tuples sorted by ref. Source:
+  // the approved provider catalog, not the generated Web module.
+  const tuples = [...selected].sort().map((ref) => {
     const asset = GENERATED_WORLD_ASSETS[ref];
-    return `${ref} ${asset?.glbSha256} ${asset?.thumbnail?.sha256}`;
+    return JSON.stringify([
+      ref,
+      asset?.glbSha256,
+      asset?.thumbnail?.sha256,
+      asset?.sizeBytes,
+      asset?.boundsMeters,
+      asset?.displayName,
+      asset?.category,
+      asset?.heightFit?.mode,
+    ]);
   });
-  expect(createHash('sha256').update(pairs.join('\n')).digest('hex')).toBe(
-    '39f39155ca84407a70f354b1159be5d5d5d88b49e8b78dfb5e18345358efd417'
+  expect(createHash('sha256').update(tuples.join('\n')).digest('hex')).toBe(
+    '0a834bb427774f5ba1c927ebde65af7f490d2be63796f536cb407409e358755e'
   );
   for (const ref of formerItems)
     expect(GENERATED_WORLD_ASSETS[ref]).toBeUndefined();
