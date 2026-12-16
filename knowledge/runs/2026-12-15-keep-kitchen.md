@@ -2,7 +2,7 @@
 
 ## shipped
 
-- [S10](https://github.com/KirkDiggler/rpg-project/issues/1820) adds 280 cards to the Studio candidate: 781 generated world assets and 832 selectable entries overall. [Private proof](https://github.com/KirkDiggler/rpg-game-assets/tree/33a4fa89c7f8f915dff5496d090d8f9ef7a1db95/evidence/keep-kitchen-1820)
+- [S10](https://github.com/KirkDiggler/rpg-project/issues/1820) adds 280 cards to the Studio candidate: 781 generated world assets and 832 selectable entries overall. [Private proof](https://github.com/KirkDiggler/rpg-game-assets/tree/d89bb4f81a6cd5bd4c4f0b05632e4ef9b844c4a3/evidence/keep-kitchen-1820)
 
 ## decided
 
