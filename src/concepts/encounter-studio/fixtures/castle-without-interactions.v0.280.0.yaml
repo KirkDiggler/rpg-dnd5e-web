@@ -1,4 +1,4 @@
-# SYNCED FIXTURE (rpg-project#1380, the castle conversion rpg-project#1386): rpg-toolkit rulebooks/dnd5e/encounter/dungeonspec/testdata/world-builder-v4-castle.yaml
+# MIGRATED FIXTURE (rpg-project#1380, the castle conversion rpg-project#1386): rpg-toolkit rulebooks/dnd5e/encounter/dungeonspec/testdata/world-builder-v4-castle.yaml
 # at rulebooks/dnd5e/encounter/v0.280.0, git blob 7fe7069e267fddb2b4dc8f228618b4dbcf431e8b.
 # The body differs from that blob only in the creature weapon keys (#1847).
 # THE MAD KING'S CASTLE (rpg-project#605; the use case is rpg-project

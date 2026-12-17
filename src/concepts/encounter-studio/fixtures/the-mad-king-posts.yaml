@@ -1,4 +1,4 @@
-# SYNCED FIXTURE (rpg-project#857): rpg-api hold-the-gate-s1c-api content/the-mad-king.yaml at commit be7e83f,
+# MIGRATED FIXTURE (rpg-project#857): rpg-api hold-the-gate-s1c-api content/the-mad-king.yaml at commit be7e83f,
 # with carries/post (rpg-project#1005) and the creature weapon keys migrated (#1847).
 # The migrated fixture body is git blob da41298913ee1555b5d05979197dad282b32acf2 (checked in servedCastle.test.ts).
 # THE MAD KING'S CASTLE (rpg-project#605; the use case is rpg-project
