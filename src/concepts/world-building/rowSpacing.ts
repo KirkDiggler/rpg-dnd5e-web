@@ -24,15 +24,18 @@ export function projectedSpan(
 export function spacedRow(
   points: WorldTransform[],
   distance: number,
-  span?: (index: number, rowYaw: number) => number
+  span?: (index: number, rowYaw: number) => number,
+  direction?: { x: number; z: number }
 ) {
   if (!Number.isFinite(distance) || distance < 0 || (!span && distance === 0))
     throw new Error('Invalid row distance.');
   const anchor = points[0];
   const offsets = points.map((p) => ({ x: p.x - anchor.x, z: p.z - anchor.z }));
-  const end = offsets.reduce((a, b) =>
-    Math.hypot(a.x, a.z) >= Math.hypot(b.x, b.z) ? a : b
-  );
+  const end =
+    direction ??
+    offsets.reduce((a, b) =>
+      Math.hypot(a.x, a.z) >= Math.hypot(b.x, b.z) ? a : b
+    );
   const length = Math.hypot(end.x, end.z);
   if (!length)
     throw new Error(

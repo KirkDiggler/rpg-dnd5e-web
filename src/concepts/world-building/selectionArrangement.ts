@@ -19,11 +19,17 @@ import {
 import type { WorldScene, WorldTransform } from './types';
 
 type Axis = 'x' | 'z';
+export type RowDirection = 'current' | Axis | 'hex';
 export type SelectionOperation =
   | { kind: 'match' | 'reset' | 'snap' }
   | { kind: 'align' | 'distribute'; axis: Axis }
-  | { kind: 'row'; spacing: number }
-  | { kind: 'space'; mode: 'edge' | 'custom'; distance: number }
+  | { kind: 'row'; spacing: number; direction?: RowDirection }
+  | {
+      kind: 'space';
+      mode: 'edge' | 'custom';
+      distance: number;
+      direction?: RowDirection;
+    }
   | { kind: 'gap'; axis: Axis; gap: number };
 
 export function orderedRoots(scene: WorldScene, ids: readonly string[]) {
@@ -38,11 +44,8 @@ const center = (p: WorldTransform) =>
 
 /** Choose the grid line closest to the row already on the map, not the
  * camera's screen axes. Signed ranks let the first pick be in the middle. */
-function hexRow(points: WorldTransform[], spacing: number) {
-  if (!Number.isSafeInteger(spacing) || spacing < 1)
-    throw new Error('Use a positive whole number of hexes.');
+function nearestHexLine(points: WorldTransform[]) {
   const anchor = points[0];
-  const origin = worldToCube(anchor, HEX_SIZE);
   const directions = [
     { x: 1, z: 0 },
     { x: 0, z: 1 },
@@ -57,10 +60,47 @@ function hexRow(points: WorldTransform[], spacing: number) {
       x,
       z,
       projection,
+      step,
       score: projection.reduce((sum, n) => sum + n * n, 0),
     };
   });
-  const { x, z, projection } = lines.sort((a, b) => b.score - a.score)[0];
+  return lines.sort((a, b) => b.score - a.score)[0];
+}
+
+function rowVector(
+  points: WorldTransform[],
+  direction: RowDirection = 'current'
+) {
+  switch (direction) {
+    case 'current':
+      return undefined;
+    case 'x':
+      return { x: 1, z: 0 };
+    case 'z':
+      return { x: 0, z: 1 };
+    case 'hex':
+      return nearestHexLine(points).step;
+  }
+}
+
+function hexRow(
+  points: WorldTransform[],
+  spacing: number,
+  direction: RowDirection = 'hex'
+) {
+  if (!Number.isSafeInteger(spacing) || spacing < 1)
+    throw new Error('Use a positive whole number of hexes.');
+  // Hex distance and snapping are independent. Only an explicit grid row
+  // moves the anchor onto a center or constrains the line to a hex axis.
+  if (direction !== 'hex')
+    return spacedRow(
+      points,
+      spacing * Math.sqrt(3) * HEX_SIZE,
+      undefined,
+      rowVector(points, direction)
+    );
+  const origin = worldToCube(points[0], HEX_SIZE);
+  const { x, z, projection } = nearestHexLine(points);
   const order = points
     .map((_, i) => i)
     .sort((a, b) => projection[a] - projection[b]);
@@ -119,7 +159,7 @@ export function arrangeSelection(
   const anchor = points[0];
   const targets =
     op.kind === 'row'
-      ? hexRow(points, op.spacing)
+      ? hexRow(points, op.spacing, op.direction)
       : op.kind === 'space'
         ? spacedRow(
             points,
@@ -142,7 +182,8 @@ export function arrangeSelection(
                     root.transform.rotationY,
                     yaw
                   );
-                }
+                },
+            rowVector(points, op.direction)
           )
         : points.map((p) => ({ ...p }));
   if (op.kind === 'snap') targets.forEach((p) => Object.assign(p, center(p)));

@@ -568,11 +568,8 @@ export interface EncounterStudioSession {
   groundEditing: {
     readonly catalog: import('@/rendering/groundCatalog').GroundCatalogSnapshot;
     setBase(regionId: string, ref: string | null): boolean;
-    paint(
-      regionId: string,
-      cells: readonly RoomHexCell[],
-      ref: string | null
-    ): boolean;
+    /** One appearance stroke across existing owners. Null reveals each base. */
+    paint(cells: readonly RoomHexCell[], ref: string | null): boolean;
   };
   /** Replace the draft with an imported file's document, through the
    * owner's `importCanonicalRoomYaml`: one undoable step, saved locally.

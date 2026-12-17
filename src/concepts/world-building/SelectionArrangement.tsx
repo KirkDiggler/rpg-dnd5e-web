@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { SelectionOperation } from './selectionArrangement';
+import type { RowDirection, SelectionOperation } from './selectionArrangement';
 import { SpacingFields, type SpacingValues } from './SpacingFields';
 
 export function SelectionArrangement({
@@ -17,7 +17,9 @@ export function SelectionArrangement({
     distance: '2',
     gap: '0.5',
   });
+  const [direction, setDirection] = useState<RowDirection>('current');
   const hex = spacing.mode === 'hex';
+  const snap = hex && direction === 'hex';
   const distance =
     spacing.mode === 'touching'
       ? '0'
@@ -67,23 +69,43 @@ export function SelectionArrangement({
               Space {members} group members · first member anchors
             </strong>
           )}
+          <label>
+            Row direction
+            <select
+              value={direction}
+              onChange={(e) => setDirection(e.target.value as RowDirection)}
+            >
+              <option value="current">Keep direction</option>
+              <option value="x">Along X</option>
+              <option value="z">Along Z</option>
+              <option value="hex">Nearest hex axis</option>
+            </select>
+          </label>
           <SpacingFields row values={spacing} change={setSpacing} />
+          {hex && (
+            <small>
+              {snap
+                ? 'Snap the row to hex centers.'
+                : 'Hexes measure distance only. The anchor stays put.'}
+            </small>
+          )}
           <button
             type="button"
             disabled={!valid}
             onClick={() =>
               apply(
                 hex
-                  ? { kind: 'row', spacing: Number(distance) }
+                  ? { kind: 'row', spacing: Number(distance), direction }
                   : {
                       kind: 'space',
+                      direction,
                       mode: spacing.mode === 'custom' ? 'custom' : 'edge',
                       distance: Number(distance),
                     }
               )
             }
           >
-            {hex ? 'Arrange hex row' : 'Apply row spacing'}
+            {snap ? 'Arrange hex row' : 'Apply row spacing'}
           </button>
         </div>
       )}
