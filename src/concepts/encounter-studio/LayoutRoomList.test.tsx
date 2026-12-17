@@ -81,10 +81,10 @@ describe('the regions list', () => {
   it('checks the active region and reports a new choice', () => {
     const input = list();
     const implicit = screen.getByRole('radio', {
-      name: 'Paint into Untitled room',
+      name: 'Assign floor to Untitled room',
     }) as HTMLInputElement;
     const hall = screen.getByRole('radio', {
-      name: 'Paint into Hall',
+      name: 'Assign floor to Hall',
     }) as HTMLInputElement;
     expect(implicit.checked).toBe(true);
     expect(hall.checked).toBe(false);

@@ -513,10 +513,12 @@ function roomDistance(
 function WorldBuildingCameraControls({
   cameraFrame,
   enabled,
+  minDistance = 4,
   maxDistance = 26,
   workspace,
 }: {
   enabled: boolean;
+  minDistance?: number;
   maxDistance?: number;
   workspace?: RoomWorkspace;
   cameraFrame?: WorldBuildingViewportProps['cameraFrame'];
@@ -611,7 +613,7 @@ function WorldBuildingCameraControls({
       makeDefault
       enabled={enabled}
       target={[0, 0.6, 0]}
-      minDistance={4}
+      minDistance={minDistance}
       maxDistance={maxDistance}
       maxPolarAngle={Math.PI / 2.05}
       mouseButtons={{
@@ -810,7 +812,7 @@ const IGNORE_LIGHTING_DIAGNOSTIC = (): void => {};
 export function WorldSceneContents(
   props: WorldBuildingViewportProps & {
     showCompositionBounds: boolean;
-    studioFurniture?: boolean;
+    studioCanvas?: boolean;
     onLightingDiagnostic?: (diagnostic: RegionLightingDiagnostic) => void;
     onLightingDiagnosticsChange?: (
       diagnostics: readonly RegionLightingDiagnostic[]
@@ -852,8 +854,8 @@ export function WorldSceneContents(
   };
   const displayScene = previewScene ?? scene;
   const furniture = useMemo(
-    () => (props.studioFurniture ? new FurnitureBatches() : undefined),
-    [props.studioFurniture]
+    () => (props.studioCanvas ? new FurnitureBatches() : undefined),
+    [props.studioCanvas]
   );
   useFrame(() => furniture?.flush());
   const isRoomAuthoring = Boolean(props.roomAuthoring);
@@ -1738,6 +1740,7 @@ export function WorldSceneContents(
         />
       ))}
       <WorldBuildingCameraControls
+        minDistance={props.studioCanvas ? 0.75 : undefined}
         cameraFrame={props.cameraFrame}
         enabled={!transforming}
         maxDistance={Math.max(
@@ -1886,7 +1889,7 @@ export function WorldBuildingViewport({
         <WorldSceneContents
           {...props}
           showCompositionBounds={showCompositionBounds}
-          studioFurniture={studioCanvas}
+          studioCanvas={studioCanvas}
           onLightingDiagnosticsChange={setLightingDiagnostics}
         />
         {perfProbe && (

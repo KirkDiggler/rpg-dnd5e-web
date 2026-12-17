@@ -18,7 +18,7 @@ the canvas is unbounded and the file stores no workspace (rpg-project#725 R3).
 Cancel/Escape dismiss without content changes. Wall and Label contexts dismiss
 without deleting committed content; their staged forms are not document state.
 
-Layout offers Paint and Rectangle into the **active region**, Erase of floor,
+Layout offers ground Paint and Erase, separate **Region floor** tools,
 Select, Wall and presentation-only notes (see "Regions are the floor" below). A
 completed stroke/rectangle or wall gesture is one size-checked whole-document history
 transaction. The 3D view reuses prop placement, selection, Move/Rotate, repeat,
@@ -432,7 +432,7 @@ tool refuses `wall-opening` candidates until its separate anchor-aware consumer
 is implemented; assembly bounds must not be offered as aperture dimensions.
 
 Selected endpoint handles precede labels, then wall bodies, then empty-space
-deselection; middle-button pan wins. Paint/Erase/Rectangle remain floor-owned.
+deselection; middle-button pan wins. Ground brushes and region floor tools ignore wall hits.
 Wall ignores existing wall/label hits; Label owns label gestures. Selection and
 cosmetic reflow do not invalidate an active drag or create content edits. Preview,
 unchanged release, zero-length drawing, cancellation, refusal and retired-epoch
@@ -557,13 +557,14 @@ under `scene.regionPresentation` keyed by region id (construction carried
 verbatim and unread); `scene.authoringRegions` is refused by name, and
 `scene.mapLabels` are notes only.
 
-**The active region.** Paint and Rectangle put every brushed cell in the active
+**The active region.** Add floor and Floor rectangle put cells in the active
 region and take it from whichever region held it, so brushing with a region
 active reassigns. The active region is the implicit region by default, and again
 when the chosen one is removed. It is chosen by the regions list's radio, a
 region view's **Make active** or a hex view's **Make <name> active**; it is
-workspace state and never written. Erase removes floor whatever region held it.
-A stroke paints into the region that was active when it began.
+workspace state and never written. Remove floor removes cells regardless of owner.
+Floor additions target the region active at stroke start. Ground Paint and Erase
+never transfer ownership; Erase restores the owning region's base.
 
 **Regions list.** Layout's list shows each region by name with its swatch, its
 hex count and its light %, and a radio for the active one. Selecting a row
@@ -1115,7 +1116,7 @@ The engine example is pinned to toolkit merge `6cbee563`.
 
 Build, Regions and Encounter are authoring homes, independent of the Layout/3D
 map view. Document identity, saving and history remain shared. Build starts in
-Select and offers Paint, Erase, Rectangle and Size in Layout. Its right-hand
+Select and offers ground brushes and region floor tools in Layout. Its right-hand
 sidebar is the inspector: one view for the one selected thing. The views are
 room (nothing selected), wall, door, creature, prop, group, hex, label and party
 start, plus a selected cast member's form; two or more picked roots show the

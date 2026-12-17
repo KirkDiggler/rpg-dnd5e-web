@@ -44,9 +44,13 @@ vi.mock('@react-three/fiber', async (importOriginal) => ({
   useLoader: () => floorTextureState.base,
 }));
 
+const orbitProps = vi.hoisted(() => vi.fn());
 vi.mock('@react-three/drei', () => ({
   Html: () => null,
-  OrbitControls: () => null,
+  OrbitControls: (props: unknown) => {
+    orbitProps(props);
+    return null;
+  },
   TransformControls: ({ children }: { children?: React.ReactNode }) => children,
   useGLTF: (url: string) => {
     modelState.requestedUrls.push(url);
@@ -553,6 +557,20 @@ describe('room boundary lifetime and floor layering', () => {
     onWalkableGesture: vi.fn(),
   });
 
+  it('permits tabletop close-ups only in Studio without losing the overview', async () => {
+    const view = await ReactThreeTestRenderer.create(
+      <WorldSceneContents {...baseProps} />
+    );
+    const legacy = orbitProps.mock.lastCall![0];
+    expect(legacy.minDistance).toBe(4);
+    await view.update(<WorldSceneContents {...baseProps} studioCanvas />);
+    expect(orbitProps.mock.lastCall![0]).toMatchObject({
+      minDistance: 0.75,
+      maxDistance: legacy.maxDistance,
+    });
+    await view.unmount();
+  });
+
   it('instances only Studio furniture and restores individual models through a move and Undo', async () => {
     const chair = {
       ...TABLE,
@@ -561,7 +579,7 @@ describe('room boundary lifetime and floor layering', () => {
     const view = (studio: boolean, x: number, selected = false) => (
       <WorldSceneContents
         {...baseProps}
-        studioFurniture={studio}
+        studioCanvas={studio}
         scene={{
           ...baseProps.scene,
           items: [

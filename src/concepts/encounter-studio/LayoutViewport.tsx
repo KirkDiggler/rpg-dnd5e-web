@@ -12,10 +12,10 @@ import { doorAlongWall } from '../world-building/studioDoorEditing';
 import {
   clientToWorld,
   createLayoutTransform,
+  detailZoomLimit,
   layoutCellCenter,
   layoutCellCorners,
   layoutWorkspaceCells,
-  MAX_LAYOUT_ZOOM,
   MIN_LAYOUT_ZOOM,
   panLayoutFrame,
   pickLayoutCell,
@@ -334,6 +334,7 @@ export function LayoutViewport({
     abandon();
   }, [
     tool,
+    groundBrush,
     draft,
     documentContext,
     intentEpoch,
@@ -400,7 +401,7 @@ export function LayoutViewport({
     const after = createLayoutTransform(bounds, frame, fitExtent);
     if (!before || !after) return frame;
     const zoom = Math.min(
-      MAX_LAYOUT_ZOOM,
+      detailZoomLimit(frame, after),
       Math.max(MIN_LAYOUT_ZOOM, (frame.zoom * before.scale) / after.scale)
     );
     return zoom === frame.zoom ? frame : { ...frame, zoom };

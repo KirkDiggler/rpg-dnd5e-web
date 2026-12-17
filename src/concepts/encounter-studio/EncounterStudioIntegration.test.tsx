@@ -1464,12 +1464,12 @@ const two = { q: 2, r: 0 };
 function gesture(first: RoomHexCell, last = first): void {
   // Floor fixtures explicitly arm Paint now that Build starts in Select.
   if (
-    screen.queryByRole('button', { name: 'Paint' }) &&
+    screen.queryByRole('button', { name: 'Add floor' }) &&
     screen
       .getByRole('button', { name: 'Select' })
       .getAttribute('aria-pressed') === 'true'
   )
-    fireEvent.click(button('Paint'));
+    fireEvent.click(button('Add floor'));
   fireEvent.pointerDown(surface(), { ...at(first), pointerId: 7, button: 0 });
   fireEvent.pointerMove(surface(), { ...at(last), pointerId: 7 });
   fireEvent.pointerUp(surface(), { ...at(last), pointerId: 7, button: 0 });
@@ -1810,7 +1810,7 @@ describe('region ground through the real Studio owner', () => {
     fireEvent.change(screen.getByLabelText('Ground paint appearance'), {
       target: { value: dirt },
     });
-    fireEvent.click(button('Paint ground'));
+    fireEvent.click(button('Paint'));
     const writes = storage.roomWrites();
     fireEvent.pointerDown(surface(), {
       ...at(atQ(0)),
@@ -1831,7 +1831,7 @@ describe('region ground through the real Studio owner', () => {
       cellOwners(original.draft)
     );
     expect(active()).toBe(before);
-    fireEvent.click(button('Erase ground paint'));
+    fireEvent.click(button('Erase'));
     gesture(atQ(0), atQ(4));
     expect(look()).toEqual([grass, stone]);
     expect(storage.roomWrites()).toBe(writes + 2);
@@ -1867,7 +1867,7 @@ describe('region ground through the real Studio owner', () => {
     fireEvent.click(button('Build'));
     switchTo('Layout');
     fireEvent.click(
-      screen.getByRole('radio', { name: `Paint into ${region.name}` })
+      screen.getByRole('radio', { name: `Assign floor to ${region.name}` })
     );
     fireEvent.click(button(`Edit region ${region.name}`));
     fireEvent.change(screen.getByLabelText('Base ground'), {
@@ -1876,7 +1876,7 @@ describe('region ground through the real Studio owner', () => {
     fireEvent.change(screen.getByLabelText('Ground paint appearance'), {
       target: { value: dirt },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Paint ground' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Paint' }));
     const writes = storage.roomWrites();
     gesture(first, second);
     expect(storage.roomWrites()).toBe(writes + 1);
@@ -1902,7 +1902,7 @@ describe('region ground through the real Studio owner', () => {
     expect(committed.lastElementChild?.hasAttribute('data-ground-ref')).toBe(
       false
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Erase ground paint' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Erase' }));
     gesture(first);
     expect(drawnGroundAt(surface(), first)).toBe(grass);
   });
@@ -2361,11 +2361,11 @@ describe('Encounter Studio joined document boundary', () => {
     gesture(one);
     expect(cells()).toEqual(['0,0', '1,0', '2,0']);
     expectPreserved(storage.document(), original);
-    fireEvent.click(button('Erase'));
+    fireEvent.click(button('Remove floor'));
     gesture(one);
     expect(cells()).toEqual(['0,0', '2,0']);
     expectPreserved(storage.document(), original);
-    fireEvent.click(button('Rectangle'));
+    fireEvent.click(button('Floor rectangle'));
     gesture(zero, two);
     expect(cells()).toEqual(['0,0', '1,0', '2,0']);
     const restored = storage.document();
@@ -2459,7 +2459,7 @@ describe('Encounter Studio joined document boundary', () => {
     const storage = new MemoryStorage(original);
     mount(storage);
     await settled();
-    fireEvent.click(button('Rectangle'));
+    fireEvent.click(button('Floor rectangle'));
     const retiredSurface = surface();
     fireEvent.pointerDown(retiredSurface, { ...at(zero), pointerId: 7 });
     fireEvent.pointerMove(retiredSurface, { ...at(two), pointerId: 7 });
@@ -2692,7 +2692,7 @@ function paintWorkspace(storage: MemoryStorage): void {
     x: Math.max(...xs),
     z: Math.max(...zs),
   });
-  fireEvent.click(button('Rectangle'));
+  fireEvent.click(button('Floor rectangle'));
   fireEvent.pointerDown(surface(), { ...start, pointerId: 7, button: 0 });
   fireEvent.pointerMove(surface(), { ...end, pointerId: 7 });
   fireEvent.pointerUp(surface(), { ...end, pointerId: 7, button: 0 });
@@ -5322,11 +5322,21 @@ describe('Layout regions joined to the real owner', () => {
   /** The regions list's radio makes a region the one Paint brushes into. */
   function activate(name: string): void {
     fireEvent.click(button('Build'));
-    fireEvent.click(screen.getByRole('radio', { name: `Paint into ${name}` }));
+    fireEvent.click(
+      screen.getByRole('radio', { name: `Assign floor to ${name}` })
+    );
   }
   function floorTool(name: 'Paint' | 'Rectangle' | 'Erase'): void {
     fireEvent.click(button('Build'));
-    fireEvent.click(button(name));
+    fireEvent.click(
+      button(
+        {
+          Paint: 'Add floor',
+          Erase: 'Remove floor',
+          Rectangle: 'Floor rectangle',
+        }[name]
+      )
+    );
   }
   /** A Rooms list row selects its region through session.selectRegion. */
   function selectRegion(name: string): void {
@@ -5513,7 +5523,7 @@ describe('Layout regions joined to the real owner', () => {
     expect(
       (
         screen.getByRole('radio', {
-          name: `Paint into ${implicitName}`,
+          name: `Assign floor to ${implicitName}`,
         }) as HTMLInputElement
       ).checked
     ).toBe(true);
@@ -7654,7 +7664,7 @@ describe('S3 the overview through the real owner', () => {
       );
     palette('Rooms');
     expect(roomButton('Gatehouse').getAttribute('aria-pressed')).toBe('true');
-    expect(screen.queryByRole('radio', { name: /Paint into/ })).toBeNull();
+    expect(screen.queryByRole('radio', { name: /Assign floor to/ })).toBeNull();
     fireEvent.click(roomButton('Chapel'));
     const chapel = viewport().cameraFrame;
     expect(chapel?.bounds).toEqual(roomBounds('chapel'));
@@ -7781,7 +7791,7 @@ describe('S3 the overview through the real owner', () => {
     expect(
       (
         screen.getByRole('radio', {
-          name: 'Paint into Chapel annex',
+          name: 'Assign floor to Chapel annex',
         }) as HTMLInputElement
       ).checked
     ).toBe(true);
@@ -7790,7 +7800,7 @@ describe('S3 the overview through the real owner', () => {
       KEEP_ROOMS.find((room) => room.id === 'courtyard')!
     ).filter((cell) => cell.r === 0);
     const ten = row.slice(10, 20);
-    fireEvent.click(button('Paint'));
+    fireEvent.click(button('Add floor'));
     fireEvent.pointerDown(surface(), {
       ...at(ten[0]!),
       pointerId: 7,
@@ -7840,7 +7850,7 @@ describe('S3 the overview through the real owner', () => {
     expect(
       (
         screen.getByRole('radio', {
-          name: `Paint into ${regions().find((r) => r.id === implicit)!.name}`,
+          name: `Assign floor to ${regions().find((r) => r.id === implicit)!.name}`,
         }) as HTMLInputElement
       ).checked
     ).toBe(true);
@@ -7862,13 +7872,13 @@ describe('S3 the overview through the real owner', () => {
     fireEvent.click(inspector().getByRole('button', { name: 'Make active' }));
     expect(
       inspector()
-        .getByRole('button', { name: 'Active · Paint lands here' })
+        .getByRole('button', { name: 'Active · New floor goes here' })
         .getAttribute('aria-pressed')
     ).toBe('true');
     expect(
       (
         screen.getByRole('radio', {
-          name: 'Paint into Chapel',
+          name: 'Assign floor to Chapel',
         }) as HTMLInputElement
       ).checked
     ).toBe(true);
@@ -7879,7 +7889,7 @@ describe('S3 the overview through the real owner', () => {
     // Selecting the row framed the chapel; frame the whole keep again so the
     // courtyard cell is on the surface.
     fireEvent.click(button('Show entire'));
-    fireEvent.click(button('Paint'));
+    fireEvent.click(button('Add floor'));
     gesture(cell);
     expect(
       cellOwners(storage.document().draft).get(`${cell.q},${cell.r}`)
@@ -7903,7 +7913,7 @@ describe('S3 the overview through the real owner', () => {
     fireEvent.click(row('Chapel'));
     fireEvent.click(inspector().getByRole('button', { name: 'Make active' }));
     fireEvent.click(button('Show entire'));
-    fireEvent.click(button('Erase'));
+    fireEvent.click(button('Remove floor'));
     gesture(chapelCell);
     gesture(courtyardCell);
     const after = storage.document().draft;
@@ -7918,7 +7928,7 @@ describe('S3 the overview through the real owner', () => {
     expect(
       (
         screen.getByRole('radio', {
-          name: 'Paint into Chapel',
+          name: 'Assign floor to Chapel',
         }) as HTMLInputElement
       ).checked
     ).toBe(true);

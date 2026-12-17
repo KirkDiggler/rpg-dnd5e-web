@@ -761,7 +761,7 @@ describe('controlled Layout floor surface', () => {
     expect(fireEvent.wheel(surface(), { ...point, deltaY: -100000 })).toBe(
       false
     );
-    expect(latest.zoom).toBe(4);
+    expect(latest.zoom).toBeGreaterThan(4);
     expect(at(pointed, latest).clientX).toBeCloseTo(point.clientX);
     expect(at(pointed, latest).clientY).toBeCloseTo(point.clientY);
     fireEvent.wheel(surface(), { ...point, deltaY: 100000 });
