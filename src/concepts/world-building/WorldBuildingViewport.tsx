@@ -86,7 +86,10 @@ import {
 import { snapEndpoint, type WallConstraint } from './wallDrawConstraint';
 import type { SectionPlacement } from './WallSectionPlacement';
 import { WorkspaceCellOverlay } from './WorkspaceCellOverlay';
-import { createWorkspaceFloorGeometry } from './workspaceFloorGeometry';
+import {
+  createWorkspaceFloorGeometry,
+  workspaceFloorRaycast,
+} from './workspaceFloorGeometry';
 import { WorkspaceFloorUnderlay } from './WorkspaceFloorUnderlay';
 import type { RoomWorkspace, WorkspaceBounds } from './workspaceGeometry';
 import {
@@ -873,6 +876,10 @@ export function WorldSceneContents(
       ),
     [isRoomAuthoring, workspace, workspaceGroundRadius]
   );
+  const groundRaycast = useMemo(
+    () => workspaceFloorRaycast(workspace),
+    [workspace]
+  );
   const groundGeometry = useMemo(
     () => createWorkspaceFloorGeometry(workspace ?? workspaceGroundRadius, 6),
     [workspace, workspaceGroundRadius]
@@ -1200,6 +1207,7 @@ export function WorldSceneContents(
         position={[0, DUNGEON_SURFACE_Y - 0.012, 0]}
         receiveShadow
         geometry={groundGeometry}
+        raycast={groundRaycast}
         onPointerDown={(event) => {
           if (event.button !== 0 || isGizmoPointer()) return;
           if (floorGesture.current) return;

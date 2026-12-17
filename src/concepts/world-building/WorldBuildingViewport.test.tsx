@@ -925,6 +925,18 @@ describe('controlled rectangular 3D authoring', () => {
       ).geometry;
       expect(grid.getAttribute('position').count).toBe(count * 12);
       expect(ground.getAttribute('position').count).toBe(count * 18);
+      const mesh = view.scene.findByProps({
+        name: 'world-building-finite-ground',
+      }).instance as THREE.Mesh;
+      const ray = new THREE.Raycaster(
+        new THREE.Vector3(8, 12, 0),
+        new THREE.Vector3(0, -1, 0)
+      );
+      mesh.updateWorldMatrix(true, false);
+      const reads = vi.spyOn(ground.getAttribute('position'), 'getX');
+      expect(ray.intersectObject(mesh)).toHaveLength(1);
+      expect(reads).not.toHaveBeenCalled();
+      reads.mockRestore();
       expect(outline.getAttribute('position').count).toBe(
         workspaceBoundary(workspace).length * 2
       );
@@ -970,6 +982,11 @@ describe('controlled rectangular 3D authoring', () => {
         view.scene.findByProps({ name: 'world-building-finite-ground' })
           .instance as THREE.Mesh
       ).geometry;
+      const resized = view.scene.findByProps({
+        name: 'world-building-finite-ground',
+      }).instance as THREE.Mesh;
+      resized.updateWorldMatrix(true, false);
+      expect(ray.intersectObject(resized)).toHaveLength(0);
       const dispose = vi.spyOn(replacement, 'dispose');
       await view.unmount();
       expect(dispose).toHaveBeenCalledTimes(1);

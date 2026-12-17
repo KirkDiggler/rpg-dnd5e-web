@@ -185,6 +185,15 @@ only combining Nearest hex axis with Hexes snaps the anchor to a hex center.
 Touching and Gap project each model's physical bounds along the chosen line.
 The first pick or first member anchors the edit. Facing and elevation survive.
 
+## Finite workspace picking
+
+The rectangular workspace's interaction mesh intersects the ray with its local
+front plane and accepts only points in the closed union of workspace hexes.
+Hits keep the original mesh, world point and world distance for selection and
+support ordering. The rendered triangles and UVs are unchanged. A captured drag
+may continue beyond the floor under its existing gesture rules; that does not
+create a new floor hit. Legacy radius floors retain their mesh raycast.
+
 ## Studio furniture draw ownership
 
 Studio groups compatible opaque, rigid furniture mesh leaves by nearby position,
