@@ -110,9 +110,10 @@ These are justified. They are UI concerns not representable in proto. They shoul
 
 ## Proto version discipline
 
-**Current pin:** `github:KirkDiggler/rpg-api-protos#6363ebd6` (the `generated` branch) — the recover-the-artifact wave (rpg-project#368, slice 2 of the Living World journey). On the SESSION service it carries:
+`package.json` pins the generated bindings by tag; `package-lock.json` records the resolved commit. On the SESSION service:
 
-- `Loot(LootRequest{session, member, target, range})` and `Hold(HoldRequest{…})`. Both responses say only `saved`/`delivery` and **nothing about what moved** — an empty body and the captain answer with the same fields, which is the secret this slice keeps (design P3).
+- `getSessionLoot` calls `GetLoot` with the same session, member, and target the subsequent `Loot` would use. `GetLootResponse.items` gives `id`, `name`, `count`, and `owned`; `held` gives the props that move whole. The answer is private and does not disclose discoveries.
+- `LootDialog` sends only the IDs of unchecked, non-owned items in `LootRequest.leave`, omitting the field if none are left. `Loot` and `Hold` still respond with `saved`/`delivery`, **not what moved**; the client uses the existing acts and queries to learn consequences.
 - Event kinds `LOOTED` / `HELD` / `DROPPED`, with typed bodies `Looted{looter, body}`, `Held{holder, prop}`, `Dropped{member, prop, at}`.
 - `Exited.holding`, the prop ids carried out, and `Exited.exit`, the authored way out used — empty for a departure from anywhere the author did not name, which is the truth rather than "unknown".
 - `AtlasProp.id`, the author's `place[].id`, empty when they named none, and `AtlasProp.holdable`, the author's flag verbatim. **The client offers Hold only where `holdable` is true and never infers it from an id** — ids exist for anything a scenario binds to, so guessing would put a Hold button on the altar as readily as on the reliquary (`src/components/session/holdingAffordances.ts`).
@@ -123,6 +124,6 @@ On the AUTHORING service: `ListScenarios` → `ScenarioDescriptor{id, name, fiel
 **The pickup verb is Hold, not Take** (design R10): it writes a run-scoped `holds:` fact and nothing lands in a character's inventory, so `Taken` stays free for the merchant lane. The dungeon file's key is `holdable:`.
 
 The pin before this one was `#883dd22`; `#46db48cd` was this same wave before the R10 rename.
-The pin before this one was `#883dd22`. It carries `RegionRevealed.segments` and `RegionRevealed.sealed` (the reveal's patch: segments append, sealed replaces within the revealed region — `src/components/session/applyReveal.ts`), and `GetAtlasResponse.segments` (`repeated AtlasSegment`, a wall as the straight line its author drew, in fractional axial) and `GetAtlasResponse.sealed` (`repeated Position`, the cells in this recipient's atlas nobody can stand on) — rpg-project#360 slice 2. `AtlasProp.offsetX/offsetY` changed UNIT in the same wave, from circumradii to bounding-box fractions; the field did not move, only its meaning, so a stale reader is silently wrong rather than broken. Consumers pin the generated branch's commit, not a tag.
+The pin before this one was `#883dd22`. It carries `RegionRevealed.segments` and `RegionRevealed.sealed` (the reveal's patch: segments append, sealed replaces within the revealed region — `src/components/session/applyReveal.ts`), and `GetAtlasResponse.segments` (`repeated AtlasSegment`, a wall as the straight line its author drew, in fractional axial) and `GetAtlasResponse.sealed` (`repeated Position`, the cells in this recipient's atlas nobody can stand on) — rpg-project#360 slice 2. `AtlasProp.offsetX/offsetY` changed UNIT in the same wave, from circumradii to bounding-box fractions; the field did not move, only its meaning, so a stale reader is silently wrong rather than broken.
 
 `@kirkdiggler/rpg-api-protos` is installed from GitHub. Version bumps require regenerating the lock file: `rm -rf node_modules package-lock.json && npm install`. The `CLAUDE.md` documents this. Failure to regenerate can cause CI to use stale proto code despite `package.json` being updated.

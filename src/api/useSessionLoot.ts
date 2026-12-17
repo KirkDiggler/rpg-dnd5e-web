@@ -1,8 +1,11 @@
-import type { LootResponse } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha1/service_pb';
+import type {
+  GetLootResponse,
+  LootResponse,
+} from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha1/service_pb';
 import { useCallback, useState } from 'react';
 import { sessionClient } from './client';
 
-export interface LootParams {
+export interface LootTargetParams {
   session: string;
   /** Who loots — the local player's own member id. */
   member: string;
@@ -16,6 +19,18 @@ export interface LootParams {
    * the host's truth — the caller passes what it was told, never a
    * distance it computed. */
   range?: number;
+}
+
+export interface LootParams extends LootTargetParams {
+  /** Ids of whole item stacks the player chose to leave behind. */
+  leave?: string[];
+}
+
+/** Looks without looting. The contents are for this viewer's panel only. */
+export function getSessionLoot(
+  params: LootTargetParams
+): Promise<GetLootResponse> {
+  return sessionClient.getLoot(params);
 }
 
 export interface UseSessionLootResult {
