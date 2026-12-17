@@ -5,12 +5,42 @@ import { createCastleKeepDocument } from './fixtures/castleKeep';
 import {
   CAST_PALETTE,
   castColour,
+  createOverviewSelector,
   REGION_PALETTE,
   regionColours,
   regionOverview,
 } from './overviewColours';
 
 // The colouring reads only ids; cells come from `cellsOf`.
+it('shares a single last overview across cloned inputs but invalidates on order, membership and resolution changes', () => {
+  const select = createOverviewSelector();
+  const { draft } = createCastleKeepDocument();
+  const resolutions = resolveRegions(draft);
+  const first = select(draft, resolutions);
+  const copy = structuredClone(draft);
+  copy.room.regions[0].name = 'Renamed';
+  expect(select(copy, resolveRegions(copy))).toBe(first);
+  const changed = structuredClone(resolutions);
+  const room = changed.find((r) => r.status === 'resolved')!;
+  if (room.status !== 'resolved') throw Error();
+  room.area.cells[0].q += 1;
+  const moved = select(copy, changed);
+  expect(moved).not.toBe(first);
+  expect(moved).toEqual(regionOverview(copy, changed));
+  const empty = changed.map((r) =>
+    r.id === room.id
+      ? { id: r.id, status: 'unresolved' as const, reason: 'empty' as const }
+      : r
+  );
+  const cleared = select(copy, empty);
+  expect(cleared.sizes.get(room.id)).toBeNull();
+  copy.room.regions.reverse();
+  const reversed = select(copy, empty);
+  expect(reversed).not.toBe(cleared);
+  expect(reversed).toEqual(regionOverview(copy, empty));
+  expect(select(draft, resolutions)).not.toBe(first);
+});
+
 const region = (id: string) => ({ id });
 const row = (q0: number, q1: number, r = 0): RoomHexCell[] =>
   Array.from({ length: q1 - q0 + 1 }, (_, i) => ({ q: q0 + i, r }));

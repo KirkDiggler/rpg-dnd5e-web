@@ -1,5 +1,6 @@
 import { memo, useMemo } from 'react';
 import { layoutCellCorners } from './layoutGeometry';
+import { sameCells } from './overviewColours';
 import type {
   RegionResolution,
   RoomHexCell,
@@ -39,6 +40,55 @@ function unionPaths(cells: readonly RoomHexCell[]): {
   return { fill: fill.join(''), outline: outline.join('') };
 }
 
+const RegionShape = memo(
+  function RegionShape({
+    id,
+    cells,
+    colour,
+    selected,
+    showFill,
+  }: {
+    id: string;
+    cells: readonly RoomHexCell[];
+    colour: string;
+    selected: boolean;
+    showFill: boolean;
+  }) {
+    const shape = useMemo(() => unionPaths(cells), [cells]);
+    return (
+      <g
+        data-region-id={id}
+        data-region-colour={colour}
+        data-selected={selected || undefined}
+      >
+        <path
+          data-region-fill={id}
+          d={shape.fill}
+          fill={colour}
+          fillOpacity={showFill ? REGION_FILL_OPACITY : 0}
+          stroke="none"
+        />
+        <path
+          data-region-outline={id}
+          d={shape.outline}
+          fill="none"
+          stroke={colour}
+          strokeOpacity={selected ? 1 : 0.85}
+          strokeWidth={selected ? 4 : 1.5}
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+        />
+      </g>
+    );
+  },
+  (a, b) =>
+    a.id === b.id &&
+    a.colour === b.colour &&
+    a.selected === b.selected &&
+    a.showFill === b.showFill &&
+    sameCells(a.cells, b.cells)
+);
+
 const RegionShapes = memo(function RegionShapes({
   resolutions,
   colours,
@@ -50,51 +100,25 @@ const RegionShapes = memo(function RegionShapes({
   selectedId?: string;
   showFill: boolean;
 }): React.JSX.Element {
-  const shapes = useMemo(
-    () =>
-      resolutions.flatMap((resolution) => {
-        if (resolution.status !== 'resolved') return [];
-        return [{ id: resolution.id, ...unionPaths(resolution.area.cells) }];
-      }),
-    [resolutions]
-  );
   return (
     <>
-      {shapes.map((shape) => {
-        const selected = shape.id === selectedId;
-        const colour = colours?.get(shape.id) ?? UNCOLOURED;
-        return (
-          <g
-            key={shape.id}
-            data-region-id={shape.id}
-            data-region-colour={colour}
-            data-selected={selected || undefined}
-          >
-            <path
-              data-region-fill={shape.id}
-              d={shape.fill}
-              fill={colour}
-              fillOpacity={showFill ? REGION_FILL_OPACITY : 0}
-              stroke="none"
-            />
-            <path
-              data-region-outline={shape.id}
-              d={shape.outline}
-              fill="none"
-              stroke={colour}
-              strokeOpacity={selected ? 1 : 0.85}
-              strokeWidth={selected ? 4 : 1.5}
-              strokeLinecap="round"
-              vectorEffect="non-scaling-stroke"
-            />
-          </g>
-        );
-      })}
+      {resolutions.map((r) =>
+        r.status === 'resolved' ? (
+          <RegionShape
+            key={r.id}
+            id={r.id}
+            cells={r.area.cells}
+            colour={colours?.get(r.id) ?? UNCOLOURED}
+            selected={r.id === selectedId}
+            showFill={showFill}
+          />
+        ) : null
+      )}
     </>
   );
 });
 
-/** Only current resolved projections draw an area. No cached/stale polygon.
+/** Only current resolved projections draw an area. Never retain an unresolved shape.
  * Each region fills in its derived colour, never a stored one. A fill is an
  * annotation: it never means a creature inside it is in the region. */
 export function RegionBoundaryOverlay({

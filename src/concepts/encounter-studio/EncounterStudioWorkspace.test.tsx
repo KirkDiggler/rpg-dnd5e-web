@@ -326,9 +326,12 @@ describe('Encounter Studio shell (fake owner, real presentation)', () => {
     click('Erase');
     click('Pan and zoom test surface');
     const frame = observed.layoutProps?.frame;
+    const overview = observed.layoutProps?.overview;
+    expect(overview).toBeDefined();
     click('3D');
     click('Layout');
     expect(observed.layoutProps?.frame).toBe(frame);
+    expect(observed.layoutProps?.overview).toBe(overview);
     expect(observed.layoutProps?.frame).toEqual({
       center: { x: 3, z: -2 },
       zoom: 1.75,

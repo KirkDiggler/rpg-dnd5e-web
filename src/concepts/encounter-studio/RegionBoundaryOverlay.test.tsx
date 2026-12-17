@@ -1,11 +1,49 @@
 import { render } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import * as geometry from './layoutGeometry';
 import { layoutCellCorners } from './layoutGeometry';
 import { RegionBoundaryOverlay } from './RegionBoundaryOverlay';
 import { regionStatus } from './StudioArrangeFields';
 import type { RegionResolution } from './studioSession';
 
 describe('Layout region boundary projection', () => {
+  it('retains unchanged outlines through a cloned draft and recomputes only the edited room', () => {
+    const corners = vi.spyOn(geometry, 'layoutCellCorners');
+    const view = (q: number) => (
+      <svg>
+        <RegionBoundaryOverlay
+          resolutions={[
+            {
+              id: 'a',
+              status: 'resolved',
+              area: { kind: 'hex-union', cells: [{ q: 0, r: 0 }] },
+            },
+            {
+              id: 'b',
+              status: 'resolved',
+              area: { kind: 'hex-union', cells: [{ q, r: 0 }] },
+            },
+          ]}
+        />
+      </svg>
+    );
+    try {
+      const { container, rerender } = render(view(1));
+      const before = container
+        .querySelector('[data-region-outline="b"]')!
+        .getAttribute('d');
+      corners.mockClear();
+      rerender(view(1));
+      expect(corners).not.toHaveBeenCalled();
+      rerender(view(2));
+      expect(corners).toHaveBeenCalledTimes(1);
+      expect(
+        container.querySelector('[data-region-outline="b"]')!.getAttribute('d')
+      ).not.toBe(before);
+    } finally {
+      corners.mockRestore();
+    }
+  });
   // Regions are the floor (rpg-project#725): every resolved area is a hex
   // union; polygons and stale automatic reasons are gone.
   it('draws resolved cell unions but never an unpainted region', () => {

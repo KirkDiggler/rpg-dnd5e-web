@@ -232,6 +232,7 @@ export function LayoutViewport({
   wallEditing,
   doorEditing,
   regionEditing,
+  overview: sharedOverview,
   selectedRegion,
   onSelectRegion,
   patternStart,
@@ -539,8 +540,10 @@ export function LayoutViewport({
   }, [committed, gridDrawn]);
   const resolutions = regionEditing?.resolutions;
   const overview = useMemo(
-    () => (resolutions ? regionOverview(draft, resolutions) : null),
-    [resolutions, draft]
+    () =>
+      sharedOverview ??
+      (resolutions ? regionOverview(draft, resolutions) : null),
+    [sharedOverview, resolutions, draft]
   );
 
   // Read live bounds for picking: scrolling/reflow may translate the surface

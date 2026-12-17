@@ -65,7 +65,7 @@ import { layoutCellCenter } from './layoutGeometry';
 import type { LayoutPlacedEditing } from './LayoutPlacedOverlay';
 import { LayoutFooter, LayoutRoomList } from './LayoutRoomList';
 import { LayoutViewport } from './LayoutViewport';
-import { regionOverview } from './overviewColours';
+import { createOverviewSelector } from './overviewColours';
 import { cellsBounds, contentBounds } from './overviewFrame';
 import { placeName } from './placeName';
 import { PlacesJoinList } from './PlacesJoinList';
@@ -518,10 +518,11 @@ function StudioSurface({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [session]
   );
+  const selectOverview = useMemo(createOverviewSelector, []);
   const overview = useMemo(
     () =>
-      regionOverview(session.document.draft, session.regionEditing.resolutions),
-    [session.document.draft, session.regionEditing.resolutions]
+      selectOverview(session.document.draft, session.regionEditing.resolutions),
+    [selectOverview, session.document.draft, session.regionEditing.resolutions]
   );
   /** One 3D label per resolved region, in its overview colour (S3-T7). */
   const regionLabels = useMemo(() => {
@@ -2256,6 +2257,7 @@ function StudioSurface({
                     wallEditing={layoutWallEditing}
                     doorEditing={layoutDoorEditing}
                     regionEditing={session.regionEditing}
+                    overview={overview}
                     selectedRegion={selectedRegion}
                     onSelectRegion={(id) => {
                       if (!session.selectRegion(id)) return;
