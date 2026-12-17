@@ -52,8 +52,8 @@ function actionAugmentWalkYaml(): string {
   file.room.room.monsterBindings = {
     ...file.room.room.monsterBindings,
     'goblin-1': {
-      addActions: ['dnd5e:weapons:light_crossbow', 'dnd5e:weapons:scimitar'],
-      dropActions: ['dnd5e:weapons:dagger', 'dnd5e:weapons:club'],
+      addWeapons: ['dnd5e:weapons:light_crossbow', 'dnd5e:weapons:scimitar'],
+      removeWeapons: ['dnd5e:weapons:dagger', 'dnd5e:weapons:club'],
     },
   };
   return stringify(file);
@@ -67,19 +67,19 @@ function unsourced<T extends { sourceRef?: string }>(draft: T): T {
 }
 
 describe('the draft as a file (rpg-project#578)', () => {
-  it('import accepts a binding with addActions/dropActions (action-augment-walk shape)', () => {
+  it('import accepts a binding with addWeapons/removeWeapons (action-augment-walk shape)', () => {
     const read = readDraftYaml(actionAugmentWalkYaml());
     expect(read.ok).toBe(true);
     if (!read.ok) return;
     expect(
       read.draft.room.monsterBindings?.['goblin-1'] as Record<string, unknown>
     ).toMatchObject({
-      addActions: ['dnd5e:weapons:light_crossbow', 'dnd5e:weapons:scimitar'],
-      dropActions: ['dnd5e:weapons:dagger', 'dnd5e:weapons:club'],
+      addWeapons: ['dnd5e:weapons:light_crossbow', 'dnd5e:weapons:scimitar'],
+      removeWeapons: ['dnd5e:weapons:dagger', 'dnd5e:weapons:club'],
     });
   });
 
-  it('import accepts a template with addActions/dropActions', () => {
+  it('import accepts a template with addWeapons/removeWeapons', () => {
     const file = parse(
       exportDraftYaml(
         createPopulatedStudioDocument(),
@@ -89,8 +89,8 @@ describe('the draft as a file (rpg-project#578)', () => {
     file.templates = {
       'guard-augment': {
         base: 'dnd5e:monsters:guard',
-        addActions: ['dnd5e:weapons:light_crossbow', 'dnd5e:weapons:scimitar'],
-        dropActions: ['dnd5e:weapons:club', 'dnd5e:weapons:dagger'],
+        addWeapons: ['dnd5e:weapons:light_crossbow', 'dnd5e:weapons:scimitar'],
+        removeWeapons: ['dnd5e:weapons:club', 'dnd5e:weapons:dagger'],
       },
     };
 
@@ -98,18 +98,18 @@ describe('the draft as a file (rpg-project#578)', () => {
     expect(read.ok).toBe(true);
     if (!read.ok) return;
     expect(read.scope.templates?.['guard-augment']).toMatchObject({
-      addActions: ['dnd5e:weapons:light_crossbow', 'dnd5e:weapons:scimitar'],
-      dropActions: ['dnd5e:weapons:club', 'dnd5e:weapons:dagger'],
+      addWeapons: ['dnd5e:weapons:light_crossbow', 'dnd5e:weapons:scimitar'],
+      removeWeapons: ['dnd5e:weapons:club', 'dnd5e:weapons:dagger'],
     });
   });
 
-  it('round trip preserves addActions/dropActions verbatim in authored order', () => {
+  it('round trip preserves addWeapons/removeWeapons verbatim in authored order', () => {
     const file = parse(actionAugmentWalkYaml()) as SingleRoomFile;
     file.templates = {
       'guard-augment': {
         base: 'dnd5e:monsters:guard',
-        addActions: ['dnd5e:weapons:light_crossbow', 'dnd5e:weapons:scimitar'],
-        dropActions: ['dnd5e:weapons:club', 'dnd5e:weapons:dagger'],
+        addWeapons: ['dnd5e:weapons:light_crossbow', 'dnd5e:weapons:scimitar'],
+        removeWeapons: ['dnd5e:weapons:club', 'dnd5e:weapons:dagger'],
       },
     };
     const opened = readDraftYaml(stringify(file));
@@ -118,12 +118,12 @@ describe('the draft as a file (rpg-project#578)', () => {
       exportDraftYaml({ draft: opened.draft, scope: opened.scope }, opened.key)
     ) as SingleRoomFile;
     expect(saved.room.room.monsterBindings?.['goblin-1']).toMatchObject({
-      addActions: ['dnd5e:weapons:light_crossbow', 'dnd5e:weapons:scimitar'],
-      dropActions: ['dnd5e:weapons:dagger', 'dnd5e:weapons:club'],
+      addWeapons: ['dnd5e:weapons:light_crossbow', 'dnd5e:weapons:scimitar'],
+      removeWeapons: ['dnd5e:weapons:dagger', 'dnd5e:weapons:club'],
     });
     expect(saved.templates?.['guard-augment']).toMatchObject({
-      addActions: ['dnd5e:weapons:light_crossbow', 'dnd5e:weapons:scimitar'],
-      dropActions: ['dnd5e:weapons:club', 'dnd5e:weapons:dagger'],
+      addWeapons: ['dnd5e:weapons:light_crossbow', 'dnd5e:weapons:scimitar'],
+      removeWeapons: ['dnd5e:weapons:club', 'dnd5e:weapons:dagger'],
     });
   });
 
@@ -134,11 +134,11 @@ describe('the draft as a file (rpg-project#578)', () => {
         file.room.room.monsterBindings = {
           ...file.room.room.monsterBindings,
           'goblin-1': {
-            addActions: ['dnd5e:weapons:light:crossbow:extra'],
+            addWeapons: ['dnd5e:weapons:light:crossbow:extra'],
           },
         };
       },
-      'Monster binding for goblin-1 addActions 0 must be a weapon reference',
+      'Monster binding for goblin-1 addWeapons 0 must be a weapon reference',
     ],
     [
       'template',
@@ -147,11 +147,11 @@ describe('the draft as a file (rpg-project#578)', () => {
         file.templates = {
           'guard-augment': {
             base: 'dnd5e:monsters:guard',
-            addActions: ['dnd5e:weapons:light:crossbow:extra'],
+            addWeapons: ['dnd5e:weapons:light:crossbow:extra'],
           },
         };
       },
-      'templates.guard-augment.addActions[0]: must be a dnd5e:weapons reference',
+      'templates.guard-augment.addWeapons[0]: must be a dnd5e:weapons reference',
     ],
   ])(
     'refuses the toolkit-invalid over-segmented action augment ref on a %s',
@@ -497,7 +497,7 @@ describe('the draft as a file (rpg-project#578)', () => {
  * characters, 584,707 YAML bytes.
  */
 const CEILING_SHA256 =
-  '624d937f9577bd1d459e4d7e6716d98aecda859153ec11af744f172636d9834b';
+  '0765381bdc935597fb7d8b5abba08ea15c1e3fef6fdbbd8ea979018be272063a';
 
 describe('the ceiling fixture (rpg-project#749)', () => {
   let yaml: string;
@@ -523,7 +523,7 @@ describe('the ceiling fixture (rpg-project#749)', () => {
     return into;
   }
 
-  it('is the api shelf copy, byte for byte', () => {
+  it('matches the pinned API shelf fixture with the weapon key migrated', () => {
     expect(createHash('sha256').update(yaml).digest('hex')).toBe(
       CEILING_SHA256
     );

@@ -21,7 +21,7 @@ const guard = {
   hitDice: '2d8',
   armor: 'dnd5e:armor:chain-shirt',
   skills: ['perception'],
-  actions: ['dnd5e:weapons:spear'],
+  weapons: ['dnd5e:weapons:spear'],
   proficiency: 0,
   experience: 0,
 };
@@ -38,7 +38,7 @@ describe('authored stat blocks through the shared scope and codecs', () => {
         cook: {
           base: 'dnd5e:monsters:human',
           name: 'Castle Cook',
-          actions: ['dnd5e:weapons:dagger'],
+          weapons: ['dnd5e:weapons:dagger'],
         },
       };
       document.draft.room.monsterDeclarations[0].ref =
@@ -95,7 +95,7 @@ describe('authored stat blocks through the shared scope and codecs', () => {
         armor: '',
         abilities: {},
         skills: [],
-        actions: [],
+        weapons: [],
         proficiency: 0,
         experience: 0,
       },
@@ -109,7 +109,7 @@ describe('authored stat blocks through the shared scope and codecs', () => {
         custom: {
           ...guard,
           armor: 'dnd5e:armor:future-armor',
-          actions: ['dnd5e:weapons:future-weapon'],
+          weapons: ['dnd5e:weapons:future-weapon'],
         },
       })
     ).toMatchObject({ custom: { armor: 'dnd5e:armor:future-armor' } });
@@ -155,7 +155,7 @@ describe('authored stat blocks through the shared scope and codecs', () => {
     const before = structuredClone(guard),
       result = validateMonsterTemplates({ guard });
     result.guard.abilities!.str = 20;
-    result.guard.actions!.push('dnd5e:weapons:dagger');
+    result.guard.weapons!.push('dnd5e:weapons:dagger');
     expect(guard).toEqual(before);
   });
   // A field or a score this build does not name is carried now, not refused
@@ -187,8 +187,8 @@ describe('authored stat blocks through the shared scope and codecs', () => {
     { hitDice: '0d8' },
     { hitDice: '2d0' },
     { hitDice: '2d8+2' },
-    { actions: 'dnd5e:weapons:spear' },
-    { actions: ['dnd5e:armor:chain-shirt'] },
+    { weapons: 'dnd5e:weapons:spear' },
+    { weapons: ['dnd5e:armor:chain-shirt'] },
     { skills: ['Perception'] },
   ])('refuses malformed or unsupported authored fields: %j', (change) => {
     expect(() =>

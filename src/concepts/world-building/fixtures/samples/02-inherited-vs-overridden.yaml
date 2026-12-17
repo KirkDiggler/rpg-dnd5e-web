@@ -92,7 +92,7 @@ room:
       #
       goblin-1:
         faction: goblins
-        actions: ['dnd5e:weapons:scimitar']
+        weapons: ['dnd5e:weapons:scimitar']
         options:
           - id: lean-on-it
             say: 'Where is the cellar?'

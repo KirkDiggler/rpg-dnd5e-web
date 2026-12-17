@@ -443,9 +443,9 @@ export interface PlacementDoc {
    * verbatim — `dnd5e:weapons:scimitar` and friends. PARSED AND EMITTED
    * HERE, NOT YET AUTHORED, on `arrives`'s rule: this module carries the
    * field so a file written with it round-trips rather than being refused
-   * by a builder one step behind the compiler. The editor for it is
-   * rpg-project#448, "an author names what a placed monster can do". */
-  actions?: string[];
+   * by a builder one step behind the compiler. This dialect carries only
+   * the replacement weapon list, not weapon additions or removals. */
+  weapons?: string[];
   /** Monsters only. The answer table: per verb and verdict, the weighted
    * entries the world rolls between. See `AnswerTableDoc` — a list, in the
    * author's order. */
@@ -1959,6 +1959,8 @@ export function parseDungeon(text: string): DungeonDoc {
         );
       }
     }
+    if (Object.hasOwn(p, 'actions'))
+      throw new DungeonParseError(`${path}.actions: write weapons instead.`);
     expectKeys(
       p,
       [
@@ -1981,7 +1983,7 @@ export function parseDungeon(text: string): DungeonDoc {
         // ahead of the builder is readable rather than refused (`arrives`'s
         // rule).
         'options',
-        'actions',
+        'weapons',
         'on',
         // The creature's temperament (rpg-dnd5e-web#1137): one of the three
         // sealed words, and a WORD here — a mix is a faction's, so nobody
@@ -2065,11 +2067,11 @@ export function parseDungeon(text: string): DungeonDoc {
     }
     // Carried verbatim and NOT read: what a weapon ref means is the
     // compiler's and the catalogue's business (rpg-project#448).
-    if (p.actions !== undefined && p.actions !== null) {
-      placement.actions = list(p.actions, `${path}.actions`).map((a, j) => {
+    if (p.weapons !== undefined && p.weapons !== null) {
+      placement.weapons = list(p.weapons, `${path}.weapons`).map((a, j) => {
         if (typeof a !== 'string') {
           throw new DungeonParseError(
-            `${path}.actions[${j}]: expected a string`
+            `${path}.weapons[${j}]: expected a string`
           );
         }
         return a;
@@ -2686,8 +2688,8 @@ export function emitDungeon(doc: DungeonDoc): string {
       }
       // The named arms are FLAT, so they ride the same flow map every other
       // field uses.
-      if (p.actions !== undefined) {
-        fields.push(`actions: [${p.actions.map(scalar).join(', ')}]`);
+      if (p.weapons !== undefined) {
+        fields.push(`weapons: [${p.weapons.map(scalar).join(', ')}]`);
       }
       // The answer table is NESTED — a map of lists of maps — and a flow map
       // holding that is legal YAML and unreadable, while the author is the

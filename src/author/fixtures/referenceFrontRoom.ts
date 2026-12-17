@@ -1,13 +1,9 @@
 /**
  * The reference front room — a PINNED SNAPSHOT of the server's file.
  *
- * `reference-front-room.yaml` beside this module is a verbatim copy of
- * `rpg-api/content/reference-front-room.yaml` **as it stood at `78818a8`** (the
- * pursuit branch's head, where the bandits answer the new `enemy: lost` band
- * with `hold` — rpg-project#668; the copy before it was `29206a48`, where the
- * goblin's priced checks became two options — rpg-project#569). It is not a conversion
- * and not this module's idea of what the room should be, so the builder's
- * fixture and the server's fixture were one text when it was taken.
+ * `reference-front-room.yaml` beside this module is based on
+ * `rpg-api/content/reference-front-room.yaml` at `78818a8`. The fixture
+ * differs from that snapshot only in the placement weapon key (#1847).
  *
  * IT IS A SNAPSHOT, NOT THE SERVER'S FILE, and it will move again — the file
  * is pinned to a commit, and the server keeps writing. The `fe1b3b91` copy
@@ -45,17 +41,15 @@ import referenceFrontRoomYaml from './reference-front-room.yaml?raw';
  * `reference-tomb.yaml` is pinned.
  *
  * It does NOT pin the copy to the server's file, and it never did: the hash
- * proves the bytes are the ones taken at `78818a8`, so the test keeps
+ * proves the bytes are the pinned migrated copy, so the test keeps
  * passing after upstream moves. That is a property of any hash-pinned
  * snapshot, and it is why the reconciliation is carried by an issue rather
  * than by this constant. */
 export const REFERENCE_FRONT_ROOM_YAML = referenceFrontRoomYaml;
 
-/** sha256 of the pinned snapshot taken at `78818a8` — NOT a hash of the file
- * the API ships today. Re-pin it in the same change that reconciles the copy
- * with upstream. */
+/** SHA-256 of this fixture, not the historical or live server file. */
 export const REFERENCE_FRONT_ROOM_SHA256 =
-  '9192b66d8b8ab1b7c9f522e20e59834209d7754a2245421dab5cff99e8142bba';
+  '0a98046026047557286dafbdf96b9caceda8bde5683f0bbbccd9229382651569';
 
 export function referenceFrontRoomDoc(): DungeonDoc {
   return parseDungeon(REFERENCE_FRONT_ROOM_YAML);

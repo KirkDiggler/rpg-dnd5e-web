@@ -24,6 +24,7 @@ import {
 } from './creatureStates';
 import { loadDungeonSource, saveDungeonSource } from './dungeonSources';
 import { validateMaterialChannels } from './materialChannels';
+import { refuseRetiredCreatureWeapons } from './monsterTemplates';
 import { requirementPath, requirementsOf, requiresRead } from './predicateNot';
 import {
   pruneRegionGround,
@@ -167,7 +168,7 @@ export type RoomOption = OptionEntry;
  * says "A PLACEMENT'S OWN WORD WINS". `faction` selects membership and
  * therefore the inherited defaults; it is optional and absent when unauthored.
  *
- * `on`, `temper` and `actions` are all here, because the engine carries all
+ * `on`, `temper` and `weapons` are all here, because the engine carries all
  * three on a binding (`RoomMonsterBinding`, `dungeonspec/single_room.go`).
  *
  * `temper` is ONE WORD here and a word or a MIX on a faction, and that
@@ -177,7 +178,7 @@ export type RoomOption = OptionEntry;
  * so dealing a spread for it would be an author rolling for a goblin they have
  * already described.
  *
- * `actions` mirrors `dungeonspec.RoomMonsterBinding.Actions`: full
+ * `weapons` mirrors `dungeonspec.RoomMonsterBinding.Weapons`: full
  * `dnd5e:weapons:<id>` refs, monsters only, "CARRIED, NOT INTERPRETED", and
  * THE ORDER IS THE POINT — both drivers take the first action whose target is
  * in reach. */
@@ -223,7 +224,7 @@ export interface RoomMonsterInteraction {
 }
 
 /** One creature's ORDERS plus its interaction facts (rpg-dnd5e-web#1176).
- * `on`, `temper` and `actions` are what the faction would otherwise supply
+ * `on`, `temper` and `weapons` are what the faction would otherwise supply
  * (nearest layer wins wholesale); `options`/`arrives`/`holds`
  * are per-creature declarations a faction never supplies, so they live beside
  * them as this creature's own authored fact block. `arrives` is the predicate
@@ -241,11 +242,11 @@ export interface RoomMonsterBinding extends RoomMonsterInteraction {
   table?: string;
   on?: AnswerTableShape;
   temper?: string;
-  actions?: string[];
-  /** Weapon refs added to or dropped from the inherited action list. The
+  weapons?: string[];
+  /** Weapon refs added to or removed from the effective weapon list. The
    * toolkit applies these in authored order; the studio carries them unchanged. */
-  addActions?: string[];
-  dropActions?: string[];
+  addWeapons?: string[];
+  removeWeapons?: string[];
   /** The predicate that brings this creature into the run: it is held out of
    * every fight until this holds. Absent means the creature stands there from
    * the first frame. */
@@ -1144,9 +1145,9 @@ export const BINDING_KEYS = [
   'table',
   'on',
   'temper',
-  'actions',
-  'addActions',
-  'dropActions',
+  'weapons',
+  'addWeapons',
+  'removeWeapons',
   'options',
   'arrives',
   'holds',
@@ -1256,6 +1257,7 @@ function validateMonsterBindings(
     if (!ids.has(id))
       throw new Error(`Monster binding owner does not exist: ${id}`);
     const block = objectShape(binding, `Monster binding for ${id}`);
+    refuseRetiredCreatureWeapons(block, `room.room.monsterBindings.${id}`);
     for (const key of RETIRED_BINDING_KEYS) {
       if (Object.hasOwn(block, key))
         throw new Error(
@@ -1302,33 +1304,33 @@ function validateMonsterBindings(
         block.temper,
         `Monster binding for ${id} temper`
       );
-    if (Object.hasOwn(block, 'actions')) {
-      const actions = block.actions;
-      if (!Array.isArray(actions))
-        throw new Error(`Monster binding for ${id} actions must be a list.`);
-      if (actions.length === 0)
+    if (Object.hasOwn(block, 'weapons')) {
+      const weapons = block.weapons;
+      if (!Array.isArray(weapons))
+        throw new Error(`Monster binding for ${id} weapons must be a list.`);
+      if (weapons.length === 0)
         throw new Error(
-          `Monster binding for ${id} actions is empty; omit the key instead.`
+          `Monster binding for ${id} weapons is empty; omit the key instead.`
         );
-      parsed.actions = actions.map((action, index) => {
-        if (typeof action !== 'string' || !WEAPON_REF_RE.test(action))
+      parsed.weapons = weapons.map((ref, index) => {
+        if (typeof ref !== 'string' || !WEAPON_REF_RE.test(ref))
           throw new Error(
-            `Monster binding for ${id} action ${index} must be a weapon reference such as dnd5e:weapons:shortbow.`
+            `Monster binding for ${id} weapon ${index} must be a weapon reference such as dnd5e:weapons:shortbow.`
           );
-        return action;
+        return ref;
       });
     }
-    for (const key of ['addActions', 'dropActions'] as const) {
+    for (const key of ['addWeapons', 'removeWeapons'] as const) {
       if (!Object.hasOwn(block, key)) continue;
-      const actions = block[key];
-      if (!Array.isArray(actions))
+      const weapons = block[key];
+      if (!Array.isArray(weapons))
         throw new Error(`Monster binding for ${id} ${key} must be a list.`);
-      parsed[key] = actions.map((action, index) => {
-        if (typeof action !== 'string' || !WEAPON_REF_RE.test(action))
+      parsed[key] = weapons.map((ref, index) => {
+        if (typeof ref !== 'string' || !WEAPON_REF_RE.test(ref))
           throw new Error(
             `Monster binding for ${id} ${key} ${index} must be a weapon reference such as dnd5e:weapons:shortbow.`
           );
-        return action;
+        return ref;
       });
     }
     // Interaction + reserve facts are CARRIED, NOT GRADED (rpg-dnd5e-web#1176):

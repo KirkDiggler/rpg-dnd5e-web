@@ -19,11 +19,11 @@ export interface MonsterTemplate {
   armor?: string;
   proficiency?: number;
   skills?: string[];
-  actions?: string[];
-  /** Weapon refs added to or dropped from the base stat block's actions.
+  weapons?: string[];
+  /** Weapon refs added to or removed from the stat block's weapons.
    * Their authored order is significant to the toolkit and is preserved. */
-  addActions?: string[];
-  dropActions?: string[];
+  addWeapons?: string[];
+  removeWeapons?: string[];
   experience?: number;
 }
 export type SiteTemplates = Record<string, MonsterTemplate>;
@@ -35,11 +35,26 @@ const KEYS = [
   'armor',
   'proficiency',
   'skills',
-  'actions',
-  'addActions',
-  'dropActions',
+  'weapons',
+  'addWeapons',
+  'removeWeapons',
   'experience',
 ];
+/** Retired creature keys are refused before unknown fields can carry them. */
+export function refuseRetiredCreatureWeapons(
+  block: Record<string, unknown>,
+  path: string
+): void {
+  for (const [oldKey, newKey] of [
+    ['actions', 'weapons'],
+    ['addActions', 'addWeapons'],
+    ['dropActions', 'removeWeapons'],
+  ] as const) {
+    if (Object.hasOwn(block, oldKey))
+      fail(`${path}.${oldKey}`, `write ${newKey} instead.`);
+  }
+}
+
 function fail(path: string, message: string): never {
   throw new Error(`${path}: ${message}`);
 }
@@ -65,6 +80,7 @@ export function validateMonsterTemplates(value: unknown): SiteTemplates {
     if (!ref || ref.idParts.length !== 1)
       fail(path, 'id must be one reference segment');
     const block = objectShape(value, path);
+    refuseRetiredCreatureWeapons(block, path);
     const base = typedRef(block.base, 'monsters', `${path}.base`);
     if (Object.hasOwn(raw, parseRef(base)!.id))
       fail(
@@ -116,9 +132,9 @@ export function validateMonsterTemplates(value: unknown): SiteTemplates {
       }
     for (const key of [
       'skills',
-      'actions',
-      'addActions',
-      'dropActions',
+      'weapons',
+      'addWeapons',
+      'removeWeapons',
     ] as const)
       if (Object.hasOwn(block, key)) {
         const values = block[key];

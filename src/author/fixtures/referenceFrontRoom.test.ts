@@ -16,13 +16,9 @@ function goblin(doc = referenceFrontRoomDoc()): PlacementDoc {
   return found;
 }
 
-describe('the reference front room is a pinned snapshot of the server’s file', () => {
-  it('is the bytes taken at the pinned sha', () => {
-    // The copy exists so the builder's fixture and the server's fixture were
-    // ONE text WHEN IT WAS TAKEN. A formatter or a hand-edit breaks that
-    // silently, and no other test would notice — so the bytes are pinned.
-    // The hash does NOT prove the copy still matches upstream: the server
-    // moves on and this is a snapshot at `78818a8`, not the live file.
+describe('the reference front room is a pinned fixture', () => {
+  it('matches the migrated snapshot’s pinned bytes', () => {
+    // A formatter or a hand edit must not silently change the migrated copy.
     expect(
       createHash('sha256').update(REFERENCE_FRONT_ROOM_YAML).digest('hex')
     ).toBe(REFERENCE_FRONT_ROOM_SHA256);
@@ -76,9 +72,28 @@ describe('the reference front room is a pinned snapshot of the server’s file',
     ]);
   });
 
+  it('reads and re-emits v2 placement weapons in authored order (#1847)', () => {
+    const input = REFERENCE_FRONT_ROOM_YAML;
+    const doc = parseDungeon(input);
+    expect(doc.place.find((p) => p.id === 'front-goblin')?.weapons).toEqual([
+      'dnd5e:weapons:scimitar',
+    ]);
+    expect(emitDungeon(doc)).toContain('weapons: ["dnd5e:weapons:scimitar"]');
+  });
+
+  it('refuses the retired v2 placement key at its path and names weapons (#1847)', () => {
+    const input = REFERENCE_FRONT_ROOM_YAML.replaceAll(
+      /^( +)weapons:/gm,
+      '$1actions:'
+    );
+    expect(() => parseDungeon(input)).toThrow(
+      /place\[\d+\]\.actions: write weapons instead\./
+    );
+  });
+
   it('carries the arms the author named, unread by this module', () => {
     const doc = goblin();
-    expect(doc.actions).toEqual(['dnd5e:weapons:scimitar']);
+    expect(doc.weapons).toEqual(['dnd5e:weapons:scimitar']);
   });
 
   it('carries no social table: the four keys retired to the goblin’s lines', () => {

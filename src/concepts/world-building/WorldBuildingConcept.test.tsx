@@ -2943,14 +2943,15 @@ describe('WorldBuildingConcept room publishing', () => {
 
     // The bow, then the blade, then the blade moved FIRST — the author's order
     // is deliberately not the order they were typed in.
-    fireEvent.change(screen.getByLabelText('New weapon reference'), {
+    const editor = within(screen.getByTestId('creature-weapons'));
+    fireEvent.change(editor.getByLabelText('New weapon reference'), {
       target: { value: 'dnd5e:weapons:shortbow' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Add weapon' }));
-    fireEvent.change(screen.getByLabelText('New weapon reference'), {
+    fireEvent.click(editor.getByRole('button', { name: 'Add weapon' }));
+    fireEvent.change(editor.getByLabelText('New weapon reference'), {
       target: { value: 'dnd5e:weapons:scimitar' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Add weapon' }));
+    fireEvent.click(editor.getByRole('button', { name: 'Add weapon' }));
     fireEvent.click(
       screen.getByRole('button', {
         name: 'Move dnd5e:weapons:scimitar earlier',
@@ -2974,13 +2975,13 @@ describe('WorldBuildingConcept room publishing', () => {
         storage.values.get(ROOM_DRAFT_STORAGE_KEY) ?? '{}'
       ) as {
         draft?: {
-          room?: { monsterBindings?: Record<string, { actions?: string[] }> };
+          room?: { monsterBindings?: Record<string, { weapons?: string[] }> };
         };
       };
       const bindings = stored.draft?.room?.monsterBindings ?? {};
       const ids = Object.keys(bindings);
       expect(ids).toHaveLength(1);
-      expect(bindings[ids[0]!]?.actions).toEqual([
+      expect(bindings[ids[0]!]?.weapons).toEqual([
         'dnd5e:weapons:scimitar',
         'dnd5e:weapons:shortbow',
       ]);
@@ -3019,7 +3020,7 @@ describe('WorldBuildingConcept room publishing', () => {
     const bindings = emitted.draft.room.monsterBindings ?? {};
     const ids = Object.keys(bindings);
     expect(ids).toHaveLength(1);
-    expect(bindings[ids[0]!]?.actions).toEqual([
+    expect(bindings[ids[0]!]?.weapons).toEqual([
       'dnd5e:weapons:scimitar',
       'dnd5e:weapons:shortbow',
     ]);
