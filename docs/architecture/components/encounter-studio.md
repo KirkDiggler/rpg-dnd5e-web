@@ -43,8 +43,9 @@ stated refusals are in `world-building/CONTRACT.md`.
 
 A region's optional `ground` owns `baseRef` and explicit `paint` groups, each a
 `ref` and canonical cell rows. The base picker changes only the base. Layout's
-**Paint ground** and **Erase ground paint** act only on existing cells of the
-active region; ordinary Paint/Erase retain their floor-membership meaning.
+**Paint ground** and **Erase ground paint** follow existing cells across room
+boundaries, ignoring empty space. Neither changes the active region or cell
+ownership. Ordinary Paint/Erase retain their floor-membership meaning.
 A completed stroke uses the existing owner/history/persistence transaction.
 Paint equal to the base stays explicit, and changing a base preserves it.
 Removing/reassigning floor prunes the departing region's paint.

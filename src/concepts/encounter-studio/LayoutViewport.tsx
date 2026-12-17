@@ -35,6 +35,7 @@ import type {
   WorldPoint,
 } from './studioSession';
 
+import { getHexLine } from '@/components/hex-grid/hexMath';
 import { hasGroundAppearance } from '../world-building/regionGroundTiles';
 import {
   cellsInWorldRectangle,
@@ -195,6 +196,7 @@ type Gesture = {
   };
   anchor: WorldPoint;
   cells: Map<string, RoomHexCell>;
+  lastGroundCell?: RoomHexCell;
   /** A rectangle past the paint cap: refused on release, never silent. */
   refusal?: string;
   label?: {
@@ -761,8 +763,10 @@ export function LayoutViewport({
       point.y < rect.top ||
       point.x > rect.left + rect.width ||
       point.y > rect.top + rect.height
-    )
+    ) {
+      gesture.lastGroundCell = undefined;
       return;
+    }
     if (gesture.tool === 'rectangle') {
       const world = clientToWorld(point, currentTransform);
       if (!world) return;
@@ -771,7 +775,19 @@ export function LayoutViewport({
       gesture.refusal = refusal;
     } else {
       const cell = pickLayoutCell(point, currentTransform);
-      if (cell) gesture.cells.set(cellKey(cell), cell);
+      if (cell && groundBrush) {
+        // Pointer moves can skip several hexes at overview scale. Connect
+        // consecutive samples, but never preview paint over missing floor.
+        const last = gesture.lastGroundCell ?? cell;
+        for (const { x, z } of getHexLine(
+          { x: last.q, y: -last.q - last.r, z: last.r },
+          { x: cell.q, y: -cell.q - cell.r, z: cell.r }
+        )) {
+          const key = `${x},${z}`;
+          if (committed.has(key)) gesture.cells.set(key, { q: x, r: z });
+        }
+        gesture.lastGroundCell = cell;
+      } else if (cell) gesture.cells.set(cellKey(cell), cell);
     }
     setPreview([...gesture.cells.values()]);
   };
@@ -1198,7 +1214,7 @@ export function LayoutViewport({
               : tool === 'label' || labelEditing?.active
                 ? 'Select and drag map labels. When placement is armed, click on the map or press Enter to place at the view center.'
                 : groundBrush
-                  ? `Drag to ${groundBrush} ground appearances on existing hexes of the active region.`
+                  ? `Drag to ${groundBrush} ground appearances across existing floor in any room.`
                   : `Drag to ${tool === 'rectangle' ? 'paint a rectangle' : tool} floor.`}
         Middle drag to pan, wheel to zoom. Escape cancels.
       </desc>

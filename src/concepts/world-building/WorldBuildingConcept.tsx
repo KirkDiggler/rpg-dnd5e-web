@@ -136,6 +136,7 @@ import { RepeatOptions, type RepeatSettings } from './RepeatOptions';
 import { addRepeatedProps } from './repeatPlacement';
 import {
   assertRoomDocumentSize,
+  cellOwners,
   clearRoomPartyStart,
   createRoomDraft,
   eraseCells,
@@ -5950,11 +5951,25 @@ export function WorldBuildingConcept({
                     })
                 ),
                 paint: guardSnapshotIntent(
-                  (regionId, cells, ref) =>
+                  (cells, ref) =>
                     studioHomeRef.current === 'build' &&
                     editRegionById((draft) => {
                       requireAvailableGround(ref);
-                      return paintRegionGround(draft, regionId, cells, ref);
+                      // Resolve owners against this transaction's snapshot. A
+                      // stroke may cross rooms, but never creates or moves floor.
+                      const owners = cellOwners(draft);
+                      const byRegion = new Map<string, RoomHexCell[]>();
+                      for (const cell of cells) {
+                        const id = owners.get(`${cell.q},${cell.r}`);
+                        if (id === undefined) continue;
+                        const owned = byRegion.get(id) ?? [];
+                        owned.push(cell);
+                        byRegion.set(id, owned);
+                      }
+                      let next = draft;
+                      for (const [id, owned] of byRegion)
+                        next = paintRegionGround(next, id, owned, ref);
+                      return next;
                     })
                 ),
               },

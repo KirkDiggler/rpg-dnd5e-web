@@ -1740,12 +1740,10 @@ describe('region ground through the real Studio owner', () => {
     act(() =>
       expect(session.groundEditing.setBase(region.id, grass)).toBe(true)
     );
-    act(() => expect(stale.paint(region.id, painted, dirt)).toBe(false));
+    act(() => expect(stale.paint(painted, dirt)).toBe(false));
     const withBase = session.document;
     const writes = storage.roomWrites();
-    act(() =>
-      expect(session.groundEditing.paint(region.id, painted, dirt)).toBe(true)
-    );
+    act(() => expect(session.groundEditing.paint(painted, dirt)).toBe(true));
     const withPaint = session.document;
     expect(storage.roomWrites()).toBe(writes + 1);
     expect(
@@ -1771,6 +1769,64 @@ describe('region ground through the real Studio owner', () => {
     ).toEqual(
       withPaint.draft.room.regions.find((r) => r.id === region.id)?.ground
     );
+  });
+  it('paints across two inactive regions and empty space in one write, then erases to each base and undoes', async () => {
+    const grass = 'dnd5e:ground:fantasy-kingdom:grass_01';
+    const stone = 'dnd5e:ground:dungeon:stone_01';
+    const dirt = 'dnd5e:ground:fantasy-kingdom:dirt_01';
+    const hash = 'a'.repeat(64);
+    groundPreview.catalog = {
+      schemaVersion: 1,
+      styles: [grass, stone, dirt].map((ref) => ({
+        ref,
+        displayName: ref,
+        diffuse: `ground/images/${hash}.png`,
+        sha256: hash,
+        width: 2048,
+        height: 2048,
+        worldUnitsPerRepeat: 6,
+      })),
+    };
+    const original = createRegionLightingDocument(false);
+    for (const r of original.draft.room.regions) {
+      if (r.id === LIGHTING_REGIONS.forest) r.ground = { baseRef: grass };
+      if (r.id === LIGHTING_REGIONS.meadow) r.ground = { baseRef: stone };
+    }
+    const storage = new MemoryStorage(original);
+    mount(storage);
+    await settled();
+    fireEvent.click(button('Build'));
+    switchTo('Layout');
+    const atQ = (q: number) => ({ q, r: -5 });
+    const look = () => [2, 3].map((q) => drawnGroundAt(surface(), atQ(q)));
+    const active = () =>
+      document
+        .querySelector<HTMLInputElement>(
+          'input[name="es-active-region"]:checked'
+        )!
+        .getAttribute('aria-label');
+    const before = active();
+    expect(look()).toEqual([grass, stone]);
+    fireEvent.change(screen.getByLabelText('Ground paint appearance'), {
+      target: { value: dirt },
+    });
+    fireEvent.click(button('Paint ground'));
+    const writes = storage.roomWrites();
+    gesture(atQ(0), atQ(4));
+    expect(look()).toEqual([dirt, dirt]);
+    expect(storage.roomWrites()).toBe(writes + 1);
+    expect(cellOwners(storage.document().draft)).toEqual(
+      cellOwners(original.draft)
+    );
+    expect(active()).toBe(before);
+    fireEvent.click(button('Erase ground paint'));
+    gesture(atQ(0), atQ(4));
+    expect(look()).toEqual([grass, stone]);
+    expect(storage.roomWrites()).toBe(writes + 2);
+    fireEvent.click(button('Undo'));
+    expect(look()).toEqual([dirt, dirt]);
+    fireEvent.click(button('Undo'));
+    expect(look()).toEqual([grass, stone]);
   });
   it('paints and erases through real Layout gestures without repainting floor ownership', async () => {
     const grass = 'dnd5e:ground:fantasy-kingdom:grass_01';

@@ -318,14 +318,8 @@ function StudioSurface({
   ): boolean => {
     if (groundBrush !== null) {
       if (groundBrush === 'paint' && groundRef === null) return false;
-      const owners = cellOwners(session.document.draft);
-      const owned = cells.filter(
-        (cell) => owners.get(`${cell.q},${cell.r}`) === activeRegionId
-      );
-      if (!owned.length) return false;
       return session.groundEditing.paint(
-        activeRegionId,
-        owned,
+        cells,
         groundBrush === 'erase' ? null : groundRef
       );
     }
@@ -2120,10 +2114,7 @@ function StudioSurface({
               </button>
               {groundBrush && (
                 <span role="status">
-                  Ground {groundBrush} ·{' '}
-                  {room.regions.find((r) => r.id === activeRegionId)?.name ??
-                    activeRegionId}{' '}
-                  · existing hexes only
+                  Ground {groundBrush} · existing floor across rooms
                 </span>
               )}
               {groundCatalog.status === 'ready' && groundCatalog.preview && (

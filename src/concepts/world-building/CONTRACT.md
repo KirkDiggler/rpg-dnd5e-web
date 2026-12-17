@@ -508,8 +508,9 @@ settings are Studio-only; no permitted Play layout or proto delivery is implied.
 
 `room.room.regions[].ground` optionally carries a `baseRef` and explicit
 `paint:[{ref,cells}]`, using the same canonical row runs as region cells.
-Absence retains existing ground. Painting assigns an appearance only to existing
-cells of the active region, never changes their owner, and does not create floor.
+Absence retains existing ground. A ground stroke edits existing cells across
+all touched regions in one transaction. It ignores empty space, never changes
+ownership and leaves the active floor-paint region alone.
 A region base change preserves explicit paint, including paint equal to the old
 base. Erasing paint restores that region's current base. Floor erasure or transfer
 prunes departing-region paint; ordinary history restores the whole earlier draft.
