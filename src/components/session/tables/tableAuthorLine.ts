@@ -109,6 +109,7 @@ export function tableStepMark(kind: TableStepKind): '⚄' | '¤' | '·' {
     case TableStepKind.TURNED:
     case TableStepKind.SPOTTED:
     case TableStepKind.COMPARED:
+    case TableStepKind.GROUP_RESOLVED:
       return '⚄';
     case TableStepKind.DEALT:
     case TableStepKind.PAID:
@@ -166,6 +167,8 @@ export function tableStepWord(kind: TableStepKind, words?: GameWords): string {
       return 'spotted';
     case TableStepKind.COMPARED:
       return 'compared';
+    case TableStepKind.GROUP_RESOLVED:
+      return 'group roll';
     case TableStepKind.BARRED:
       return 'barred';
     case TableStepKind.UNBARRED:

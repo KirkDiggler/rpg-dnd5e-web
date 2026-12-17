@@ -144,6 +144,19 @@ export function tableStepLine(
     // Put out because its move failed: the seat and the move's name, never a roll.
     case TableStepKind.OUT:
       return line(`${who} is out (${step.move})`);
+    // A group's rolls combined into one result. The server decides who won and
+    // whether the target was met; the screen reads both and compares nothing.
+    case TableStepKind.GROUP_RESOLVED: {
+      const detail = `Needed ${step.target}: ${step.met ? 'made it' : 'not enough'}`;
+      const tone = step.met ? 'success' : 'neutral';
+      // A winner means one roll was kept; no winner means a total, or nobody
+      // rolled. A method this screen does not know reads by whether it has one.
+      if (step.seatMemberId) {
+        return line(`${who} won the roll: ${step.total}`, detail, tone);
+      }
+      if (step.method === 'best') return line('Nobody rolled', detail, tone);
+      return line(`The group rolled ${step.total} together`, detail, tone);
+    }
     case TableStepKind.PAID:
       return line(`${who} wins ${coins}`, '', 'success');
     case TableStepKind.SETTLED:

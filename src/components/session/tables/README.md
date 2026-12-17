@@ -261,8 +261,10 @@ panel drew without it.
 - A `TURN` offer with an empty `move`: the button says "Turn" and sends an
   unnamed turn.
 - No `offers` on the answer: the fallback list above.
-- No `OUT`, `SAVED`, `SAVE_WORKING` or `WATCH_NEXT` steps: those lines are
-  never drawn.
+- No `OUT`, `SAVED`, `SAVE_WORKING`, `WATCH_NEXT` or `GROUP_RESOLVED` steps:
+  those lines are never drawn.
+- A `stakeCopper` of 0: the stake line is not drawn; the pot, carried pot and
+  hands-played parts keep their own conditions.
 
 ## One followed example: pressing `palm` on a die
 
@@ -336,6 +338,7 @@ value: { index: 0, face: 4, move: "palm" } }`.
 | A seat put out                                        | `TableStepAct.move` (kind `OUT`)                                                    | `tableStepLine.ts`                                                                    |
 | A seat's own fold                                     | kind `FOLDED`                                                                       | `tableStepLine.ts`                                                                    |
 | A marked watch                                        | kind `WATCH_NEXT`                                                                   | `tableStepLine.ts`                                                                    |
+| A group's result                                      | kind `GROUP_RESOLVED`: `seatMemberId`, `total`, `method`, `target`, `met`           | `tableStepLine.ts`                                                                    |
 | Refused move                                          | the error's sentence                                                                | `tableRefusal.ts`                                                                     |
 
 ## Which steps draw a roll's working
@@ -362,6 +365,13 @@ value: { index: 0, face: 4, move: "palm" } }`.
   the wire.
 - `OUT` draws the seat and the move's name, never a roll.
 - `WATCH_NEXT` draws the marker's own line only, never a roll.
+- `GROUP_RESOLVED` is public: every viewer reads the same line, with no roll
+  and no formula. With a `seatMemberId` it reads "NAME won the roll: TOTAL";
+  with none, method `best` reads "Nobody rolled" and any other method reads
+  "The group rolled TOTAL together". The detail reads "Needed TARGET: made it"
+  or "Needed TARGET: not enough" from `met`; the tone is `success` when `met`.
+  The screen compares nothing and never prints the method word. The studio
+  draws the same line, with the dice mark and the word "group roll".
 - Another seat's `WATCHED`, `TURNED`, `SAVE_WORKING` and `WATCH_NEXT` draw
   nothing for the viewer. The studio's author line names the seat instead.
 
