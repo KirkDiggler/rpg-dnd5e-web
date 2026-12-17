@@ -868,8 +868,13 @@ it('measures touching Repeat and edits a grouped row without ungrouping', () => 
   fireEvent.change(screen.getByLabelText('Row hexes apart'), {
     target: { value: '3' },
   });
-  fireEvent.click(button('Arrange hex row'));
-  expect(members()[1].transform.x).toBeCloseTo(3 * Math.sqrt(3));
+  const direction = screen.getByLabelText('Row direction') as HTMLSelectElement;
+  expect(direction.value).toBe('current');
+  fireEvent.change(direction, { target: { value: 'z' } });
+  fireEvent.click(button('Apply row spacing'));
+  expect(members().map((i) => i.transform.x)).toEqual([0, 0, 0]);
+  expect(members()[1].transform.z).toBeCloseTo(3 * Math.sqrt(3));
+  expect(scene().groups.at(-1)!.transform.z).toBeCloseTo(3 * Math.sqrt(3));
   fireEvent.click(button('Undo'));
   fireEvent.click(button('Undo'));
   expect(scene()).toEqual(before);
@@ -1150,6 +1155,9 @@ describe('Studio multi-prop footprints', () => {
     ).toBeCloseTo(Math.PI / 2);
     expect(storage.roomWrites()).toBe(writes + 1);
     const straight = scene();
+    fireEvent.change(screen.getByLabelText('Row direction'), {
+      target: { value: 'hex' },
+    });
     fireEvent.click(button('Arrange hex row'));
     expect(storage.roomWrites()).toBe(writes + 2);
     const row = scene().items.filter((i) =>

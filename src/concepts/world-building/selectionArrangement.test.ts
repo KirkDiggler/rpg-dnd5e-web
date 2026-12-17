@@ -33,6 +33,55 @@ const measured = new Map<string, MeasuredWorldPropBounds>(
 );
 
 describe('arrange selected roots', () => {
+  it('measures hex intervals along a north-south stall row without snapping or flipping', () => {
+    const scene = fixture();
+    for (const item of scene.items) {
+      const t = item.transform;
+      t.z = t.x;
+      t.x = 3.4;
+    }
+    const result = arrangeSelection(scene, ids, {
+      kind: 'row',
+      direction: 'current',
+      spacing: 2,
+    });
+    expect(result.items.map((i) => i.transform.x)).toEqual([
+      3.4, 3.4, 3.4, 3.4,
+    ]);
+    expect(result.items[1].transform).toEqual(scene.items[1].transform);
+    expect(result.items[0].transform.z).toBeCloseTo(0.1 - 2 * Math.sqrt(3));
+    expect(result.items[2].transform.z).toBeCloseTo(0.1 + 2 * Math.sqrt(3));
+    expect(result.items[3].transform.z).toBeCloseTo(
+      result.items[0].transform.z + 1
+    );
+  });
+  it('projects physical bounds on the chosen axis and preserves the anchor for custom hex-axis distances', () => {
+    const scene = fixture();
+    const z = arrangeSelection(
+      scene,
+      ids,
+      { kind: 'space', direction: 'z', mode: 'edge', distance: 1 },
+      measured
+    );
+    expect(z.items.slice(0, 3).map((i) => i.transform.x)).toEqual([
+      0.1, 0.1, 0.1,
+    ]);
+    expect(z.items[0].transform.z).toBeCloseTo(0.1 - 4);
+    const x = arrangeSelection(scene, ids, {
+      kind: 'row',
+      direction: 'x',
+      spacing: 1,
+    });
+    expect(x.items[0].transform.z).toBe(0.1);
+    expect(x.items[0].transform.x).toBeCloseTo(0.1 - Math.sqrt(3));
+    const grid = arrangeSelection(scene, ids, {
+      kind: 'space',
+      direction: 'hex',
+      mode: 'custom',
+      distance: 5,
+    });
+    expect(grid.items[2].transform).toMatchObject({ x: 5.1, z: 0.1 });
+  });
   it('re-spaces a row from a middle anchor using each facing and keeps supports attached', () => {
     const scene = fixture();
     for (const item of scene.items) item.transform.z = 0;

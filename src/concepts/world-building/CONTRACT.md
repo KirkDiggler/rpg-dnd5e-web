@@ -172,6 +172,15 @@ apply immediately, outside the staged wall-placement form. Failed edits leave
 the document unchanged. Native files use the existing source-aware writer;
 captured Play requires the same facts through the wall's existing disclosure.
 
+## Studio row arrangement
+
+Spacing an existing selection or flat repeated group keeps the row direction
+by default. Along X and Along Z constrain the line in world space. Nearest hex
+axis follows a grid line. Hexes measure center distance in all four modes;
+only combining Nearest hex axis with Hexes snaps the anchor to a hex center.
+Touching and Gap project each model's physical bounds along the chosen line.
+The first pick or first member anchors the edit. Facing and elevation survive.
+
 ## Studio furniture draw ownership
 
 Studio groups compatible opaque, rigid furniture mesh leaves by nearby position,
