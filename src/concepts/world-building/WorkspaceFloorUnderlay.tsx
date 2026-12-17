@@ -81,6 +81,27 @@ export function WorkspaceFloorSurface({
  * Optional room-authoring visual. Catalog and texture loading stay inside this
  * boundary so the plain, interactive ground remains mounted at every state.
  */
+// Only the current compact floor runs and paint assignments own these tiles.
+// History clones every region on unrelated edits; catalog and lighting changes
+// still flow to GroundFloor independently of the geometry input.
+function createTileSelector() {
+  let previous:
+    | { key: string; tiles: ReturnType<typeof groundTilesFromRegions> }
+    | undefined;
+  return (regions: readonly RoomRegion[]) => {
+    const key = JSON.stringify(
+      regions.map(({ cells, ground }) => [
+        cells,
+        ground?.baseRef,
+        ground?.paint?.map(({ ref, cells }) => [ref, cells]),
+      ])
+    );
+    if (previous?.key !== key)
+      previous = { key, tiles: groundTilesFromRegions(regions) };
+    return previous.tiles;
+  };
+}
+
 function AuthoredRegionFloor({
   regions,
   profile,
@@ -91,7 +112,8 @@ function AuthoredRegionFloor({
   visualLighting?: RegionLightingMaterialBinding;
 }) {
   const catalog = useGroundCatalog();
-  const tiles = useMemo(() => groundTilesFromRegions(regions), [regions]);
+  const selectTiles = useMemo(createTileSelector, []);
+  const tiles = useMemo(() => selectTiles(regions), [selectTiles, regions]);
   return (
     <GroundFloor
       tiles={tiles}

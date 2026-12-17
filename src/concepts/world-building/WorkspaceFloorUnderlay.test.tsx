@@ -108,6 +108,76 @@ describe('workspace floor underlay', () => {
     ).toHaveLength(0);
     await view.unmount();
   });
+  it('keeps ground geometry through cloned edits and new lighting, replacing it for paint, membership and removal', async () => {
+    textureState.mode = 'ready';
+    textureState.base = new THREE.Texture();
+    const grass = 'dnd5e:ground:fantasy-kingdom:grass_01';
+    const { createTestLightingBinding } =
+      await import('@/rendering/regionLightingTestFixtures');
+    const binding = createTestLightingBinding();
+    const workspace = centeredRoomWorkspace(7, 7);
+    const region: RoomRegion = {
+      id: 'court',
+      name: 'Court',
+      lighting: { intensity: 1 },
+      cells: [{ r: 0, q: [[0, 2]] }],
+      ground: { paint: [{ ref: grass, cells: [{ r: 0, q: [[0, 0]] }] }] },
+    };
+    const render = (r: RoomRegion, lit = false) => (
+      <WorkspaceFloorUnderlay
+        workspace={workspace}
+        regions={[structuredClone(r)]}
+        visualLighting={lit ? binding : undefined}
+      />
+    );
+    const view = await ReactThreeTestRenderer.create(render(region));
+    const mesh = () => {
+      // Moving the first painted cell changes the order of keyed surfaces.
+      // Count the actual Three objects, not the test renderer’s wrapper list.
+      const matches = (view.scene.instance as THREE.Scene).getObjectsByProperty(
+        'name',
+        `ground-style-${grass}`
+      );
+      expect(matches).toHaveLength(1);
+      return matches[0] as THREE.Mesh<
+        THREE.BufferGeometry,
+        THREE.MeshBasicMaterial
+      >;
+    };
+    const first = mesh().geometry,
+      dispose = vi.spyOn(first, 'dispose'),
+      material = mesh().material;
+    await view.update(render({ ...region, name: 'New name' }, true));
+    expect(mesh().geometry).toBe(first);
+    expect(dispose).not.toHaveBeenCalled();
+    expect(mesh().material).not.toBe(material);
+    await view.update(render(region));
+    expect(mesh().geometry).toBe(first);
+    const moved: RoomRegion = {
+      ...region,
+      ground: { paint: [{ ref: grass, cells: [{ r: 0, q: [[1, 1]] }] }] },
+    };
+    await view.update(render(moved));
+    expect(dispose).toHaveBeenCalledOnce();
+    expect(mesh().geometry.getAttribute('position').getX(0)).toBeCloseTo(
+      first.getAttribute('position').getX(0) + Math.sqrt(3)
+    );
+    await view.update(render({ ...region, ground: { baseRef: grass } }));
+    expect(mesh().geometry.getAttribute('position').count).toBe(18);
+    await view.update(
+      render({
+        ...region,
+        ground: { baseRef: grass },
+        cells: [{ r: 0, q: [[1, 2]] }],
+      })
+    );
+    expect(mesh().geometry.getAttribute('position').count).toBe(12);
+    const last = vi.spyOn(mesh().geometry, 'dispose');
+    await view.update(render({ ...region, ground: undefined }));
+    expect(last).toHaveBeenCalledOnce();
+    await view.unmount();
+    binding.dispose();
+  });
   it('batches rectangle cells and disposes geometry replacements without retiring the still-live texture', async () => {
     textureState.mode = 'ready';
     const base = new THREE.Texture();
