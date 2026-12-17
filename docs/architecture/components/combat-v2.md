@@ -302,6 +302,20 @@ auto-follow so new receipts do not pull it away. Plain diagnostics remain
 visible even when they have no JSON. Debug uses `aria-live="off"`; only Story
 owns the polite live log.
 
+## Loot preview
+
+Choosing an existing Loot offer opens `LootDialog` and reads `GetLoot`; it does
+not take anything. The dock's standing-action gate still applies. During the
+read or after a refused read, only Close is offered. An answered read always
+allows Loot, including when there is nothing to carry. Items start checked,
+owned items are unchecked and locked, and held things are checked and locked.
+
+Confirming sends the unchecked stacks as whole item IDs. The button is disabled
+while the call is pending. A refusal keeps the panel and the player's picks;
+success closes the panel. The preview and its refusals stay local to this
+viewer and do not write to Story. `actRefreshKeys.ts` still refreshes the view
+on a loot act and the looter's own sheet.
+
 ## Scope reset
 
 `SessionEncounterView` keys its mounted production scope by

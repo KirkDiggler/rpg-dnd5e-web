@@ -20,7 +20,11 @@ import { useSessionHold } from '@/api/useSessionHold';
 import { useSessionInteract } from '@/api/useSessionInteract';
 import { useSessionKnowledge } from '@/api/useSessionKnowledge';
 import { useSessionLeave } from '@/api/useSessionLeave';
-import { useSessionLoot } from '@/api/useSessionLoot';
+import {
+  getSessionLoot,
+  type LootTargetParams,
+  useSessionLoot,
+} from '@/api/useSessionLoot';
 import { useSessionRest } from '@/api/useSessionRest';
 import type { SpeakTarget } from '@/api/useSessionSpeak';
 import { useSessionStatus } from '@/api/useSessionStatus';
@@ -145,6 +149,7 @@ import type {
   LocalWorldDieWitnessPlan,
 } from './local-world-die/localWorldDieWitnessPlan';
 import { consumeLocalWorldDieWitnessStream } from './local-world-die/localWorldDieWitnessStream';
+import { LootDialog, type LootPreview } from './LootDialog';
 import { isWalking, type MoveAnswer } from './moveController';
 import { ObservationMarkers } from './ObservationMarkers';
 import { resolveName } from './participantNames';
@@ -302,6 +307,11 @@ function SessionEncounterScope({
   // the mode: the mode is only ever `view.sneaking` (R6).
   const [sneakDeclaring, setSneakDeclaring] = useState(false);
   const { loot, loading: looting } = useSessionLoot();
+  const [lootPanel, setLootPanel] = useState<{
+    params: LootTargetParams;
+    opener: HTMLElement | null;
+    preview: LootPreview;
+  } | null>(null);
   const { wait, loading: waiting } = useSessionWait();
   // GAME TABLES (rpg-project#1458). The tables are read once and then kept
   // by `TableStepAct` acts; every number on the panel is the server's.
@@ -437,10 +447,8 @@ function SessionEncounterScope({
   );
   const [doorNotice, setDoorNotice] = useState<string | null>(null);
   const [unpackNotice, setUnpackNotice] = useState<string | null>(null);
-  /** The one line the loot/hold/leave verbs answer with — a refusal in the
-   * server's own words, or nothing. Never an outcome: what a loot found
-   * arrives as its own beat (design P3), and what a departure meant
-   * arrives on EXITED and ENDED. */
+  /** The hold/drop/leave/wait notice is a refusal, never an outcome.
+   * Loot refusals stay in LootDialog. */
   const [holdingNotice, setHoldingNotice] = useState<string | null>(null);
   /** WHO WALKED OUT WITH IT. `Ended` names an ending key and nothing else,
    * so the overlay's carrier is remembered from the departure that
@@ -1918,28 +1926,38 @@ function SessionEncounterScope({
     [atlas, viewerCube]
   );
 
-  // THE SAME SECRECY LAW `handleSearch` KEEPS (design P3): the response
-  // carries nothing about what moved, so this handler never reads it. A
-  // fruitful loot and an empty body land on the identical silent success;
-  // only a genuine RPC failure says anything, and it says the server's own
-  // refusal. What the looter gained arrives later as their own
-  // DOOR_REVEALED beat or the refreshed sheet, never through this call.
-  // A delivered `loot` act refreshes the recipient's view and, for the
-  // looter alone, their sheet.
   const handleLoot = useCallback(
     (target: string) => {
       if (!member) return;
-      setHoldingNotice(null);
-      void (async () => {
-        try {
-          await loot({ session: sessionId, member, target });
-        } catch (error) {
-          setHoldingNotice(errorMessage(error));
-        }
-      })();
+      const params = { session: sessionId, member, target };
+      const opener =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+      setLootPanel({ params, opener, preview: { state: 'loading' } });
+      function showPreview(preview: LootPreview): void {
+        // Closing or opening another offer makes this answer irrelevant.
+        setLootPanel((current) =>
+          current?.params === params ? { ...current, preview } : current
+        );
+      }
+      void getSessionLoot(params).then(
+        (contents) => showPreview({ state: 'ready', contents }),
+        (error: unknown) =>
+          showPreview({ state: 'refused', message: refusalMessage(error) })
+      );
     },
-    [loot, member, sessionId]
+    [member, sessionId]
   );
+
+  const confirmLoot = async (leave: string[]): Promise<void> => {
+    if (!lootPanel || looting) return;
+    const { params } = lootPanel;
+    // The response says nothing about the outcome; the act still drives
+    // view/sheet refreshes and any private discovery arrives separately.
+    await loot(leave.length > 0 ? { ...params, leave } : params);
+    setLootPanel((current) => (current?.params === params ? null : current));
+  };
 
   // Wait: one round passes for this member. The answer is not read; the wait
   // and whatever the round brought arrive as acts. A refusal (in a fight,
@@ -2857,6 +2875,15 @@ function SessionEncounterScope({
       }}
     >
       {content}
+      {lootPanel && (
+        <LootDialog
+          preview={lootPanel.preview}
+          pending={looting}
+          opener={lootPanel.opener}
+          onClose={() => setLootPanel(null)}
+          onLoot={confirmLoot}
+        />
+      )}
       <RestDialog
         open={restOpen && turnClock === ClockKind.WORLD}
         onOpenChange={setRestOpen}
