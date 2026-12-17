@@ -81,7 +81,10 @@ export function TableView({
   const words = game?.words;
   const headline = game ? `${table.name} · ${game.name}` : table.name;
   const money = [
-    `Stake ${formatMoney(table.stakeCopper)} ${wordFor(words, 'hand', 'a', 'a hand')}`,
+    // A game with no pot has a stake of 0; there is nothing to say about it.
+    table.stakeCopper > 0
+      ? `Stake ${formatMoney(table.stakeCopper)} ${wordFor(words, 'hand', 'a', 'a hand')}`
+      : null,
     hand
       ? `${wordFor(words, 'pot', 'one', 'Pot', true)} ${formatMoney(hand.potCopper)}`
       : table.carryCopper > 0

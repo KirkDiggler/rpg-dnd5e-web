@@ -125,3 +125,29 @@ describe('the mark to watch the next hand, in the studio (rpg-project#1683)', ()
     });
   });
 });
+
+describe('a group result, in the studio', () => {
+  const group = step({
+    kind: TableStepKind.GROUP_RESOLVED,
+    method: 'best',
+    total: 17,
+    target: 11,
+    met: true,
+  });
+
+  it('is named, and is not the unknown-step fallback', () => {
+    // positive first: the fallback text the studio gives a kind it cannot name
+    expect(
+      authorStepLine(step({ kind: 99 as TableStepKind }), name).headline
+    ).toContain('cannot name yet');
+    const line = authorStepLine(group, name);
+    expect(line.headline).toBe('Ana won the roll: 17');
+    expect(line.detail).toBe('Needed 11: made it');
+    expect(line.headline).not.toContain('cannot name yet');
+  });
+
+  it('has its own mark and word on the timeline', () => {
+    expect(tableStepMark(TableStepKind.GROUP_RESOLVED)).toBe('⚄');
+    expect(tableStepWord(TableStepKind.GROUP_RESOLVED)).toBe('group roll');
+  });
+});
