@@ -56,6 +56,39 @@ beforeAll(() => {
   ).IS_REACT_ACT_ENVIRONMENT = true;
 });
 
+it('draws the first placement weapons entry as its main hand (#1847)', async () => {
+  const bindings = {
+    'skeleton-1': {
+      weapons: ['dnd5e:weapons:shortsword', 'dnd5e:weapons:shortbow'],
+    },
+  };
+  const renderer = await ReactThreeTestRenderer.create(
+    <RoomActorMarkers
+      monsters={[
+        {
+          id: 'skeleton-1',
+          ref: 'dnd5e:monsters:skeleton',
+          startingCell: { location: { q: 0, r: 0 } },
+        },
+      ]}
+      monsterBindings={bindings}
+      partyStart={null}
+      selectedActorId={null}
+      onSelectActor={vi.fn()}
+    />
+  );
+  try {
+    const model = renderer.scene.findByProps({
+      name: 'shared-room-monster-model',
+    });
+    expect(model.instance.userData.mainHandPresentation).toMatchObject({
+      ref: 'dnd5e:item:shortsword',
+    });
+  } finally {
+    await renderer.unmount();
+  }
+});
+
 it('uses the saved authoring name instead of the base monster type', async () => {
   const renderer = await ReactThreeTestRenderer.create(
     <RoomActorMarkers
@@ -120,10 +153,10 @@ it('reads authored order from existing bindings and uses the shared exact-body f
       startingCell: { location: { q: 0, r: 0 } },
     },
   ];
-  const draw = (actions?: string[]) => (
+  const draw = (weapons?: string[]) => (
     <RoomActorMarkers
       monsters={monsters}
-      monsterBindings={actions ? { 'skeleton-1': { actions } } : undefined}
+      monsterBindings={weapons ? { 'skeleton-1': { weapons } } : undefined}
       partyStart={null}
       selectedActorId={null}
       onSelectActor={vi.fn()}

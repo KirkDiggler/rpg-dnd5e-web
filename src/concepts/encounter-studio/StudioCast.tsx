@@ -1,6 +1,5 @@
 import { ABILITIES, APPROACH_ABILITIES } from '@/author/types';
 import { useEffect, useRef, useState } from 'react';
-import type { ActionAugmentKey } from '../world-building/actionAugments';
 import {
   applyCastEdit,
   castMemberOf,
@@ -18,12 +17,16 @@ import {
   type TemplateAbility,
 } from '../world-building/monsterTemplates';
 import { documentPlacementNames } from '../world-building/placementNames';
-import { ActionRefList } from './ActionRefList';
+import {
+  moveRef,
+  type WeaponAugmentKey,
+} from '../world-building/weaponAugments';
 import { AboutPanel, FieldHelp } from './FieldHelp';
 import { NpcLookPicker } from './NpcLookPicker';
 import { StudioCastAppearance } from './StudioCastAppearance';
 import { StudioListDetail } from './StudioListDetail';
 import type { EncounterStudioSession } from './studioSession';
+import { WeaponRefList } from './WeaponRefList';
 
 /** The eighteen skill ids a stat block may be proficient in. */
 export const SKILL_IDS: readonly string[] = APPROACH_ABILITIES.filter(
@@ -55,10 +58,10 @@ interface Stage {
   proficiency?: string;
   experience?: string;
   armor?: string;
-  actions?: string[];
-  /** Ordered action refs (rpg-project#721); an empty list clears the key. */
-  addActions?: string[];
-  dropActions?: string[];
+  weapons?: string[];
+  /** Ordered weapon refs; an empty list clears the key. */
+  addWeapons?: string[];
+  removeWeapons?: string[];
   skills?: string[];
   modelRef?: string;
   /** '' is no default faction. */
@@ -72,9 +75,9 @@ const OVERRIDES = [
   'proficiency',
   'experience',
   'armor',
-  'actions',
-  'addActions',
-  'dropActions',
+  'weapons',
+  'addWeapons',
+  'removeWeapons',
   'skills',
 ] as const;
 
@@ -111,12 +114,12 @@ function stagedTemplate(
     if (Object.keys(scores).length) next.abilities = scores;
     else delete next.abilities;
   }
-  if (stage.actions) {
-    const actions = stage.actions.map((ref) => ref.trim()).filter(Boolean);
-    if (actions.length) next.actions = actions;
-    else delete next.actions;
+  if (stage.weapons) {
+    const weapons = stage.weapons.map((ref) => ref.trim()).filter(Boolean);
+    if (weapons.length) next.weapons = weapons;
+    else delete next.weapons;
   }
-  for (const key of ['addActions', 'dropActions'] as const) {
+  for (const key of ['addWeapons', 'removeWeapons'] as const) {
     const refs = stage[key];
     if (refs === undefined) continue;
     if (refs.length) next[key] = [...refs];
@@ -210,19 +213,19 @@ export function CastMemberForm({
   const [stage, setStage] = useState<Stage>({});
   const [error, setError] = useState<string | null>(null);
   const [idOpen, setIdOpen] = useState(false);
-  /** Text typed in Add action / Drop action but not yet added. Apply refuses
+  /** Text typed in Add weapon / Remove weapon but not yet added. Apply refuses
    * while one is pending (rpg-project#721); Cancel clears both. */
-  const [refDrafts, setRefDrafts] = useState<Record<ActionAugmentKey, string>>({
-    addActions: '',
-    dropActions: '',
+  const [refDrafts, setRefDrafts] = useState<Record<WeaponAugmentKey, string>>({
+    addWeapons: '',
+    removeWeapons: '',
   });
-  const [pendingRef, setPendingRef] = useState<ActionAugmentKey | null>(null);
+  const [pendingRef, setPendingRef] = useState<WeaponAugmentKey | null>(null);
   const refInputs = {
-    addActions: useRef<HTMLInputElement>(null),
-    dropActions: useRef<HTMLInputElement>(null),
+    addWeapons: useRef<HTMLInputElement>(null),
+    removeWeapons: useRef<HTMLInputElement>(null),
   };
   const clearRefDrafts = (): void => {
-    setRefDrafts({ addActions: '', dropActions: '' });
+    setRefDrafts({ addWeapons: '', removeWeapons: '' });
     setPendingRef(null);
   };
   useEffect(() => {
@@ -249,10 +252,10 @@ export function CastMemberForm({
   const nameValue =
     stage.name ??
     (rulebook ? (member?.defaults?.name ?? '') : (template?.name ?? ''));
-  const actions = stage.actions ?? [...(template?.actions ?? [])];
+  const weapons = stage.weapons ?? [...(template?.weapons ?? [])];
   const skills = stage.skills ?? [...(template?.skills ?? [])];
-  const addActions = stage.addActions ?? template?.addActions ?? [];
-  const dropActions = stage.dropActions ?? template?.dropActions ?? [];
+  const addWeapons = stage.addWeapons ?? template?.addWeapons ?? [];
+  const removeWeapons = stage.removeWeapons ?? template?.removeWeapons ?? [];
   const factions = session.document.scope.factions ?? [];
   const faction = stage.faction ?? member?.defaults?.faction ?? '';
   // Only a new member can land on an id bare placements already use; a
@@ -277,13 +280,13 @@ export function CastMemberForm({
   const numberText = (key: 'proficiency' | 'experience'): string =>
     stage[key] ?? (template?.[key] === undefined ? '' : String(template[key]));
   const apply = (): void => {
-    const unadded = (['addActions', 'dropActions'] as const).find(
+    const unadded = (['addWeapons', 'removeWeapons'] as const).find(
       (key) => refDrafts[key].trim() !== ''
     );
     if (unadded) {
       setPendingRef(unadded);
       setError(
-        `${unadded === 'addActions' ? 'Add action' : 'Drop action'} holds “${refDrafts[unadded].trim()}”, which is not added. Add it or clear the field before Apply.`
+        `${unadded === 'addWeapons' ? 'Add weapon' : 'Remove weapon'} holds “${refDrafts[unadded].trim()}”, which is not added. Add it or clear the field before Apply.`
       );
       refInputs[unadded].current?.focus();
       return;
@@ -446,7 +449,12 @@ export function CastMemberForm({
       </label>
       <fieldset>
         <legend>Weapons, in order</legend>
-        {actions.map((ref, index) => (
+        {weapons.length === 0 && (
+          <p className="es-help">
+            No weapons authored — uses the base’s weapons.
+          </p>
+        )}
+        {weapons.map((ref, index) => (
           <div key={index} className="es-buttons">
             <input
               aria-label={`Weapon ${index + 1}`}
@@ -454,7 +462,7 @@ export function CastMemberForm({
               value={ref}
               onChange={(event) =>
                 patch({
-                  actions: actions.map((value, at) =>
+                  weapons: weapons.map((value, at) =>
                     at === index ? event.target.value : value
                   ),
                 })
@@ -462,9 +470,29 @@ export function CastMemberForm({
             />
             <button
               type="button"
+              aria-label={`Move weapon ${index + 1} earlier`}
+              disabled={index === 0}
+              onClick={() =>
+                patch({ weapons: [...moveRef(weapons, index, index - 1)] })
+              }
+            >
+              Move up
+            </button>
+            <button
+              type="button"
+              aria-label={`Move weapon ${index + 1} later`}
+              disabled={index === weapons.length - 1}
+              onClick={() =>
+                patch({ weapons: [...moveRef(weapons, index, index + 1)] })
+              }
+            >
+              Move down
+            </button>
+            <button
+              type="button"
               aria-label={`Remove weapon ${index + 1}`}
               onClick={() =>
-                patch({ actions: actions.filter((_, at) => at !== index) })
+                patch({ weapons: weapons.filter((_, at) => at !== index) })
               }
             >
               Remove
@@ -473,7 +501,7 @@ export function CastMemberForm({
         ))}
         <button
           type="button"
-          onClick={() => patch({ actions: [...actions, ''] })}
+          onClick={() => patch({ weapons: [...weapons, ''] })}
         >
           Add a weapon
         </button>
@@ -482,11 +510,11 @@ export function CastMemberForm({
           rulebook catalog.
         </FieldHelp>
       </fieldset>
-      {(['addActions', 'dropActions'] as const).map((key) => (
-        <ActionRefList
+      {(['addWeapons', 'removeWeapons'] as const).map((key) => (
+        <WeaponRefList
           key={key}
           kind={key}
-          refs={key === 'addActions' ? addActions : dropActions}
+          refs={key === 'addWeapons' ? addWeapons : removeWeapons}
           onChange={(next) => {
             patch({ [key]: [...next] });
             setPendingRef(null);

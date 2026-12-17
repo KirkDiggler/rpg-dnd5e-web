@@ -59,16 +59,16 @@ function changedLines(a: string, b: string): string[] {
 
 describe('the served castle opens and writes back (rpg-project#857)', () => {
   it.each([
-    ['rpg-api dev', served],
-    ['the S1c api branch', posts],
+    ['migrated rpg-api dev', served],
+    ['migrated S1c api branch', posts],
   ])('the %s fixture is the blob its header names', (_name, fixture) => {
     const { sha, text } = body(fixture);
     expect(blobSha(text)).toBe(sha);
   });
 
   it.each([
-    ['rpg-api dev', served],
-    ['the S1c api branch', posts],
+    ['migrated rpg-api dev', served],
+    ['migrated S1c api branch', posts],
   ])(
     'the %s castle imports and an unedited download is byte-identical',
     (_name, fixture) => {

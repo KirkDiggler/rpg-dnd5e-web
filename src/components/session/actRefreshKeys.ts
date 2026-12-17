@@ -1,12 +1,6 @@
 /**
  * actRefreshKeys — which cached reads a delivered act invalidates
- * (rpg-project#630), the act stream's counterpart of `sessionRefreshKeys.ts`.
- *
- * Each act answers with the keys the v1 beats it folds answered with, so
- * moving the funnel onto acts changes no read. The reasons for every row live
- * beside its v1 twin in `sessionRefreshKeys.ts`; this table cites them rather
- * than restating them. `actRefreshKeys.test.ts` pairs each act with the v1
- * event it replaces and asserts equal key sets.
+ * (rpg-project#630). `actRefreshKeys.test.ts` checks the keys by act family.
  *
  * A REFUSED ACT names no keys: its body could not be read, so there is
  * nothing to decide from. The funnel's always-on `turn` and `afford` still
@@ -96,12 +90,13 @@ export function refreshKeysForAct(
     case 'save': // the same saved result as the cast and activation paths
     case 'deathSave':
       return COMBAT;
-    // A loot by the viewer re-reads their sheet: what the body had equipped
-    // now sits in their inventory. The key is returned for EVERY loot, as the
-    // body does not say what was taken, so a loot looks the same whether or
-    // not the body had anything. Anyone else's loot changes nothing here.
+    // A placed thing can leave the floor when looted, so everyone who gets
+    // the act re-reads their observations. Only the looter re-reads their
+    // sheet, regardless of what (if anything) moved into their inventory.
     case 'loot':
-      return body.value.by?.id === member ? ['characterData'] : [];
+      return body.value.by?.id === member
+        ? ['characterData', 'view']
+        : ['view'];
     case 'hold':
     case 'drop':
     case 'door':

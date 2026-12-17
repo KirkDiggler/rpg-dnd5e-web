@@ -16,6 +16,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthoringClient } from './authoringRpc';
 import { staleAtlasNotice } from './authoringRpc';
@@ -33,6 +34,7 @@ import {
   updateDoor,
 } from './dungeonYaml';
 import { fixtureAtlasOf } from './fixtures/fixtureAtlas';
+import { REFERENCE_FRONT_ROOM_YAML } from './fixtures/referenceFrontRoom';
 import { referenceTombDoc } from './fixtures/referenceTomb';
 import { referenceTombHeirloomDoc } from './fixtures/referenceTombHeirloom';
 import {
@@ -98,6 +100,79 @@ function fakeClient(errors: { path: string; message: string }[]) {
     putDungeon: typeof putDungeon;
   };
 }
+
+describe('DungeonBuilder draft recovery (#1847)', () => {
+  const storageKey = 'dungeon-builder:draft:create';
+  const oldYaml = REFERENCE_FRONT_ROOM_YAML.replace(
+    /^( +)weapons:/m,
+    '$1actions:'
+  );
+  const storedDraft = (yamlText: string): string =>
+    JSON.stringify({ yamlText, savedAt: 42 }, null, 2);
+
+  it('keeps a refused stored draft byte for byte and explains why it did not open', () => {
+    const original = storedDraft(oldYaml);
+    window.localStorage.setItem(storageKey, original);
+    render(
+      <StrictMode>
+        <DungeonBuilder
+          authoringClient={fakeClient([])}
+          fixtureCompile={fixtureAtlasOf}
+        />
+      </StrictMode>
+    );
+
+    // Assert both symptoms independently: the old bytes must survive and the
+    // author must be told why the board is not their draft.
+    expect
+      .soft(window.localStorage.getItem(storageKey) === original)
+      .toBe(true);
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Stored draft load failed; prior data was kept. place[0].actions: write weapons instead. Autosave is paused.'
+    );
+    const beforeEdit = sourceText().textContent;
+    fireEvent.click(screen.getByRole('button', { name: '+ add' }));
+    expect(sourceText().textContent).not.toBe(beforeEdit);
+    expect(window.localStorage.getItem(storageKey)).toBe(original);
+  });
+
+  it('restores a stored draft written with weapons', () => {
+    window.localStorage.setItem(
+      storageKey,
+      storedDraft(REFERENCE_FRONT_ROOM_YAML)
+    );
+    render(
+      <DungeonBuilder
+        authoringClient={fakeClient([])}
+        fixtureCompile={fixtureAtlasOf}
+      />
+    );
+
+    expect(sourceText().textContent).toContain(
+      'weapons: ["dnd5e:weapons:scimitar"]'
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('shows the initial YAML refusal and does not overwrite the stored draft', () => {
+    const original = storedDraft(REFERENCE_FRONT_ROOM_YAML);
+    window.localStorage.setItem(storageKey, original);
+    render(
+      <DungeonBuilder
+        authoringClient={fakeClient([])}
+        fixtureCompile={fixtureAtlasOf}
+        initialYaml={oldYaml}
+      />
+    );
+
+    expect
+      .soft(window.localStorage.getItem(storageKey) === original)
+      .toBe(true);
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Initial YAML load failed. place[0].actions: write weapons instead. Autosave is paused.'
+    );
+  });
+});
 
 describe('DungeonBuilder', () => {
   it('highlights the cell a FieldError.path names and disables Save while errors exist', async () => {

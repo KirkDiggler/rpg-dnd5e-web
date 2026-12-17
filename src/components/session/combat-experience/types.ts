@@ -374,12 +374,10 @@ interface CombatExperienceBaseProps {
   /** A search RPC is in flight; disables the button without hiding it. */
   searchPending?: boolean;
   /**
-   * EVERY downed body within reach, in the order the view reported them
-   * (rpg-project#368 P3). One button each, and the panel neither reorders
-   * nor annotates them: an affordance that singled one out would say which
-   * corpse is worth looting, which is the secret the whole slice keeps.
-   * Empty means nothing is down beside the viewer, never "nothing worth
-   * taking".
+   * Every downed body within reach (rpg-project#368 P3), then current
+   * lootable placements within reach, each in the order received. The
+   * panel renders one button per target, without reordering or marking
+   * which bodies hold anything.
    */
   lootTargets?: readonly { subject: string; name: string }[];
   onLoot?: (subject: string) => void;

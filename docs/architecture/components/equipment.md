@@ -148,7 +148,7 @@ socket or standing fit on a downed body is substituted.
 
 Monsters carry the rulebook's temporary first-weapon presentation answer, not
 tracked equipped state. The World Builder preview uses the existing ordered
-weapon-only override from `monsterBindings.actions` and the same fit lookup;
+weapon-only override from `monsterBindings.weapons` and the same fit lookup;
 without an override, it has no provider-sourced default answer. Unsupported
 fits and unarmed-strike have no invented weapon visual. Neither route selects
 combat actions or grants weapon swaps.

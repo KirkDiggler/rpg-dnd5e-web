@@ -428,7 +428,7 @@ ${ROOM_BLOCK}
         on:
           time:
             - {when: {enemy: reach}, attack: enemy}
-        actions: ['dnd5e:weapons:scimitar', 'dnd5e:weapons:shortbow']
+        weapons: ['dnd5e:weapons:scimitar', 'dnd5e:weapons:shortbow']
 `;
     const decoded = decodeSingleRoomDungeon(source);
     expect(decoded.draft.room.monsterBindings?.['goblin-1'].faction).toBe(
@@ -440,7 +440,7 @@ ${ROOM_BLOCK}
         on: {
           time: [{ when: { enemy: 'reach' }, attack: 'enemy' }],
         },
-        actions: ['dnd5e:weapons:scimitar', 'dnd5e:weapons:shortbow'],
+        weapons: ['dnd5e:weapons:scimitar', 'dnd5e:weapons:shortbow'],
       },
     });
 
@@ -696,7 +696,7 @@ ${ROOM_BLOCK}
     // dropped — the discipline `propDeclarations` already keeps.
     expect(() =>
       decodeSingleRoomDungeon(
-        `version: 5\nkey: crypt-room\n${PLAY_BLOCK}\n${ROOM_BLOCK}\n    monsterBindings:\n      long-gone:\n        actions: ['dnd5e:weapons:scimitar']\n`
+        `version: 5\nkey: crypt-room\n${PLAY_BLOCK}\n${ROOM_BLOCK}\n    monsterBindings:\n      long-gone:\n        weapons: ['dnd5e:weapons:scimitar']\n`
       )
     ).toThrow(/Monster binding owner does not exist: long-gone/);
     // `temper` IS accepted, and it is ONE word: the placement's own word wins

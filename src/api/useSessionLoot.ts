@@ -1,23 +1,36 @@
-import type { LootResponse } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha1/service_pb';
+import type {
+  GetLootResponse,
+  LootResponse,
+} from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha1/service_pb';
 import { useCallback, useState } from 'react';
 import { sessionClient } from './client';
 
-export interface LootParams {
+export interface LootTargetParams {
   session: string;
   /** Who loots — the local player's own member id. */
   member: string;
   /**
-   * The downed member whose body is looted. OFFERED ON EVERY DOWNED BODY
-   * (design rpg-project#368 P3): an affordance that appeared only on
-   * bodies worth looting would say which monster carries intel, which is
-   * the one secret this slice keeps. The caller resolves this from what
-   * the member can already see; this hook never picks a target.
+   * The downed member id or lootable placement id. Every downed body in
+   * reach gets an offer (rpg-project#368 P3), without giving away which
+   * carries intel. The caller picks the target; this hook forwards it.
    */
   target: string;
   /** Cells; zero (omitted) means adjacent, as Interact's does. Reach is
    * the host's truth — the caller passes what it was told, never a
    * distance it computed. */
   range?: number;
+}
+
+export interface LootParams extends LootTargetParams {
+  /** Ids of whole item stacks the player chose to leave behind. */
+  leave?: string[];
+}
+
+/** Looks without looting. The contents are for this viewer's panel only. */
+export function getSessionLoot(
+  params: LootTargetParams
+): Promise<GetLootResponse> {
+  return sessionClient.getLoot(params);
 }
 
 export interface UseSessionLootResult {
@@ -32,12 +45,8 @@ export interface UseSessionLootResult {
  *
  * THE RESPONSE SAYS NOTHING ABOUT WHAT MOVED, deliberately (`LootResponse`'s
  * own doc comment): an empty body and the captain answer with the same
- * fields. What the looter gained reaches them as a DOOR_REVEALED beat on
- * their own stream — byte-identical to the reveal a successful search
- * produces — and everyone present hears LOOTED, which names looter and body
- * and nothing else. So a caller that shows something after this resolves
- * MUST show the identical thing either way; only a genuine transport
- * failure differs.
+ * fields. The caller reads consequences through observations, the sheet,
+ * and acts on the stream, never by interpreting a successful Loot response.
  */
 export function useSessionLoot(): UseSessionLootResult {
   const [loading, setLoading] = useState(false);

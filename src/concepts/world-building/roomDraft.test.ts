@@ -730,7 +730,7 @@ describe('room draft structural exactness', () => {
           ],
         },
         temper: 'coward',
-        actions: ['dnd5e:weapons:scimitar', 'dnd5e:weapons:shortbow'],
+        weapons: ['dnd5e:weapons:scimitar', 'dnd5e:weapons:shortbow'],
       },
     };
 
@@ -741,8 +741,8 @@ describe('room draft structural exactness', () => {
     // as `faction: monsters` (rpg-project#477 Decision 4).
     expect(json).toContain('"faction": "goblins"');
     expect(json.match(/"faction"/g)).toHaveLength(1);
-    // The order of actions IS the point, so it survives verbatim.
-    expect(roundTrip.room.monsterBindings?.['goblin-1'].actions).toEqual([
+    // The order of weapons IS the point, so it survives verbatim.
+    expect(roundTrip.room.monsterBindings?.['goblin-1'].weapons).toEqual([
       'dnd5e:weapons:scimitar',
       'dnd5e:weapons:shortbow',
     ]);
@@ -930,15 +930,15 @@ describe('room draft structural exactness', () => {
     };
 
     expect(
-      rejection({ gone: { actions: ['dnd5e:weapons:scimitar'] } })
+      rejection({ gone: { weapons: ['dnd5e:weapons:scimitar'] } })
     ).toThrow(/Monster binding owner does not exist: gone/);
     // A key this dialect's binding does not read is carried (rpg-project#857).
     expect(rejection({ 'goblin-1': { intimidating: {} } })).not.toThrow();
     expect(rejection({ 'goblin-1': {} })).toThrow(
       /Monster binding for goblin-1 declares no bindings/
     );
-    expect(rejection({ 'goblin-1': { actions: [] } })).toThrow(
-      /Monster binding for goblin-1 actions is empty/
+    expect(rejection({ 'goblin-1': { weapons: [] } })).toThrow(
+      /Monster binding for goblin-1 weapons is empty/
     );
     // THE TWO RETIRED KEYS ARE REFUSED BY NAME (rpg-project#569 R2). They were
     // read-never-offered while the engine still read them; it now refuses
@@ -956,7 +956,7 @@ describe('room draft structural exactness', () => {
         'goblin-1': { persuade: [{ ability: 'persuasion', dc: 10 }] },
       })
     ).toThrow('`persuade` is no longer a key: author an option');
-    expect(rejection({ 'goblin-1': { actions: ['dnd5e:weapons'] } })).toThrow(
+    expect(rejection({ 'goblin-1': { weapons: ['dnd5e:weapons'] } })).toThrow(
       /must be a weapon reference/
     );
   });
@@ -976,12 +976,12 @@ describe('room draft structural exactness', () => {
       },
     ];
     draft.room.monsterBindings = {
-      'goblin-1': { actions: ['dnd5e:weapons:scimitar'] },
-      'goblin-2': { actions: ['dnd5e:weapons:shortbow'] },
+      'goblin-1': { weapons: ['dnd5e:weapons:scimitar'] },
+      'goblin-2': { weapons: ['dnd5e:weapons:shortbow'] },
     };
     const removed = removeRoomMonster(draft, 'goblin-1');
     expect(removed.room.monsterBindings).toEqual({
-      'goblin-2': { actions: ['dnd5e:weapons:shortbow'] },
+      'goblin-2': { weapons: ['dnd5e:weapons:shortbow'] },
     });
     // The last removal takes the now-empty map with it, so the key never
     // survives as an empty placeholder.

@@ -14,7 +14,9 @@ import {
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/presentation/v1alpha1/service_pb';
 import {
   GetKnowledgeResponseSchema,
+  GetLootResponseSchema,
   GetViewResponseSchema,
+  LootResponseSchema,
   PartySharing,
   VendorStockMode,
   WatchZoneSchema,
@@ -45,6 +47,7 @@ import {
   MemberKind,
   Passage,
   PositionSchema,
+  PropSightingSchema,
   ReactionRefSchema,
   ShortfallReason,
   ShortfallSchema,
@@ -181,6 +184,8 @@ const hoisted = vi.hoisted(() => ({
   closeDoorFn: vi.fn(),
   unlockFn: vi.fn(),
   searchFn: vi.fn(),
+  getLootFn: vi.fn(),
+  lootFn: vi.fn(),
   setDiscoverySharingFn: vi.fn(),
   discoverySharing: undefined as boolean | undefined,
   setSneakingFn: vi.fn(),
@@ -282,6 +287,8 @@ vi.mock('@/api/client', () => ({
     closeDoor: hoisted.closeDoorFn,
     unlock: hoisted.unlockFn,
     search: hoisted.searchFn,
+    getLoot: hoisted.getLootFn,
+    loot: hoisted.lootFn,
     setDiscoverySharing: hoisted.setDiscoverySharingFn,
     setSneaking: hoisted.setSneakingFn,
     interact: hoisted.interactFn,
@@ -878,6 +885,8 @@ beforeEach(() => {
     hoisted.openDoorFn,
     hoisted.closeDoorFn,
     hoisted.unlockFn,
+    hoisted.getLootFn,
+    hoisted.lootFn,
     hoisted.affordFn,
     hoisted.turnFn,
     hoisted.attackFn,
@@ -6419,6 +6428,293 @@ describe('SessionEncounterView production combat integration', () => {
     expect(hoisted.attackFn).not.toHaveBeenCalled();
     expect(hoisted.moveFn).not.toHaveBeenCalled();
     expect(hoisted.endTurnFn).not.toHaveBeenCalled();
+  });
+});
+
+describe('Loot on a placed thing (rpg-project#1842)', () => {
+  function placedSighting(id: string, name: string) {
+    return create(PropSightingSchema, {
+      name,
+      currentVia: ['sight'],
+      shape: {
+        case: 'placed',
+        value: {
+          id,
+          lootable: true,
+          placement: { origin: { x: 5, y: 0 }, width: 1, depth: 1 },
+          cells: [{ x: 1, y: 0 }],
+        },
+      },
+      presentation: {
+        id,
+        ref: 'dnd5e:props:dagger',
+        origin: { x: 5, y: 0 },
+        heightScale: 1,
+      },
+    });
+  }
+
+  it('lists bodies first, then placed targets in sighting order, and sends the placement id', async () => {
+    readyScene();
+    hoisted.getLootFn.mockResolvedValue(create(GetLootResponseSchema));
+    hoisted.lootFn.mockResolvedValue(create(LootResponseSchema));
+    hoisted.getViewFn.mockResolvedValue(
+      create(GetViewResponseSchema, {
+        sightings: ['skeleton-2', 'skeleton-1'].map((id) => ({
+          subject: id,
+          name: id,
+          kind: MemberKind.MONSTER,
+          currentVia: ['sight'],
+          seen: { position: { x: 1, y: 0 }, standing: Standing.DOWNED },
+        })),
+        props: [
+          placedSighting('z-sword', 'Ceremonial Blade'),
+          placedSighting('a-dagger', ''),
+        ],
+      })
+    );
+    renderView();
+
+    await screen.findByTestId('session-combat-loot-skeleton-1');
+    expect(
+      screen
+        .getAllByTestId(/session-combat-loot-/)
+        .map((button) => button.textContent)
+    ).toEqual([
+      '🖐Loot skeleton-2',
+      '🖐Loot skeleton-1',
+      '🖐Loot Ceremonial Blade',
+      '🖐Loot a dagger',
+    ]);
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('session-combat-loot-z-sword'));
+    });
+    const preview = within(screen.getByRole('dialog', { name: 'Loot' }));
+    await act(async () => {
+      fireEvent.click(preview.getByRole('button', { name: 'Loot' }));
+    });
+    expect(hoisted.lootFn).toHaveBeenCalledWith({
+      session: 'enc-1',
+      member: 'char-1',
+      target: 'z-sword',
+    });
+  });
+
+  it('after a loot act, stops drawing and offering a placement the next view reports empty', async () => {
+    readyScene();
+    const stream = liveActs();
+    hoisted.getViewFn.mockResolvedValue(
+      create(GetViewResponseSchema, {
+        props: [placedSighting('floor-sword', 'Longsword')],
+      })
+    );
+    renderView();
+    const drawnIds = () =>
+      hoisted.lastCanvasProps.current?.scene.propPresentations?.map(
+        (prop) => prop.id
+      );
+    await waitFor(() => expect(drawnIds()).toContain('floor-sword'));
+    const initialOffer = screen.queryByTestId(
+      'session-combat-loot-floor-sword'
+    );
+
+    hoisted.getViewFn.mockResolvedValue(
+      create(GetViewResponseSchema, {
+        props: [
+          {
+            observedEmpty: true,
+            shape: { case: 'placed', value: { id: 'floor-sword' } },
+          },
+        ],
+      })
+    );
+    stream.push(
+      create(ActSchema, {
+        session: 'enc-1',
+        id: actId(),
+        family: Family.ACT,
+        body: { case: 'loot', value: { by: memberParty('char-1') } },
+      })
+    );
+    await waitFor(() => expect(drawnIds()).toEqual([]));
+    expect(initialOffer).not.toBeNull();
+    expect(screen.queryByTestId('session-combat-loot-floor-sword')).toBeNull();
+  });
+
+  describe('Loot preview (#1852)', () => {
+    const body = 'skeleton-1';
+    const placement = 'floor-sword';
+    const items = [
+      { id: 'torches', name: 'Torch', count: 3, owned: false },
+      { id: 'dagger', name: 'Dagger', count: 1, owned: false },
+    ];
+    const owned = { id: 'key', name: 'Vault Key', count: 1, owned: true };
+    const held = [{ id: 'chalice', name: 'Chalice' }];
+    const params = { session: 'enc-1', member: 'char-1', target: body };
+
+    beforeEach(() => {
+      readyTurn([]);
+      hoisted.getViewFn.mockResolvedValue(
+        create(GetViewResponseSchema, {
+          sightings: [
+            {
+              subject: body,
+              name: 'Skeleton',
+              kind: MemberKind.MONSTER,
+              currentVia: ['sight'],
+              seen: { position: { x: 1, y: 0 }, standing: Standing.DOWNED },
+            },
+          ],
+          props: [placedSighting(placement, 'Longsword')],
+        })
+      );
+      hoisted.getLootFn.mockResolvedValue(
+        create(GetLootResponseSchema, { items })
+      );
+      hoisted.lootFn.mockResolvedValue(create(LootResponseSchema));
+    });
+
+    async function choose(target = body) {
+      renderView();
+      const offer = await screen.findByTestId(`session-combat-loot-${target}`);
+      await act(async () => {
+        fireEvent.click(offer);
+      });
+    }
+
+    const panel = () => within(screen.getByRole('dialog', { name: 'Loot' }));
+    const lootButton = () =>
+      panel().getByRole<HTMLButtonElement>('button', { name: 'Loot' });
+    const tick = (name: string | RegExp) =>
+      panel().getByRole<HTMLInputElement>('checkbox', { name });
+
+    it.each([body, placement])(
+      'reads %s instead of looting it on selection',
+      async (target) => {
+        hoisted.getLootFn.mockReturnValue(new Promise(() => {}));
+        await choose(target);
+        expect(hoisted.lootFn).not.toHaveBeenCalled();
+        expect(hoisted.getLootFn).toHaveBeenCalledExactlyOnceWith({
+          ...params,
+          target,
+        });
+        expect(panel().getByRole('status').textContent).toMatch(/looking/i);
+        expect(
+          panel()
+            .getAllByRole('button')
+            .map((button) => button.textContent)
+        ).toEqual(['Close']);
+      }
+    );
+
+    it('shows stacks, single items, held things, and already-owned items with their proper ticks', async () => {
+      hoisted.getLootFn.mockResolvedValue(
+        create(GetLootResponseSchema, { items: [...items, owned], held })
+      );
+      await choose();
+      expect(tick(/Torch.*3/).checked).toBe(true);
+      expect(tick('Dagger').checked).toBe(true);
+      expect(tick('Dagger').disabled).toBe(false);
+      expect(tick(/Chalice.*comes with it/i).checked).toBe(true);
+      expect(tick(/Chalice.*comes with it/i).disabled).toBe(true);
+      expect(tick(/Vault Key.*already ha/i).checked).toBe(false);
+      expect(tick(/Vault Key.*already ha/i).disabled).toBe(true);
+    });
+
+    it.each([false, true])(
+      'sends only the items the player unticked (untick Torch: %s)',
+      async (untick) => {
+        hoisted.getLootFn.mockResolvedValue(
+          create(GetLootResponseSchema, { items: [...items, owned], held })
+        );
+        await choose();
+        if (untick) fireEvent.click(tick(/Torch/));
+        fireEvent.click(lootButton());
+        await waitFor(() =>
+          expect(hoisted.lootFn).toHaveBeenCalledExactlyOnceWith(
+            untick ? { ...params, leave: ['torches'] } : params
+          )
+        );
+      }
+    );
+
+    it('offers two item rows and an enabled Loot button for a body with two items', async () => {
+      await choose();
+      expect(panel().getAllByRole('checkbox')).toHaveLength(2);
+      expect(lootButton().disabled).toBe(false);
+    });
+
+    it('says there is nothing to carry and still lets the player Loot an empty body', async () => {
+      hoisted.getLootFn.mockResolvedValue(create(GetLootResponseSchema));
+      await choose();
+      expect(panel().getByText(/nothing to carry/i)).toBeTruthy();
+      expect(panel().queryAllByRole('checkbox')).toHaveLength(0);
+      expect(lootButton().disabled).toBe(false);
+      fireEvent.click(lootButton());
+      await waitFor(() =>
+        expect(hoisted.lootFn).toHaveBeenCalledExactlyOnceWith(params)
+      );
+    });
+
+    it('closes without another read, a Loot call, or a notice', async () => {
+      await choose();
+      fireEvent.click(panel().getByRole('button', { name: 'Close' }));
+      expect(screen.queryByRole('dialog', { name: 'Loot' })).toBeNull();
+      expect(hoisted.getLootFn).toHaveBeenCalledTimes(1);
+      expect(hoisted.lootFn).not.toHaveBeenCalled();
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('shows the server’s GetLoot refusal and offers only Close', async () => {
+      hoisted.getLootFn.mockRejectedValue(
+        new ConnectError('You cannot see that body.', Code.NotFound)
+      );
+      await choose();
+      expect(panel().getByRole('alert').textContent).toBe(
+        'You cannot see that body.'
+      );
+      expect(
+        panel()
+          .getAllByRole('button')
+          .map((button) => button.textContent)
+      ).toEqual(['Close']);
+      expect(hoisted.lootFn).not.toHaveBeenCalled();
+    });
+
+    it('disables duplicate submits, then keeps the ticks and shows the server’s Loot refusal', async () => {
+      let refuse!: (error: Error) => void;
+      hoisted.lootFn.mockReturnValue(
+        new Promise((_resolve, reject) => {
+          refuse = reject;
+        })
+      );
+      await choose();
+      fireEvent.click(tick(/Torch/));
+      fireEvent.click(lootButton());
+      expect(lootButton().disabled).toBe(true);
+      fireEvent.click(lootButton());
+      expect(hoisted.lootFn).toHaveBeenCalledTimes(1);
+      await act(async () =>
+        refuse(
+          new ConnectError('It is not your turn.', Code.FailedPrecondition)
+        )
+      );
+      expect(panel().getByRole('alert').textContent).toBe(
+        'It is not your turn.'
+      );
+      expect(tick(/Torch/).checked).toBe(false);
+      expect(tick('Dagger').checked).toBe(true);
+      expect(lootButton().disabled).toBe(false);
+    });
+
+    it('closes the panel after a successful Loot', async () => {
+      await choose();
+      await act(async () => {
+        fireEvent.click(lootButton());
+      });
+      expect(hoisted.lootFn).toHaveBeenCalledExactlyOnceWith(params);
+      expect(screen.queryByRole('dialog', { name: 'Loot' })).toBeNull();
+    });
   });
 });
 
