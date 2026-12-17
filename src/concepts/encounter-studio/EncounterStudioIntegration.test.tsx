@@ -1812,7 +1812,19 @@ describe('region ground through the real Studio owner', () => {
     });
     fireEvent.click(button('Paint ground'));
     const writes = storage.roomWrites();
-    gesture(atQ(0), atQ(4));
+    fireEvent.pointerDown(surface(), {
+      ...at(atQ(0)),
+      pointerId: 7,
+      button: 0,
+    });
+    fireEvent.pointerMove(surface(), { ...at(atQ(4)), pointerId: 7 });
+    expect(
+      [0, 1, 2, 3, 4].map(
+        (q) => surface().querySelector(`[data-preview-cell="${q},-5"]`) !== null
+      )
+    ).toEqual([false, true, true, true, true]);
+    expect(storage.roomWrites()).toBe(writes);
+    fireEvent.pointerUp(surface(), { ...at(atQ(4)), pointerId: 7, button: 0 });
     expect(look()).toEqual([dirt, dirt]);
     expect(storage.roomWrites()).toBe(writes + 1);
     expect(cellOwners(storage.document().draft)).toEqual(

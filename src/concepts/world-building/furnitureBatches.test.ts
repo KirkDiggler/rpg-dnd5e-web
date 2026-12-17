@@ -88,6 +88,7 @@ it('keeps original tabletop hits without adding a second placement surface', () 
     new THREE.Vector3(4, 9, -2),
     new THREE.Vector3(0, -1, 0)
   );
+  batches.group.updateWorldMatrix(true, true);
   expect(ray.intersectObject(batches.group, true)).toHaveLength(0);
   expect(
     dropTargetFromIntersections(
@@ -126,7 +127,9 @@ it('keeps unsupported geometry, child hierarchies and custom shading on the orig
     shear.matrix.makeShear(1, 0, 0, 0, 0, 0);
     const different = mesh.clone(false);
     different.material = different.material.clone();
-    root.add(hooked, mirrored, shear, different);
+    const uncullable = mesh.clone(false);
+    uncullable.frustumCulled = false;
+    root.add(hooked, mirrored, shear, different, uncullable);
     batches.register(root, 'table', i, -2);
   }
   batches.flush();

@@ -122,6 +122,8 @@ import {
   WorldSceneContents,
 } from './WorldBuildingViewport';
 
+import * as modelLeaf from './WorldPropModel';
+
 const TABLE: WorldProp = {
   id: 'table',
   kind: 'prop',
@@ -1400,6 +1402,41 @@ describe('WorldPropVisual surface and pointer ownership', () => {
     expect(overlay.material.visible).toBe(true);
     expect(box.material.visible).toBe(false);
     await renderer.unmount();
+  });
+  it('registers an ordinary chair but leaves material overrides with the individual model', async () => {
+    const furniture = new FurnitureBatches();
+    const register = vi.spyOn(furniture, 'register');
+    // Exercise eligibility without depending on a provider material catalog.
+    const leaf = vi
+      .spyOn(modelLeaf, 'WorldPropModel')
+      .mockImplementation(() => <group />);
+    const view = (custom: boolean) => (
+      <WorldPropVisual
+        item={{
+          ...GENERATED_PROP,
+          assetRef: 'dnd5e:props:fantasy-kingdom:chair_wood_02',
+          materialOverrides: custom
+            ? [{ surfaceId: 'seat', materialRef: 'oak' }]
+            : undefined,
+        }}
+        furniture={furniture}
+        selected={false}
+        selectedIds={[]}
+        onSelect={vi.fn()}
+        isGizmoPointer={() => false}
+        resolveSelectionId={() => null}
+        onAssetState={vi.fn()}
+      />
+    );
+    try {
+      const renderer = await ReactThreeTestRenderer.create(view(true));
+      expect(register).not.toHaveBeenCalled();
+      await renderer.update(view(false));
+      expect(register).toHaveBeenCalledOnce();
+      await renderer.unmount();
+    } finally {
+      leaf.mockRestore();
+    }
   });
   it('registers only after the model has its live lighting clone and retires it on replacement', async () => {
     const furniture = new FurnitureBatches();
