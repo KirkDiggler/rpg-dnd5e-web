@@ -439,13 +439,13 @@ word in the table.
 
 | Words                                                               | File:line                                 | A game may name                                      | Marked |
 | ------------------------------------------------------------------- | ----------------------------------------- | ---------------------------------------------------- | ------ |
-| Table: NAME (screen-reader name of the panel)                       | `TableView.tsx:106`                       | —                                                    | no     |
+| Table: NAME (screen-reader name of the panel)                       | `TableView.tsx:109`                       | —                                                    | no     |
 | TABLE · GAME (the header)                                           | `TableView.tsx:82`                        | —                                                    | no     |
 | Between hands: any seated player can deal                           | `TableView.tsx:50`                        | hand (many)                                          | no     |
 | Hand N is over                                                      | `TableView.tsx:49`                        | hand (one), at a line or · part start                | no     |
 | The hand is settling                                                | `TableView.tsx:52`                        | hand (one)                                           | no     |
 | Your turn / X's turn                                                | `TableView.tsx:53`, `TableView.tsx:54`    | turn (one)                                           | no     |
-| Stake … a hand · Pot … · Carried to the next pot … · Hands played N | `TableView.tsx:84-90`                     | hand (a), pot (one), pot (one), hand (many)          | no     |
+| Stake … a hand · Pot … · Carried to the next pot … · Hands played N | `TableView.tsx:83-94`                     | hand (a), pot (one), pot (one), hand (many)          | no     |
 | Scores 1→a 2→b … · lowest total wins / highest total wins           | `TableView.tsx:94`                        | —                                                    | no     |
 | Button / Turn / Sitting out / Not in this hand / Done               | `TableSeats.tsx:35-46`                    | button (one), turn (one), hand (one)                 | no     |
 | Guard / Player                                                      | `TableSeats.tsx:71`                       | —                                                    | no     |
