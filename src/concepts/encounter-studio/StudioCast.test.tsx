@@ -7,6 +7,7 @@ import {
 } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { parse, stringify } from 'yaml';
 import {
   adoptCastMember,
   applyCastEdit,
@@ -16,7 +17,9 @@ import {
   shuffleCastLooks,
 } from '../world-building/cast';
 import type { RoomDraftDocument } from '../world-building/roomDraft';
+import { CreatureOrders } from '../world-building/SitePolicies';
 import { projectStudioArrange } from '../world-building/studioArrange';
+import { exportDraftYaml, readDraftYaml } from './draftFile';
 import {
   createEmptyCastDocument,
   createGuardCastDocument,
@@ -114,6 +117,167 @@ const change = (label: string, value: string): void => {
 };
 
 afterEach(cleanup);
+
+const SWORD = 'dnd5e:weapons:shortsword';
+const BOW = 'dnd5e:weapons:shortbow';
+const SPEAR = 'dnd5e:weapons:spear';
+const DAGGER = 'dnd5e:weapons:dagger';
+const CLUB = 'dnd5e:weapons:club';
+const MACE = 'dnd5e:weapons:mace';
+
+function weaponFile() {
+  const file = parse(
+    exportDraftYaml(createGuardCastDocument(), 'guard-weapons')
+  );
+  Object.assign(file.templates.guard, {
+    weapons: [SWORD, BOW],
+    addWeapons: [SPEAR, DAGGER],
+    removeWeapons: [CLUB, MACE],
+  });
+  file.room.room.monsterBindings = {
+    'gate-1': {
+      weapons: [BOW, SWORD],
+      addWeapons: [DAGGER, SPEAR],
+      removeWeapons: [MACE, CLUB],
+    },
+  };
+  return file;
+}
+
+describe('creature weapon documents (#1847)', () => {
+  it('opens, shows ordered stat block and placement Weapons lists, and saves byte for byte', () => {
+    const text = '# Keep the author’s note\n' + stringify(weaponFile());
+    const opened = readDraftYaml(text);
+    if (!opened.ok) throw new Error(opened.refusal);
+    harness(opened);
+    fireEvent.click(member('Guard'));
+    const values = within(
+      screen.getByRole('group', { name: /^Weapons, in order/ })
+    )
+      .getAllByRole('textbox')
+      .map((input) => (input as HTMLInputElement).value);
+    expect(values).toEqual([SWORD, BOW]);
+    const orderedRefs = (group: HTMLElement) =>
+      within(group)
+        .getAllByRole('listitem')
+        .map((row) => within(row).getByRole('code').textContent);
+    expect(
+      orderedRefs(screen.getByRole('group', { name: /^Add weapon, in order/ }))
+    ).toEqual([SPEAR, DAGGER]);
+    expect(
+      orderedRefs(
+        screen.getByRole('group', { name: /^Remove weapon, in order/ })
+      )
+    ).toEqual([CLUB, MACE]);
+    cleanup();
+    const room = opened.draft.room;
+    render(
+      <CreatureOrders
+        scope={opened.scope}
+        room={room}
+        monster={room.monsterDeclarations.find(({ id }) => id === 'gate-1')!}
+        binding={room.monsterBindings?.['gate-1']}
+        onOrdersChange={() => {}}
+      />
+    );
+    expect(
+      within(screen.getByTestId('creature-weapons')).getByText('Weapons')
+    ).toBeTruthy();
+    expect(orderedRefs(screen.getByTestId('creature-weapons'))).toEqual([
+      BOW,
+      SWORD,
+    ]);
+    expect(
+      orderedRefs(screen.getByRole('group', { name: /^Add weapon, in order/ }))
+    ).toEqual([DAGGER, SPEAR]);
+    expect(
+      orderedRefs(
+        screen.getByRole('group', { name: /^Remove weapon, in order/ })
+      )
+    ).toEqual([MACE, CLUB]);
+    expect(exportDraftYaml(opened, opened.key)).toBe(text);
+  });
+
+  it.each([
+    ['template', 'actions', 'weapons'],
+    ['template', 'addActions', 'addWeapons'],
+    ['template', 'dropActions', 'removeWeapons'],
+    ['binding', 'actions', 'weapons'],
+    ['binding', 'addActions', 'addWeapons'],
+    ['binding', 'dropActions', 'removeWeapons'],
+  ])(
+    'refuses %s %s at its path and tells the author to write %s',
+    (location, oldWord, newWord) => {
+      const file = weaponFile();
+      expect(readDraftYaml(stringify(file)).ok).toBe(true);
+      const block =
+        location === 'template'
+          ? file.templates.guard
+          : file.room.room.monsterBindings['gate-1'];
+      const path =
+        location === 'template'
+          ? 'templates.guard'
+          : 'room.room.monsterBindings.gate-1';
+      block[oldWord] = block[newWord];
+      delete block[newWord];
+      const opened = readDraftYaml(stringify(file));
+      expect(opened).toMatchObject({
+        ok: false,
+        refusal: expect.stringContaining(
+          `${path}.${oldWord}: write ${newWord} instead.`
+        ),
+      });
+    }
+  );
+
+  it('writes and reorders stat block weapons and omits every list after it is emptied', () => {
+    const { latest } = harness(createGuardCastDocument());
+    const template = () =>
+      parse(exportDraftYaml(latest(), 'edited-weapons')).templates.guard;
+    fireEvent.click(member('Guard'));
+    fireEvent.click(button('Add a weapon'));
+    change('Weapon 1', SWORD);
+    fireEvent.click(button('Add a weapon'));
+    change('Weapon 2', BOW);
+    fireEvent.click(button('Move weapon 2 earlier'));
+    for (const [heading, label, ref, action] of [
+      [
+        /^Add weapon, in order/,
+        'New added weapon reference',
+        SPEAR,
+        'Add weapon',
+      ],
+      [
+        /^Remove weapon, in order/,
+        'New removed weapon reference',
+        DAGGER,
+        'Remove weapon',
+      ],
+    ] as const) {
+      change(label, ref);
+      fireEvent.click(
+        within(screen.getByRole('group', { name: heading })).getByRole(
+          'button',
+          { name: action }
+        )
+      );
+    }
+    fireEvent.click(button('Apply'));
+    expect(template()).toMatchObject({
+      weapons: [BOW, SWORD],
+      addWeapons: [SPEAR],
+      removeWeapons: [DAGGER],
+    });
+    fireEvent.click(member('Guard'));
+    fireEvent.click(button('Remove weapon 1'));
+    fireEvent.click(button('Remove weapon 1'));
+    fireEvent.click(button(`Remove added weapon ${SPEAR}`));
+    fireEvent.click(button(`Remove removed weapon ${DAGGER}`));
+    fireEvent.click(button('Apply'));
+    for (const key of ['weapons', 'addWeapons', 'removeWeapons'])
+      expect(template()).not.toHaveProperty(key);
+  });
+});
 
 describe('StudioCast', () => {
   it('adds a named zombie to the cast and changes only its appearance to human', () => {
@@ -501,17 +665,17 @@ describe('StudioCast', () => {
   });
 });
 
-describe('Add action and Drop action (rpg-project#721)', () => {
+describe('Add weapon and Remove weapon (rpg-project#721)', () => {
   const JAVELIN = 'dnd5e:weapons:javelin';
-  const addRef = (kind: 'added' | 'dropped', ref: string): void => {
-    fireEvent.change(screen.getByLabelText(`New ${kind} action reference`), {
+  const addRef = (kind: 'added' | 'removed', ref: string): void => {
+    fireEvent.change(screen.getByLabelText(`New ${kind} weapon reference`), {
       target: { value: ref },
     });
-    const title = kind === 'added' ? 'Add action' : 'Drop action';
+    const title = kind === 'added' ? 'Add weapon' : 'Remove weapon';
     fireEvent.click(
       within(
         screen.getByTestId(
-          `action-refs-${kind === 'added' ? 'addActions' : 'dropActions'}`
+          `weapon-refs-${kind === 'added' ? 'addWeapons' : 'removeWeapons'}`
         )
       ).getByRole('button', { name: title })
     );
@@ -523,32 +687,32 @@ describe('Add action and Drop action (rpg-project#721)', () => {
     change('Armor', 'dnd5e:armor:chain-mail');
     addRef('added', 'dnd5e:weapons:dagger');
     addRef('added', JAVELIN);
-    addRef('dropped', 'dnd5e:weapons:spear');
-    fireEvent.click(button(`Move added action ${JAVELIN} earlier`));
+    addRef('removed', 'dnd5e:weapons:spear');
+    fireEvent.click(button(`Move added weapon ${JAVELIN} earlier`));
     expect(history).toHaveLength(1);
     fireEvent.click(button('Apply'));
     expect(history).toHaveLength(2);
     expect(latest().scope.templates?.guard).toMatchObject({
       armor: 'dnd5e:armor:chain-mail',
-      addActions: [JAVELIN, 'dnd5e:weapons:dagger'],
-      dropActions: ['dnd5e:weapons:spear'],
+      addWeapons: [JAVELIN, 'dnd5e:weapons:dagger'],
+      removeWeapons: ['dnd5e:weapons:spear'],
     });
   });
 
-  it('refuses a ref the engine grammar refuses, in its words, at the field', () => {
+  it('refuses a non-weapon ref at the field and shows the weapon ref format', () => {
     const { history } = harness(createGuardCastDocument());
     fireEvent.click(member('Guard'));
-    fireEvent.change(screen.getByLabelText('New added action reference'), {
+    fireEvent.change(screen.getByLabelText('New added weapon reference'), {
       target: { value: 'dnd5e:spells:fire-bolt' },
     });
     expect(screen.getByRole('alert').textContent).toBe(
-      '"dnd5e:spells:fire-bolt" is not a weapon: an action names a weapon as dnd5e:weapons:<id>'
+      '"dnd5e:spells:fire-bolt" is not a weapon: use dnd5e:weapons:<id>'
     );
     expect(
       (
-        within(screen.getByTestId('action-refs-addActions')).getByRole(
+        within(screen.getByTestId('weapon-refs-addWeapons')).getByRole(
           'button',
-          { name: 'Add action' }
+          { name: 'Add weapon' }
         ) as HTMLButtonElement
       ).disabled
     ).toBe(true);
@@ -560,13 +724,13 @@ describe('Add action and Drop action (rpg-project#721)', () => {
     fireEvent.click(member('Guard'));
     change('Armor', 'dnd5e:armor:chain-mail');
     const field = screen.getByLabelText(
-      'New dropped action reference'
+      'New removed weapon reference'
     ) as HTMLInputElement;
     fireEvent.change(field, { target: { value: 'dnd5e:weapons:spear' } });
     fireEvent.click(button('Apply'));
     expect(history).toHaveLength(1);
     expect(screen.getByRole('alert').textContent).toBe(
-      'Drop action holds “dnd5e:weapons:spear”, which is not added. Add it or clear the field before Apply.'
+      'Remove weapon holds “dnd5e:weapons:spear”, which is not added. Add it or clear the field before Apply.'
     );
     expect(field.getAttribute('aria-invalid')).toBe('true');
     expect(document.activeElement).toBe(field);
@@ -574,7 +738,7 @@ describe('Add action and Drop action (rpg-project#721)', () => {
     expect(
       (
         screen.getByLabelText(
-          'New dropped action reference'
+          'New removed weapon reference'
         ) as HTMLInputElement
       ).value
     ).toBe('');
@@ -583,8 +747,6 @@ describe('Add action and Drop action (rpg-project#721)', () => {
 
   it("authors the castle captain's javelin through the form and the file says it", async () => {
     const { readFileSync } = await import('node:fs');
-    const { readDraftYaml, exportDraftYaml } = await import('./draftFile');
-    const { parse } = await import('yaml');
     const read = readDraftYaml(
       readFileSync(
         'src/concepts/encounter-studio/fixtures/the-mad-king.yaml',
@@ -600,12 +762,12 @@ describe('Add action and Drop action (rpg-project#721)', () => {
       templates: Record<string, Record<string, unknown>>;
     };
     expect(file.templates['guard-captain']).toMatchObject({
-      actions: ['dnd5e:weapons:longsword', JAVELIN],
-      addActions: [JAVELIN],
+      weapons: ['dnd5e:weapons:longsword', JAVELIN],
+      addWeapons: [JAVELIN],
     });
     // Removing it through the form writes the castle's own template back.
     fireEvent.click(member('Guard Captain'));
-    fireEvent.click(button(`Remove added action ${JAVELIN}`));
+    fireEvent.click(button(`Remove added weapon ${JAVELIN}`));
     fireEvent.click(button('Apply'));
     expect(latest().scope.templates?.['guard-captain']).toEqual(
       read.scope.templates?.['guard-captain']

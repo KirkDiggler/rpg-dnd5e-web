@@ -1,6 +1,6 @@
 /**
  * Editing ONE creature's own orders and reserve facts — its `on`, its
- * `temper`, its `actions` (rpg-dnd5e-web#1164), its `arrives` and `holds`
+ * `temper`, its `weapons` (rpg-dnd5e-web#1164), its `arrives` and `holds`
  * (rpg-dnd5e-web#1176), and the `options` a character speaks to it by
  * (rpg-project#569).
  *
@@ -12,7 +12,7 @@
  * THE BUILDER IS A FORM BUILDER, AND THESE ARE ITS MECHANICS, NOT ITS
  * OPINIONS. Every function here moves bytes the toolkit already accepts
  * (`RoomMonsterBinding`, `dungeonspec/single_room.go`): it never decides which
- * action a creature swings first, never orders the actions for the author,
+ * action a creature swings first, never orders the weapons for the author,
  * never reads a `when`, never decides whether a check route resolves, and
  * never resolves a `holds` record id. A weapon ref, an ability ref and an
  * `arrives` predicate are carried exactly as authored — whether one resolves
@@ -27,7 +27,7 @@
  * THE NORMALIZATION IS THE WHOLE POINT, AND IT IS NOT COSMETIC. The encoder
  * REFUSES these states outright (`roomDraft.ts`'s `validateMonsterBindings`):
  *
- *   `actions: []`          -> "actions is empty; omit the key instead."
+ *   `weapons: []`          -> "weapons is empty; omit the key instead."
  *   `options: []`          -> "options is empty; omit the key instead."
  *   `holds: []`            -> "holds is empty; omit the key instead."
  *   a binding with no keys -> "declares no bindings; omit the binding instead."
@@ -66,7 +66,7 @@ import { carryUnknownKeys } from './strictShape';
 export type MonsterBindings = Record<string, RoomMonsterBinding>;
 
 /** Apply the encoder's two refusals by NORMALIZING rather than by validating:
- * an empty table, an empty action list and an empty temper are dropped, and a
+ * an empty table, an empty weapon list and an empty temper are dropped, and a
  * binding with nothing left becomes `undefined`. */
 export function normalizeBinding(
   next: RoomMonsterBinding
@@ -89,15 +89,13 @@ export function normalizeBinding(
     normalized.on = next.on;
   if (next.temper !== undefined && next.temper !== '')
     normalized.temper = next.temper;
-  // An empty list is refused, so it is never stored: `actions` is present only
+  // An empty list is refused, so it is never stored: `weapons` is present only
   // when it carries at least one weapon.
-  if (next.actions !== undefined && next.actions.length > 0)
-    normalized.actions = next.actions;
-  // ADD AND DROP ARE KEPT, IN ORDER (rpg-project#721). Before #721 this
-  // function never copied them, so any orders edit on a placement that
-  // carried them (a temper, a weapon, a faction) silently erased both lists.
-  // An empty list is "none" and is dropped, as `actions` is.
-  for (const key of ['addActions', 'dropActions'] as const) {
+  if (next.weapons !== undefined && next.weapons.length > 0)
+    normalized.weapons = next.weapons;
+  // Keep both augmentation lists in authored order on every orders edit.
+  // An empty list is "none" and is dropped, as `weapons` is.
+  for (const key of ['addWeapons', 'removeWeapons'] as const) {
     const refs = next[key];
     if (refs !== undefined && refs.length > 0) normalized[key] = refs;
   }
@@ -159,27 +157,27 @@ export function setMonsterTemper(
 
 /** Append a weapon to the END of the list. Order is authored, so a new weapon
  * never displaces one — the author moves it if they want it first. */
-export function addMonsterAction(
+export function addMonsterWeapon(
   binding: RoomMonsterBinding | undefined,
   ref: string
 ): RoomMonsterBinding | undefined {
   const next = working(binding);
   return normalizeBinding({
     ...next,
-    actions: [...(next.actions ?? []), ref],
+    weapons: [...(next.weapons ?? []), ref],
   });
 }
 
 /** Remove one weapon by index. Removing the last one drops the key, and
  * possibly the whole binding — see this file's header. */
-export function removeMonsterAction(
+export function removeMonsterWeapon(
   binding: RoomMonsterBinding | undefined,
   index: number
 ): RoomMonsterBinding | undefined {
   const next = working(binding);
   return normalizeBinding({
     ...next,
-    actions: (next.actions ?? []).filter((_, i) => i !== index),
+    weapons: (next.weapons ?? []).filter((_, i) => i !== index),
   });
 }
 
@@ -189,20 +187,20 @@ export function removeMonsterAction(
  * "the archer draws a scimitar only when cornered". An out-of-range or no-op
  * move returns the binding UNCHANGED rather than guessing, and never
  * `undefined`: a refused move is not an emptied creature. */
-export function moveMonsterAction(
+export function moveMonsterWeapon(
   binding: RoomMonsterBinding | undefined,
   from: number,
   to: number
 ): RoomMonsterBinding | undefined {
   const next = working(binding);
-  const actions = [...(next.actions ?? [])];
+  const weapons = [...(next.weapons ?? [])];
   if (from === to) return binding;
-  if (from < 0 || from >= actions.length) return binding;
-  if (to < 0 || to >= actions.length) return binding;
-  const moved = actions.splice(from, 1)[0];
+  if (from < 0 || from >= weapons.length) return binding;
+  if (to < 0 || to >= weapons.length) return binding;
+  const moved = weapons.splice(from, 1)[0];
   if (moved === undefined) return binding;
-  actions.splice(to, 0, moved);
-  return normalizeBinding({ ...next, actions });
+  weapons.splice(to, 0, moved);
+  return normalizeBinding({ ...next, weapons });
 }
 
 /** Add an entry on a trigger, defaulted from the ONE vocabulary declaration

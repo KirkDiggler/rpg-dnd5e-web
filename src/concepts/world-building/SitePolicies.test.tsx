@@ -212,7 +212,7 @@ describe('CreatureOrders — inherited vs overridden for a selected creature', (
       )
     ).toBeTruthy();
 
-    // Overridden: its own ONE word and its actions; its own `on` is retired
+    // Overridden: its own ONE word and its weapons; its own `on` is retired
     // and said in one line.
     expect(within(creature).getByText(/^temper coward$/)).toBeTruthy();
     expect(
@@ -259,7 +259,7 @@ describe('CreatureOrders — inherited vs overridden for a selected creature', (
     const creature = screen.getByLabelText('Selected creature');
     expect(within(creature).getByText(/keeps its kind’s default/)).toBeTruthy();
     expect(within(creature).queryByText('monsters')).toBeNull();
-    // It has no faction to inherit from; it overrides only its actions.
+    // It has no faction to inherit from; it overrides only its weapons.
     expect(within(creature).getByTestId('creature-inherits-none')).toBeTruthy();
     expect(within(creature).getByText(/dnd5e:weapons:shortsword/)).toBeTruthy();
   });
@@ -332,7 +332,7 @@ describe('CreatureOrders — the creature’s intel and reserve (web#1176)', () 
         }}
         monster={goblin}
         room={fixture.draft.room}
-        binding={{ actions: ['dnd5e:weapons:scimitar'] }}
+        binding={{ weapons: ['dnd5e:weapons:scimitar'] }}
         onOrdersChange={onOrdersChange}
       />
     );
@@ -349,7 +349,7 @@ describe('CreatureOrders — the creature’s intel and reserve (web#1176)', () 
         scope={siteScope}
         monster={goblin}
         room={fixture.draft.room}
-        binding={{ actions: ['dnd5e:weapons:scimitar'] }}
+        binding={{ weapons: ['dnd5e:weapons:scimitar'] }}
         onOrdersChange={() => {}}
       />
     );

@@ -1044,7 +1044,9 @@ Monster declarations and templates use the shared reference parser rather than
 separate naming grammars. Unknown but well-formed content refs remain intact.
 
 The authored shape mirrors encounter TemplateSpec: required base, optional name,
-partial ability scores, hitDice, armor, proficiency, skills, actions and experience.
+partial ability scores, hit dice, Armor, proficiency, skills, ordered `weapons`,
+`addWeapons`, `removeWeapons`, and experience. Armor is its own field. The studio
+refuses retired creature weapon keys at their paths, naming the replacement.
 Explicit empty overrides/zeros remain as written where the shape allows them;
 absent fields are not filled from a client copy of the rulebook. HP, AC, attack bonuses
 and passives are not authored totals; the internal rulebook speed field is not
@@ -1196,7 +1198,7 @@ nouns persist across rooms.
   `Expand workspace`.
 - **Right, collapsible site nouns** — `Monsters` (placement, party start, the
   placed-creature list with Move/Remove, and for the selected creature its
-  faction, weapons (`actions`) and the behaviour it runs, picked among the
+  faction, weapons (`weapons`, `addWeapons`, `removeWeapons`) and the behaviour it runs, picked among the
   file's definitions (rpg-project#970: a creature's `table`, `on` and
   `states` are retired; the engine refuses them)),
   `Doors` (`doorBindings`

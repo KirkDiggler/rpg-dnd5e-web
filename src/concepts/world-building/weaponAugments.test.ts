@@ -3,15 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { exportDraftYaml, readDraftYaml } from '../encounter-studio/draftFile';
 import { refusalJumps } from '../encounter-studio/refusalJump';
-import {
-  actionRefRefusal,
-  moveRef,
-  setMonsterActionAugment,
-} from './actionAugments';
 import { applyCastEdit, castMemberOf } from './cast';
 import { setMonsterTemper, withBinding } from './monsterOrderEdits';
 import type { MonsterTemplate } from './monsterTemplates';
 import type { RoomDraftDocument } from './roomDraft';
+import {
+  moveRef,
+  setMonsterWeaponAugment,
+  weaponRefRefusal,
+} from './weaponAugments';
 
 const JAVELIN = 'dnd5e:weapons:javelin';
 const LONGSWORD = 'dnd5e:weapons:longsword';
@@ -31,7 +31,7 @@ function castle(): { document: RoomDraftDocument; yaml: string } {
  * with the staged list on it. */
 function withTemplateAugment(
   document: RoomDraftDocument,
-  key: 'addActions' | 'dropActions',
+  key: 'addWeapons' | 'removeWeapons',
   refs: string[] | undefined
 ): RoomDraftDocument {
   const template = structuredClone(
@@ -44,7 +44,7 @@ function withTemplateAugment(
 
 function withCaptainBinding(
   document: RoomDraftDocument,
-  key: 'addActions' | 'dropActions',
+  key: 'addWeapons' | 'removeWeapons',
   refs: string[]
 ): RoomDraftDocument {
   const room = document.draft.room;
@@ -57,7 +57,7 @@ function withCaptainBinding(
         monsterBindings: withBinding(
           room.monsterBindings,
           'captain',
-          setMonsterActionAugment(room.monsterBindings?.captain, key, refs)
+          setMonsterWeaponAugment(room.monsterBindings?.captain, key, refs)
         ),
       },
     },
@@ -69,13 +69,13 @@ type CastleFile = {
   room: { room: { monsterBindings: Record<string, Record<string, unknown>> } };
 };
 
-describe('add action and drop action (rpg-project#721)', () => {
+describe('add weapon and remove weapon (rpg-project#721)', () => {
   it('a ref the engine grammar refuses is said in its words', () => {
-    expect(actionRefRefusal(JAVELIN)).toBeNull();
-    expect(actionRefRefusal('dnd5e:spells:fire-bolt')).toBe(
-      '"dnd5e:spells:fire-bolt" is not a weapon: an action names a weapon as dnd5e:weapons:<id>'
+    expect(weaponRefRefusal(JAVELIN)).toBeNull();
+    expect(weaponRefRefusal('dnd5e:spells:fire-bolt')).toBe(
+      '"dnd5e:spells:fire-bolt" is not a weapon: use dnd5e:weapons:<id>'
     );
-    expect(actionRefRefusal('javelin')).toBe('"javelin" is not a ref.');
+    expect(weaponRefRefusal('javelin')).toBe('"javelin" is not a ref.');
   });
 
   it('moves one entry and refuses an out-of-range move', () => {
@@ -90,12 +90,12 @@ describe('add action and drop action (rpg-project#721)', () => {
 
   it('an emptied list drops the key, and the binding when nothing is left', () => {
     expect(
-      setMonsterActionAugment({ addActions: [JAVELIN] }, 'addActions', [])
+      setMonsterWeaponAugment({ addWeapons: [JAVELIN] }, 'addWeapons', [])
     ).toBeUndefined();
     expect(
-      setMonsterActionAugment(
-        { temper: 'brave', addActions: [JAVELIN] },
-        'addActions',
+      setMonsterWeaponAugment(
+        { temper: 'brave', addWeapons: [JAVELIN] },
+        'addWeapons',
         []
       )
     ).toEqual({ temper: 'brave' });
@@ -104,8 +104,8 @@ describe('add action and drop action (rpg-project#721)', () => {
   it('another orders edit keeps both lists in authored order', () => {
     // Before #721 normalizeBinding never copied them: a temper erased both.
     const binding = {
-      addActions: [JAVELIN, 'dnd5e:weapons:dagger'],
-      dropActions: [LONGSWORD],
+      addWeapons: [JAVELIN, 'dnd5e:weapons:dagger'],
+      removeWeapons: [LONGSWORD],
     };
     expect(setMonsterTemper(binding, 'brave')).toEqual({
       ...binding,
@@ -115,10 +115,10 @@ describe('add action and drop action (rpg-project#721)', () => {
 
   it("the castle opens and saves its own bytes' lists unchanged", () => {
     // The castle authors no add or drop; its captain's javelin is in
-    // `actions`. Saving it writes neither key.
+    // `weapons`. Saving it writes neither key.
     const { document } = castle();
     const file = parse(exportDraftYaml(document, 'the-mad-king')) as CastleFile;
-    expect(file.templates['guard-captain'].actions).toEqual([
+    expect(file.templates['guard-captain'].weapons).toEqual([
       LONGSWORD,
       JAVELIN,
     ]);
@@ -126,29 +126,29 @@ describe('add action and drop action (rpg-project#721)', () => {
       ...Object.values(file.templates),
       ...Object.values(file.room.room.monsterBindings),
     ]) {
-      expect(block).not.toHaveProperty('addActions');
-      expect(block).not.toHaveProperty('dropActions');
+      expect(block).not.toHaveProperty('addWeapons');
+      expect(block).not.toHaveProperty('removeWeapons');
     }
   });
 
   it('a stat block add and a placement drop survive export and import, in order, and clearing them writes the original bytes', () => {
     const { document } = castle();
     const before = exportDraftYaml(document, 'the-mad-king');
-    let edited = withTemplateAugment(document, 'addActions', [
+    let edited = withTemplateAugment(document, 'addWeapons', [
       JAVELIN,
       'dnd5e:weapons:dagger',
     ]);
-    edited = withCaptainBinding(edited, 'dropActions', [
+    edited = withCaptainBinding(edited, 'removeWeapons', [
       'dnd5e:weapons:dagger',
       LONGSWORD,
     ]);
     const once = exportDraftYaml(edited, 'the-mad-king');
     const file = parse(once) as CastleFile;
-    expect(file.templates['guard-captain'].addActions).toEqual([
+    expect(file.templates['guard-captain'].addWeapons).toEqual([
       JAVELIN,
       'dnd5e:weapons:dagger',
     ]);
-    expect(file.room.room.monsterBindings.captain.dropActions).toEqual([
+    expect(file.room.room.monsterBindings.captain.removeWeapons).toEqual([
       'dnd5e:weapons:dagger',
       LONGSWORD,
     ]);
@@ -158,8 +158,8 @@ describe('add action and drop action (rpg-project#721)', () => {
       exportDraftYaml({ draft: again.draft, scope: again.scope }, again.key)
     ).toBe(once);
 
-    let cleared = withTemplateAugment(edited, 'addActions', undefined);
-    cleared = withCaptainBinding(cleared, 'dropActions', []);
+    let cleared = withTemplateAugment(edited, 'addWeapons', undefined);
+    cleared = withCaptainBinding(cleared, 'removeWeapons', []);
     expect(exportDraftYaml(cleared, 'the-mad-king')).toBe(before);
   });
 
@@ -168,12 +168,12 @@ describe('add action and drop action (rpg-project#721)', () => {
     const jumps = refusalJumps(
       [
         {
-          path: 'templates.guard-captain.addActions[0]',
+          path: 'templates.guard-captain.addWeapons[0]',
           message:
-            '"dnd5e:spells:fire-bolt" is not a weapon: an action names a weapon as dnd5e:weapons:<id>',
+            '"dnd5e:spells:fire-bolt" is not a weapon: use dnd5e:weapons:<id>',
         },
         {
-          path: 'room.room.monsterBindings.captain.dropActions[1]',
+          path: 'room.room.monsterBindings.captain.removeWeapons[1]',
           message: '"x" is not a ref',
         },
       ],

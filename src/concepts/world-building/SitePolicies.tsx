@@ -57,13 +57,12 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { ActionRefList } from '../encounter-studio/ActionRefList';
 import { CopyId } from '../encounter-studio/CopyId';
 import { AboutPanel, FieldHelp } from '../encounter-studio/FieldHelp';
 import { RevealDiv, RevealLi } from '../encounter-studio/RevealDiv';
 import { StudioSection } from '../encounter-studio/StudioSection';
 import { useRevealable } from '../encounter-studio/useReveal';
-import { setMonsterActionAugment } from './actionAugments';
+import { WeaponRefList } from '../encounter-studio/WeaponRefList';
 import {
   isNotCondition,
   isOptionUse,
@@ -110,13 +109,13 @@ import { factionNameOptions } from './factionNameOptions';
 import { grantedTopics } from './interactionOutcomes';
 import { AdvanceFields, RequiresFields } from './LineWiringFields';
 import {
-  addMonsterAction,
   addMonsterHold,
   addMonsterOption,
-  moveMonsterAction,
-  removeMonsterAction,
+  addMonsterWeapon,
+  moveMonsterWeapon,
   removeMonsterHold,
   removeMonsterOption,
+  removeMonsterWeapon,
   setMonsterArrives,
   setMonsterOption,
   setMonsterTemper,
@@ -200,6 +199,7 @@ import {
   type SiteUntilStep,
 } from './siteScope';
 import { useRowKeys } from './useRowKeys';
+import { setMonsterWeaponAugment } from './weaponAugments';
 
 /** A faction's `temper:` as written — one sealed word, or the word→share mix
  * it deals one from per member. */
@@ -2207,12 +2207,12 @@ export function DispositionsPanel({
  * invention — a closed list here would assert a vocabulary the engine does not
  * have. */
 function CreatureWeaponEditor({
-  actions,
+  weapons,
   onAdd,
   onRemove,
   onMove,
 }: {
-  actions: readonly string[];
+  weapons: readonly string[];
   onAdd: (ref: string) => void;
   onRemove: (index: number) => void;
   onMove: (from: number, to: number) => void;
@@ -2225,13 +2225,13 @@ function CreatureWeaponEditor({
         Weapons{' '}
         <FieldHelp field="Weapons">What it fights with, in order.</FieldHelp>
       </p>
-      {actions.length === 0 ? (
+      {weapons.length === 0 ? (
         <p className="wb-help" data-testid="creature-weapons-none">
           No weapons authored — this creature keeps its kind’s default.
         </p>
       ) : (
         <ol className="wb-policy-list">
-          {actions.map((ref, index) => (
+          {weapons.map((ref, index) => (
             <li key={`${ref}-${index}`} className="wb-policy-entry">
               <code>{ref}</code>
               <div className="wb-actions">
@@ -2246,7 +2246,7 @@ function CreatureWeaponEditor({
                 <button
                   type="button"
                   aria-label={`Move ${ref} later`}
-                  disabled={index === actions.length - 1}
+                  disabled={index === weapons.length - 1}
                   onClick={() => onMove(index, index + 1)}
                 >
                   Move down
@@ -2602,24 +2602,24 @@ export function CreatureOrders({
         {onOrdersChange !== undefined ? (
           <>
             <CreatureWeaponEditor
-              actions={binding?.actions ?? []}
-              onAdd={(ref) => onOrdersChange(addMonsterAction(binding, ref))}
+              weapons={binding?.weapons ?? []}
+              onAdd={(ref) => onOrdersChange(addMonsterWeapon(binding, ref))}
               onRemove={(index) =>
-                onOrdersChange(removeMonsterAction(binding, index))
+                onOrdersChange(removeMonsterWeapon(binding, index))
               }
               onMove={(from, to) =>
-                onOrdersChange(moveMonsterAction(binding, from, to))
+                onOrdersChange(moveMonsterWeapon(binding, from, to))
               }
             />
-            {/* ADD AND DROP, THIS PLACEMENT ONLY (rpg-project#721): applied by
+            {/* ADD AND REMOVE, THIS PLACEMENT ONLY (rpg-project#721): applied by
                 the session after its kind's stat block and its own weapons. */}
-            {(['addActions', 'dropActions'] as const).map((key) => (
-              <ActionRefList
+            {(['addWeapons', 'removeWeapons'] as const).map((key) => (
+              <WeaponRefList
                 key={key}
                 kind={key}
                 refs={binding?.[key] ?? []}
                 onChange={(next) =>
-                  onOrdersChange(setMonsterActionAugment(binding, key, next))
+                  onOrdersChange(setMonsterWeaponAugment(binding, key, next))
                 }
               />
             ))}
@@ -2640,17 +2640,17 @@ export function CreatureOrders({
             {binding.temper !== undefined && (
               <p className="wb-help">temper {binding.temper}</p>
             )}
-            {binding.actions !== undefined && (
-              <p className="wb-help">actions {binding.actions.join(', ')}</p>
+            {binding.weapons !== undefined && (
+              <p className="wb-help">Weapons: {binding.weapons.join(', ')}</p>
             )}
-            {binding.addActions !== undefined && (
+            {binding.addWeapons !== undefined && (
               <p className="wb-help">
-                addActions {binding.addActions.join(', ')}
+                Weapons to add: {binding.addWeapons.join(', ')}
               </p>
             )}
-            {binding.dropActions !== undefined && (
+            {binding.removeWeapons !== undefined && (
               <p className="wb-help">
-                dropActions {binding.dropActions.join(', ')}
+                Weapons to remove: {binding.removeWeapons.join(', ')}
               </p>
             )}
             {binding.holds !== undefined && (

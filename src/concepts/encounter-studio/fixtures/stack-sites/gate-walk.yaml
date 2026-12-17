@@ -59,7 +59,7 @@ templates:
     armor: dnd5e:armor:chain-shirt
     abilities: {str: 13, con: 12, wis: 11}
     skills: [perception]
-    actions: ['dnd5e:weapons:spear']
+    weapons: ['dnd5e:weapons:spear']
   sentry:
     base: dnd5e:monsters:human
     name: Sentry
@@ -67,12 +67,12 @@ templates:
     armor: dnd5e:armor:chain-shirt
     abilities: {str: 13, con: 12, wis: 16}
     skills: [perception]
-    actions: ['dnd5e:weapons:spear']
+    weapons: ['dnd5e:weapons:spear']
   weak-captain:
     base: dnd5e:monsters:human
     name: Weak Captain
     hitDice: 1d4
-    actions: ['dnd5e:weapons:club']
+    weapons: ['dnd5e:weapons:club']
 bundles:
   pursuer:
     params: {distance: 6, heading: went}

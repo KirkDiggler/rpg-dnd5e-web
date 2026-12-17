@@ -736,8 +736,8 @@ function statBlockSummary(member: CastMember): string {
   if (template.hitDice) parts.push(`hit dice ${template.hitDice}`);
   for (const [key, score] of Object.entries(template.abilities ?? {}))
     parts.push(`${key.toUpperCase()} ${score}`);
-  if (template.actions?.length)
-    parts.push(`weapons ${template.actions.join(', ')}`);
+  if (template.weapons?.length)
+    parts.push(`weapons ${template.weapons.join(', ')}`);
   return parts.join(' · ');
 }
 

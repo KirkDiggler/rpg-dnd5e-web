@@ -1534,7 +1534,7 @@ export function WorldBuildingConcept({
   /** The creature's OWN orders (rpg-dnd5e-web#1164). The MAP is normalized
    * here rather than in the panel: an emptied creature becomes a DELETED
    * binding, and an emptied map omits the key entirely, because the encoder
-   * refuses both `actions: []` ("omit the key instead") and a binding that
+   * refuses both `weapons: []` ("omit the key instead") and a binding that
    * "declares no bindings". The panel edits one creature and knows nothing about
    * the room it lives in. */
   const setMonsterOrders = useCallback(

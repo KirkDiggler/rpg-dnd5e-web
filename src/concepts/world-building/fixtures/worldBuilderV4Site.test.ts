@@ -64,12 +64,12 @@ describe('the engine’s own v4 single-room example', () => {
 
     const bindings = draft.room.monsterBindings;
     // The binding overrides all three: the faction's `on`, its `temper`, and
-    // the actions it carries.
+    // the weapons it carries.
     expect(bindings?.['goblin-1']).toEqual({
       faction: 'goblins',
       on: { time: [{ when: { enemy: 'reach' }, hold: {} }] },
       temper: 'coward',
-      actions: ['dnd5e:weapons:scimitar', 'dnd5e:weapons:shortbow'],
+      weapons: ['dnd5e:weapons:scimitar', 'dnd5e:weapons:shortbow'],
       // THE LINE A CHARACTER SPEAKS TO IT BY (rpg-project#569): an option
       // carries its own check and what the goblin answers on the verdict.
       options: [
@@ -88,9 +88,9 @@ describe('the engine’s own v4 single-room example', () => {
         },
       ],
     });
-    // A binding that overrides only actions is a binding, not a partial one.
+    // A binding that overrides only weapons is a binding, not a partial one.
     expect(bindings?.['skeleton-a']).toEqual({
-      actions: ['dnd5e:weapons:shortsword'],
+      weapons: ['dnd5e:weapons:shortsword'],
     });
     expect(bindings?.['skeleton-b']).toBeUndefined();
   });

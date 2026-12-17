@@ -393,7 +393,7 @@ export function RoomActorMarkers({
           key={placement.id}
           placement={placement}
           displayName={authoredActorName(actorNames, placement.id)}
-          mainHandRef={monsterBindings?.[placement.id]?.actions?.[0]}
+          mainHandRef={monsterBindings?.[placement.id]?.weapons?.[0]}
           selected={
             selectedActorTarget !== undefined
               ? selectedActorTarget?.kind === 'actor' &&

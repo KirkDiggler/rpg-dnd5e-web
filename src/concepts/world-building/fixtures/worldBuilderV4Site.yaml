@@ -78,7 +78,7 @@ room:
           time:
             - {when: {enemy: reach}, hold: {}}
         temper: coward
-        actions: ['dnd5e:weapons:scimitar', 'dnd5e:weapons:shortbow']
+        weapons: ['dnd5e:weapons:scimitar', 'dnd5e:weapons:shortbow']
         options:
           - id: lean-on-it
             say: 'Where is the cellar?'
@@ -87,4 +87,4 @@ room:
               - {weight: 70, say: 'Fine! The cellar door is behind the barrels.', fact: goblin-cowed}
               - {weight: 30, say: 'Boss! BOSS!', flee: {}}
       skeleton-a:
-        actions: ['dnd5e:weapons:shortsword']
+        weapons: ['dnd5e:weapons:shortsword']

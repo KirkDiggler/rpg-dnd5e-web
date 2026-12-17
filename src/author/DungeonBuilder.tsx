@@ -31,7 +31,7 @@ import {
   type AuthoringClient,
 } from './authoringRpc';
 import { CreationBoard } from './creation/CreationBoard';
-import { discardDraft, loadDraft, saveDraft } from './draftStorage';
+import { loadDraft, saveDraft } from './draftStorage';
 import './DungeonBuilder.css';
 import {
   addDisposition,
@@ -182,25 +182,22 @@ const PROP_DEFAULTS = new Map(
 function initialDoc(
   initialYaml: string | undefined,
   persist: boolean
-): DungeonDoc {
-  if (initialYaml) {
-    try {
-      return parseDungeon(initialYaml);
-    } catch {
-      return emptyDungeon();
-    }
+): { doc: DungeonDoc; loadError?: string } {
+  const yaml =
+    initialYaml ?? (persist ? loadDraft('create')?.yamlText : undefined);
+  if (yaml === undefined) return { doc: emptyDungeon() };
+  try {
+    return { doc: parseDungeon(yaml) };
+  } catch (error) {
+    const notice =
+      initialYaml === undefined
+        ? 'Stored draft load failed; prior data was kept.'
+        : 'Initial YAML load failed.';
+    return {
+      doc: emptyDungeon(),
+      loadError: `${notice} ${errorMessageOf(error)}`,
+    };
   }
-  if (persist) {
-    const draft = loadDraft('create');
-    if (draft) {
-      try {
-        return parseDungeon(draft.yamlText);
-      } catch {
-        discardDraft('create');
-      }
-    }
-  }
-  return emptyDungeon();
 }
 
 export function DungeonBuilder({
@@ -224,11 +221,14 @@ export function DungeonBuilder({
   // `useMemo([])` a component-scoped one-time computation, same spirit
   // as `docGeneration` below being a ref rather than state.
   const initialDerivation = useMemo(
-    () =>
-      applyDerivedConcealment(initialDoc(initialYaml, persistDraft), new Set()),
+    () => {
+      const { doc, loadError } = initialDoc(initialYaml, persistDraft);
+      return { ...applyDerivedConcealment(doc, new Set()), loadError };
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount only: initialYaml/persistDraft are launch-time props, same assumption `initialDoc` already makes
     []
   );
+  const { loadError } = initialDerivation;
   const [doc, setDoc] = useState<DungeonDoc>(() => initialDerivation.doc);
   const compositionResolutions = useCompositionResolutions(
     doc.place,
@@ -309,8 +309,10 @@ export function DungeonBuilder({
   const [listNonce, setListNonce] = useState(0);
 
   useEffect(() => {
-    if (persistDraft) saveDraft('create', yaml);
-  }, [yaml, persistDraft]);
+    // A fallback board did not open the stored draft. Neither mounting nor
+    // editing that board grants permission to replace the unreadable bytes.
+    if (persistDraft && loadError === undefined) saveDraft('create', yaml);
+  }, [yaml, persistDraft, loadError]);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -816,6 +818,12 @@ export function DungeonBuilder({
         </span>
         {saver.status === 'error' && (
           <span className="text-xs text-red-400 ml-2">{saver.message}</span>
+        )}
+        {loadError && (
+          <p className="basis-full text-sm text-amber-300" role="alert">
+            {loadError}
+            {persistDraft ? ' Autosave is paused.' : ''}
+          </p>
         )}
       </div>
 
