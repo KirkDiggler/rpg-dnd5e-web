@@ -185,6 +185,17 @@ only combining Nearest hex axis with Hexes snaps the anchor to a hex center.
 Touching and Gap project each model's physical bounds along the chosen line.
 The first pick or first member anchors the edit. Facing and elevation survive.
 
+## Studio 3D navigation
+
+Wheel zoom follows the pointer. Zooming in and starting a middle-button orbit
+use the depth of the pointed Studio surface; a miss retains the current depth.
+An off-centre orbit keeps its anchor under the original screen point through
+damping. Shift-middle pan retains at least the travel of a four-unit orbit.
+Room and site framing discard the orbit anchor. A camera-only approximation
+of standing actor bodies supplements foot rings at shallow angles; it never
+participates in selection, placement, or document state. Legacy controls and
+gameplay cameras do not use Studio navigation.
+
 ## Finite workspace picking
 
 The rectangular workspace's interaction mesh intersects the ray with its local

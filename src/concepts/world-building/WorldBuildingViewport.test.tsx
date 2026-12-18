@@ -563,9 +563,11 @@ describe('room boundary lifetime and floor layering', () => {
     );
     const legacy = orbitProps.mock.lastCall![0];
     expect(legacy.minDistance).toBe(4);
+    expect(legacy.zoomToCursor).toBeFalsy();
     await view.update(<WorldSceneContents {...baseProps} studioCanvas />);
     expect(orbitProps.mock.lastCall![0]).toMatchObject({
       minDistance: 0.75,
+      zoomToCursor: true,
       maxDistance: legacy.maxDistance,
     });
     await view.unmount();
