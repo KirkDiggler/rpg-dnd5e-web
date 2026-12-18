@@ -84,4 +84,16 @@ describe('resultWords', () => {
     expect(w.headline).toBe('Bo wins');
     expect(w.detail).toBe('Part of this result could not be read');
   });
+
+  it('a hand with no winner, no payment and no pot is over, and nothing is unread', () => {
+    const over = create(TableHandResultSchema, { handNumber: 1 });
+    const w = resultWords(over, ANA, name, { dice: true });
+    expect(w.headline).toBe('The hand is over');
+    expect(w.detail).toBe('');
+    // positive first: a pot with no winner is still the unreadable case
+    const odd = create(TableHandResultSchema, { handNumber: 2, potCopper: 60 });
+    expect(resultWords(odd, ANA, name, { dice: true }).detail).toBe(
+      'Part of this result could not be read'
+    );
+  });
 });

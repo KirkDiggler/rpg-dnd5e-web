@@ -10,6 +10,7 @@ import { resolveName } from '../participantNames';
 import { wordFor, type GameWords } from './gameWords';
 import styles from './TablePanel.module.css';
 import { ResultSeats } from './TableResult';
+import { endedWithNoPot } from './tableResult';
 
 export interface TableHandsProps {
   tableId: string;
@@ -36,6 +37,9 @@ function rowLine(
   dice: boolean,
   words: GameWords
 ): string {
+  if (endedWithNoPot(hand)) {
+    return `${wordFor(words, 'hand', 'one', 'Hand', true)} ${hand.handNumber} · The ${wordFor(words, 'hand', 'one', 'hand')} is over`;
+  }
   const winners =
     hand.winnerMemberIds.length > 0
       ? hand.winnerMemberIds

@@ -530,3 +530,25 @@ describe('a group roll combined into one result', () => {
     expect(other?.formula).toBeUndefined();
   });
 });
+
+describe('a deal at a table with no pot', () => {
+  const deal = (stakeCopper: number, amountCopper: number) =>
+    tableStepLine(
+      step({
+        kind: TableStepKind.DEALT,
+        amountCopper,
+        table: create(GameTableSchema, { stakeCopper }),
+      }),
+      name
+    );
+
+  it('a table with a stake names its pot, even an empty one', () => {
+    expect(deal(20, 40)?.detail).toBe('Pot 4 sp'); // positive first
+    expect(deal(20, 0)?.detail).toBe('Pot 0 cp');
+  });
+
+  it('a table with no stake and an empty pot names none', () => {
+    expect(deal(0, 0)?.headline).toBe('Ana deals a hand');
+    expect(deal(0, 0)?.detail).toBe('');
+  });
+});
