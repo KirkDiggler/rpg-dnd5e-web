@@ -136,6 +136,7 @@ import { StudioSitePanel, type SiteOperation } from './StudioSitePanel';
 import { StudioStatuses } from './StudioStatuses';
 import { StudioTabBar } from './StudioTabBar';
 import { StudioThreads } from './StudioThreads';
+import { StudioViewTabs } from './StudioViewTabs';
 import { StudioWallControls } from './StudioWallControls';
 import { StudioWallPieces, type WallPieceGroup } from './StudioWallPieces';
 import { StudioWatch } from './StudioWatch';
@@ -1546,27 +1547,15 @@ function StudioSurface({
             </button>
           ))}
         </nav>
-        <nav className="es-buttons" aria-label="Studio view" hidden={!spatial}>
-          <button
-            type="button"
-            aria-pressed={view === 'layout'}
-            onClick={() => switchView('layout')}
-          >
-            Layout
-          </button>
-          <button
-            type="button"
-            aria-pressed={view === '3d'}
-            onClick={() => switchView('3d')}
-          >
-            3D
-          </button>
-          {home === 'build' && session.propControls.openLibrary && (
-            <button type="button" onClick={session.propControls.openLibrary}>
-              Asset Library
-            </button>
-          )}
-        </nav>
+        <StudioViewTabs
+          active={view}
+          switchView={switchView}
+          hidden={!spatial}
+          openLibrary={
+            home === 'build' ? session.propControls.openLibrary : undefined
+          }
+        />
+        {session.propControls.renderLibrary?.(switchView)}
         <StudioRefusalCount
           ref={refusalCountRef}
           count={shownRefusals.length}

@@ -18,6 +18,7 @@ import type {
   LayoutViewportProps,
 } from './studioSession';
 import { encounterSection, studioButton } from './studioTestNavigation';
+import { StudioViewTabs } from './StudioViewTabs';
 
 const observed = vi.hoisted(() => ({
   session: null as EncounterStudioSession | null,
@@ -299,6 +300,26 @@ describe('Encounter Studio shell (fake owner, real presentation)', () => {
     expect(observed.session?.viewportProps.selectedIds).toEqual([
       'selected-prop',
     ]);
+  });
+
+  it('keeps both map tabs available from the library and reuses the mounted viewport', () => {
+    observed.session!.propControls.renderLibrary = (switchView) => (
+      <section aria-label="Library test surface">
+        <StudioViewTabs active="library" switchView={switchView} />
+      </section>
+    );
+    render(<EncounterStudioWorkspace compositionSource={source} />);
+    const tabs = within(screen.getByLabelText('Library test surface'));
+    expect(
+      tabs.getByRole('button', { name: 'Asset Library', pressed: true })
+    ).toBeTruthy();
+    fireEvent.click(tabs.getByRole('button', { name: '3D' }));
+    const surface = screen.getByLabelText('Controlled 3D surface');
+    fireEvent.click(tabs.getByRole('button', { name: 'Layout' }));
+    expect(screen.getByLabelText('Layout floor surface')).toBeTruthy();
+    expect(screen.getByLabelText('Controlled 3D surface')).toBe(surface);
+    expect(observed.session?.cancelTransients).toHaveBeenCalledTimes(2);
+    expect(observed.session?.saveLocalDraft).not.toHaveBeenCalled();
   });
 
   it('switch calls cancellation but never commit undo save or play', () => {

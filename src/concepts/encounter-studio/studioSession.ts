@@ -610,6 +610,9 @@ export interface EncounterStudioSession {
   };
   propControls: {
     openLibrary?: () => void;
+    renderLibrary?: (
+      switchView: (view: EncounterStudioView) => void
+    ) => ReactNode;
     palette: ReactNode;
     tree: ReactNode;
     selection: ReactNode;

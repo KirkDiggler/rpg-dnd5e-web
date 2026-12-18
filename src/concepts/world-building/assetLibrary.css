@@ -28,15 +28,11 @@
   box-sizing: border-box;
   min-width: 0;
 }
-.asset-library h1,
 .asset-library h2 {
   font-weight: 650;
   line-height: 1.2;
   margin: 0;
   letter-spacing: -0.02em;
-}
-.asset-library h1 {
-  font-size: 21px;
 }
 .asset-library h2 {
   font-size: clamp(18px, 1.4vw, 26px);

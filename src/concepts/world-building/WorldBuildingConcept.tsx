@@ -6314,6 +6314,30 @@ export function WorldBuildingConcept({
               },
               propControls: {
                 openLibrary: paletteTarget ? () => browseLooks() : undefined,
+                renderLibrary: (switchView) =>
+                  libraryView &&
+                  paletteTarget && (
+                    <PaletteDiscovery
+                      key={roomDraft.id}
+                      open={libraryView.open}
+                      start={libraryView.start}
+                      switchView={switchView}
+                      close={() => showLibrary({ open: false })}
+                      regions={roomDraft.room.regions}
+                      target={paletteTarget}
+                      choose={setPaletteRegion}
+                      looks={
+                        roomDraft.scene.regionPresentation?.[paletteTarget.id]
+                          ?.propPalette ?? []
+                      }
+                      atlas={materialCatalog.catalog?.atlas}
+                      change={(looks) =>
+                        editRegionById((draft) =>
+                          setPalette(draft, paletteTarget.id, looks)
+                        )
+                      }
+                    />
+                  ),
                 palette: assetPalette,
                 tree: siteSceneTree,
                 selection:
@@ -6392,28 +6416,6 @@ export function WorldBuildingConcept({
                 setBusy: handlePublishBusy,
               },
             })}
-            {libraryView && paletteTarget && (
-              <PaletteDiscovery
-                key={roomDraft.id}
-                open={libraryView.open}
-                start={libraryView.start}
-                view={studioView ?? 'layout'}
-                close={() => showLibrary({ open: false })}
-                regions={roomDraft.room.regions}
-                target={paletteTarget}
-                choose={setPaletteRegion}
-                looks={
-                  roomDraft.scene.regionPresentation?.[paletteTarget.id]
-                    ?.propPalette ?? []
-                }
-                atlas={materialCatalog.catalog?.atlas}
-                change={(looks) =>
-                  editRegionById((draft) =>
-                    setPalette(draft, paletteTarget.id, looks)
-                  )
-                }
-              />
-            )}
           </PlacedMonstersContext.Provider>
         </SiteBundlesContext.Provider>
       </SiteNamesContext.Provider>

@@ -1,6 +1,8 @@
 import type { WorldAtlasCatalog } from '@/rendering/worldMaterialTypes';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import type { EncounterStudioView } from '../encounter-studio/studioSession';
+import { StudioViewTabs } from '../encounter-studio/StudioViewTabs';
 import './assetLibrary.css';
 import { workshopEnabled, workshopOrigin } from './discoveryBridge';
 import {
@@ -18,7 +20,7 @@ import type { RoomRegion } from './roomDraft';
 interface Props {
   open: boolean;
   start?: PropLook;
-  view: string;
+  switchView: (view: EncounterStudioView) => void;
   close: () => void;
   regions: RoomRegion[];
   target: RoomRegion;
@@ -69,7 +71,7 @@ function libraryRows(data: unknown, atlas?: WorldAtlasCatalog) {
 export function PaletteDiscovery({
   open,
   start,
-  view,
+  switchView,
   close,
   regions,
   target,
@@ -233,7 +235,13 @@ export function PaletteDiscovery({
         />
       )}
       <header className="al-bar">
-        <h1>Asset Library</h1>
+        <StudioViewTabs
+          active="library"
+          switchView={(next) => {
+            leave();
+            switchView(next);
+          }}
+        />
         <label>
           Furnishing{' '}
           <select
@@ -251,9 +259,6 @@ export function PaletteDiscovery({
             ))}
           </select>
         </label>
-        <button type="button" onClick={leave}>
-          Return to {view === '3d' ? '3D' : 'Layout'} →
-        </button>
       </header>
       <div className="al-body">
         <aside className="al-catalog">

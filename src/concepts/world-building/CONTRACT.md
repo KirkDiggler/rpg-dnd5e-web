@@ -71,8 +71,9 @@ Both belong to the editor, not the encounter or its exported site file.
 
 ## Region palettes (rpg-project#1873)
 
-Build → Asset Library opens a full-window workspace from Layout or 3D.
-Returning keeps the map mounted and retains the search, gallery position and
+Build keeps the Layout, 3D and Asset Library tabs in the full-window library.
+Either map tab goes straight to that view. Escape returns to the previous view.
+Leaving the library retains the 3D viewport, search, gallery position and
 selected region. Browse the installed catalog, compare two live models,
 inspect the geometry in Clay or Wireframe, and choose a texture without
 resetting the preview camera. Only an explicit Add changes the palette;
