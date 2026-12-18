@@ -2,6 +2,7 @@ import {
   validateRoomWallFinish,
   type RoomWallFinish,
 } from './regionFinishTypes';
+import { readLooks, type PropLook } from './regionPalette';
 import { carryUnknownKeys, objectShape } from './strictShape';
 import type { RoomHexCell } from './workspaceGeometry';
 
@@ -16,6 +17,7 @@ import type { RoomHexCell } from './workspaceGeometry';
  * (design O2). When construction and runs disagree the runs win.
  */
 export interface RegionPresentation {
+  propPalette?: PropLook[];
   wallFinish?: RoomWallFinish;
   construction?: unknown;
 }
@@ -59,7 +61,16 @@ export function validateRegionPresentation(
       );
     if (Object.hasOwn(input, 'construction'))
       presentation.construction = structuredClone(input.construction);
-    carryUnknownKeys(input, ['wallFinish', 'construction'], presentation);
+    if (Object.hasOwn(input, 'propPalette'))
+      presentation.propPalette = readLooks(
+        input.propPalette,
+        `${path}.propPalette`
+      );
+    carryUnknownKeys(
+      input,
+      ['wallFinish', 'construction', 'propPalette'],
+      presentation
+    );
     if (Object.keys(presentation).length === 0)
       throw new Error(`${path}: declares nothing; omit the entry instead.`);
     out[id] = presentation;

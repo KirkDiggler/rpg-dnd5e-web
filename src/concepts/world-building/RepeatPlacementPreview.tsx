@@ -3,7 +3,7 @@ import { DUNGEON_SURFACE_Y } from '@/rendering/dungeonSurface';
 import { Html } from '@react-three/drei';
 import { Suspense } from 'react';
 import type { WorldBuildingCatalogEntry } from './catalog';
-import type { WorldTransform } from './types';
+import type { WorldProp, WorldTransform } from './types';
 import { WorldPropModel } from './WorldPropModel';
 
 export function RepeatPlacementCount({ count }: { count: number }) {
@@ -17,7 +17,9 @@ export function RepeatPlacementCount({ count }: { count: number }) {
 export function RepeatPlacementPreview({
   entry,
   transforms,
+  materialOverrides,
 }: {
+  materialOverrides?: WorldProp['materialOverrides'];
   entry: WorldBuildingCatalogEntry;
   transforms: readonly WorldTransform[];
 }) {
@@ -36,6 +38,7 @@ export function RepeatPlacementPreview({
             <ErrorBoundary fallback={null}>
               <WorldPropModel
                 entry={entry}
+                materialOverrides={materialOverrides}
                 position={[transform.x, transform.y, transform.z]}
                 rotationY={transform.rotationY}
               />

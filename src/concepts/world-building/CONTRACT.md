@@ -69,6 +69,24 @@ facing is a browser preference per draft, not a change to a selected prop.
 Asset lists store chosen catalog refs; saved searches store the query instead.
 Both belong to the editor, not the encounter or its exported site file.
 
+## Region palettes (rpg-project#1873)
+
+In Build → 3D → Props, Furnish region edits only the selected region’s
+`scene.regionPresentation[id].propPalette` (scene version 3 or later).
+Each choice names a catalog `ref` and `overrides` by surface and material;
+`[]` means Original. No field means no choices. Region rename retains them,
+region deletion removes them. A missing look remains visible but cannot be
+placed. Place and Repeat copy overrides to new props only. Neither consumes a
+choice. Removing a choice leaves all placements alone.
+
+Named collections are independent copies in this browser’s
+`studio.personal-prop-collections.v1`, not the existing personal drawers.
+Copy one or all into any region. No collection or search dependency travels
+into play. The optional development-only local workshop (`VITE_STUDIO_DISCOVERY=1`)
+receives selected reference looks only. A pick must come from the opened frame
+and its configured loopback origin and resolve against the installed catalog.
+Without it, literal catalog search, saved palettes and placement still work.
+
 ## The studio loads whatever the engine runs (rpg-project#857)
 
 The studio loads whatever the engine runs; the dungeonspec compiler is the

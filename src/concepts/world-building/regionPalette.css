@@ -1,0 +1,141 @@
+.rp-panel {
+  border: 1px solid #92785280;
+  background: #181c22;
+  color: #eee5d5;
+  border-radius: 6px;
+  padding: 7px;
+  margin: 4px 0 8px;
+  min-width: 0;
+}
+.rp-panel summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #edcf96;
+  padding: 4px;
+}
+.rp-panel select,
+.rp input:not([type='checkbox']) {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  margin: 4px 0;
+  background: #10151c;
+  border: 1px solid #596271;
+  color: inherit;
+  border-radius: 4px;
+  padding: 6px;
+}
+.rp {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.rp small {
+  display: block;
+  color: #c2bba9;
+  line-height: 1.35;
+  margin: 3px 0;
+}
+.rp-panel .rp button,
+.rp-discovery button {
+  background: #29323d;
+  border: 1px solid #506071;
+  color: #f3eee5;
+  border-radius: 4px;
+  padding: 5px 7px;
+  cursor: pointer;
+  font: inherit;
+  min-height: 27px;
+  width: auto;
+}
+.rp-panel .rp button:hover:not(:disabled),
+.rp-discovery button:hover {
+  border-color: #efc880;
+}
+.rp-panel .rp button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.rp-panel .rp button.rp-primary,
+.rp-discovery button {
+  background: #ecd09a;
+  color: #1b2028;
+  font-weight: 600;
+}
+.rp article,
+.rp-collection {
+  padding: 6px;
+  border-radius: 4px;
+  background: #232a33;
+}
+.rp article label,
+.rp-row,
+.rp-results button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.rp-row {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.rp article label {
+  cursor: pointer;
+  margin-bottom: 5px;
+}
+.rp article img {
+  width: 56px;
+  height: 54px;
+  object-fit: contain;
+}
+.rp article input[type='checkbox'] {
+  width: 16px;
+  accent-color: #edcf96;
+}
+.rp-results {
+  max-height: 190px;
+  overflow: auto;
+}
+.rp-results img {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+}
+.rp-panel .rp-results button,
+.rp-panel .rp-collection > button {
+  width: 100%;
+  text-align: left;
+  margin-top: 3px;
+}
+.rp-discovery {
+  width: 96vw;
+  height: 94vh;
+  padding: 0;
+  color: #eee5d5;
+  border: 1px solid #927852;
+  border-radius: 10px;
+  background: #161b22;
+  overflow: hidden;
+}
+.rp-discovery[open] {
+  display: flex;
+  flex-direction: column;
+}
+.rp-discovery::backdrop {
+  background: #03060bbb;
+}
+.rp-discovery header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 18px;
+}
+.rp-discovery iframe {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  min-height: 0;
+}
