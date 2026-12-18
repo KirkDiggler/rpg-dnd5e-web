@@ -1,11 +1,7 @@
 import type { WorldAtlasCatalog } from '@/rendering/worldMaterialTypes';
 import { useState } from 'react';
-import {
-  WORLD_BUILDING_CATALOG,
-  WORLD_BUILDING_CATALOG_BY_REF,
-} from './catalog';
-import { discoveryThumbnail, workshopEnabled } from './discoveryBridge';
-import { PaletteDiscovery } from './PaletteDiscovery';
+import { WORLD_BUILDING_CATALOG_BY_REF } from './catalog';
+import { discoveryThumbnail } from './discoveryBridge';
 import {
   canPlaceLook,
   lookKey,
@@ -53,8 +49,10 @@ interface Props {
   looks: PropLook[];
   atlas?: WorldAtlasCatalog;
   change: (looks: PropLook[]) => void;
-  place: (look: PropLook) => void;
-  repeat: (look: PropLook) => void;
+  place?: (look: PropLook) => void;
+  repeat?: (look: PropLook) => void;
+  browse?: (look?: PropLook) => void;
+  collect?: boolean;
 }
 export function RegionPalette({
   name,
@@ -63,13 +61,13 @@ export function RegionPalette({
   change,
   place,
   repeat,
+  browse,
+  collect = false,
 }: Props) {
   const [shelf, setShelf] = useState(readShelf);
   const [selected, select] = useState<string[]>([]);
   const [title, setTitle] = useState('');
   const [filter, filterBy] = useState('');
-  const [query, search] = useState('');
-  const [discover, show] = useState(false);
   const [message, notify] = useState('');
   const chosen = looks.filter((l) => selected.includes(lookKey(l)));
   function add(more: PropLook[]) {
@@ -98,123 +96,80 @@ export function RegionPalette({
       notify('Could not save this collection. Check browser storage.');
     }
   }
-  const matches = WORLD_BUILDING_CATALOG.filter((e) =>
-    (e.label + ' ' + e.ref).toLowerCase().includes(query.toLowerCase().trim())
-  );
   return (
     <section className="rp" aria-label={`${name} palette`}>
       <div className="rp-row">
         <b>
           {looks.length} {looks.length === 1 ? 'look' : 'looks'}
         </b>
-        {workshopEnabled && (
-          <button
-            type="button"
-            className="rp-primary"
-            onClick={() => show(true)}
-          >
-            Discover{chosen.length ? ` · ${chosen.length} selected` : ''}
+        {browse && !collect && (
+          <button type="button" className="rp-primary" onClick={() => browse()}>
+            Asset Library
           </button>
         )}
       </div>
-      {discover && (
-        <PaletteDiscovery
-          name={name}
-          references={chosen.filter((l) => canPlaceLook(l, atlas))}
-          atlas={atlas}
-          add={(l) => add([l])}
-          close={() => show(false)}
-        />
-      )}
-      <input
-        type="search"
-        aria-label="Find props to add"
-        placeholder="Find props to add…"
-        value={query}
-        onChange={(e) => search(e.target.value)}
-      />
-      {query.trim() && (
-        <div className="rp-results">
-          {!matches.length && 'No matching props.'}
-          {matches.map((e) => {
-            const look = { ref: e.ref, overrides: [] };
-            const added = looks.some((l) => lookKey(l) === lookKey(look));
-            return (
+      {(!browse || collect) && (
+        <details open={collect || !!filter}>
+          <summary>My collections · {shelf?.length ?? 0}</summary>
+          {!shelf ? (
+            <p>Browser collections unavailable. Nothing overwritten.</p>
+          ) : (
+            <>
+              <input
+                aria-label="New collection name"
+                placeholder="New collection name"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+              />
               <button
-                key={e.ref}
                 type="button"
-                disabled={added}
-                title={e.ref}
-                onClick={() => add([look])}
+                disabled={!title.trim() || !chosen.length}
+                onClick={save}
               >
-                {e.thumbnail && <img loading="lazy" src={e.thumbnail} alt="" />}
-                {added ? '✓' : '+'} {e.label} · Original
+                Save selection
               </button>
-            );
-          })}
-        </div>
-      )}
-      <details open={!!filter}>
-        <summary>My collections · {shelf?.length ?? 0}</summary>
-        {!shelf ? (
-          <p>Browser collections unavailable. Nothing overwritten.</p>
-        ) : (
-          <>
-            <input
-              aria-label="New collection name"
-              placeholder="New collection name"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-            />
-            <button
-              type="button"
-              disabled={!title.trim() || !chosen.length}
-              onClick={save}
-            >
-              Save selection
-            </button>
-            <small role="status">
-              {message ||
-                'Select looks below to save a reusable copy in this browser.'}
-            </small>
-            <input
-              type="search"
-              aria-label="Find collections"
-              placeholder="Find collections…"
-              value={filter}
-              onChange={(e) => filterBy(e.target.value)}
-            />
-            {shelf
-              .filter((c) =>
-                c.name.toLowerCase().includes(filter.toLowerCase().trim())
-              )
-              .map((c) => (
-                <div key={c.name} className="rp-collection">
-                  <div className="rp-row">
-                    <b>{c.name}</b>
-                    <button type="button" onClick={() => add(c.looks)}>
-                      Add all
-                    </button>
+              <small role="status">
+                {message ||
+                  'Select looks below to save a reusable copy in this browser.'}
+              </small>
+              <input
+                type="search"
+                aria-label="Find collections"
+                placeholder="Find collections…"
+                value={filter}
+                onChange={(e) => filterBy(e.target.value)}
+              />
+              {shelf
+                .filter((c) =>
+                  c.name.toLowerCase().includes(filter.toLowerCase().trim())
+                )
+                .map((c) => (
+                  <div key={c.name} className="rp-collection">
+                    <div className="rp-row">
+                      <b>{c.name}</b>
+                      <button type="button" onClick={() => add(c.looks)}>
+                        Add all
+                      </button>
+                    </div>
+                    {c.looks.map((l) => (
+                      <button
+                        key={lookKey(l)}
+                        type="button"
+                        disabled={looks.some((x) => lookKey(l) === lookKey(x))}
+                        onClick={() => add([l])}
+                      >
+                        + {label(l)} · {finish(l, atlas)}
+                      </button>
+                    ))}
                   </div>
-                  {c.looks.map((l) => (
-                    <button
-                      key={lookKey(l)}
-                      type="button"
-                      disabled={looks.some((x) => lookKey(l) === lookKey(x))}
-                      onClick={() => add([l])}
-                    >
-                      + {label(l)} · {finish(l, atlas)}
-                    </button>
-                  ))}
-                </div>
-              ))}
-          </>
-        )}
-      </details>
+                ))}
+            </>
+          )}
+        </details>
+      )}
       {!looks.length && (
         <small>
-          Add a prop or copy looks from a collection. Nothing is placed until
-          you choose Place or Repeat.
+          Choose props in the Asset Library. Place or repeat them here.
         </small>
       )}
       {looks.map((l) => {
@@ -228,18 +183,20 @@ export function RegionPalette({
         return (
           <article key={key} title={l.ref}>
             <label>
-              <input
-                type="checkbox"
-                aria-label={`Select ${label(l)} · ${finish(l, atlas)}`}
-                checked={selected.includes(key)}
-                onChange={(e) =>
-                  select(
-                    e.target.checked
-                      ? [...selected, key]
-                      : selected.filter((x) => x !== key)
-                  )
-                }
-              />
+              {(!browse || collect) && (
+                <input
+                  type="checkbox"
+                  aria-label={`Select ${label(l)} · ${finish(l, atlas)}`}
+                  checked={selected.includes(key)}
+                  onChange={(e) =>
+                    select(
+                      e.target.checked
+                        ? [...selected, key]
+                        : selected.filter((x) => x !== key)
+                    )
+                  }
+                />
+              )}
               {image && (
                 <img
                   loading="lazy"
@@ -257,20 +214,33 @@ export function RegionPalette({
             </label>
             {!available && <small>Unavailable in this catalog</small>}
             <div className="rp-row">
-              <button
-                type="button"
-                disabled={!available}
-                onClick={() => place(l)}
-              >
-                Place
-              </button>
-              <button
-                type="button"
-                disabled={!available}
-                onClick={() => repeat(l)}
-              >
-                Repeat
-              </button>
+              {browse && (
+                <button
+                  type="button"
+                  disabled={!available}
+                  onClick={() => browse(l)}
+                >
+                  Inspect
+                </button>
+              )}
+              {place && (
+                <button
+                  type="button"
+                  disabled={!available}
+                  onClick={() => place(l)}
+                >
+                  Place
+                </button>
+              )}
+              {repeat && (
+                <button
+                  type="button"
+                  disabled={!available}
+                  onClick={() => repeat(l)}
+                >
+                  Repeat
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {

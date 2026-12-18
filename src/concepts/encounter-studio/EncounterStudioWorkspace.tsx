@@ -1561,6 +1561,11 @@ function StudioSurface({
           >
             3D
           </button>
+          {home === 'build' && session.propControls.openLibrary && (
+            <button type="button" onClick={session.propControls.openLibrary}>
+              Asset Library
+            </button>
+          )}
         </nav>
         <StudioRefusalCount
           ref={refusalCountRef}

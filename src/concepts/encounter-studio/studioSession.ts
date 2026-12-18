@@ -609,6 +609,7 @@ export interface EncounterStudioSession {
     selection: ReactNode;
   };
   propControls: {
+    openLibrary?: () => void;
     palette: ReactNode;
     tree: ReactNode;
     selection: ReactNode;

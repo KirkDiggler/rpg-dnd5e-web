@@ -71,7 +71,14 @@ Both belong to the editor, not the encounter or its exported site file.
 
 ## Region palettes (rpg-project#1873)
 
-In Build → 3D → Props, Furnish region edits only the selected region’s
+Build → Asset Library opens a full-window workspace from Layout or 3D.
+Returning keeps the map mounted and retains the search, gallery position and
+selected region. Browse the installed catalog, compare two live models,
+inspect the geometry in Clay or Wireframe, and choose a texture without
+resetting the preview camera. Only an explicit Add changes the palette;
+comparison, reference pins and preview modes never change a placed prop.
+In 3D → Props, Furnish region offers Inspect, Place, Repeat and Remove.
+The palette edits only the selected region’s
 `scene.regionPresentation[id].propPalette` (scene version 3 or later).
 Each choice names a catalog `ref` and `overrides` by surface and material;
 `[]` means Original. No field means no choices. Region rename retains them,
@@ -83,9 +90,12 @@ Named collections are independent copies in this browser’s
 `studio.personal-prop-collections.v1`, not the existing personal drawers.
 Copy one or all into any region. No collection or search dependency travels
 into play. The optional development-only local workshop (`VITE_STUDIO_DISCOVERY=1`)
-receives selected reference looks only. A pick must come from the opened frame
-and its configured loopback origin and resolve against the installed catalog.
-Without it, literal catalog search, saved palettes and placement still work.
+supplies appearance groups and rankings, not renderable assets or mutations.
+Studio sends the inspected look, chosen reference keys and active facets, not
+the site. Data must come from the expected frame and loopback origin. Studio
+resolves model identities and overrides against its installed catalog and uses
+its own renderer. Without the workshop, browsing and inspecting Originals,
+saved palettes and placement still work.
 
 ## The studio loads whatever the engine runs (rpg-project#857)
 

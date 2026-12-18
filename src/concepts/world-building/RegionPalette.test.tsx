@@ -30,6 +30,23 @@ const chosen = {
   ],
 };
 const place = vi.fn();
+it('opens the library on the chosen finish instead of searching a second tiny catalog', () => {
+  const browse = vi.fn();
+  render(
+    <RegionPalette
+      name="Court"
+      looks={[chosen]}
+      change={vi.fn()}
+      place={vi.fn()}
+      repeat={vi.fn()}
+      atlas={atlas}
+      browse={browse}
+    />
+  );
+  expect(screen.queryByLabelText('Find props to add')).toBeNull();
+  fireEvent.click(screen.getByText('Inspect'));
+  expect(browse).toHaveBeenCalledWith(chosen);
+});
 it('shows the chosen finish on every repeat preview', async () => {
   const transform = { x: 0, y: 0, z: 0, rotationY: 0 };
   const renderer = await ReactThreeTestRenderer.create(

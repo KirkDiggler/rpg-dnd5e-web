@@ -38,8 +38,7 @@
   line-height: 1.35;
   margin: 3px 0;
 }
-.rp-panel .rp button,
-.rp-discovery button {
+.rp-panel .rp button {
   background: #29323d;
   border: 1px solid #506071;
   color: #f3eee5;
@@ -50,16 +49,14 @@
   min-height: 27px;
   width: auto;
 }
-.rp-panel .rp button:hover:not(:disabled),
-.rp-discovery button:hover {
+.rp-panel .rp button:hover:not(:disabled) {
   border-color: #efc880;
 }
 .rp-panel .rp button:disabled {
   cursor: default;
   opacity: 0.5;
 }
-.rp-panel .rp button.rp-primary,
-.rp-discovery button {
+.rp-panel .rp button.rp-primary {
   background: #ecd09a;
   color: #1b2028;
   font-weight: 600;
@@ -71,8 +68,7 @@
   background: #232a33;
 }
 .rp article label,
-.rp-row,
-.rp-results button {
+.rp-row {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -94,48 +90,8 @@
   width: 16px;
   accent-color: #edcf96;
 }
-.rp-results {
-  max-height: 190px;
-  overflow: auto;
-}
-.rp-results img {
-  width: 38px;
-  height: 38px;
-  object-fit: contain;
-}
-.rp-panel .rp-results button,
 .rp-panel .rp-collection > button {
   width: 100%;
   text-align: left;
   margin-top: 3px;
-}
-.rp-discovery {
-  width: 96vw;
-  height: 94vh;
-  padding: 0;
-  color: #eee5d5;
-  border: 1px solid #927852;
-  border-radius: 10px;
-  background: #161b22;
-  overflow: hidden;
-}
-.rp-discovery[open] {
-  display: flex;
-  flex-direction: column;
-}
-.rp-discovery::backdrop {
-  background: #03060bbb;
-}
-.rp-discovery header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 18px;
-}
-.rp-discovery iframe {
-  flex: 1;
-  width: 100%;
-  border: 0;
-  min-height: 0;
 }

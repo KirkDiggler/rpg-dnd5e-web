@@ -109,6 +109,7 @@ import {
   setMonsterFaction as changeMonsterFaction,
   withBinding,
 } from './monsterOrderEdits';
+import { PaletteDiscovery } from './PaletteDiscovery';
 import { withSharing, type SharingWord } from './partySharing';
 import { PlacedMonstersContext } from './placedMonstersContext';
 import type { MeasuredWorldPropBounds } from './placementGuides';
@@ -532,6 +533,10 @@ export function WorldBuildingConcept({
     | 'wall'
     | 'door'
   >('select');
+  const [libraryView, showLibrary] = useState<{
+    open: boolean;
+    start?: PropLook;
+  }>();
   const [paletteRegion, setPaletteRegion] = useState<string | null>(null);
   const [repeatLook, setRepeatLook] = useState<PropLook>();
   const [repeatAssetRef, setRepeatAssetRef] = useState<string | null>(null);
@@ -3279,6 +3284,10 @@ export function WorldBuildingConcept({
   const paletteTarget =
     roomDraft.room.regions.find((r) => r.id === paletteRegion) ??
     roomDraft.room.regions[0];
+  const browseLooks = (start?: PropLook) => {
+    if (refuseWhilePublishing()) return;
+    showLibrary({ open: true, start });
+  };
   const assetPalette = (
     <>
       {placementStudio && paletteTarget && (
@@ -3308,6 +3317,7 @@ export function WorldBuildingConcept({
                 setPalette(draft, paletteTarget.id, looks)
               )
             }
+            browse={browseLooks}
             place={(look) => armBrush(look.ref, look)}
             repeat={(look) => repeatPaletteAsset(look.ref, look)}
           />
@@ -6303,6 +6313,7 @@ export function WorldBuildingConcept({
                   ) : null,
               },
               propControls: {
+                openLibrary: paletteTarget ? () => browseLooks() : undefined,
                 palette: assetPalette,
                 tree: siteSceneTree,
                 selection:
@@ -6381,6 +6392,28 @@ export function WorldBuildingConcept({
                 setBusy: handlePublishBusy,
               },
             })}
+            {libraryView && paletteTarget && (
+              <PaletteDiscovery
+                key={roomDraft.id}
+                open={libraryView.open}
+                start={libraryView.start}
+                view={studioView ?? 'layout'}
+                close={() => showLibrary({ open: false })}
+                regions={roomDraft.room.regions}
+                target={paletteTarget}
+                choose={setPaletteRegion}
+                looks={
+                  roomDraft.scene.regionPresentation?.[paletteTarget.id]
+                    ?.propPalette ?? []
+                }
+                atlas={materialCatalog.catalog?.atlas}
+                change={(looks) =>
+                  editRegionById((draft) =>
+                    setPalette(draft, paletteTarget.id, looks)
+                  )
+                }
+              />
+            )}
           </PlacedMonstersContext.Provider>
         </SiteBundlesContext.Provider>
       </SiteNamesContext.Provider>

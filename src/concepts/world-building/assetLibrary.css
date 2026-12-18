@@ -1,0 +1,366 @@
+.asset-library {
+  --border: #354855;
+  --mint: #81dbc1;
+  --gold: #efd19a;
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  box-sizing: border-box;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  background: #0f181f;
+  color: #e3edf2;
+  font:
+    14px/1.35 system-ui,
+    sans-serif;
+  color-scheme: dark;
+  overflow: hidden;
+}
+.asset-library[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.asset-library * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.asset-library h1,
+.asset-library h2 {
+  font-weight: 650;
+  line-height: 1.2;
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+.asset-library h1 {
+  font-size: 21px;
+}
+.asset-library h2 {
+  font-size: clamp(18px, 1.4vw, 26px);
+  margin-right: auto;
+}
+.asset-library small,
+.asset-library summary {
+  color: #acc1cd;
+  font-size: 13px;
+}
+.asset-library summary {
+  cursor: pointer;
+}
+.asset-library button,
+.asset-library input,
+.asset-library select {
+  font: inherit;
+  color: inherit;
+  border: 1px solid var(--border);
+  background: #1d2e3a;
+  border-radius: 6px;
+  padding: 7px 11px;
+}
+.asset-library button,
+.asset-library select {
+  cursor: pointer;
+}
+.asset-library button:hover:not(:disabled) {
+  border-color: var(--mint);
+  background: #25444a;
+}
+.asset-library button[aria-pressed='true'] {
+  color: #ccffef;
+  background: #1d4941;
+  border-color: #66c4a8;
+}
+.asset-library button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.asset-library :focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
+.al-bar,
+.al-row,
+.al-finishes,
+.al-strip,
+.al-stages,
+.al-caption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.al-bar,
+.al-strip {
+  background: #15232c;
+  padding: 12px 20px;
+}
+.al-bar {
+  border-bottom: 1px solid var(--border);
+  gap: 24px;
+}
+.al-bar label {
+  color: var(--gold);
+  margin-left: auto;
+}
+.al-bar select {
+  margin-left: 6px;
+  max-width: 30vw;
+}
+.al-row {
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.al-body {
+  display: grid;
+  grid-template-columns: clamp(300px, 26vw, 680px) minmax(0, 1fr) clamp(
+      280px,
+      21vw,
+      540px
+    );
+  min-height: 0;
+}
+.al-catalog,
+.al-inspect,
+.al-related {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  min-height: 0;
+  overflow: auto;
+}
+.al-catalog,
+.al-related {
+  background: #131f28;
+}
+.al-catalog {
+  border-right: 1px solid var(--border);
+}
+.al-related {
+  border-left: 1px solid var(--border);
+}
+.al-catalog input[type='search'] {
+  width: 100%;
+  font-size: 16px;
+  background: #0c151c;
+  padding: 11px;
+}
+.al-catalog input[type='range'] {
+  accent-color: var(--mint);
+  margin-left: auto;
+  width: 30%;
+}
+.al-facets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 8px;
+}
+.al-facets label {
+  text-transform: capitalize;
+  font-size: 12px;
+}
+.al-facets select {
+  display: block;
+  width: 100%;
+  padding: 4px;
+}
+.al-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 130px), 1fr));
+  align-content: start;
+  gap: 9px;
+}
+.al-catalog .al-grid {
+  overflow: auto;
+  min-height: 110px;
+  scrollbar-gutter: stable;
+}
+.asset-library .al-tile {
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  background: #1a2934;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+.al-tile img,
+.al-finishes img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: 4px;
+  display: block;
+}
+.al-tile strong {
+  font-size: 13px;
+  line-height: 1.25;
+  margin-top: 4px;
+}
+.al-tile small {
+  margin-top: auto;
+  font-size: 12px;
+}
+.al-stages {
+  flex: 1;
+  min-height: 210px;
+  align-items: stretch;
+}
+.al-preview {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: radial-gradient(
+    ellipse at 50% 46%,
+    #465564 0%,
+    #293642 60%,
+    #1c2833
+  );
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.al-preview canvas {
+  cursor: grab;
+}
+.al-preview canvas:active {
+  cursor: grabbing;
+}
+.al-caption {
+  pointer-events: none;
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  right: 12px;
+  justify-content: space-between;
+}
+.al-caption span {
+  padding: 5px 8px;
+  background: #10181fce;
+  border-radius: 5px;
+  font-size: 13px;
+}
+.al-caption button {
+  pointer-events: auto;
+}
+.asset-library .al-add,
+.asset-library .al-add:hover:not(:disabled) {
+  margin-left: auto;
+  padding: 10px 18px;
+  font-weight: 650;
+  color: #102127;
+  background: var(--gold);
+  border-color: var(--gold);
+}
+.asset-library .al-add:disabled {
+  opacity: 1;
+  background: #234e45;
+  color: var(--mint);
+  border-color: #376c5e;
+}
+.al-finishes,
+.al-strip {
+  overflow-x: auto;
+  flex-shrink: 0;
+}
+.al-finishes button {
+  flex: 0 0 clamp(84px, 6.3vw, 125px);
+  padding: 5px;
+  font-size: 13px;
+}
+.al-finishes img {
+  margin-bottom: 4px;
+}
+.al-swatches {
+  display: flex;
+  gap: 4px;
+  min-height: 18px;
+}
+.al-swatches i {
+  flex: 1;
+  border-radius: 3px;
+}
+.al-strip {
+  border-top: 1px solid var(--border);
+  gap: 14px;
+  min-height: 106px;
+}
+.al-strip > div {
+  flex-shrink: 0;
+  display: grid;
+  gap: 5px;
+}
+.al-strip > div:first-child {
+  position: sticky;
+  left: 0;
+  background: #15232c;
+  z-index: 1;
+  padding-right: 14px;
+  max-width: 240px;
+}
+.al-reference .al-tile {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  grid-template-rows: 1fr auto;
+  width: 183px;
+  gap: 2px 9px;
+}
+.al-reference img {
+  grid-row: span 2;
+}
+.al-reference button {
+  padding: 4px;
+  font-size: 12px;
+}
+@media (max-width: 1100px) {
+  .al-body {
+    grid-template-columns: 230px minmax(0, 1fr) 216px;
+  }
+  .al-catalog,
+  .al-inspect,
+  .al-related {
+    padding: 9px;
+    gap: 8px;
+  }
+  .al-row small {
+    font-size: 11px;
+  }
+  .al-finishes button {
+    flex-basis: 70px;
+  }
+}
+@media (max-width: 800px) {
+  .asset-library[open] {
+    overflow: auto;
+    display: block;
+  }
+  .al-bar {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 12px;
+  }
+  .al-body {
+    display: flex;
+    flex-direction: column;
+  }
+  .al-catalog .al-grid {
+    height: 180px;
+  }
+  .al-inspect {
+    height: 77vh;
+    min-height: 560px;
+  }
+  .al-related {
+    max-height: 440px;
+  }
+  .al-strip {
+    position: sticky;
+    bottom: 0;
+  }
+  .al-reference .al-tile {
+    width: 142px;
+  }
+}
