@@ -261,8 +261,19 @@ panel drew without it.
 - A `TURN` offer with an empty `move`: the button says "Turn" and sends an
   unnamed turn.
 - No `offers` on the answer: the fallback list above.
-- No `OUT`, `SAVED`, `SAVE_WORKING` or `WATCH_NEXT` steps: those lines are
-  never drawn.
+- No `OUT`, `SAVED`, `SAVE_WORKING`, `WATCH_NEXT` or `GROUP_RESOLVED` steps:
+  those lines are never drawn.
+- A `stakeCopper` of 0: the stake line is not drawn; the pot, carried pot and
+  hands-played parts keep their own conditions.
+- A table with a `stakeCopper` of 0 and a pot of 0: no pot is named, neither
+  in the money line (`TableView`) nor in the dealt step's detail
+  (`tableStepLine`, reading `step.table.stakeCopper`). A table with a stake
+  names its pot, an empty one included.
+- A result that is not voided and has no winner, no payment and a pot of 0
+  (`endedWithNoPot` in `tableResult.ts`): the result reads "The hand is over"
+  with no detail, and its row in the hands list reads "Hand N · The hand is
+  over". A result with no winner but a pot, or a winner with no seat or
+  payment, still says part of it could not be read.
 
 ## One followed example: pressing `palm` on a die
 
@@ -336,6 +347,7 @@ value: { index: 0, face: 4, move: "palm" } }`.
 | A seat put out                                        | `TableStepAct.move` (kind `OUT`)                                                    | `tableStepLine.ts`                                                                    |
 | A seat's own fold                                     | kind `FOLDED`                                                                       | `tableStepLine.ts`                                                                    |
 | A marked watch                                        | kind `WATCH_NEXT`                                                                   | `tableStepLine.ts`                                                                    |
+| A group's result                                      | kind `GROUP_RESOLVED`: `seatMemberId`, `total`, `method`, `target`, `met`           | `tableStepLine.ts`                                                                    |
 | Refused move                                          | the error's sentence                                                                | `tableRefusal.ts`                                                                     |
 
 ## Which steps draw a roll's working
@@ -362,6 +374,13 @@ value: { index: 0, face: 4, move: "palm" } }`.
   the wire.
 - `OUT` draws the seat and the move's name, never a roll.
 - `WATCH_NEXT` draws the marker's own line only, never a roll.
+- `GROUP_RESOLVED` is public: every viewer reads the same line, with no roll
+  and no formula. With a `seatMemberId` it reads "NAME won the roll: TOTAL";
+  with none, method `best` reads "Nobody rolled" and any other method reads
+  "The group rolled TOTAL together". The detail reads "Needed TARGET: made it"
+  or "Needed TARGET: not enough" from `met`; the tone is `success` when `met`.
+  The screen compares nothing and never prints the method word. The studio
+  draws the same line, with the dice mark and the word "group roll".
 - Another seat's `WATCHED`, `TURNED`, `SAVE_WORKING` and `WATCH_NEXT` draw
   nothing for the viewer. The studio's author line names the seat instead.
 
@@ -429,13 +448,13 @@ word in the table.
 
 | Words                                                               | File:line                                 | A game may name                                      | Marked |
 | ------------------------------------------------------------------- | ----------------------------------------- | ---------------------------------------------------- | ------ |
-| Table: NAME (screen-reader name of the panel)                       | `TableView.tsx:106`                       | —                                                    | no     |
+| Table: NAME (screen-reader name of the panel)                       | `TableView.tsx:109`                       | —                                                    | no     |
 | TABLE · GAME (the header)                                           | `TableView.tsx:82`                        | —                                                    | no     |
 | Between hands: any seated player can deal                           | `TableView.tsx:50`                        | hand (many)                                          | no     |
 | Hand N is over                                                      | `TableView.tsx:49`                        | hand (one), at a line or · part start                | no     |
 | The hand is settling                                                | `TableView.tsx:52`                        | hand (one)                                           | no     |
 | Your turn / X's turn                                                | `TableView.tsx:53`, `TableView.tsx:54`    | turn (one)                                           | no     |
-| Stake … a hand · Pot … · Carried to the next pot … · Hands played N | `TableView.tsx:84-90`                     | hand (a), pot (one), pot (one), hand (many)          | no     |
+| Stake … a hand · Pot … · Carried to the next pot … · Hands played N | `TableView.tsx:83-94`                     | hand (a), pot (one), pot (one), hand (many)          | no     |
 | Scores 1→a 2→b … · lowest total wins / highest total wins           | `TableView.tsx:94`                        | —                                                    | no     |
 | Button / Turn / Sitting out / Not in this hand / Done               | `TableSeats.tsx:35-46`                    | button (one), turn (one), hand (one)                 | no     |
 | Guard / Player                                                      | `TableSeats.tsx:71`                       | —                                                    | no     |

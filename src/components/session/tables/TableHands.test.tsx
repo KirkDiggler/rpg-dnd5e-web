@@ -158,6 +158,17 @@ describe('TableHands', () => {
     );
   });
 
+  it('a hand with no winner and no pot reads as over', () => {
+    const over = create(TableHandResultSchema, { handNumber: 8 });
+    mount({}, () => [RESULT_ANA_WINS, over]);
+    expect(screen.getByTestId('table-hand-8').textContent).toContain(
+      'Hand 8 · The hand is over'
+    );
+    expect(screen.getByTestId('table-hand-8').textContent).not.toContain(
+      'could not be read'
+    );
+  });
+
   it('a failed read says so and shows no stale list', () => {
     mount({
       source: { hands: () => null, read: vi.fn(), error: new Error('boom') },

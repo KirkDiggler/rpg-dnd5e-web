@@ -461,3 +461,94 @@ describe('the marker of a watch for the next hand (rpg-project#1683)', () => {
     ).toBeNull();
   });
 });
+
+describe('a group roll combined into one result', () => {
+  const group = (init: object = {}) =>
+    step({ kind: TableStepKind.GROUP_RESOLVED, ...init });
+  const read = (init: object = {}, viewer?: string) => {
+    const line = tableStepLine(group(init), name, { viewer });
+    return [line?.headline, line?.detail, line?.tone];
+  };
+
+  it.each([
+    [
+      'best, a winner, met',
+      { method: 'best', total: 17, target: 11, met: true },
+      ['Ana won the roll: 17', 'Needed 11: made it', 'success'],
+    ],
+    [
+      'best, a winner, not met',
+      { method: 'best', total: 9, target: 11, met: false },
+      ['Ana won the roll: 9', 'Needed 11: not enough', 'neutral'],
+    ],
+    [
+      'total, met',
+      { method: 'total', seatMemberId: '', total: 35, target: 30, met: true },
+      ['The group rolled 35 together', 'Needed 30: made it', 'success'],
+    ],
+    [
+      'total, not met',
+      { method: 'total', seatMemberId: '', total: 20, target: 30, met: false },
+      ['The group rolled 20 together', 'Needed 30: not enough', 'neutral'],
+    ],
+    [
+      'best, no winner (nobody rolled)',
+      { method: 'best', seatMemberId: '', total: 0, target: 11, met: false },
+      ['Nobody rolled', 'Needed 11: not enough', 'neutral'],
+    ],
+    [
+      'an unknown method with a winner reads as best',
+      { method: 'median', total: 14, target: 11, met: true },
+      ['Ana won the roll: 14', 'Needed 11: made it', 'success'],
+    ],
+    [
+      'an unknown method with no winner reads as total',
+      { method: 'median', seatMemberId: '', total: 14, target: 11, met: true },
+      ['The group rolled 14 together', 'Needed 11: made it', 'success'],
+    ],
+  ] as [string, object, string[]][])('%s', (_label, init, want) => {
+    expect(read(init)).toEqual(want);
+  });
+
+  it('prints the met the server sent, never its own comparison, and no raw method word', () => {
+    // total beats target, but the server says not met: the screen says so too.
+    const line = tableStepLine(
+      group({ method: 'median', total: 50, target: 11, met: false }),
+      name
+    );
+    expect(line?.detail).toBe('Needed 11: not enough');
+    expect(`${line?.headline} ${line?.detail}`).not.toContain('median');
+  });
+
+  it('is public: every viewer reads the same line, with no roll and no formula', () => {
+    const init = { method: 'best', total: 17, target: 11, met: true };
+    const other = tableStepLine(group(init), name, { viewer: BO });
+    const mine = tableStepLine(group(init), name, { viewer: ANA });
+    expect(other?.headline).toBe('Ana won the roll: 17'); // positive first
+    expect(other).toEqual(mine);
+    expect(other?.roll).toBeUndefined();
+    expect(other?.formula).toBeUndefined();
+  });
+});
+
+describe('a deal at a table with no pot', () => {
+  const deal = (stakeCopper: number, amountCopper: number) =>
+    tableStepLine(
+      step({
+        kind: TableStepKind.DEALT,
+        amountCopper,
+        table: create(GameTableSchema, { stakeCopper }),
+      }),
+      name
+    );
+
+  it('a table with a stake names its pot, even an empty one', () => {
+    expect(deal(20, 40)?.detail).toBe('Pot 4 sp'); // positive first
+    expect(deal(20, 0)?.detail).toBe('Pot 0 cp');
+  });
+
+  it('a table with no stake and an empty pot names none', () => {
+    expect(deal(0, 0)?.headline).toBe('Ana deals a hand');
+    expect(deal(0, 0)?.detail).toBe('');
+  });
+});
