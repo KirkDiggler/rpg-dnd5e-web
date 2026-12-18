@@ -1810,7 +1810,8 @@ describe('region ground through the real Studio owner', () => {
     fireEvent.change(screen.getByLabelText('Ground paint appearance'), {
       target: { value: dirt },
     });
-    fireEvent.click(button('Paint'));
+    expect(button('Paint').getAttribute('aria-pressed')).toBe('true');
+    expect(button('Add floor').getAttribute('aria-pressed')).toBe('false');
     const writes = storage.roomWrites();
     fireEvent.pointerDown(surface(), {
       ...at(atQ(0)),

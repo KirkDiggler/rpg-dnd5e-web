@@ -162,6 +162,16 @@ describe('workspace floor underlay', () => {
     expect(mesh().geometry.getAttribute('position').getX(0)).toBeCloseTo(
       first.getAttribute('position').getX(0) + Math.sqrt(3)
     );
+    // Toggle only the base. The same explicit paint must survive both edits.
+    await view.update(
+      render({ ...moved, ground: { ...moved.ground, baseRef: grass } })
+    );
+    expect(mesh().geometry.getAttribute('position').count).toBe(18);
+    await view.update(render(moved));
+    expect(mesh().geometry.getAttribute('position').count).toBe(6);
+    expect(
+      view.scene.instance.getObjectsByProperty('name', 'ground-style-default')
+    ).toHaveLength(1);
     await view.update(render({ ...region, ground: { baseRef: grass } }));
     expect(mesh().geometry.getAttribute('position').count).toBe(18);
     await view.update(

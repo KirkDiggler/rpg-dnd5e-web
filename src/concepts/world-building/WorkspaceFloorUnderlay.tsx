@@ -77,10 +77,6 @@ export function WorkspaceFloorSurface({
   );
 }
 
-/**
- * Optional room-authoring visual. Catalog and texture loading stay inside this
- * boundary so the plain, interactive ground remains mounted at every state.
- */
 // Only the current compact floor runs and paint assignments own these tiles.
 // History clones every region on unrelated edits; catalog and lighting changes
 // still flow to GroundFloor independently of the geometry input.
@@ -102,6 +98,10 @@ function createTileSelector() {
   };
 }
 
+/**
+ * Optional room-authoring visual. Catalog and texture loading stay inside this
+ * boundary so the plain, interactive ground remains mounted at every state.
+ */
 function AuthoredRegionFloor({
   regions,
   profile,
