@@ -178,7 +178,7 @@ const click = (name: string): void => {
 };
 
 describe('Encounter Studio shell (fake owner, real presentation)', () => {
-  it('opens clean Layout with visible Paint Erase Rectangle and no site inspector', () => {
+  it('separates texture tools from region floor editing on opening Layout', () => {
     render(<EncounterStudioWorkspace compositionSource={source} />);
     expect(
       screen.getByRole('heading', { name: 'Encounter Studio' })
@@ -189,7 +189,13 @@ describe('Encounter Studio shell (fake owner, real presentation)', () => {
         .getAttribute('aria-pressed')
     ).toBe('true');
     expect(screen.getByRole('button', { name: 'Erase' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Rectangle' })).toBeTruthy();
+    const floor = within(screen.getByRole('group', { name: 'Region floor' }));
+    for (const name of ['Add floor', 'Remove floor', 'Floor rectangle'])
+      expect(floor.getByRole('button', { name })).toBeTruthy();
+    expect(floor.queryByRole('button', { name: 'Paint' })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Paint' }).hasAttribute('disabled')
+    ).toBe(true);
     expect(observed.layoutProps?.tool).toBe('select');
     expect(document.querySelectorAll('.es-header, .es-toolbar')).toHaveLength(
       2
@@ -324,11 +330,17 @@ describe('Encounter Studio shell (fake owner, real presentation)', () => {
   it('returns to the same Layout frame and floor tool', () => {
     render(<EncounterStudioWorkspace compositionSource={source} />);
     click('Erase');
+    expect(observed.layoutProps?.groundBrush).toBe('erase');
+    click('Remove floor');
+    expect(observed.layoutProps?.groundBrush).toBeNull();
     click('Pan and zoom test surface');
     const frame = observed.layoutProps?.frame;
+    const overview = observed.layoutProps?.overview;
+    expect(overview).toBeDefined();
     click('3D');
     click('Layout');
     expect(observed.layoutProps?.frame).toBe(frame);
+    expect(observed.layoutProps?.overview).toBe(overview);
     expect(observed.layoutProps?.frame).toEqual({
       center: { x: 3, z: -2 },
       zoom: 1.75,
@@ -617,7 +629,7 @@ describe('label controls', () => {
     click('Cancel placement');
     expect(observed.layoutProps?.labelEditing?.placementText).toBeNull();
     submit('New map label');
-    click('Paint');
+    click('Add floor');
     expect(screen.queryByLabelText('Map label controls')).toBeNull();
     expect(observed.layoutProps?.labelEditing?.placementText).toBeNull();
     expect(observed.session?.createMapLabel).not.toHaveBeenCalled();
@@ -637,9 +649,9 @@ describe('shared Arrange context lifecycle', () => {
         .map((node) => node.textContent)
     ).toEqual([
       'Select',
-      'Paint',
-      'Erase',
-      'Rectangle',
+      'Add floor',
+      'Remove floor',
+      'Floor rectangle',
       'Wall',
       'Door',
       'Note',
@@ -648,8 +660,8 @@ describe('shared Arrange context lifecycle', () => {
       'Inspector (N)',
       'Undo',
       'Redo',
-      'Paint ground',
-      'Erase ground paint',
+      'Paint',
+      'Erase',
     ]);
     expect(
       within(toolbar)

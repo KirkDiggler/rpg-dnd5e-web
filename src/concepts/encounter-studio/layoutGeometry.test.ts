@@ -177,8 +177,18 @@ describe('Layout geometry', () => {
     const pointer = { x: 700, y: 250 };
     const before = createLayoutTransform(bounds, frame, 12)!;
     const anchor = clientToWorld(pointer, before)!;
+    const keep = createLayoutTransform(bounds, frame, 300)!;
+    const close = zoomLayoutFrame(frame, pointer, -100000, keep)!;
+    const detail = createLayoutTransform(bounds, close, 300)!;
+    expect(detail.scale).toBeCloseTo(160);
+    expect(clientToWorld(pointer, detail)!.x).toBeCloseTo(
+      clientToWorld(pointer, keep)!.x
+    );
+    expect(clientToWorld(pointer, detail)!.z).toBeCloseTo(
+      clientToWorld(pointer, keep)!.z
+    );
     for (const [delta, zoom] of [
-      [-100000, 4],
+      [-100000, 6.4],
       [100000, 0.25],
       [0, 1],
     ]) {

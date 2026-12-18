@@ -247,11 +247,11 @@ region/resolution, displays mode/reason and saved/applied lighting status, and
 submits bind/pair-delete intents. `arrangeFields` / `arrangeIntent` compose staged
 background/reset with dirty rename/location into the existing atomic label-edit;
 they never commit a default on unrelated Apply.
-`EncounterStudioWorkspace` stages Paint/Erase/Rectangle region mode;
-`LayoutViewport` stages cell membership locally and calls
-`StudioRegionEditing.setExplicitRegionArea` once on release. Escape, capture loss,
-document/epoch/mode/target retirement abandon the preview. Region mode ignores
-label/wall hits, never calls `commitFloor` and retires on a 3D round trip.
+`EncounterStudioWorkspace` separates **Region floor** (Add floor, Remove floor,
+Floor rectangle) from ground textures (Paint, Erase). `LayoutViewport` previews
+cells locally. On release, floor membership goes through `commitFloor`; ground
+strokes go through `groundEditing.paint` and never change ownership. Escape,
+capture loss and tool changes abandon the preview.
 `MapLabelOverlay` keeps unresolved labels selectable with a warning and explanation;
 `RegionBoundaryOverlay` draws only current resolved areas. These are 2D-only
 projections, not lighting or visibility renderers. Studio 3D alone supplies the

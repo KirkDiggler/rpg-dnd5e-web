@@ -11,7 +11,7 @@ import { RevealLi } from './RevealDiv';
 /** Layout's regions list (R7, rpg-project#725 R5): every authored region by
  * its name — its label on the map — with its colour, its size and its light.
  * Selecting a row selects the region, the one selection the inspector reads,
- * and frames it. The radio picks the ACTIVE region, where Paint and Rectangle
+ * and frames it. The radio picks the ACTIVE region, where Add floor and Floor rectangle
  * put the cells they brush. New region creates one, named, and makes it
  * active. The 3D palette omits both authoring controls: its rows only
  * navigate, so an unpainted region has no action there. */
@@ -36,7 +36,7 @@ export function LayoutRoomList({
   unappliedFinishes?: ReadonlySet<string>;
   overview: RegionOverview;
   selectedRegionId: string | null;
-  /** The region paint lands in. */
+  /** The target for new floor, not ground textures. */
   activeRegionId?: string;
   /** Bounds are null for an unpainted region: it is selected, not framed. */
   onSelect(regionId: string, bounds: WorkspaceBounds | null): void;
@@ -85,7 +85,7 @@ export function LayoutRoomList({
                   <input
                     type="radio"
                     name="es-active-region"
-                    aria-label={`Paint into ${text}`}
+                    aria-label={`Assign floor to ${text}`}
                     checked={activeRegionId === region.id}
                     onChange={() => onActivate(region.id)}
                   />

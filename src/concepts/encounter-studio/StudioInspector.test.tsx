@@ -397,7 +397,7 @@ describe('StudioInspector', () => {
     inspector(hall, { onMakeActive, activeRegionId: 'hall' });
     expect(
       within(region())
-        .getByRole('button', { name: 'Active · Paint lands here' })
+        .getByRole('button', { name: 'Active · New floor goes here' })
         .getAttribute('aria-pressed')
     ).toBe('true');
     cleanup();

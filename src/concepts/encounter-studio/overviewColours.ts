@@ -111,6 +111,49 @@ export interface RegionOverview {
   readonly colours: ReadonlyMap<string, string>;
 }
 
+export function sameCells(
+  a: readonly RoomHexCell[],
+  b: readonly RoomHexCell[]
+) {
+  return (
+    a === b ||
+    (a.length === b.length &&
+      a.every(({ q, r }, i) => q === b[i].q && r === b[i].r))
+  );
+}
+
+/** One previous projection per mounted workspace. History clones cell objects
+ * even for texture or furniture changes. Sizes already own the exact input
+ * coordinates, and map insertion order is the colour collision order. */
+export function createOverviewSelector() {
+  let previous: RegionOverview | undefined;
+  return (
+    draft: Readonly<RoomDraft>,
+    resolutions: readonly RegionResolution[]
+  ) => {
+    const regions = draft.room.regions;
+    if (previous && previous.sizes.size === regions.length) {
+      const byId = new Map(resolutions.map((r) => [r.id, r]));
+      let index = 0;
+      let matches = true;
+      for (const [id, size] of previous.sizes) {
+        const resolution = byId.get(id);
+        const same =
+          resolution?.status === 'resolved'
+            ? size !== null && sameCells(size.cells, resolution.area.cells)
+            : size === null;
+        if (regions[index++].id !== id || !same) {
+          matches = false;
+          break;
+        }
+      }
+      if (matches) return previous;
+    }
+    previous = regionOverview(draft, resolutions);
+    return previous;
+  };
+}
+
 /** Sizes and colours for every authored region, from the resolutions. */
 export function regionOverview(
   draft: Readonly<RoomDraft>,

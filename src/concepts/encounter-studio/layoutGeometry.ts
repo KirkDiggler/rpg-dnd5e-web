@@ -33,6 +33,15 @@ export interface LayoutTransform {
 export const MIN_LAYOUT_ZOOM = 0.25;
 export const MAX_LAYOUT_ZOOM = 4;
 
+/** Room jumps retain the fit cap. Manual zoom can always reach a detailed
+ * hex (~277 CSS pixels across), even when the entire keep fits at 1×. */
+export function detailZoomLimit(
+  frame: LayoutFrame,
+  transform: LayoutTransform
+): number {
+  return Math.max(MAX_LAYOUT_ZOOM, (160 * frame.zoom) / transform.scale);
+}
+
 export function createLayoutTransform(
   bounds: LayoutBounds,
   frame: LayoutFrame,
@@ -169,7 +178,7 @@ export function zoomLayoutFrame(
   const anchor = clientToWorld(pointer, transform);
   if (!anchor || !transform || !Number.isFinite(deltaY)) return null;
   const zoom = Math.min(
-    MAX_LAYOUT_ZOOM,
+    detailZoomLimit(frame, transform),
     Math.max(MIN_LAYOUT_ZOOM, frame.zoom * Math.exp(-deltaY * 0.001))
   );
   const ratio = frame.zoom / zoom;

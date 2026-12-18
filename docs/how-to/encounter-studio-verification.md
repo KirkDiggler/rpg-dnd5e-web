@@ -65,20 +65,24 @@ editing/history toolbar. Header naming stages a canonical rename. There is no
 (rpg-project#725 R3). **Wall** and **Label** settings can dismiss without
 deleting committed content.
 
-Layout offers **Paint** and **Rectangle** into the **active region**, **Erase**
-of floor, **Select** and **Wall** over existing canonical structural walls, and
+In Layout, choose a ground texture to arm **Paint**. Drag across two rooms:
+existing cells take the texture without changing ownership; empty space stays
+empty. **Erase** restores each room's base. Undo once per stroke.
+
+**Region floor** offers **Add floor** and **Floor rectangle** into the active
+region, plus **Remove floor**. Layout also offers **Select**, **Wall**, and
 **Note** placement/selection/drag, with selected rename/move/delete in
 **Arrange**. See [Regions and the unbounded canvas](#regions-and-the-unbounded-canvas-rpg-project725).
-Brush strokes sample visited
-cells (no interpolation); rectangles include cell centers within the world-XZ
+Ground brushes interpolate between samples. Region floor brushes sample visited
+cells; rectangles include cell centers within the world-XZ
 box. Middle-drag pans, wheel zooms, and Escape cancels. Framing operations and
 view switching do not create document history.
 
 The grid Layout draws is the content bounding box plus a 6-cell margin, derived
 on every change and never stored; painting past its edge grows it. The floor is
-the union of the regions' cells, and no cell belongs to two regions. **Paint**
-and **Rectangle** move each cell into the active region, from wherever it was;
-**Erase** removes cells from the floor whichever region holds them. A region's
+the union of the regions' cells, and no cell belongs to two regions. **Add floor**
+and **Floor rectangle** move each cell into the active region, from wherever it was;
+**Remove floor** removes cells from the floor whichever region holds them. A region's
 name is its map label, and its lighting is `lighting.intensity`. A region may be
 listed with no cells; removing a region returns its cells to the implicit
 region. Notes are 2D plain-text annotations, not regions, floor membership or
@@ -148,12 +152,12 @@ content, not Undo/Redo stacks. Failed unsaved work is not recoverable by reload.
 ## Interaction procedure
 
 1. Enter through **Home → Encounter Studio** in the fresh context. Confirm the two
-   permanent chrome bands, Paint initially active, Select/Wall/Note available,
+   permanent chrome bands, Select initially active, Wall/Note available,
    local-save status and no site inspector or publication controls. Default
    Label and appearance fields are hidden. Check desktop and narrow/mobile sizes,
    toolbar overflow and usable canvas area; capture both.
-2. Paint `0,0` and `2,0` as separated samples, then join with `1,0`. Erase `1,0`.
-   Use Rectangle from `0,0` to `2,0` to restore the connection. Compare exact
+2. Use **Add floor** at `0,0` and `2,0`, then join with `1,0`. Use **Remove floor** at `1,0`.
+   Use **Floor rectangle** from `0,0` to `2,0` to restore the connection. Compare exact
    committed cell identities, not just the screenshot. Capture Layout.
 3. Switch to **3D** and verify the same floor visually. Using actual palette drags
    and loaded geometry, place a prop, stack a decoration, transform and group with
@@ -178,7 +182,7 @@ content, not Undo/Redo stacks. Failed unsaved work is not recoverable by reload.
    prop declarations/bindings, transforms/groups/supports/lights, monster
    declarations/bindings, party start and **every** scope key (tables, factions,
    dispositions, intel, exits, endings, scenarios, concealments).
-8. In that populated context, paint a cell well past the drawn grid edge and
+8. In that populated context, use **Add floor** well past the drawn grid edge and
    confirm the grid grows to include it, the map holds still under the pointer,
    and no coordinate or payload changes. Undo removes the cell and the grid
    shrinks back; navigation created no entry.
@@ -197,7 +201,7 @@ content, not Undo/Redo stacks. Failed unsaved work is not recoverable by reload.
     temporary file only when needed. Compare room JSON → YAML → JSON full payload,
     scene/composition decode and room-library snapshot draft equality. Snapshots
     intentionally carry the draft, not site scope; local JSON/YAML carry both.
-11. Zoom out and drag **Rectangle** over more than 65,536 cells. The release
+11. Zoom out and drag **Floor rectangle** over more than 65,536 cells. The release
     shows the notice "A rectangle selects at most 65536 cells." and changes
     nothing: no history entry, no storage write, prior Undo/Redo intact. Check that ordinary incomplete policy staging
     in World Builder remains editable-size-valid but is not called persistable;
@@ -344,21 +348,21 @@ reads version 5.
    and is refused by name.) The Rooms list shows ten regions: nine
    named plus the implicit one. Their hex counts sum to 1,586, and each row
    shows its light %. There is no Size section in the room view.
-2. Choose Gatehouse's radio (**Paint into Gatehouse**). With **Paint**, brush
+2. Choose Gatehouse's radio (**Assign floor to Gatehouse**). With **Add floor**, brush
    five courtyard cells. Gatehouse's count rises by five, Courtyard's falls by
    five, and the footer hex count is unchanged.
-3. With Gatehouse still active and **Erase**, remove three courtyard cells.
+3. With Gatehouse still active and **Remove floor**, remove three courtyard cells.
    The footer count falls by three and Courtyard's by three; Gatehouse stays
    active. Export
    the draft file: the rows changed under the right region.
 4. Type "Chapel annex" in **New region name** and press **New region**. It is
-   selected and its radio is checked. Paint ten cells; its row reads 10 hexes.
+   selected and its radio is checked. Use **Add floor** on ten cells; its row reads 10 hexes.
    Rename it in the region view; its map label follows. **Remove region**: its
    cells return to the implicit region, and the implicit region is active again.
 5. Set Chapel's **Lighting (%)** to 30. The preview atlas shows intensity 0.3
    for that region. Save & Play: standing in the chapel, the current region
    reads "Chapel", and the 3D ambient is dimmer there.
-6. **Show entire** frames the castle. Paint one cell past the drawn grid edge:
+6. **Show entire** frames the castle. Use **Add floor** one cell past the drawn grid edge:
    the grid grows, and the map does not jump under the pointer.
 7. Export, re-import, export: byte-identical, about 50 KB.
 8. Make a refusal the server raises at a region, for example a region painted
@@ -378,17 +382,17 @@ persistence. Use `createCastleKeepDocument()` in
 doors, props, actors, start and every scope key.
 
 1. Enter through **Home → Encounter Studio**. The Rooms list shows each region
-   with its hex count and light %, and one radio per row (**Paint into NAME**);
+   with its hex count and light %, and one radio per row (**Assign floor to NAME**);
    the implicit region is active. Select a row: the region view shows
    "Painted · N hexes" and **Make active**.
-2. Make Chapel active, by its radio or **Make active**. **Paint** courtyard
+2. Make Chapel active, by its radio or **Make active**. Use **Add floor** on courtyard
    cells: each moves to Chapel, both counts change, the footer floor count does
-   not. **Rectangle** does the same for every cell centre in its box.
-3. With Chapel still active, **Erase** a chapel cell and a courtyard cell. Both
+   not. **Floor rectangle** does the same for every cell centre in its box.
+3. With Chapel still active, use **Remove floor** on a chapel cell and a courtyard cell. Both
    leave the floor; Chapel stays active.
 4. Type a name in **New region name** and press **New region**. It is selected,
    active and reads "Not painted yet. Make it active and paint its cells."
-   Paint into it, rename it with **Region name** (the map label follows), then
+   Use **Add floor** in it, rename it with **Region name** (the map label follows), then
    **Remove region**: its cells return to the implicit region, which is active
    again. One Undo restores each step.
 5. Start a stroke and cancel with Escape, a selection change or a view switch
@@ -397,7 +401,7 @@ doors, props, actors, start and every scope key.
    Layout and walk Undo/Redo; navigation is not history.
 6. Move a wall or a door. No region changes: walls never adopt, move or
    unresolve a region.
-7. Zoom out and drag **Rectangle** past the 65,536-cell cap: the notice names
+7. Zoom out and drag **Floor rectangle** past the 65,536-cell cap: the notice names
    the cap and nothing changes.
 8. Inspect desktop and narrow screenshots: list legibility, radio and row
    focus, the region view's controls, actual canvas area. Do not count cells

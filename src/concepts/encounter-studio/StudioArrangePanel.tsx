@@ -337,7 +337,7 @@ function SelectedArrange({
                   onClick={() => onMakeActive(region.id)}
                 >
                   {activeRegionId === region.id
-                    ? 'Active · Paint lands here'
+                    ? 'Active · New floor goes here'
                     : 'Make active'}
                 </button>
               </div>

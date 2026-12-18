@@ -224,6 +224,22 @@
   flex-wrap: nowrap;
   overflow-x: auto;
 }
+/* Keep the ground brush reachable beside the separate floor tools. On a
+ * narrower window wrap whole groups, not the buttons within a stroke. */
+.es-toolbar:has(.es-region-floor-tools) {
+  flex-wrap: wrap;
+}
+.es-toolbar .es-region-floor-tools {
+  align-items: center;
+  padding-inline: 0.5rem;
+  border-inline: 1px solid #405565;
+}
+.es-toolbar .es-ground-tools {
+  align-items: center;
+}
+.es-ground-tools .es-brush-status {
+  min-width: 10rem;
+}
 .es-header,
 .es-toolbar {
   min-height: 3rem;
