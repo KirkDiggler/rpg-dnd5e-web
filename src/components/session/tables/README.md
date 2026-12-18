@@ -265,6 +265,15 @@ panel drew without it.
   those lines are never drawn.
 - A `stakeCopper` of 0: the stake line is not drawn; the pot, carried pot and
   hands-played parts keep their own conditions.
+- A table with a `stakeCopper` of 0 and a pot of 0: no pot is named, neither
+  in the money line (`TableView`) nor in the dealt step's detail
+  (`tableStepLine`, reading `step.table.stakeCopper`). A table with a stake
+  names its pot, an empty one included.
+- A result that is not voided and has no winner, no payment and a pot of 0
+  (`endedWithNoPot` in `tableResult.ts`): the result reads "The hand is over"
+  with no detail, and its row in the hands list reads "Hand N · The hand is
+  over". A result with no winner but a pot, or a winner with no seat or
+  payment, still says part of it could not be read.
 
 ## One followed example: pressing `palm` on a die
 

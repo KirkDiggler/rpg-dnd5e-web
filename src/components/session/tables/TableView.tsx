@@ -86,7 +86,9 @@ export function TableView({
       ? `Stake ${formatMoney(table.stakeCopper)} ${wordFor(words, 'hand', 'a', 'a hand')}`
       : null,
     hand
-      ? `${wordFor(words, 'pot', 'one', 'Pot', true)} ${formatMoney(hand.potCopper)}`
+      ? table.stakeCopper === 0 && hand.potCopper === 0
+        ? null
+        : `${wordFor(words, 'pot', 'one', 'Pot', true)} ${formatMoney(hand.potCopper)}`
       : table.carryCopper > 0
         ? `Carried to the next ${wordFor(words, 'pot', 'one', 'pot')} ${formatMoney(table.carryCopper)}`
         : null,

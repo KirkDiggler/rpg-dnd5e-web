@@ -74,7 +74,10 @@ export function tableStepLine(
     case TableStepKind.DEALT:
       return line(
         `${who} deals ${wordFor(words, 'hand', 'a', 'a hand')}`,
-        `${wordFor(words, 'pot', 'one', 'Pot', true)} ${coins}`
+        // A table with no stake and an empty pot has no pot to name.
+        step.table?.stakeCopper === 0 && step.amountCopper === 0
+          ? ''
+          : `${wordFor(words, 'pot', 'one', 'Pot', true)} ${coins}`
       );
     case TableStepKind.TURN:
       return line(

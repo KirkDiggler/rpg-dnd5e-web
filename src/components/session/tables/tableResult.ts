@@ -17,6 +17,19 @@ function joinNames(names: readonly string[]): string {
 }
 
 /**
+ * A hand that ended with no settle: not voided, no winner, no payment and a
+ * pot of 0 (a game with no pot). It is simply over; nothing in it is unread.
+ */
+export function endedWithNoPot(result: TableHandResult): boolean {
+  return (
+    !result.voided &&
+    result.winnerMemberIds.length === 0 &&
+    result.paid.length === 0 &&
+    result.potCopper === 0
+  );
+}
+
+/**
  * The words for one hand's result. Every number is the server's: a winner's
  * total is read off that seat, each share off `paid`, the carry off
  * `carryCopper`. Nothing is compared, summed or divided here. What cannot be
@@ -38,6 +51,9 @@ export function resultWords(
       : '';
   if (result.voided) {
     return { headline: `No one took the ${pot}`, detail: carry, winners };
+  }
+  if (endedWithNoPot(result)) {
+    return { headline: `The ${hand} is over`, detail: '', winners };
   }
   if (result.winnerMemberIds.length === 0) {
     return {
