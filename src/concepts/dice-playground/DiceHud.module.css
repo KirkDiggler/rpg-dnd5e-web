@@ -1,0 +1,40 @@
+.controls {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 9px 11px;
+  border: 1px solid #445259;
+  border-radius: 9px;
+  background: #0a1114ed;
+  color: #e9d5a9;
+  font:
+    small-caps 13px Georgia,
+    serif;
+}
+.controls[data-preview='true'] {
+  position: fixed;
+  top: 86px;
+  right: 22px;
+  max-width: min(312px, 65vw);
+  z-index: 110;
+  justify-content: flex-end;
+}
+.controls button {
+  border: 1px solid #43535b;
+  background: #18242e;
+  color: #e2edef;
+  font:
+    12px system-ui,
+    sans-serif;
+  border-radius: 5px;
+  padding: 5px 9px;
+  cursor: pointer;
+}
+.controls button:hover {
+  border-color: #deb978;
+}
+.controls button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
