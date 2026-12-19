@@ -109,6 +109,7 @@ import {
   setMonsterFaction as changeMonsterFaction,
   withBinding,
 } from './monsterOrderEdits';
+import { PaletteDiscovery } from './PaletteDiscovery';
 import { withSharing, type SharingWord } from './partySharing';
 import { PlacedMonstersContext } from './placedMonstersContext';
 import type { MeasuredWorldPropBounds } from './placementGuides';
@@ -132,6 +133,8 @@ import { setRegionWallFinish } from './regionFinishEdits';
 import type { RegionWallFinishPatch } from './regionFinishTypes';
 import { paintRegionGround, setRegionGroundBase } from './regionGround';
 import { projectRegionLighting } from './regionLighting';
+import { RegionPalette } from './RegionPalette';
+import { applyLook, setPalette, type PropLook } from './regionPalette';
 import { RepeatOptions, type RepeatSettings } from './RepeatOptions';
 import { addRepeatedProps } from './repeatPlacement';
 import {
@@ -530,6 +533,12 @@ export function WorldBuildingConcept({
     | 'wall'
     | 'door'
   >('select');
+  const [libraryView, showLibrary] = useState<{
+    open: boolean;
+    start?: PropLook;
+  }>();
+  const [paletteRegion, setPaletteRegion] = useState<string | null>(null);
+  const [repeatLook, setRepeatLook] = useState<PropLook>();
   const [repeatAssetRef, setRepeatAssetRef] = useState<string | null>(null);
   const [repeatSettings, setRepeatSettings] = useState<RepeatSettings>({
     mode: 'width',
@@ -752,9 +761,11 @@ export function WorldBuildingConcept({
     viewportGenerationRef.current += 1;
   }
   // Epoch-bound: switching document, tools, view or home retires an armed stamp.
-  const [brush, setBrush] = useState<{ id: string; epoch: number } | null>(
-    null
-  );
+  const [brush, setBrush] = useState<{
+    id: string;
+    epoch: number;
+    look?: PropLook;
+  } | null>(null);
   const brushRef =
     brush?.epoch === viewportGenerationRef.current ? brush.id : null;
   const placementStudio = studioHome === 'build' && studioView !== 'layout';
@@ -782,9 +793,9 @@ export function WorldBuildingConcept({
     },
     [placementDegrees, facingKey]
   );
-  const armBrush = useCallback((id: string) => {
+  const armBrush = useCallback((id: string, look?: PropLook) => {
     setActiveDrag(null);
-    setBrush({ id, epoch: viewportGenerationRef.current });
+    setBrush({ id, epoch: viewportGenerationRef.current, look });
   }, []);
   const cancelTransients = useCallback(() => {
     setArmedCreature(null);
@@ -1178,14 +1189,18 @@ export function WorldBuildingConcept({
           const id = idFactory();
           const transform = placementTransform(target, placementDegrees);
           const accepted = commit(
-            addProp(
-              scene,
-              payload.id,
-              transform,
-              id,
-              target.kind === 'surface'
-                ? { supportId: target.supportId }
-                : undefined
+            applyLook(
+              addProp(
+                scene,
+                payload.id,
+                transform,
+                id,
+                target.kind === 'surface'
+                  ? { supportId: target.supportId }
+                  : undefined
+              ),
+              [id],
+              brushRef === payload.id ? brush?.look : undefined
             ),
             [id],
             roomForPlacement(payload.id, [id])
@@ -1251,6 +1266,8 @@ export function WorldBuildingConcept({
       commit,
       idFactory,
       library.arrangements,
+      brushRef,
+      brush?.look,
       roomDraft.room,
       roomForPlacement,
       roomMode,
@@ -3226,18 +3243,23 @@ export function WorldBuildingConcept({
     [roomMode, placementStudio]
   );
   const finishPaletteDrag = useCallback((): void => setActiveDrag(null), []);
-  const repeatPaletteAsset = useCallback((ref: string): void => {
-    setPreviewScene(null);
-    setRepeatAssetRef(ref);
-    if (WORLD_BUILDING_CATALOG_BY_REF.get(ref)?.source === 'legacy')
-      setRepeatSettings((current) =>
-        current.mode === 'width'
-          ? { ...current, mode: 'hex', lock: true }
-          : current
-      );
-    setRoomTool('repeat');
-    setNotice('');
-  }, []);
+  const repeatPaletteAsset = useCallback(
+    (ref: string, look?: PropLook): void => {
+      setPreviewScene(null);
+      setBrush(null);
+      setRepeatLook(look);
+      setRepeatAssetRef(ref);
+      if (WORLD_BUILDING_CATALOG_BY_REF.get(ref)?.source === 'legacy')
+        setRepeatSettings((current) =>
+          current.mode === 'width'
+            ? { ...current, mode: 'hex', lock: true }
+            : current
+        );
+      setRoomTool('repeat');
+      setNotice('');
+    },
+    []
+  );
 
   const studioWallOptions: readonly StudioWallAppearanceOption[] =
     wallAssetOptions
@@ -3259,8 +3281,48 @@ export function WorldBuildingConcept({
    * its left panel, the Site editor puts it inside the `Props` section next to
    * the scene tree because adding a prop and finding a placed prop are the
    * same noun. */
+  const paletteTarget =
+    roomDraft.room.regions.find((r) => r.id === paletteRegion) ??
+    roomDraft.room.regions[0];
+  const browseLooks = (start?: PropLook) => {
+    if (refuseWhilePublishing()) return;
+    showLibrary({ open: true, start });
+  };
   const assetPalette = (
     <>
+      {placementStudio && paletteTarget && (
+        <details className="rp-panel">
+          <summary>Furnish region · {paletteTarget.name}</summary>
+          <select
+            aria-label="Palette region"
+            value={paletteTarget.id}
+            onChange={(event) => setPaletteRegion(event.target.value)}
+          >
+            {roomDraft.room.regions.map((region) => (
+              <option key={region.id} value={region.id}>
+                {region.name}
+              </option>
+            ))}
+          </select>
+          <RegionPalette
+            key={JSON.stringify([roomDraft.id, paletteTarget.id])}
+            name={paletteTarget.name}
+            looks={
+              roomDraft.scene.regionPresentation?.[paletteTarget.id]
+                ?.propPalette ?? []
+            }
+            atlas={materialCatalog.catalog?.atlas}
+            change={(looks) =>
+              editRegionById((draft) =>
+                setPalette(draft, paletteTarget.id, looks)
+              )
+            }
+            browse={browseLooks}
+            place={(look) => armBrush(look.ref, look)}
+            repeat={(look) => repeatPaletteAsset(look.ref, look)}
+          />
+        </details>
+      )}
       {/* The palette is long and this box is the only way to find anything in
           it, so it stays put while the cards scroll under it (rpg-dnd5e-web#1152). */}
       <label className="wb-palette-search">
@@ -4098,6 +4160,7 @@ export function WorldBuildingConcept({
     if (id !== null && !roomDraft.room.regions.some((r) => r.id === id))
       return rejectEdit(new Error('Region target no longer exists.'));
     if (id) {
+      setPaletteRegion(id);
       setPreviewScene(null);
       setPreviewWall(null);
     }
@@ -4688,6 +4751,9 @@ export function WorldBuildingConcept({
     activeDrag: activeDrag,
     placementDegrees: placementStudio ? placementDegrees : undefined,
     brushRef: placementStudio && !activeConcealmentId ? brushRef : null,
+    brushOverrides: brush?.look?.overrides.length
+      ? brush.look.overrides
+      : undefined,
     roomAuthoring: roomMode
       ? {
           tool: roomTool,
@@ -4762,6 +4828,9 @@ export function WorldBuildingConcept({
             );
           },
           repeat: repeatDescriptor,
+          repeatOverrides: repeatLook?.overrides.length
+            ? repeatLook.overrides
+            : undefined,
           repeatProbe:
             roomTool === 'repeat' && needsBounds && !repeatBounds && repeatEntry
               ? {
@@ -4850,7 +4919,11 @@ export function WorldBuildingConcept({
                 label: 'Repeated pieces',
               });
               commit(
-                result.scene,
+                applyLook(
+                  result.scene,
+                  selectionPropIds(result.scene, result.selectedIds),
+                  repeatLook
+                ),
                 result.selectedIds,
                 roomForPlacement(
                   assetRef,
@@ -6240,6 +6313,31 @@ export function WorldBuildingConcept({
                   ) : null,
               },
               propControls: {
+                openLibrary: paletteTarget ? () => browseLooks() : undefined,
+                renderLibrary: (switchView) =>
+                  libraryView &&
+                  paletteTarget && (
+                    <PaletteDiscovery
+                      key={roomDraft.id}
+                      open={libraryView.open}
+                      start={libraryView.start}
+                      switchView={switchView}
+                      close={() => showLibrary({ open: false })}
+                      regions={roomDraft.room.regions}
+                      target={paletteTarget}
+                      choose={setPaletteRegion}
+                      looks={
+                        roomDraft.scene.regionPresentation?.[paletteTarget.id]
+                          ?.propPalette ?? []
+                      }
+                      atlas={materialCatalog.catalog?.atlas}
+                      change={(looks) =>
+                        editRegionById((draft) =>
+                          setPalette(draft, paletteTarget.id, looks)
+                        )
+                      }
+                    />
+                  ),
                 palette: assetPalette,
                 tree: siteSceneTree,
                 selection:
