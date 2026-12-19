@@ -24,6 +24,46 @@ const input = {
 };
 
 describe('occupied structural space', () => {
+  it('does not extend the cut through remembered neighbours on known floor', () => {
+    const state = new Map<string, 'seen' | 'remembered'>(seen);
+    state.set(coordToKey(cell(-2)), 'remembered');
+    const cut = roomCutaway({ ...input, state });
+    expect(cut.get('front')!.spans[0].from).toBeCloseTo(9 - Math.sqrt(3));
+  });
+  it('does not use contact on the far side after walking around a short wall', () => {
+    const keys = [cell(0), cell(-1), cell(-1, 1), cell(0, 1), cell(1, 1)].map(
+      coordToKey
+    );
+    const wall = {
+      id: 'stub',
+      start: { x: -0.2, z: 0.75 },
+      end: { x: 4, z: 0.75 },
+    };
+    const cut = roomCutaway({
+      ...input,
+      walls: [wall],
+      floor: new Set(keys),
+      state: new Map(keys.map((k) => [k, 'seen'])),
+    });
+    expect(cut.get('stub')!.spans.at(-1)!.to).toBeCloseTo(1.2);
+  });
+  it('stops a step that would slip through a quarter-unit joint clearance', () => {
+    const seam = { ...divider, end: { x: 0.87, z: 0.25 } };
+    const cut = roomCutaway({ ...input, walls: [front, seam] });
+    expect(cut.get('front')!.spans.at(-1)!.to).toBeCloseTo(10.87);
+  });
+  it('ignores contact projected beyond either wall end', () => {
+    const keys = Array.from({ length: 13 }, (_, i) => coordToKey(cell(i - 6)));
+    const cut = roomCutaway({
+      ...input,
+      walls: [front],
+      floor: new Set(keys),
+      state: new Map(keys.map((k) => [k, 'seen'])),
+    });
+    const [span] = cut.get('front')!.spans;
+    expect(span.from).toBeCloseTo(9 - 5 * Math.sqrt(3));
+    expect(span.to).toBeCloseTo(11 + 5 * Math.sqrt(3));
+  });
   it('does not cut across a T join into adjacent frontage or across a short seam', () => {
     const join = {
       ...divider,

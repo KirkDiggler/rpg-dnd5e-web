@@ -23,7 +23,8 @@ import { useContext, useEffect, useState, type RefObject } from 'react';
 import * as THREE from 'three';
 import { cloneCryptMaterials } from './sceneKnowledge';
 
-/** One writer for memory + optional Studio lighting. Capture after layout,
+/** One writer for finishes, memory, lighting and the optional gameplay wall cut.
+ * Capture after layout,
  * including generated cap courses; cached source maps/geometry stay shared. */
 export function useRememberedModelTint(
   object: THREE.Object3D | RefObject<THREE.Object3D | null>,
@@ -61,7 +62,7 @@ export function useRememberedModelTint(
     const channelTargets = channels
       ? resolveMaterialChannelTargets({ root, ...channels })
       : [];
-    // One committed material owner: finish, channels, then memory/lighting. Reverse
+    // One committed owner: finish, channels, memory/lighting, then wall cut. Reverse
     // the order on cleanup so StrictMode and selection changes start from the
     // authored source rather than a retired finish or overlay.
     const finish =

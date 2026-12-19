@@ -2,7 +2,24 @@ import { useRememberedModelTint } from '@/components/hex-grid/useRememberedModel
 import { render } from '@testing-library/react';
 import * as THREE from 'three';
 import { expect, it, vi } from 'vitest';
-import { WallCutBinding, createWallCut } from './wallCutawayMaterial';
+import {
+  WallCutBinding,
+  createWallCut,
+  cutWallMaterial,
+} from './wallCutawayMaterial';
+
+it('keys shader programs by source and span count, not span endpoints', () => {
+  const source = new THREE.MeshStandardMaterial();
+  source.customProgramCacheKey = () => 'lit-wall';
+  const line = { start: { x: 0, z: 0 }, end: { x: 8, z: 0 } };
+  const span = { from: 0, to: 1 },
+    other = { from: 3, to: 5 };
+  const key = (spans: (typeof span)[]) =>
+    cutWallMaterial(source, createWallCut(line, spans)).customProgramCacheKey();
+  expect(key([span])).toContain('lit-wall');
+  expect(key([span])).toBe(key([other]));
+  expect(key([span])).not.toBe(key([span, other]));
+});
 
 it('composes after lighting on an owned material, restores shared sources and never cuts a remembered model', () => {
   const source = new THREE.MeshStandardMaterial();

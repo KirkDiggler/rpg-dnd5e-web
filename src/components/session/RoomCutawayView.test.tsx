@@ -1,11 +1,11 @@
 import { resetAll, setDial } from '@/feel/dialStore';
 import { DUNGEON_SURFACE_Y } from '@/rendering/dungeonSurface';
 import { WallCutBinding } from '@/rendering/wallCutawayMaterial';
-import { useThree } from '@react-three/fiber';
+import { useThree, type RootState } from '@react-three/fiber';
 import ReactThreeTestRenderer, { act } from '@react-three/test-renderer';
 import { useContext } from 'react';
 import * as THREE from 'three';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { RoomCutawayView, RoomWall } from './RoomCutawayView';
 import type { Scene3D } from './atlasToScene3D';
 import type { StructuralWallRenderUnit } from './structuralLayout';
@@ -29,8 +29,10 @@ const scene = {
 it('follows the camera without changing membership, and retires the outline and cut when knowledge changes', async () => {
   let camera!: THREE.Camera;
   let cut: React.ContextType<typeof WallCutBinding>;
+  let root!: RootState;
   function Probe() {
-    camera = useThree().camera;
+    root = useThree();
+    camera = root.camera;
     cut = useContext(WallCutBinding);
     return null;
   }
@@ -41,7 +43,12 @@ it('follows the camera without changing membership, and retires the outline and 
       </RoomWall>
     </RoomCutawayView>
   );
-  const view = await ReactThreeTestRenderer.create(frame(scene));
+  const view = await ReactThreeTestRenderer.create(
+    frame({ ...scene, cellKnowledge: undefined })
+  );
+  expect(cut!).toBeNull();
+  await view.update(frame(scene));
+  const invalidate = vi.spyOn(root, 'invalidate');
   const step = async () => {
     await view.advanceFrames(20, 0.02);
   };
@@ -49,12 +56,27 @@ it('follows the camera without changing membership, and retires the outline and 
   camera.lookAt(0, 0, 0);
   await view.advanceFrames(3, 0.02);
   expect(cut!.limits.y).toBeCloseTo(0.75);
+  expect(invalidate).toHaveBeenCalled();
   await step();
+  invalidate.mockClear();
+  await step();
+  expect(invalidate).not.toHaveBeenCalled();
+  invalidate.mockRestore();
   const outline = view.scene.instance.getObjectByName(
     'room-outline-front'
   ) as THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>;
   expect(outline.visible).toBe(true);
   expect(outline.material.opacity).toBeCloseTo(0.48);
+  const ray = new THREE.Raycaster(
+    new THREE.Vector3(0, DUNGEON_SURFACE_Y + 0.5, 4),
+    new THREE.Vector3(0, 0, -1)
+  );
+  expect(ray.intersectObject(outline)).toHaveLength(0);
+  expect(
+    ray.intersectObject(
+      new THREE.LineSegments(outline.geometry, outline.material)
+    ).length
+  ).toBeGreaterThan(0);
   expect(cut!.limits.x).toBeCloseTo(DUNGEON_SURFACE_Y + 0.5 + 0.23);
   expect(cut!.limits.y).toBe(0);
   const first = cut!;
