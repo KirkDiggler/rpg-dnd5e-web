@@ -9,6 +9,7 @@ import {
   hasStandardCastLook,
   type CastMember,
 } from '../world-building/cast';
+import { NpcLookPicker } from './NpcLookPicker';
 import type { EncounterStudioSession } from './studioSession';
 
 function PlacementChoice({
@@ -90,6 +91,16 @@ function PlacementChoice({
       )}
       {available && look.current?.look ? (
         <>
+          <NpcLookPicker
+            placement
+            label="Preview looks"
+            value={appearanceRef}
+            onChange={(next) => {
+              session.cancelTransients();
+              setAppearanceRef(next);
+              setError(null);
+            }}
+          />
           <label>
             Look
             <select

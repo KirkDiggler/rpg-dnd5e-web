@@ -4,16 +4,17 @@ import type { MainHandSocket } from '../components/hex-grid/mainHandPresentation
 import type { NpcActivityProfile } from '../npc-activities/activityTypes';
 
 export const GENERATED_NPC_APPEARANCE_PROVIDER = Object.freeze({
-  commit: 'fe6b5ee22c43f4ab01d2c295c3fd09cb5e587241',
+  commit: 'dff41424c07450469656729516b7317635666a83',
   manifestSha256:
-    'f286568ddc4b16de39002849560b8f1c4a8eff7f81192831a888c24d8c86007d',
+    'f789d267ccd08dc9d4da0ec7891e0367b77fb1fbef1a96c4107ec7dec70639f0',
   selectionSha256:
-    '8b92da21886dabaf9b5d91c274de1b1307858a00c10c7aa9361a07553ff114b5',
+    '5ef7c0de5cd6948604c8241ff0272701285842289a89007b4babd7dd31b9961c',
   releases: Object.freeze([
     'goblin-human-palettes-v2',
     'goblin-war-camp-v1',
     'kingdom-npcs-v1',
     'kingdom-palettes-v1',
+    'village-npcs-v1',
   ]),
 });
 
@@ -9628,6 +9629,329 @@ export const GENERATED_NPC_APPEARANCES: Readonly<
     forwardAxis: '+Z',
     look: Object.freeze({
       familyRef: 'dnd5e:npcs:kingdom:soldier-male-01',
+      style: '04',
+      skinPalette: 'C',
+    }),
+  }),
+  'dnd5e:npcs:village:male-01': Object.freeze({
+    releaseId: 'village-npcs-v1',
+    manifestId: 'villageMale01',
+    assetRef: 'dnd5e:npcs:village:male-01',
+    displayName: 'Village Man 01',
+    rulesRef: null,
+    sourceName: 'SM_Chr_Male_01',
+    sourcePack: 'polygon-fantasy-village',
+    standingUrl: '/models/synty/npcs/villageMale01.glb',
+    downedUrl: '/models/synty/npcs/villageMale01-downed.glb',
+    standingSha256:
+      'f70e6150ca9c95ed910eaa14266d8195d0213142d369a2afe3d6443f59f02f07',
+    downedSha256:
+      '61ba841783404b971fd602a12e335d6b2ac2370ab924a75d9702b94553c1f454',
+    animationClips: Object.freeze(['Idle_Relaxed', 'Walk_Forward']),
+    jointCount: 50,
+    pose: 'Two clips at 30 fps. Static supine downed sibling baked through scripts/pose_downed.py. In-place relaxed idle and forward walk.',
+    rootWrapper:
+      "Standing scene root 'Armature', uniform scale [0.01, 0.010000001, 0.010000001] and glTF rotation [0.70710688829422, 0, 0, 0.7071066498756409]; static downed sibling uses the pose_downed.py Root wrapper (scale ~0.01, 90-degree X).",
+    forwardAxis: '+Z',
+    look: Object.freeze({
+      familyRef: 'dnd5e:npcs:village:male-01',
+      style: '01',
+      skinPalette: 'A',
+    }),
+  }),
+  'dnd5e:npcs:village:male-01-style-01-b': Object.freeze({
+    releaseId: 'village-npcs-v1',
+    manifestId: 'villageMale01Style01B',
+    assetRef: 'dnd5e:npcs:village:male-01-style-01-b',
+    displayName: 'Village Man 01 · 01 B',
+    rulesRef: null,
+    sourceName: 'SM_Chr_Male_01',
+    sourcePack: 'polygon-fantasy-village',
+    standingUrl: '/models/synty/npcs/palettes/village/villageMale01/01-b.glb',
+    downedUrl:
+      '/models/synty/npcs/palettes/village/villageMale01/01-b-downed.glb',
+    standingSha256:
+      '376e181af7f1f5947754591c37a00e2dfd237c057144f7d4c3cab847fbd6aa4e',
+    downedSha256:
+      'b6b0751d33407a602f593c96eb0412779de6f16a8ed0f6fd260e53c8ca4e5540',
+    animationClips: Object.freeze(['Idle_Relaxed', 'Walk_Forward']),
+    jointCount: 50,
+    pose: 'Two clips at 30 fps. Static supine downed sibling baked through scripts/pose_downed.py. In-place relaxed idle and forward walk.',
+    rootWrapper:
+      "Standing scene root 'Armature', uniform scale [0.01, 0.010000001, 0.010000001] and glTF rotation [0.70710688829422, 0, 0, 0.7071066498756409]; static downed sibling uses the pose_downed.py Root wrapper (scale ~0.01, 90-degree X).",
+    forwardAxis: '+Z',
+    look: Object.freeze({
+      familyRef: 'dnd5e:npcs:village:male-01',
+      style: '01',
+      skinPalette: 'B',
+    }),
+  }),
+  'dnd5e:npcs:village:male-01-style-01-c': Object.freeze({
+    releaseId: 'village-npcs-v1',
+    manifestId: 'villageMale01Style01C',
+    assetRef: 'dnd5e:npcs:village:male-01-style-01-c',
+    displayName: 'Village Man 01 · 01 C',
+    rulesRef: null,
+    sourceName: 'SM_Chr_Male_01',
+    sourcePack: 'polygon-fantasy-village',
+    standingUrl: '/models/synty/npcs/palettes/village/villageMale01/01-c.glb',
+    downedUrl:
+      '/models/synty/npcs/palettes/village/villageMale01/01-c-downed.glb',
+    standingSha256:
+      '286da512636e49f6a5f622b1a98c058750f95a07cf57534a09ba6038ffe236a6',
+    downedSha256:
+      '19acac51b5eb17e5ac3548f95ec1559fd2cc0eddd5f001417bb49d297eaaf0f1',
+    animationClips: Object.freeze(['Idle_Relaxed', 'Walk_Forward']),
+    jointCount: 50,
+    pose: 'Two clips at 30 fps. Static supine downed sibling baked through scripts/pose_downed.py. In-place relaxed idle and forward walk.',
+    rootWrapper:
+      "Standing scene root 'Armature', uniform scale [0.01, 0.010000001, 0.010000001] and glTF rotation [0.70710688829422, 0, 0, 0.7071066498756409]; static downed sibling uses the pose_downed.py Root wrapper (scale ~0.01, 90-degree X).",
+    forwardAxis: '+Z',
+    look: Object.freeze({
+      familyRef: 'dnd5e:npcs:village:male-01',
+      style: '01',
+      skinPalette: 'C',
+    }),
+  }),
+  'dnd5e:npcs:village:male-01-style-02-a': Object.freeze({
+    releaseId: 'village-npcs-v1',
+    manifestId: 'villageMale01Style02A',
+    assetRef: 'dnd5e:npcs:village:male-01-style-02-a',
+    displayName: 'Village Man 01 · 02 A',
+    rulesRef: null,
+    sourceName: 'SM_Chr_Male_01',
+    sourcePack: 'polygon-fantasy-village',
+    standingUrl: '/models/synty/npcs/palettes/village/villageMale01/02-a.glb',
+    downedUrl:
+      '/models/synty/npcs/palettes/village/villageMale01/02-a-downed.glb',
+    standingSha256:
+      '9923457ecb372e4ce9d1fe853efd487a63c2db8f162fc9d02f30b8d9e732db2c',
+    downedSha256:
+      '074c8d33e02db26062ed5c403e03a25e375a2edcc7a021102072a8383ba5062e',
+    animationClips: Object.freeze(['Idle_Relaxed', 'Walk_Forward']),
+    jointCount: 50,
+    pose: 'Two clips at 30 fps. Static supine downed sibling baked through scripts/pose_downed.py. In-place relaxed idle and forward walk.',
+    rootWrapper:
+      "Standing scene root 'Armature', uniform scale [0.01, 0.010000001, 0.010000001] and glTF rotation [0.70710688829422, 0, 0, 0.7071066498756409]; static downed sibling uses the pose_downed.py Root wrapper (scale ~0.01, 90-degree X).",
+    forwardAxis: '+Z',
+    look: Object.freeze({
+      familyRef: 'dnd5e:npcs:village:male-01',
+      style: '02',
+      skinPalette: 'A',
+    }),
+  }),
+  'dnd5e:npcs:village:male-01-style-02-b': Object.freeze({
+    releaseId: 'village-npcs-v1',
+    manifestId: 'villageMale01Style02B',
+    assetRef: 'dnd5e:npcs:village:male-01-style-02-b',
+    displayName: 'Village Man 01 · 02 B',
+    rulesRef: null,
+    sourceName: 'SM_Chr_Male_01',
+    sourcePack: 'polygon-fantasy-village',
+    standingUrl: '/models/synty/npcs/palettes/village/villageMale01/02-b.glb',
+    downedUrl:
+      '/models/synty/npcs/palettes/village/villageMale01/02-b-downed.glb',
+    standingSha256:
+      '52891b105555ff31ee4ce4337ac855ad5c077bd050d2d0bcfe5a9d9173ea9195',
+    downedSha256:
+      '95d49ba0a6780fc385d3a69decb6f61e758057e47ac9666250c1af7785e1b2a1',
+    animationClips: Object.freeze(['Idle_Relaxed', 'Walk_Forward']),
+    jointCount: 50,
+    pose: 'Two clips at 30 fps. Static supine downed sibling baked through scripts/pose_downed.py. In-place relaxed idle and forward walk.',
+    rootWrapper:
+      "Standing scene root 'Armature', uniform scale [0.01, 0.010000001, 0.010000001] and glTF rotation [0.70710688829422, 0, 0, 0.7071066498756409]; static downed sibling uses the pose_downed.py Root wrapper (scale ~0.01, 90-degree X).",
+    forwardAxis: '+Z',
+    look: Object.freeze({
+      familyRef: 'dnd5e:npcs:village:male-01',
+      style: '02',
+      skinPalette: 'B',
+    }),
+  }),
+  'dnd5e:npcs:village:male-01-style-02-c': Object.freeze({
+    releaseId: 'village-npcs-v1',
+    manifestId: 'villageMale01Style02C',
+    assetRef: 'dnd5e:npcs:village:male-01-style-02-c',
+    displayName: 'Village Man 01 · 02 C',
+    rulesRef: null,
+    sourceName: 'SM_Chr_Male_01',
+    sourcePack: 'polygon-fantasy-village',
+    standingUrl: '/models/synty/npcs/palettes/village/villageMale01/02-c.glb',
+    downedUrl:
+      '/models/synty/npcs/palettes/village/villageMale01/02-c-downed.glb',
+    standingSha256:
+      '23490a73aba4cc238eb856f078e081f18303c90a4c0f35a664b51f920637c939',
+    downedSha256:
+      '056617e67af22de5de2d81a09d693fd216ea919afc9a32ff18d2d84e97708227',
+    animationClips: Object.freeze(['Idle_Relaxed', 'Walk_Forward']),
+    jointCount: 50,
+    pose: 'Two clips at 30 fps. Static supine downed sibling baked through scripts/pose_downed.py. In-place relaxed idle and forward walk.',
+    rootWrapper:
+      "Standing scene root 'Armature', uniform scale [0.01, 0.010000001, 0.010000001] and glTF rotation [0.70710688829422, 0, 0, 0.7071066498756409]; static downed sibling uses the pose_downed.py Root wrapper (scale ~0.01, 90-degree X).",
+    forwardAxis: '+Z',
+    look: Object.freeze({
+      familyRef: 'dnd5e:npcs:village:male-01',
+      style: '02',
+      skinPalette: 'C',
+    }),
+  }),
+  'dnd5e:npcs:village:male-01-style-03-a': Object.freeze({
+    releaseId: 'village-npcs-v1',
+    manifestId: 'villageMale01Style03A',
+    assetRef: 'dnd5e:npcs:village:male-01-style-03-a',
+    displayName: 'Village Man 01 · 03 A',
+    rulesRef: null,
+    sourceName: 'SM_Chr_Male_01',
+    sourcePack: 'polygon-fantasy-village',
+    standingUrl: '/models/synty/npcs/palettes/village/villageMale01/03-a.glb',
+    downedUrl:
+      '/models/synty/npcs/palettes/village/villageMale01/03-a-downed.glb',
+    standingSha256:
+      '941fb32b938894308195198caa1765826aae78afee5b3cad4b3e5872da2a43d9',
+    downedSha256:
+      '73a1f31484cf182e22486e3afcb5ff6bc36e3fe78856a9d7fc0f905908038056',
+    animationClips: Object.freeze(['Idle_Relaxed', 'Walk_Forward']),
+    jointCount: 50,
+    pose: 'Two clips at 30 fps. Static supine downed sibling baked through scripts/pose_downed.py. In-place relaxed idle and forward walk.',
+    rootWrapper:
+      "Standing scene root 'Armature', uniform scale [0.01, 0.010000001, 0.010000001] and glTF rotation [0.70710688829422, 0, 0, 0.7071066498756409]; static downed sibling uses the pose_downed.py Root wrapper (scale ~0.01, 90-degree X).",
+    forwardAxis: '+Z',
+    look: Object.freeze({
+      familyRef: 'dnd5e:npcs:village:male-01',
+      style: '03',
+      skinPalette: 'A',
+    }),
+  }),
+  'dnd5e:npcs:village:male-01-style-03-b': Object.freeze({
+    releaseId: 'village-npcs-v1',
+    manifestId: 'villageMale01Style03B',
+    assetRef: 'dnd5e:npcs:village:male-01-style-03-b',
+    displayName: 'Village Man 01 · 03 B',
+    rulesRef: null,
+    sourceName: 'SM_Chr_Male_01',
+    sourcePack: 'polygon-fantasy-village',
+    standingUrl: '/models/synty/npcs/palettes/village/villageMale01/03-b.glb',
+    downedUrl:
+      '/models/synty/npcs/palettes/village/villageMale01/03-b-downed.glb',
+    standingSha256:
+      '1a14ba95c432093b6fc410be63901ea5c06fa3c335af0fda8ec5affa2b787d52',
+    downedSha256:
+      '71ea2f9b2566f9fbf4d6d95b4e10a4127b1c22b292533f8f7d326f73ecaf6e42',
+    animationClips: Object.freeze(['Idle_Relaxed', 'Walk_Forward']),
+    jointCount: 50,
+    pose: 'Two clips at 30 fps. Static supine downed sibling baked through scripts/pose_downed.py. In-place relaxed idle and forward walk.',
+    rootWrapper:
+      "Standing scene root 'Armature', uniform scale [0.01, 0.010000001, 0.010000001] and glTF rotation [0.70710688829422, 0, 0, 0.7071066498756409]; static downed sibling uses the pose_downed.py Root wrapper (scale ~0.01, 90-degree X).",
+    forwardAxis: '+Z',
+    look: Object.freeze({
+      familyRef: 'dnd5e:npcs:village:male-01',
+      style: '03',
+      skinPalette: 'B',
+    }),
+  }),
+  'dnd5e:npcs:village:male-01-style-03-c': Object.freeze({
+    releaseId: 'village-npcs-v1',
+    manifestId: 'villageMale01Style03C',
+    assetRef: 'dnd5e:npcs:village:male-01-style-03-c',
+    displayName: 'Village Man 01 · 03 C',
+    rulesRef: null,
+    sourceName: 'SM_Chr_Male_01',
+    sourcePack: 'polygon-fantasy-village',
+    standingUrl: '/models/synty/npcs/palettes/village/villageMale01/03-c.glb',
+    downedUrl:
+      '/models/synty/npcs/palettes/village/villageMale01/03-c-downed.glb',
+    standingSha256:
+      'e6c59319b1d50e3ecf47bb1d4fce7c5afa58d9ecd0193738d789ce3d2b50a325',
+    downedSha256:
+      '23609fede27d8e58a8e209d99ad0a91f99a336ad79844d90255729066168b3fd',
+    animationClips: Object.freeze(['Idle_Relaxed', 'Walk_Forward']),
+    jointCount: 50,
+    pose: 'Two clips at 30 fps. Static supine downed sibling baked through scripts/pose_downed.py. In-place relaxed idle and forward walk.',
+    rootWrapper:
+      "Standing scene root 'Armature', uniform scale [0.01, 0.010000001, 0.010000001] and glTF rotation [0.70710688829422, 0, 0, 0.7071066498756409]; static downed sibling uses the pose_downed.py Root wrapper (scale ~0.01, 90-degree X).",
+    forwardAxis: '+Z',
+    look: Object.freeze({
+      familyRef: 'dnd5e:npcs:village:male-01',
+      style: '03',
+      skinPalette: 'C',
+    }),
+  }),
+  'dnd5e:npcs:village:male-01-style-04-a': Object.freeze({
+    releaseId: 'village-npcs-v1',
+    manifestId: 'villageMale01Style04A',
+    assetRef: 'dnd5e:npcs:village:male-01-style-04-a',
+    displayName: 'Village Man 01 · 04 A',
+    rulesRef: null,
+    sourceName: 'SM_Chr_Male_01',
+    sourcePack: 'polygon-fantasy-village',
+    standingUrl: '/models/synty/npcs/palettes/village/villageMale01/04-a.glb',
+    downedUrl:
+      '/models/synty/npcs/palettes/village/villageMale01/04-a-downed.glb',
+    standingSha256:
+      'b1c713aab1cd58136aaf29bb9364b8b82f7a8dcc35dfbf0d8e86031951988d09',
+    downedSha256:
+      'c14b453268db2142dacd8e5a3de442ce09426711240601fdfb1b4edd8d0a564e',
+    animationClips: Object.freeze(['Idle_Relaxed', 'Walk_Forward']),
+    jointCount: 50,
+    pose: 'Two clips at 30 fps. Static supine downed sibling baked through scripts/pose_downed.py. In-place relaxed idle and forward walk.',
+    rootWrapper:
+      "Standing scene root 'Armature', uniform scale [0.01, 0.010000001, 0.010000001] and glTF rotation [0.70710688829422, 0, 0, 0.7071066498756409]; static downed sibling uses the pose_downed.py Root wrapper (scale ~0.01, 90-degree X).",
+    forwardAxis: '+Z',
+    look: Object.freeze({
+      familyRef: 'dnd5e:npcs:village:male-01',
+      style: '04',
+      skinPalette: 'A',
+    }),
+  }),
+  'dnd5e:npcs:village:male-01-style-04-b': Object.freeze({
+    releaseId: 'village-npcs-v1',
+    manifestId: 'villageMale01Style04B',
+    assetRef: 'dnd5e:npcs:village:male-01-style-04-b',
+    displayName: 'Village Man 01 · 04 B',
+    rulesRef: null,
+    sourceName: 'SM_Chr_Male_01',
+    sourcePack: 'polygon-fantasy-village',
+    standingUrl: '/models/synty/npcs/palettes/village/villageMale01/04-b.glb',
+    downedUrl:
+      '/models/synty/npcs/palettes/village/villageMale01/04-b-downed.glb',
+    standingSha256:
+      'f2bdfa975f86cb4c3f34165b4ac482787eb0a4ef1d47d215b71c1e8ca31a2d2b',
+    downedSha256:
+      '1cc22b958c4b44b7fe6b451d8ce4acb3fabfbe91901961dc266b9c7c2fb2655f',
+    animationClips: Object.freeze(['Idle_Relaxed', 'Walk_Forward']),
+    jointCount: 50,
+    pose: 'Two clips at 30 fps. Static supine downed sibling baked through scripts/pose_downed.py. In-place relaxed idle and forward walk.',
+    rootWrapper:
+      "Standing scene root 'Armature', uniform scale [0.01, 0.010000001, 0.010000001] and glTF rotation [0.70710688829422, 0, 0, 0.7071066498756409]; static downed sibling uses the pose_downed.py Root wrapper (scale ~0.01, 90-degree X).",
+    forwardAxis: '+Z',
+    look: Object.freeze({
+      familyRef: 'dnd5e:npcs:village:male-01',
+      style: '04',
+      skinPalette: 'B',
+    }),
+  }),
+  'dnd5e:npcs:village:male-01-style-04-c': Object.freeze({
+    releaseId: 'village-npcs-v1',
+    manifestId: 'villageMale01Style04C',
+    assetRef: 'dnd5e:npcs:village:male-01-style-04-c',
+    displayName: 'Village Man 01 · 04 C',
+    rulesRef: null,
+    sourceName: 'SM_Chr_Male_01',
+    sourcePack: 'polygon-fantasy-village',
+    standingUrl: '/models/synty/npcs/palettes/village/villageMale01/04-c.glb',
+    downedUrl:
+      '/models/synty/npcs/palettes/village/villageMale01/04-c-downed.glb',
+    standingSha256:
+      '4dbe415ee3672d9baadc44850ea8a6abb89ebaf44faed0727f92be25fb64c222',
+    downedSha256:
+      '69081e1f0a2abee95f28eb112950d3bb22ca93cb58415a6d4fa826bc35fd7e8f',
+    animationClips: Object.freeze(['Idle_Relaxed', 'Walk_Forward']),
+    jointCount: 50,
+    pose: 'Two clips at 30 fps. Static supine downed sibling baked through scripts/pose_downed.py. In-place relaxed idle and forward walk.',
+    rootWrapper:
+      "Standing scene root 'Armature', uniform scale [0.01, 0.010000001, 0.010000001] and glTF rotation [0.70710688829422, 0, 0, 0.7071066498756409]; static downed sibling uses the pose_downed.py Root wrapper (scale ~0.01, 90-degree X).",
+    forwardAxis: '+Z',
+    look: Object.freeze({
+      familyRef: 'dnd5e:npcs:village:male-01',
       style: '04',
       skinPalette: 'C',
     }),

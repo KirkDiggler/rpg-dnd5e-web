@@ -2283,6 +2283,107 @@
           "downedSha256": "cc70b8bb9caf5860f1cb8c586a2756edbe1710e2e79cba1b0c14071bbc89b82a"
         }
       ]
+    },
+    {
+      "releaseId": "village-npcs-v1",
+      "appearances": [
+        {
+          "assetRef": "dnd5e:npcs:village:male-01",
+          "displayName": "Village Man 01",
+          "downedSha256": "61ba841783404b971fd602a12e335d6b2ac2370ab924a75d9702b94553c1f454",
+          "jointCount": 50,
+          "manifestId": "villageMale01",
+          "standingSha256": "f70e6150ca9c95ed910eaa14266d8195d0213142d369a2afe3d6443f59f02f07"
+        },
+        {
+          "assetRef": "dnd5e:npcs:village:male-01-style-01-b",
+          "displayName": "Village Man 01 · 01 B",
+          "downedSha256": "b6b0751d33407a602f593c96eb0412779de6f16a8ed0f6fd260e53c8ca4e5540",
+          "jointCount": 50,
+          "manifestId": "villageMale01Style01B",
+          "standingSha256": "376e181af7f1f5947754591c37a00e2dfd237c057144f7d4c3cab847fbd6aa4e"
+        },
+        {
+          "assetRef": "dnd5e:npcs:village:male-01-style-01-c",
+          "displayName": "Village Man 01 · 01 C",
+          "downedSha256": "19acac51b5eb17e5ac3548f95ec1559fd2cc0eddd5f001417bb49d297eaaf0f1",
+          "jointCount": 50,
+          "manifestId": "villageMale01Style01C",
+          "standingSha256": "286da512636e49f6a5f622b1a98c058750f95a07cf57534a09ba6038ffe236a6"
+        },
+        {
+          "assetRef": "dnd5e:npcs:village:male-01-style-02-a",
+          "displayName": "Village Man 01 · 02 A",
+          "downedSha256": "074c8d33e02db26062ed5c403e03a25e375a2edcc7a021102072a8383ba5062e",
+          "jointCount": 50,
+          "manifestId": "villageMale01Style02A",
+          "standingSha256": "9923457ecb372e4ce9d1fe853efd487a63c2db8f162fc9d02f30b8d9e732db2c"
+        },
+        {
+          "assetRef": "dnd5e:npcs:village:male-01-style-02-b",
+          "displayName": "Village Man 01 · 02 B",
+          "downedSha256": "95d49ba0a6780fc385d3a69decb6f61e758057e47ac9666250c1af7785e1b2a1",
+          "jointCount": 50,
+          "manifestId": "villageMale01Style02B",
+          "standingSha256": "52891b105555ff31ee4ce4337ac855ad5c077bd050d2d0bcfe5a9d9173ea9195"
+        },
+        {
+          "assetRef": "dnd5e:npcs:village:male-01-style-02-c",
+          "displayName": "Village Man 01 · 02 C",
+          "downedSha256": "056617e67af22de5de2d81a09d693fd216ea919afc9a32ff18d2d84e97708227",
+          "jointCount": 50,
+          "manifestId": "villageMale01Style02C",
+          "standingSha256": "23490a73aba4cc238eb856f078e081f18303c90a4c0f35a664b51f920637c939"
+        },
+        {
+          "assetRef": "dnd5e:npcs:village:male-01-style-03-a",
+          "displayName": "Village Man 01 · 03 A",
+          "downedSha256": "73a1f31484cf182e22486e3afcb5ff6bc36e3fe78856a9d7fc0f905908038056",
+          "jointCount": 50,
+          "manifestId": "villageMale01Style03A",
+          "standingSha256": "941fb32b938894308195198caa1765826aae78afee5b3cad4b3e5872da2a43d9"
+        },
+        {
+          "assetRef": "dnd5e:npcs:village:male-01-style-03-b",
+          "displayName": "Village Man 01 · 03 B",
+          "downedSha256": "71ea2f9b2566f9fbf4d6d95b4e10a4127b1c22b292533f8f7d326f73ecaf6e42",
+          "jointCount": 50,
+          "manifestId": "villageMale01Style03B",
+          "standingSha256": "1a14ba95c432093b6fc410be63901ea5c06fa3c335af0fda8ec5affa2b787d52"
+        },
+        {
+          "assetRef": "dnd5e:npcs:village:male-01-style-03-c",
+          "displayName": "Village Man 01 · 03 C",
+          "downedSha256": "23609fede27d8e58a8e209d99ad0a91f99a336ad79844d90255729066168b3fd",
+          "jointCount": 50,
+          "manifestId": "villageMale01Style03C",
+          "standingSha256": "e6c59319b1d50e3ecf47bb1d4fce7c5afa58d9ecd0193738d789ce3d2b50a325"
+        },
+        {
+          "assetRef": "dnd5e:npcs:village:male-01-style-04-a",
+          "displayName": "Village Man 01 · 04 A",
+          "downedSha256": "c14b453268db2142dacd8e5a3de442ce09426711240601fdfb1b4edd8d0a564e",
+          "jointCount": 50,
+          "manifestId": "villageMale01Style04A",
+          "standingSha256": "b1c713aab1cd58136aaf29bb9364b8b82f7a8dcc35dfbf0d8e86031951988d09"
+        },
+        {
+          "assetRef": "dnd5e:npcs:village:male-01-style-04-b",
+          "displayName": "Village Man 01 · 04 B",
+          "downedSha256": "1cc22b958c4b44b7fe6b451d8ce4acb3fabfbe91901961dc266b9c7c2fb2655f",
+          "jointCount": 50,
+          "manifestId": "villageMale01Style04B",
+          "standingSha256": "f2bdfa975f86cb4c3f34165b4ac482787eb0a4ef1d47d215b71c1e8ca31a2d2b"
+        },
+        {
+          "assetRef": "dnd5e:npcs:village:male-01-style-04-c",
+          "displayName": "Village Man 01 · 04 C",
+          "downedSha256": "69081e1f0a2abee95f28eb112950d3bb22ca93cb58415a6d4fa826bc35fd7e8f",
+          "jointCount": 50,
+          "manifestId": "villageMale01Style04C",
+          "standingSha256": "4dbe415ee3672d9baadc44850ea8a6abb89ebaf44faed0727f92be25fb64c222"
+        }
+      ]
     }
   ],
   "schemaVersion": 1,

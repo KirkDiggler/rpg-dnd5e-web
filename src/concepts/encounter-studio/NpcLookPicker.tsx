@@ -2,7 +2,10 @@ import {
   NpcAppearanceThumbnailProducer,
   npcAppearanceThumbnailKey,
 } from '@/npc-appearances';
-import { NPC_APPEARANCE_FAMILIES } from '@/npc-appearances/npcAppearanceChoices';
+import {
+  NPC_APPEARANCE_FAMILIES,
+  npcAppearanceOptions,
+} from '@/npc-appearances/npcAppearanceChoices';
 import { useCallback, useState } from 'react';
 import { AssetThumbnailImage } from '../world-building/AssetThumbnailImage';
 
@@ -10,89 +13,122 @@ type Thumbnail =
   | { status: 'ready'; image: string }
   | { status: 'error'; message: string };
 
-/** Captured family thumbnails, keyed by the default look's exact model key.
- * Presentation cache only: never document, never storage. */
+// Presentation cache only. The document stores just the exact published ref.
 const THUMBNAILS = new Map<string, Thumbnail>();
+const defaults = NPC_APPEARANCE_FAMILIES.map((family) => family.defaultLook);
 
-// One-look appearances are choices too; palette metadata is not a prerequisite.
-const FAMILIES = NPC_APPEARANCE_FAMILIES;
-
-/** A pick-from-list of the published NPC appearance families, each with a
- * thumbnail of its default look. Thumbnails are captured one at a time on a
- * single offscreen surface while the picker is mounted. */
 export function NpcLookPicker({
   label,
   value,
   onChange,
+  placement = false,
 }: {
+  placement?: boolean;
   label: string;
   value: string;
   onChange(ref: string): void;
 }): React.JSX.Element {
   const [, setRevision] = useState(0);
-  const pending = FAMILIES.find(
-    (family) => !THUMBNAILS.has(npcAppearanceThumbnailKey(family.defaultLook))
+  const { family, current } = npcAppearanceOptions(value);
+  const selected = current?.look;
+  // Only show exact published combinations. Each strip holds the other axis fixed.
+  const looks = selected ? (family?.looks ?? []) : [];
+  const styles = looks.filter(
+    (entry) => entry.look?.skinPalette === selected?.skinPalette
+  );
+  const skins = looks.filter((entry) => entry.look?.style === selected?.style);
+  const groups = [
+    { title: label, entries: defaults, checked: family?.ref, axis: 'family' },
+    { title: 'Style', entries: styles, checked: value, axis: 'style' },
+    {
+      title: 'Skin palette',
+      entries: skins,
+      checked: value,
+      axis: 'skinPalette',
+    },
+  ] as const;
+  // A cast recipe names a family. Only a placement can hold a variant.
+  const visible = groups.filter(({ axis, entries }) =>
+    placement ? axis !== 'family' && entries.length > 1 : axis === 'family'
+  );
+  const queue = visible.flatMap(({ entries }) => entries);
+  const pending = queue.find(
+    (entry) => !THUMBNAILS.has(npcAppearanceThumbnailKey(entry))
   );
   const settle = useCallback((key: string, thumbnail: Thumbnail): void => {
     THUMBNAILS.set(key, thumbnail);
     setRevision((current) => current + 1);
   }, []);
-  const unlisted = value && !FAMILIES.some((family) => family.ref === value);
   return (
     <fieldset className="es-look-picker">
       <legend>{label}</legend>
-      <div role="radiogroup" aria-label={label} className="es-look-grid">
-        {unlisted && (
-          <button type="button" role="radio" aria-checked disabled>
-            Unavailable: {value}
-          </button>
-        )}
-        {FAMILIES.map((family) => {
-          const thumbnail = THUMBNAILS.get(
-            npcAppearanceThumbnailKey(family.defaultLook)
-          );
-          const name = family.defaultLook.displayName;
-          return (
-            <button
-              key={family.ref}
-              type="button"
-              role="radio"
-              aria-checked={value === family.ref}
-              aria-label={name}
-              className="es-look-option"
-              onClick={() => onChange(family.ref)}
-            >
-              {thumbnail ? (
-                <AssetThumbnailImage
-                  url={
-                    thumbnail.status === 'ready' ? thumbnail.image : undefined
-                  }
-                  label={name}
-                  fallbackClassName="es-look-thumbnail-fallback"
-                />
-              ) : (
-                <span
-                  className="es-look-thumbnail-fallback"
-                  role="img"
-                  aria-label={`Preview loading for ${name}`}
-                  data-thumbnail-state="loading"
-                >
-                  Loading preview
-                </span>
+      {visible.map(({ title, entries, checked, axis }) => {
+        return (
+          <div key={axis}>
+            {axis !== 'family' && <strong>{title}</strong>}
+            <div role="radiogroup" aria-label={title} className="es-look-grid">
+              {axis === 'family' && value && !family && (
+                <button type="button" role="radio" aria-checked disabled>
+                  Unavailable: {value}
+                </button>
               )}
-              <span>{name}</span>
-            </button>
-          );
-        })}
-      </div>
+              {entries.map((entry) => {
+                const thumbnail = THUMBNAILS.get(
+                  npcAppearanceThumbnailKey(entry)
+                );
+                const name =
+                  axis === 'family'
+                    ? entry.displayName
+                    : `${title} ${entry.look?.[axis]}`;
+                const active = checked === entry.assetRef;
+                return (
+                  <button
+                    key={entry.assetRef}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    aria-label={name}
+                    className="es-look-option"
+                    onClick={() => {
+                      if (!active) onChange(entry.assetRef);
+                    }}
+                  >
+                    {thumbnail ? (
+                      <AssetThumbnailImage
+                        url={
+                          thumbnail.status === 'ready'
+                            ? thumbnail.image
+                            : undefined
+                        }
+                        label={name}
+                        fallbackClassName="es-look-thumbnail-fallback"
+                      />
+                    ) : (
+                      <span
+                        className="es-look-thumbnail-fallback"
+                        role="img"
+                        aria-label={`Preview loading for ${name}`}
+                        data-thumbnail-state="loading"
+                      >
+                        Loading preview
+                      </span>
+                    )}
+                    <span>{axis === 'family' ? name : entry.look?.[axis]}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
       {pending && (
         <NpcAppearanceThumbnailProducer
-          appearance={pending.defaultLook}
+          appearance={pending}
           onComplete={(key, image) => settle(key, { status: 'ready', image })}
           onError={(key, message) => settle(key, { status: 'error', message })}
           onRootError={(message) => {
-            for (const family of FAMILIES) {
-              const key = npcAppearanceThumbnailKey(family.defaultLook);
+            for (const entry of queue) {
+              const key = npcAppearanceThumbnailKey(entry);
               if (!THUMBNAILS.has(key))
                 THUMBNAILS.set(key, { status: 'error', message });
             }

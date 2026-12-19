@@ -25,6 +25,18 @@ describe('explicit NPC appearance model resolution', () => {
     });
   });
 
+  it('keeps the chosen Village look on both the standing and downed models', () => {
+    const appearanceRef = 'dnd5e:npcs:village:male-01-style-03-b';
+    for (const downed of [false, true]) {
+      expect(resolveNpcAppearanceModel({ appearanceRef, downed })).toEqual({
+        kind: 'resolved',
+        appearanceRef,
+        forwardOffset: 0,
+        url: `/models/synty/npcs/palettes/village/villageMale01/03-b${downed ? '-downed' : ''}.glb`,
+      });
+    }
+  });
+
   it('refuses explicit unknowns and retired aliases without selecting another body', () => {
     for (const appearanceRef of [
       'dnd5e:npcs:kingdom:missing',

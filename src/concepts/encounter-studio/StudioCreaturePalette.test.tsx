@@ -13,6 +13,32 @@ import { StudioCreaturePalette } from './StudioCreaturePalette';
 
 afterEach(cleanup);
 
+it('chooses a Village outfit and complexion by thumbnail for this placement only', () => {
+  const read = readDraftYaml(castleYaml);
+  if (!read.ok) throw new Error(read.refusal);
+  const modelRef = 'dnd5e:npcs:village:male-01';
+  const ref = 'dnd5e:monsters:guard';
+  read.draft.scene.creaturePalette = [
+    { id: 'guard-look', ref, name: 'Guard', modelRef },
+  ];
+  const document = { draft: read.draft, scope: read.scope };
+  const before = structuredClone(document);
+  const onPlace = vi.fn(() => true);
+  render(
+    <StudioCreaturePalette
+      session={{ ...createFakeStudioSession(), document }}
+      onPlace={onPlace}
+      onConfigure={vi.fn()}
+    />
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Guard' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Style 03' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Skin palette B' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Place on map' }));
+  expect(onPlace).toHaveBeenCalledWith(ref, `${modelRef}-style-03-b`);
+  expect(document).toEqual(before);
+});
+
 it('offers the imported castle members their existing looks without writing defaults', () => {
   const read = readDraftYaml(castleYaml);
   if (!read.ok) throw new Error(read.refusal);
