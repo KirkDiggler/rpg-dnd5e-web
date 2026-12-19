@@ -1,0 +1,117 @@
+.anchor {
+  font:
+    13px system-ui,
+    sans-serif;
+  color: #f2eada;
+  position: relative;
+  pointer-events: none;
+}
+.drawer,
+.closed output,
+.closed button {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  right: 0;
+  pointer-events: auto;
+}
+.closed button {
+  bottom: 62px;
+}
+.anchor button,
+.drawer,
+.closed output {
+  background: #101b24f5;
+  border: 1px solid #596462;
+  box-shadow: 0 4px 16px #0005;
+  border-radius: 7px;
+}
+.anchor button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  min-height: 36px;
+  color: #f6d084;
+  cursor: pointer;
+  padding: 6px;
+}
+.anchor button:hover,
+.anchor button:focus-visible {
+  border-color: #f6d084;
+  background: #253541;
+}
+.anchor button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.drawer {
+  width: min(390px, 85vw, 61dvh);
+  padding: 9px 12px 12px;
+}
+.heading,
+.row,
+.closed {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+}
+.heading {
+  font:
+    small-caps 16px Georgia,
+    serif;
+  justify-content: flex-start;
+  color: #edd9ab;
+}
+.heading button,
+.row button {
+  margin-left: auto;
+}
+.heading button {
+  border: 0;
+  box-shadow: none;
+}
+.row button {
+  background: #efc97d;
+  color: #211806;
+  white-space: nowrap;
+  padding: 6px 12px;
+  font-weight: 600;
+}
+.row button:hover,
+.row button:focus-visible {
+  background: #ffe4ae;
+}
+.surface {
+  aspect-ratio: 5/3;
+  margin: 4px 0 8px;
+}
+.anchor output {
+  color: #ffe1a0;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.closed output {
+  padding: 7px 10px;
+  max-width: min(300px, 65vw);
+  width: max-content;
+}
+.anchor output i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #ffffff42;
+  border-top-color: #ffdb92;
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .anchor output i {
+    animation: none;
+  }
+}
