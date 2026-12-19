@@ -69,6 +69,35 @@ facing is a browser preference per draft, not a change to a selected prop.
 Asset lists store chosen catalog refs; saved searches store the query instead.
 Both belong to the editor, not the encounter or its exported site file.
 
+## Region palettes (rpg-project#1873)
+
+Build keeps the Layout, 3D and Asset Library tabs in the full-window library.
+Either map tab goes straight to that view. Escape returns to the previous view.
+Leaving the library retains the 3D viewport, search, gallery position and
+selected region. Browse the installed catalog, compare two live models,
+inspect the geometry in Clay or Wireframe, and choose a texture without
+resetting the preview camera. Only an explicit Add changes the palette;
+comparison, reference pins and preview modes never change a placed prop.
+In 3D → Props, Furnish region offers Inspect, Place, Repeat and Remove.
+The palette edits only the selected region’s
+`scene.regionPresentation[id].propPalette` (scene version 3 or later).
+Each choice names a catalog `ref` and `overrides` by surface and material;
+`[]` means Original. No field means no choices. Region rename retains them,
+region deletion removes them. A missing look remains visible but cannot be
+placed. Place and Repeat copy overrides to new props only. Neither consumes a
+choice. Removing a choice leaves all placements alone.
+
+Named collections are independent copies in this browser’s
+`studio.personal-prop-collections.v1`, not the existing personal drawers.
+Copy one or all into any region. No collection or search dependency travels
+into play. The optional development-only local workshop (append `&discovery=1` to a local `?playerId=…` URL, or set `VITE_STUDIO_DISCOVERY=1`)
+supplies appearance groups and rankings, not renderable assets or mutations.
+Studio sends the inspected look, chosen reference keys and active facets, not
+the site. Data must come from the expected frame and loopback origin. Studio
+resolves model identities and overrides against its installed catalog and uses
+its own renderer. Without the workshop, browsing and inspecting Originals,
+saved palettes and placement still work.
+
 ## The studio loads whatever the engine runs (rpg-project#857)
 
 The studio loads whatever the engine runs; the dungeonspec compiler is the

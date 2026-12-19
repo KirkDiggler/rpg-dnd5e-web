@@ -38,6 +38,7 @@ interface WorldBuildingDropInteractionProps {
   activeDrag: WorldBuildingDragPayload | null;
   floorY: number;
   brushRef?: string | null;
+  brushOverrides?: WorldScene['items'][number]['materialOverrides'];
   placementDegrees?: number;
   onDrop: (
     payload: WorldBuildingDragPayload,
@@ -50,6 +51,7 @@ export function WorldBuildingDropInteraction({
   activeDrag,
   floorY,
   brushRef,
+  brushOverrides,
   placementDegrees,
   onDrop,
   onDragFinished,
@@ -184,6 +186,7 @@ export function WorldBuildingDropInteraction({
           <ErrorBoundary key={entry.ref} fallback={null}>
             <WorldPropModel
               entry={entry}
+              materialOverrides={brushRef ? brushOverrides : undefined}
               position={[t.x, t.y, t.z]}
               rotationY={t.rotationY}
             />

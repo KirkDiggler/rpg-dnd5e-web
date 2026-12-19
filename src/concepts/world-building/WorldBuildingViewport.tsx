@@ -131,6 +131,7 @@ export interface WorldBuildingViewportProps {
   activeDrag: WorldBuildingDragPayload | null;
   placementDegrees?: number;
   brushRef?: string | null;
+  brushOverrides?: WorldScene['items'][number]['materialOverrides'];
   onSelect: (ids: string[]) => void;
   onDrop: (
     payload: WorldBuildingDragPayload,
@@ -186,6 +187,7 @@ export interface WorldBuildingViewportProps {
       mode: 'paint' | 'erase'
     ) => void;
     repeat?: Omit<RepeatLayoutInput, 'start' | 'end'> & { assetRef: string };
+    repeatOverrides?: WorldScene['items'][number]['materialOverrides'];
     repeatProbe?: {
       assetRef: string;
       onBounds: (bounds: PropModelBounds) => void;
@@ -1149,6 +1151,7 @@ export function WorldSceneContents(
             <RepeatPlacementPreview
               entry={entry}
               transforms={repeatPreview.transforms}
+              materialOverrides={props.roomAuthoring?.repeatOverrides}
             />
           ) : null;
         })()}
@@ -1812,6 +1815,7 @@ export function WorldSceneContents(
         }
         placementDegrees={props.placementDegrees}
         brushRef={props.brushRef}
+        brushOverrides={props.brushOverrides}
         floorY={DUNGEON_SURFACE_Y}
         onDrop={props.onDrop}
         onDragFinished={props.onDragFinished}
