@@ -90,7 +90,7 @@ choice. Removing a choice leaves all placements alone.
 Named collections are independent copies in this browser’s
 `studio.personal-prop-collections.v1`, not the existing personal drawers.
 Copy one or all into any region. No collection or search dependency travels
-into play. The optional development-only local workshop (`VITE_STUDIO_DISCOVERY=1`)
+into play. The optional development-only local workshop (append `&discovery=1` to a local `?playerId=…` URL, or set `VITE_STUDIO_DISCOVERY=1`)
 supplies appearance groups and rankings, not renderable assets or mutations.
 Studio sends the inspected look, chosen reference keys and active facets, not
 the site. Data must come from the expected frame and loopback origin. Studio

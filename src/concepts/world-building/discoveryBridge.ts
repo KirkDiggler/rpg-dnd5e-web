@@ -4,10 +4,20 @@ import { canPlaceLook, type PropLook } from './regionPalette';
 
 // Local trial only. Production and bench never contact the private workshop.
 export const workshopOrigin = 'http://127.0.0.1:3214';
+export function allowWorkshop(mode: string, url: URL, configured: boolean) {
+  return (
+    mode === 'development' &&
+    ['localhost', '127.0.0.1'].includes(url.hostname) &&
+    (configured || url.searchParams.get('discovery') === '1')
+  );
+}
 export const workshopEnabled =
-  import.meta.env.MODE === 'development' &&
-  import.meta.env.VITE_STUDIO_DISCOVERY === '1' &&
-  ['localhost', '127.0.0.1'].includes(location.hostname);
+  typeof window !== 'undefined' &&
+  allowWorkshop(
+    import.meta.env.MODE,
+    new URL(window.location.href),
+    import.meta.env.VITE_STUDIO_DISCOVERY === '1'
+  );
 export function readDiscoveryPick(
   data: unknown,
   atlas?: WorldAtlasCatalog
