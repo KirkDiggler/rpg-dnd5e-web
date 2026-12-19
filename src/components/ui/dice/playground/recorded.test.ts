@@ -83,6 +83,28 @@ it('shows discarded dice and applies chained rerolls in recorded order', () => {
   expect(plan.dice.map((d) => d.kept)).toEqual([false, true]);
   expect(plan.rerolls.map((r) => r.after)).toEqual([7, 19]);
 });
+it.each([
+  { keptIndices: [0] },
+  { rerolls: [{ dieIndex: 0, before: 2, after: 2 }] },
+])('rejects trace metadata without original dice: %j', (metadata) => {
+  // Even a no-change reroll must not use the final face as its original.
+  const roll = create(RollSchema, {
+    terms: [{ dieSize: 6, count: 1, faces: [2], ...metadata }],
+  });
+  expect(() => readRoll(roll)).toThrow('Missing original dice');
+});
+
+it.each([0, 5])('rejects a pool of %i dice across terms', (count) => {
+  const terms = Array.from({ length: count }, () => ({
+    dieSize: 6,
+    count: 1,
+    faces: [2],
+  }));
+  expect(() => readRoll(create(RollSchema, { terms }))).toThrow(
+    'Unsupported pool size'
+  );
+});
+
 it('rejects a broken trace instead of inventing a result', () => {
   const roll = example();
   roll.terms[1].rerolls[0].before = 3;
