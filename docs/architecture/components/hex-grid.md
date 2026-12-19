@@ -47,6 +47,22 @@ confidence: high — verified by reading hexUtils.ts, hexMath.ts, useMovementRan
 | `TurnOrderOverlay.tsx`                        | Initiative order numbers on entities                                                                                       |
 | `ShadedHexFloor.tsx`                          | Floor with shader-based shading                                                                                            |
 
+## Gameplay room cutaway
+
+`SessionCanvas` supplies the local seat and its observer scene to `RoomCutawayView`.
+`roomCutaway` follows connected **seen** floor cells and stops at structural
+wall lines, including open doorways. A shared wall is eligible only where
+that component touches its seen stretches. Remembered or absent stretches
+never gain an outline. Without observer knowledge or a qualifying structural
+wall there is no cutaway. The legacy atlas shell and Studio do not participate.
+
+`RoomWall` scopes the material treatment to the captured wall surface, not
+its door or any input target. `useRememberedModelTint` owns the derived
+material after lighting. Only the camera-facing sections recede. The line
+and foundation indicate an obstruction; neither changes movement, sight,
+fog, selection or lighting. The Feel Dials **Room cutaway** group controls
+treatment, foundation height, outline and wall opacity, and transition time.
+
 ## Door wall contract
 
 `DOOR_CLOSED`, `DOOR_OPEN`, and `DOOR_LOCKED` are all door geometry, not

@@ -10,7 +10,7 @@ import {
 } from './dials';
 
 describe('ALL_DIAL_SPECS', () => {
-  it('aggregates camera, dice, notification, then control specs', () => {
+  it('aggregates camera, dice, notification, control and cutaway specs', () => {
     const groups = ALL_DIAL_SPECS.map((spec) => spec.group);
     const firstDiceIndex = groups.indexOf('dice');
     expect(firstDiceIndex).toBeGreaterThan(0);
@@ -31,9 +31,14 @@ describe('ALL_DIAL_SPECS', () => {
         .slice(firstNotificationIndex, firstControlIndex)
         .every((g) => g === 'notifications')
     ).toBe(true);
-    expect(groups.slice(firstControlIndex).every((g) => g === 'controls')).toBe(
-      true
-    );
+    const firstCutaway = groups.indexOf('cutaway');
+    expect(firstCutaway).toBeGreaterThan(firstControlIndex);
+    expect(
+      groups
+        .slice(firstControlIndex, firstCutaway)
+        .every((g) => g === 'controls')
+    ).toBe(true);
+    expect(groups.slice(firstCutaway).every((g) => g === 'cutaway')).toBe(true);
   });
 
   it('has no duplicate keys', () => {

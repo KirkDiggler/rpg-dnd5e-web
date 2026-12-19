@@ -15,6 +15,25 @@ afterEach(() => {
 });
 
 describe('FeelDialsDrawer', () => {
+  it('tunes room walls live and restores the playtested hybrid defaults', () => {
+    render(<FeelDialsDrawer open onClose={() => {}} />);
+    expect(defaultDialValues()).toMatchObject({
+      wallCut: 'hybrid',
+      wallFoundation: 0.23,
+      wallOutline: 0.48,
+      wallOpacity: 0,
+      wallTransition: 0.24,
+    });
+    const choice = screen.getByTestId('dial-wallCut');
+    const off = Array.from(choice.querySelectorAll('button')).find(
+      (b) => b.textContent === 'off'
+    )!;
+    fireEvent.click(off);
+    expect(off.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByLabelText('Reset Wall treatment'));
+    expect(off.getAttribute('aria-pressed')).toBe('false');
+  });
+
   it('lists every registered dial', () => {
     render(<FeelDialsDrawer open onClose={() => {}} />);
     for (const spec of ALL_DIAL_SPECS) {
