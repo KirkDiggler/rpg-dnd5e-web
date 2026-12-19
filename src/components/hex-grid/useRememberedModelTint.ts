@@ -8,6 +8,10 @@ import {
   type RegionLightingMaterialBinding,
 } from '@/rendering/regionLightingMaterials';
 import {
+  cutWallMaterial,
+  WallCutBinding,
+} from '@/rendering/wallCutawayMaterial';
+import {
   applyWorldAtlasMaterials,
   type WorldAtlasMaterialsInput,
 } from '@/rendering/worldAtlasMaterials';
@@ -15,7 +19,7 @@ import {
   applyWorldSurfaceMaterials,
   type WorldSurfaceMaterialsInput,
 } from '@/rendering/worldSurfaceMaterials';
-import { useEffect, useState, type RefObject } from 'react';
+import { useContext, useEffect, useState, type RefObject } from 'react';
 import * as THREE from 'three';
 import { cloneCryptMaterials } from './sceneKnowledge';
 
@@ -40,6 +44,7 @@ export function useRememberedModelTint(
     nodeCopies?: ReadonlyMap<string, readonly string[]>;
   }
 ): void {
+  const wallCut = useContext(WallCutBinding);
   // Courses created while a previous treatment is mounted can inherit one of
   // its clones. Retain weak provenance, not retired meshes or owned resources.
   const [provenance] = useState(
@@ -115,6 +120,11 @@ export function useRememberedModelTint(
           provenance.set(material, source);
         } else visualLighting.reportDiagnostic(result.diagnostic);
       }
+      if (wallCut && !remembered) {
+        material = cutWallMaterial(material, wallCut);
+        created.add(material);
+        provenance.set(material, source);
+      }
       treated.set(source, material);
       return material;
     };
@@ -135,7 +145,7 @@ export function useRememberedModelTint(
           ? (arrayProvenance.get(mesh.material) ?? mesh.material)
           : original(mesh.material);
         originals.set(mesh, source);
-        if (remembered || visualLighting) {
+        if (remembered || visualLighting || wallCut) {
           if (Array.isArray(source)) {
             const materials = source.map(treat);
             arrayProvenance.set(materials, source);
@@ -152,6 +162,7 @@ export function useRememberedModelTint(
     object,
     provenance,
     arrayProvenance,
+    wallCut,
     remembered,
     revision,
     visualLighting,

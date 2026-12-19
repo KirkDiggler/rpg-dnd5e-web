@@ -1,0 +1,53 @@
+import type { DialSpec } from './dialTypes';
+
+export const CUTAWAY_DIAL_SPECS: readonly DialSpec[] = [
+  {
+    group: 'cutaway',
+    key: 'wallCut',
+    label: 'Wall treatment',
+    kind: 'enum',
+    options: ['off', 'foundation', 'outline', 'hybrid'],
+    default: 'hybrid',
+  },
+  {
+    group: 'cutaway',
+    key: 'wallFoundation',
+    label: 'Foundation height',
+    kind: 'number',
+    min: 0,
+    max: 1,
+    step: 0.01,
+    default: 0.23,
+  },
+  {
+    group: 'cutaway',
+    key: 'wallOutline',
+    label: 'Outline opacity',
+    kind: 'number',
+    min: 0,
+    max: 1,
+    step: 0.01,
+    default: 0.48,
+  },
+  {
+    group: 'cutaway',
+    key: 'wallOpacity',
+    label: 'Wall opacity',
+    kind: 'number',
+    min: 0,
+    max: 0.8,
+    step: 0.01,
+    default: 0,
+  },
+  {
+    group: 'cutaway',
+    key: 'wallTransition',
+    label: 'Wall transition',
+    kind: 'number',
+    min: 0,
+    max: 1.2,
+    step: 0.01,
+    unit: 's',
+    default: 0.24,
+  },
+];

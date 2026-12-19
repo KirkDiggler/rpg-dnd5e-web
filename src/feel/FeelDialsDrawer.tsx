@@ -182,6 +182,7 @@ function DialGroupSection({
   );
 }
 
+const CUTAWAY_SPECS = ALL_DIAL_SPECS.filter((spec) => spec.group === 'cutaway');
 const CAMERA_SPECS = ALL_DIAL_SPECS.filter((spec) => spec.group === 'camera');
 const DICE_SPECS = ALL_DIAL_SPECS.filter((spec) => spec.group === 'dice');
 const NOTIFICATION_SPECS = ALL_DIAL_SPECS.filter(
@@ -229,6 +230,11 @@ export function FeelDialsDrawer({ open, onClose }: FeelDialsDrawerProps) {
       </div>
 
       <div className="flex-1 space-y-6 p-4">
+        <DialGroupSection
+          title="Room cutaway"
+          specs={CUTAWAY_SPECS}
+          values={values}
+        />
         <DialGroupSection title="Camera" specs={CAMERA_SPECS} values={values} />
         <DialGroupSection title="Dice" specs={DICE_SPECS} values={values} />
         <DialGroupSection

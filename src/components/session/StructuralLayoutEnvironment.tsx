@@ -42,6 +42,7 @@ import {
 import type { ReactElement } from 'react';
 import { Suspense } from 'react';
 import { CapturedWallSurface } from './CapturedWallSurface';
+import { RoomWall } from './RoomCutawayView';
 import type {
   StructuralDoorRenderUnit,
   StructuralWallRenderUnit,
@@ -121,11 +122,13 @@ export function StructuralLayoutEnvironment({
               />
             }
           >
-            <CapturedWallSurface
-              wall={unit.surface}
-              remembered={rememberedWallIds?.has(unit.id) ?? false}
-              fogStretches={wallStretches?.get(unit.id)}
-            />
+            <RoomWall unit={unit}>
+              <CapturedWallSurface
+                wall={unit.surface}
+                remembered={rememberedWallIds?.has(unit.id) ?? false}
+                fogStretches={wallStretches?.get(unit.id)}
+              />
+            </RoomWall>
           </Suspense>
         </ErrorBoundary>
       ))}

@@ -110,6 +110,7 @@ import { facingWhileWalking, type Movements } from './moveController';
 import type { HoverAct } from './moveIndicator';
 import { MoveIndicator } from './MoveIndicator.tsx';
 import { positionToCube } from './positionBridge';
+import { RoomCutawayView } from './RoomCutawayView';
 import { sessionCanvasStyle } from './sessionCanvasStyle';
 import { SessionExitMarkers } from './SessionExitMarkers';
 import { SightAreaOverlay } from './SightAreaOverlay';
@@ -989,15 +990,17 @@ export function SessionScene({
         <DevPerfProbe windowMs={perfProbe.windowMs} label={perfProbe.label} />
       )}
       <PerfMarkFirstFrame name="play:first-frame" />
-      <DungeonEnvironment
-        scene={scene}
-        focus={{ x: target.x, z: target.z }}
-        hexSize={hexSize}
-        doors={doors}
-        onDoorClick={onDoorClick}
-        dungeonKey={dungeonKey}
-        compositionSource={compositionSource}
-      />
+      <RoomCutawayView scene={scene} seat={myPosition} size={hexSize}>
+        <DungeonEnvironment
+          scene={scene}
+          focus={{ x: target.x, z: target.z }}
+          hexSize={hexSize}
+          doors={doors}
+          onDoorClick={onDoorClick}
+          dungeonKey={dungeonKey}
+          compositionSource={compositionSource}
+        />
+      </RoomCutawayView>
       {/* THE WAYS OUT, MARKED FROM THE START (Kirk's walk, 2026-09-04:
           he dropped the heirloom leaving from the wrong cell because the
           map never said where the exit was). Drawing only — Leave stays
