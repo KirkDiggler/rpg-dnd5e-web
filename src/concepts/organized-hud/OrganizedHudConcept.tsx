@@ -73,11 +73,15 @@ export function OrganizedHudConcept({
   title = 'Organized HUD',
   conceptId = 'organized-hud',
   iconExperiment = false,
+  turnAccessory,
+  previewWait = false,
 }: {
   profiles?: readonly HudConceptProfile[];
   title?: string;
   conceptId?: string;
   iconExperiment?: boolean;
+  turnAccessory?: React.ReactNode;
+  previewWait?: boolean;
 } = {}) {
   const [scenarioId, setScenarioId] = useState(profiles[0]!.fixtures[0]!.id);
   const [profileId, setProfileId] = useState(profiles[0]!.id);
@@ -701,6 +705,12 @@ export function OrganizedHudConcept({
             setState(EMPTY);
           }}
           onConfirmTargets={confirmTargets}
+          turnAccessory={turnAccessory}
+          onWait={
+            previewWait && fixture.clock === ClockKind.WORLD
+              ? () => setIntent('Wait preview only — no intent sent')
+              : undefined
+          }
           onEndTurn={(declaration) =>
             setIntent(
               `Fixture-only End Turn ${declaration.id}; no RPC or rule execution was sent.`
