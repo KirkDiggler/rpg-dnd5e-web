@@ -268,6 +268,8 @@ export interface LayoutViewportProps {
   wallEditing?: StudioWallEditing;
   doorEditing?: StudioDoorEditing;
   regionEditing?: StudioRegionEditing;
+  /** The same region projection as the room list, when hosted by Studio. */
+  overview?: import('./overviewColours').RegionOverview;
   /** Derived from the region selection, never a second store. */
   selectedRegion?: Readonly<RoomRegion>;
   /** A click on a region's name selects that region. */

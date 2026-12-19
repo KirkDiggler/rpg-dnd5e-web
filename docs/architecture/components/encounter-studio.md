@@ -39,13 +39,20 @@ export splices only the studio's changes into the file as read
 byte-identical, and an edit changes only its own lines. The rule and its few
 stated refusals are in `world-building/CONTRACT.md`.
 
+## Detail zoom
+
+Manual Layout zoom reaches 160 CSS pixels per world unit even on a large site;
+room framing keeps its own fit limit. Studio 3D can orbit down to 0.75 world
+units from the target. Neither changes whole-site reach or gameplay cameras.
+
 ## Region ground appearances
 
 A region's optional `ground` owns `baseRef` and explicit `paint` groups, each a
 `ref` and canonical cell rows. The base picker changes only the base. Layout's
-**Paint ground** and **Erase ground paint** follow existing cells across room
-boundaries, ignoring empty space. Neither changes the active region or cell
-ownership. Ordinary Paint/Erase retain their floor-membership meaning.
+**Paint** and **Erase** follow existing cells across room boundaries, ignoring
+empty space. Choosing a texture arms Paint. Erase restores each room's base.
+Neither changes the active region or cell ownership. Only the **Region floor**
+controls add, transfer or remove floor cells.
 A completed stroke uses the existing owner/history/persistence transaction.
 Paint equal to the base stays explicit, and changing a base preserves it.
 Removing/reassigning floor prunes the departing region's paint.

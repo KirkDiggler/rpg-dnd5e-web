@@ -44,9 +44,13 @@ vi.mock('@react-three/fiber', async (importOriginal) => ({
   useLoader: () => floorTextureState.base,
 }));
 
+const orbitProps = vi.hoisted(() => vi.fn());
 vi.mock('@react-three/drei', () => ({
   Html: () => null,
-  OrbitControls: () => null,
+  OrbitControls: (props: unknown) => {
+    orbitProps(props);
+    return null;
+  },
   TransformControls: ({ children }: { children?: React.ReactNode }) => children,
   useGLTF: (url: string) => {
     modelState.requestedUrls.push(url);
@@ -553,6 +557,22 @@ describe('room boundary lifetime and floor layering', () => {
     onWalkableGesture: vi.fn(),
   });
 
+  it('permits tabletop close-ups only in Studio without losing the overview', async () => {
+    const view = await ReactThreeTestRenderer.create(
+      <WorldSceneContents {...baseProps} />
+    );
+    const legacy = orbitProps.mock.lastCall![0];
+    expect(legacy.minDistance).toBe(4);
+    expect(legacy.zoomToCursor).toBeFalsy();
+    await view.update(<WorldSceneContents {...baseProps} studioCanvas />);
+    expect(orbitProps.mock.lastCall![0]).toMatchObject({
+      minDistance: 0.75,
+      zoomToCursor: true,
+      maxDistance: legacy.maxDistance,
+    });
+    await view.unmount();
+  });
+
   it('instances only Studio furniture and restores individual models through a move and Undo', async () => {
     const chair = {
       ...TABLE,
@@ -561,7 +581,7 @@ describe('room boundary lifetime and floor layering', () => {
     const view = (studio: boolean, x: number, selected = false) => (
       <WorldSceneContents
         {...baseProps}
-        studioFurniture={studio}
+        studioCanvas={studio}
         scene={{
           ...baseProps.scene,
           items: [
@@ -925,6 +945,18 @@ describe('controlled rectangular 3D authoring', () => {
       ).geometry;
       expect(grid.getAttribute('position').count).toBe(count * 12);
       expect(ground.getAttribute('position').count).toBe(count * 18);
+      const mesh = view.scene.findByProps({
+        name: 'world-building-finite-ground',
+      }).instance as THREE.Mesh;
+      const ray = new THREE.Raycaster(
+        new THREE.Vector3(8, 12, 0),
+        new THREE.Vector3(0, -1, 0)
+      );
+      mesh.updateWorldMatrix(true, false);
+      const reads = vi.spyOn(ground.getAttribute('position'), 'getX');
+      expect(ray.intersectObject(mesh)).toHaveLength(1);
+      expect(reads).not.toHaveBeenCalled();
+      reads.mockRestore();
       expect(outline.getAttribute('position').count).toBe(
         workspaceBoundary(workspace).length * 2
       );
@@ -970,6 +1002,11 @@ describe('controlled rectangular 3D authoring', () => {
         view.scene.findByProps({ name: 'world-building-finite-ground' })
           .instance as THREE.Mesh
       ).geometry;
+      const resized = view.scene.findByProps({
+        name: 'world-building-finite-ground',
+      }).instance as THREE.Mesh;
+      resized.updateWorldMatrix(true, false);
+      expect(ray.intersectObject(resized)).toHaveLength(0);
       const dispose = vi.spyOn(replacement, 'dispose');
       await view.unmount();
       expect(dispose).toHaveBeenCalledTimes(1);

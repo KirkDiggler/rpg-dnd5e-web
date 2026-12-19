@@ -82,7 +82,7 @@ export interface StudioInspectorProps {
   onArmTool(tool: 'wall' | 'door' | 'label'): void;
   /** Select the region's label: its label view holds the region. */
   onOpenRegion(regionId: string): void;
-  /** The region Paint and Rectangle put cells in (rpg-project#725 R5). */
+  /** The region floor tools put cells in (rpg-project#725 R5). */
   activeRegionId?: string;
   /** Make a region the active one. */
   onMakeActive?(regionId: string): void;
@@ -981,7 +981,7 @@ function HexView({
                         onClick={() => onMakeActive(region.id)}
                       >
                         {activeRegionId === region.id
-                          ? `Painting into ${text}`
+                          ? `Assigning floor to ${text}`
                           : `Make ${text} active`}
                       </button>
                     )}

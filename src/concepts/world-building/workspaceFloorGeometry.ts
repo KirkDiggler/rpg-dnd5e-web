@@ -7,9 +7,37 @@ import {
 import * as THREE from 'three';
 import {
   rectangleOf,
+  workspaceCellAtPoint,
   workspaceCells,
   type RoomWorkspace,
 } from './workspaceGeometry';
+
+/** The front of the cell-union surface is local +Z. Only the contact point,
+ * distance and tagged mesh are consumed by the editor; no triangle or UV is
+ * needed. Use the same closed hex boundary rules as the floor tools. */
+export function workspaceFloorRaycast(
+  workspace?: RoomWorkspace
+): THREE.Mesh['raycast'] {
+  if (!workspace || !rectangleOf(workspace))
+    return THREE.Mesh.prototype.raycast;
+  const inverse = new THREE.Matrix4();
+  const local = new THREE.Ray();
+  return function (this: THREE.Mesh, raycaster, hits) {
+    local
+      .copy(raycaster.ray)
+      .applyMatrix4(inverse.copy(this.matrixWorld).invert());
+    if (local.direction.z >= 0 || local.origin.z < 0) return;
+    const point = local.at(
+      -local.origin.z / local.direction.z,
+      new THREE.Vector3()
+    );
+    if (!workspaceCellAtPoint(workspace, { x: point.x, z: -point.y })) return;
+    point.applyMatrix4(this.matrixWorld);
+    const distance = raycaster.ray.origin.distanceTo(point);
+    if (distance < raycaster.near || distance > raycaster.far) return;
+    hits.push({ distance, point, object: this });
+  };
+}
 
 /** One batched cell-union plane for rectangles; numeric/legacy callers retain
  * their six-sided envelope. Local +Y maps to world -Z after rotateX(-PI/2). */

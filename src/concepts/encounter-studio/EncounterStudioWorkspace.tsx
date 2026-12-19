@@ -65,7 +65,7 @@ import { layoutCellCenter } from './layoutGeometry';
 import type { LayoutPlacedEditing } from './LayoutPlacedOverlay';
 import { LayoutFooter, LayoutRoomList } from './LayoutRoomList';
 import { LayoutViewport } from './LayoutViewport';
-import { regionOverview } from './overviewColours';
+import { createOverviewSelector } from './overviewColours';
 import { cellsBounds, contentBounds } from './overviewFrame';
 import { placeName } from './placeName';
 import { PlacesJoinList } from './PlacesJoinList';
@@ -289,7 +289,7 @@ function StudioSurface({
   const groundCatalog = session.groundEditing.catalog;
   const selectedRegion =
     session.arrange?.kind === 'region' ? session.arrange.region : undefined;
-  /** THE ACTIVE REGION (rpg-project#725 R5): where Paint and Rectangle put
+  /** THE ACTIVE REGION (rpg-project#725 R5): where region floor tools put
    * the cells they brush, reassigning any another region held. The implicit
    * region by default, and again when the chosen one is removed. Workspace
    * state, never written to the document. */
@@ -519,10 +519,11 @@ function StudioSurface({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [session]
   );
+  const selectOverview = useMemo(createOverviewSelector, []);
   const overview = useMemo(
     () =>
-      regionOverview(session.document.draft, session.regionEditing.resolutions),
-    [session.document.draft, session.regionEditing.resolutions]
+      selectOverview(session.document.draft, session.regionEditing.resolutions),
+    [selectOverview, session.document.draft, session.regionEditing.resolutions]
   );
   /** One 3D label per resolved region, in its overview colour (S3-T7). */
   const regionLabels = useMemo(() => {
@@ -569,6 +570,12 @@ function StudioSurface({
     window.addEventListener('keydown', cancel);
     return () => window.removeEventListener('keydown', cancel);
   }, [overviewWall, session, onLayoutToolChange]);
+  const activateGround = (brush: 'paint' | 'erase'): void => {
+    session.doorEditing.setActive(false);
+    labels.editing.onCancel();
+    changeTool(brush);
+    setGroundBrush(brush);
+  };
   const changeHome = (next: StudioHome): void => {
     if (next === home) return;
     // Explicit navigation retires map gestures, not document or selection.
@@ -1943,8 +1950,31 @@ function StudioSurface({
                 role="group"
                 aria-label="Layout tools"
               >
-                {(['select', 'paint', 'erase', 'rectangle'] as const).map(
-                  (tool) => (
+                <button
+                  type="button"
+                  aria-pressed={layoutTool === 'select'}
+                  onClick={() => {
+                    if (session.doorEditing.active)
+                      session.doorEditing.setActive(false);
+                    labels.editing.onCancel();
+                    changeTool('select');
+                  }}
+                >
+                  Select
+                </button>
+                <div
+                  className="es-buttons es-region-floor-tools"
+                  role="group"
+                  aria-label="Region floor"
+                >
+                  <span>Region floor</span>
+                  {(
+                    [
+                      ['paint', 'Add floor'],
+                      ['erase', 'Remove floor'],
+                      ['rectangle', 'Floor rectangle'],
+                    ] as const
+                  ).map(([tool, label]) => (
                     <button
                       type="button"
                       key={tool}
@@ -1956,10 +1986,10 @@ function StudioSurface({
                         changeTool(tool);
                       }}
                     >
-                      {tool[0].toUpperCase() + tool.slice(1)}
+                      {label}
                     </button>
-                  )
-                )}
+                  ))}
+                </div>
                 {(
                   [
                     ['wall', 'Wall'],
@@ -2058,16 +2088,21 @@ function StudioSurface({
           </div>
           {home === 'build' && view === 'layout' && !shownWatch && (
             <div
-              className="es-buttons"
+              className="es-buttons es-ground-tools"
               role="group"
               aria-label="Ground appearance tools"
             >
               <label>
-                Ground paint appearance
+                Ground
                 <select
                   aria-label="Ground paint appearance"
                   value={groundRef ?? ''}
-                  onChange={(event) => setGroundRef(event.target.value || null)}
+                  onChange={(event) => {
+                    const ref = event.target.value || null;
+                    setGroundRef(ref);
+                    if (ref) activateGround('paint');
+                    else if (groundBrush) changeTool('select');
+                  }}
                   disabled={groundCatalog.status !== 'ready'}
                 >
                   <option value="">Choose ground…</option>
@@ -2085,32 +2120,22 @@ function StudioSurface({
                 disabled={
                   groundRef === null || groundCatalog.status !== 'ready'
                 }
-                onClick={() => {
-                  session.doorEditing.setActive(false);
-                  labels.editing.onCancel();
-                  changeTool('paint');
-                  setGroundBrush('paint');
-                }}
+                onClick={() => activateGround('paint')}
               >
-                Paint ground
+                Paint
               </button>
               <button
                 type="button"
                 aria-pressed={groundBrush === 'erase'}
-                onClick={() => {
-                  session.doorEditing.setActive(false);
-                  labels.editing.onCancel();
-                  changeTool('erase');
-                  setGroundBrush('erase');
-                }}
+                onClick={() => activateGround('erase')}
               >
-                Erase ground paint
+                Erase
               </button>
-              {groundBrush && (
-                <span role="status">
-                  Ground {groundBrush} · existing floor across rooms
-                </span>
-              )}
+              <span className="es-brush-status" aria-live="polite">
+                {groundBrush === 'erase'
+                  ? 'Restore room base'
+                  : 'Existing floor only'}
+              </span>
               {groundCatalog.status === 'ready' && groundCatalog.preview && (
                 <span role="status">Candidate ground preview</span>
               )}
@@ -2250,6 +2275,7 @@ function StudioSurface({
                     wallEditing={layoutWallEditing}
                     doorEditing={layoutDoorEditing}
                     regionEditing={session.regionEditing}
+                    overview={overview}
                     selectedRegion={selectedRegion}
                     onSelectRegion={(id) => {
                       if (!session.selectRegion(id)) return;

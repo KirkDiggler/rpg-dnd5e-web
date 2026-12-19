@@ -75,6 +75,7 @@ import { snapWallPoint } from './structuralWallEditing';
 import type { StructuralWall } from './structuralWalls';
 import { StructuralWallVisual } from './StructuralWallVisual';
 import type { StudioArrangeTarget } from './studioArrange';
+import { bindStudioCameraFocus } from './studioCameraFocus';
 import type { StudioDoorEditing } from './studioDoorEditing';
 import type { WorldPoint, WorldScene, WorldTransform } from './types';
 import { usePresentationWorkspace } from './usePresentationWorkspace';
@@ -86,7 +87,10 @@ import {
 import { snapEndpoint, type WallConstraint } from './wallDrawConstraint';
 import type { SectionPlacement } from './WallSectionPlacement';
 import { WorkspaceCellOverlay } from './WorkspaceCellOverlay';
-import { createWorkspaceFloorGeometry } from './workspaceFloorGeometry';
+import {
+  createWorkspaceFloorGeometry,
+  workspaceFloorRaycast,
+} from './workspaceFloorGeometry';
 import { WorkspaceFloorUnderlay } from './WorkspaceFloorUnderlay';
 import type { RoomWorkspace, WorkspaceBounds } from './workspaceGeometry';
 import {
@@ -512,15 +516,20 @@ function roomDistance(
 function WorldBuildingCameraControls({
   cameraFrame,
   enabled,
+  studioCanvas = false,
   maxDistance = 26,
   workspace,
 }: {
   enabled: boolean;
+  studioCanvas?: boolean;
   maxDistance?: number;
   workspace?: RoomWorkspace;
   cameraFrame?: WorldBuildingViewportProps['cameraFrame'];
 }) {
-  const { camera, gl } = useThree();
+  const { camera, gl, scene } = useThree();
+  const focusRef = useRef<ReturnType<typeof bindStudioCameraFocus> | null>(
+    null
+  );
   const controlsRef = useRef<OrbitControlsImpl>(null);
   const recordCamera = useCallback(() => {
     const controls = controlsRef.current;
@@ -541,9 +550,27 @@ function WorldBuildingCameraControls({
     useRef<WorldBuildingViewportProps['cameraFrame']>(undefined);
   const perspectiveCamera = camera as THREE.PerspectiveCamera;
   useEffect(() => {
+    const controls = controlsRef.current;
+    if (!studioCanvas || !controls || !perspectiveCamera.isPerspectiveCamera)
+      return;
+    const focus = bindStudioCameraFocus(
+      controls,
+      perspectiveCamera,
+      gl.domElement,
+      scene,
+      recordCamera
+    );
+    focusRef.current = focus;
+    return () => {
+      focus.dispose();
+      focusRef.current = null;
+    };
+  }, [studioCanvas, perspectiveCamera, gl.domElement, scene, recordCamera]);
+  useEffect(() => {
     if (!perspectiveCamera.isPerspectiveCamera) return;
     if (cameraFrame && appliedFrame.current === cameraFrame) return;
     appliedFrame.current = cameraFrame;
+    focusRef.current?.reset();
     if (!extent && !cameraFrame) {
       if (fittedRectangle.current) {
         camera.position.set(8, 9, 8);
@@ -610,7 +637,8 @@ function WorldBuildingCameraControls({
       makeDefault
       enabled={enabled}
       target={[0, 0.6, 0]}
-      minDistance={4}
+      minDistance={studioCanvas ? 0.75 : 4}
+      zoomToCursor={studioCanvas}
       maxDistance={maxDistance}
       maxPolarAngle={Math.PI / 2.05}
       mouseButtons={{
@@ -809,7 +837,7 @@ const IGNORE_LIGHTING_DIAGNOSTIC = (): void => {};
 export function WorldSceneContents(
   props: WorldBuildingViewportProps & {
     showCompositionBounds: boolean;
-    studioFurniture?: boolean;
+    studioCanvas?: boolean;
     onLightingDiagnostic?: (diagnostic: RegionLightingDiagnostic) => void;
     onLightingDiagnosticsChange?: (
       diagnostics: readonly RegionLightingDiagnostic[]
@@ -851,8 +879,8 @@ export function WorldSceneContents(
   };
   const displayScene = previewScene ?? scene;
   const furniture = useMemo(
-    () => (props.studioFurniture ? new FurnitureBatches() : undefined),
-    [props.studioFurniture]
+    () => (props.studioCanvas ? new FurnitureBatches() : undefined),
+    [props.studioCanvas]
   );
   useFrame(() => furniture?.flush());
   const isRoomAuthoring = Boolean(props.roomAuthoring);
@@ -874,6 +902,10 @@ export function WorldSceneContents(
         isRoomAuthoring
       ),
     [isRoomAuthoring, workspace, workspaceGroundRadius]
+  );
+  const groundRaycast = useMemo(
+    () => workspaceFloorRaycast(workspace),
+    [workspace]
   );
   const groundGeometry = useMemo(
     () => createWorkspaceFloorGeometry(workspace ?? workspaceGroundRadius, 6),
@@ -1203,6 +1235,7 @@ export function WorldSceneContents(
         position={[0, DUNGEON_SURFACE_Y - 0.012, 0]}
         receiveShadow
         geometry={groundGeometry}
+        raycast={groundRaycast}
         onPointerDown={(event) => {
           if (event.button !== 0 || isGizmoPointer()) return;
           if (floorGesture.current) return;
@@ -1733,6 +1766,7 @@ export function WorldSceneContents(
         />
       ))}
       <WorldBuildingCameraControls
+        studioCanvas={props.studioCanvas}
         cameraFrame={props.cameraFrame}
         enabled={!transforming}
         maxDistance={Math.max(
@@ -1882,7 +1916,7 @@ export function WorldBuildingViewport({
         <WorldSceneContents
           {...props}
           showCompositionBounds={showCompositionBounds}
-          studioFurniture={studioCanvas}
+          studioCanvas={studioCanvas}
           onLightingDiagnosticsChange={setLightingDiagnostics}
         />
         {perfProbe && (
