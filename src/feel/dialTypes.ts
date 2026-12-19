@@ -14,6 +14,7 @@ export type DialGroup =
   | 'dice'
   | 'notifications'
   | 'controls'
+  | 'clearance'
   | 'cutaway';
 
 export interface NumberDialSpec {

@@ -38,7 +38,12 @@ describe('ALL_DIAL_SPECS', () => {
         .slice(firstControlIndex, firstCutaway)
         .every((g) => g === 'controls')
     ).toBe(true);
-    expect(groups.slice(firstCutaway).every((g) => g === 'cutaway')).toBe(true);
+    const firstProp = groups.indexOf('clearance');
+    expect(firstProp).toBeGreaterThan(firstCutaway);
+    expect(
+      groups.slice(firstCutaway, firstProp).every((g) => g === 'cutaway')
+    ).toBe(true);
+    expect(groups.slice(firstProp).every((g) => g === 'clearance')).toBe(true);
   });
 
   it('has no duplicate keys', () => {
