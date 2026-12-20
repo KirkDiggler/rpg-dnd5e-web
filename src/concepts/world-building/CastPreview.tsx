@@ -1,0 +1,85 @@
+import { ErrorBoundary } from '@/components/ui/Feedback/ErrorBoundary';
+import { resolveNpcAppearance } from '@/generated/npcAppearanceCatalog';
+import { OrbitControls, useGLTF } from '@react-three/drei';
+import { Canvas, useFrame } from '@react-three/fiber';
+import { Suspense, useEffect, useMemo, useState } from 'react';
+import { AnimationMixer, Box3, SkinnedMesh, Vector3 } from 'three';
+import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
+
+function Character({ url, clip }: { url: string; clip: string }) {
+  const { scene, animations } = useGLTF(url);
+  const { body, mixer, scale, offset } = useMemo(() => {
+    const body = clone(scene);
+    const bounds = new Box3().setFromObject(body, true);
+    const scale = 2 / Math.max(0.01, bounds.max.y - bounds.min.y);
+    const offset = bounds.getCenter(new Vector3()).multiplyScalar(-scale);
+    return { body, mixer: new AnimationMixer(body), scale, offset };
+  }, [scene]);
+  useEffect(() => {
+    const take = animations.find((a) => a.name === clip);
+    if (!take) return;
+    const action = mixer.clipAction(take).reset().play();
+    return () => {
+      action.stop();
+    };
+  }, [animations, clip, mixer]);
+  useEffect(
+    () => () => {
+      mixer.stopAllAction();
+      mixer.uncacheRoot(body);
+      // Only the cloned skeleton belongs to the preview; useGLTF owns shared buffers.
+      body.traverse((node) => {
+        if (node instanceof SkinnedMesh) node.skeleton.dispose();
+      });
+    },
+    [body, mixer]
+  );
+  useFrame((_, delta) => mixer.update(Math.min(delta, 0.1)));
+  return (
+    <group position={offset} scale={scale} dispose={null}>
+      <primitive object={body} />
+    </group>
+  );
+}
+
+export function CastPreview({ appearanceRef }: { appearanceRef: string }) {
+  const [walking, walk] = useState(false);
+  const [reset, setReset] = useState(0);
+  const look = resolveNpcAppearance(appearanceRef);
+  if (!look) return <p>Look unavailable.</p>;
+  return (
+    <>
+      <div className="al-row">
+        <button aria-pressed={!walking} onClick={() => walk(false)}>
+          Idle
+        </button>
+        <button aria-pressed={walking} onClick={() => walk(true)}>
+          Walk
+        </button>
+        <button onClick={() => setReset(reset + 1)}>Reset view</button>
+        <small>Drag to orbit · Scroll to zoom</small>
+      </div>
+      <section
+        className="al-preview"
+        aria-label={`Preview ${look.displayName}`}
+      >
+        <ErrorBoundary
+          fallback={<p>Preview unavailable. Select another look.</p>}
+          key={reset}
+        >
+          <Canvas dpr={[1, 1.5]} camera={{ fov: 35, position: [0, 0.12, 4] }}>
+            <hemisphereLight intensity={1.9} groundColor="#b4a9a1" />
+            <directionalLight position={[3, 5, 4]} intensity={2} />
+            <Suspense key={appearanceRef} fallback={null}>
+              <Character
+                url={look.standingUrl}
+                clip={walking ? 'Walk_Forward' : 'Idle_Relaxed'}
+              />
+            </Suspense>
+            <OrbitControls makeDefault minDistance={0.5} maxDistance={9} />
+          </Canvas>
+        </ErrorBoundary>
+      </section>
+    </>
+  );
+}

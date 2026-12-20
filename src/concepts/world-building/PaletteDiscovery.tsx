@@ -4,6 +4,8 @@ import { createPortal } from 'react-dom';
 import type { EncounterStudioView } from '../encounter-studio/studioSession';
 import { StudioViewTabs } from '../encounter-studio/StudioViewTabs';
 import './assetLibrary.css';
+import { CastLibrary } from './CastLibrary';
+import type { CastRole } from './castRoles';
 import { workshopEnabled, workshopOrigin } from './discoveryBridge';
 import {
   includeSavedLooks,
@@ -23,7 +25,9 @@ interface Props {
   switchView: (view: EncounterStudioView) => void;
   close: () => void;
   regions: RoomRegion[];
-  target: RoomRegion;
+  target?: RoomRegion;
+  roles?: CastRole[];
+  changeRoles?: (roles: CastRole[]) => void;
   choose: (id: string) => void;
   looks: PropLook[];
   change: (looks: PropLook[]) => void;
@@ -75,11 +79,15 @@ export function PaletteDiscovery({
   close,
   regions,
   target,
+  roles = [],
+  changeRoles,
   choose,
   looks,
   change,
   atlas,
 }: Props) {
+  const [cast, setCast] = useState(false);
+  const showCast = !target || cast;
   const frame = useRef<HTMLIFrameElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const gallery = useRef<HTMLDivElement>(null);
@@ -140,14 +148,17 @@ export function PaletteDiscovery({
   );
   useLayoutEffect(() => {
     if (!open) return;
-    if (start) select(lookKey(start));
+    if (start) {
+      select(lookKey(start));
+      setCast(false);
+    }
     const node = dialog.current!;
     node.showModal();
     if (gallery.current) gallery.current.scrollTop = scroll;
     return () => node.close();
   }, [open, start, scroll]);
   useEffect(() => {
-    if (!open || !workshopEnabled) return;
+    if (!open || showCast || !workshopEnabled) return;
     const timer = setTimeout(() => {
       setOffline(true);
       filter({});
@@ -179,7 +190,7 @@ export function PaletteDiscovery({
       clearTimeout(timer);
       window.removeEventListener('message', receive);
     };
-  }, [open]);
+  }, [open, showCast]);
   useEffect(() => {
     const id = ++request.current;
     setHits(null);
@@ -215,6 +226,50 @@ export function PaletteDiscovery({
     close();
   }
   const refRows = looks.flatMap((l) => byKey.get(lookKey(l)) ?? []);
+  const navigation = (
+    <>
+      <StudioViewTabs
+        active="library"
+        switchView={(next) => {
+          leave();
+          switchView(next);
+        }}
+      />
+      {changeRoles && (
+        <div className="al-row">
+          <button
+            disabled={!target}
+            aria-pressed={!showCast}
+            onClick={() => setCast(false)}
+          >
+            Props
+          </button>
+          <button aria-pressed={showCast} onClick={() => setCast(true)}>
+            Cast
+          </button>
+        </div>
+      )}
+    </>
+  );
+  if (showCast || !target)
+    return createPortal(
+      <dialog
+        ref={dialog}
+        className="asset-library"
+        aria-label="Asset Library"
+        onCancel={(e) => {
+          e.preventDefault();
+          leave();
+        }}
+        onKeyDown={(e) => e.stopPropagation()}
+      >
+        <header className="al-bar">{navigation}</header>
+        {open && changeRoles && (
+          <CastLibrary roles={roles} change={changeRoles} />
+        )}
+      </dialog>,
+      document.body
+    );
   return createPortal(
     <dialog
       ref={dialog}
@@ -235,13 +290,7 @@ export function PaletteDiscovery({
         />
       )}
       <header className="al-bar">
-        <StudioViewTabs
-          active="library"
-          switchView={(next) => {
-            leave();
-            switchView(next);
-          }}
-        />
+        {navigation}
         <label>
           Furnishing{' '}
           <select

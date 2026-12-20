@@ -56,6 +56,7 @@ import {
   shuffleCastLooks,
   type CastEdit,
 } from './cast';
+import { setCastRoles } from './castRoles';
 import {
   WORLD_BUILDING_CATALOG,
   WORLD_BUILDING_CATALOG_BY_REF,
@@ -6313,10 +6314,9 @@ export function WorldBuildingConcept({
                   ) : null,
               },
               propControls: {
-                openLibrary: paletteTarget ? () => browseLooks() : undefined,
+                openLibrary: () => browseLooks(),
                 renderLibrary: (switchView) =>
-                  libraryView &&
-                  paletteTarget && (
+                  libraryView && (
                     <PaletteDiscovery
                       key={roomDraft.id}
                       open={libraryView.open}
@@ -6325,13 +6325,23 @@ export function WorldBuildingConcept({
                       close={() => showLibrary({ open: false })}
                       regions={roomDraft.room.regions}
                       target={paletteTarget}
+                      roles={roomDraft.scene.castRoles}
+                      changeRoles={(roles) =>
+                        editRegionById((draft) => ({
+                          ...draft,
+                          scene: setCastRoles(draft.scene, roles),
+                        }))
+                      }
                       choose={setPaletteRegion}
                       looks={
-                        roomDraft.scene.regionPresentation?.[paletteTarget.id]
-                          ?.propPalette ?? []
+                        (paletteTarget &&
+                          roomDraft.scene.regionPresentation?.[paletteTarget.id]
+                            ?.propPalette) ??
+                        []
                       }
                       atlas={materialCatalog.catalog?.atlas}
                       change={(looks) =>
+                        paletteTarget &&
                         editRegionById((draft) =>
                           setPalette(draft, paletteTarget.id, looks)
                         )
