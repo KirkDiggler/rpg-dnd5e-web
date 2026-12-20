@@ -49,6 +49,17 @@ undo and redo a successful one, then reopen the saved site. Previously placed
 actors retain their exact looks even if a look leaves the list. Compare names,
 factions and behaviours with ordinary placement. Use only disposable test sites.
 
+### Full roster review
+
+With search cleared, expect 209 bodies, not a card per outfit. Search for
+Dwarf King, Barmaid and Hunter Female. Choose a dwarf mohawk and beard, an
+independent Barmaid outfit and complexion, and a blond hunter with Wave.
+Collect all three. Shuffle three placements with the same creature rules;
+reopen and check that only the hunter carries Wave. Try Dungeons Realms
+Hero Female 01 with pointed ears, then restore natural ears. Walk should
+keep the selected head. Record minor clipping or sliding by body and slot.
+A missing model, missing motion, broken binding or changed saved look fails.
+
 ### Shared Cast motion
 
 Select Hero Female 01 from Dungeons Realms, Fairy 01 and a customized Village
@@ -62,20 +73,20 @@ gait and must not offer unsupported activity choices.
 ### Native fantasy palettes
 
 Search **Dark Fantasy**, **Fantasy Characters** and **Fantasy Rivals** in
-Asset Library → Cast. Expect 13, 12 and 8 bodies. Try the skeleton ranger,
+Asset Library → Cast. Expect 15, 12 and 20 bodies. Try the skeleton ranger,
 druid and Medusa. Change their outfits and native palettes, including D for
 Rivals. Hair controls should be absent. Collect and shuffle the three looks;
 check the placements after reopening. Walk should keep the chosen outfit.
 
 ### Viking, Elven and Pirate guests
 
-Search **Viking**, **Elven** and **Pirate** separately. Expect 10, 11 and 17
+Search **Viking Realm**, **Elven** and **Pirate Realm** separately. Expect 10, 11 and 18
 characters. Collect a Viking leader with a different beard, an Elven queen
 with Long ears and a Pirate captain with a different outfit. Change style
 and skin palette after the head choices. Each portrait should retain the
 chosen head. Reset restores the selected character's own head, not the
 previous character's. Captain 02 has no beard options. The two wide-headed
-male creatures use their own heads. The large Pirate is not in this roster.
+male creatures use their own heads. The large Pirate has a dedicated hairpiece.
 
 Place three times from that shuffled list. Reopen and check the same three
 looks with the original creature rules. Check the matching downed bodies.
@@ -95,7 +106,7 @@ same choices in play, the roster portrait and the downed representation.
 A previously saved Village look still uses its original model. A body with
 no published parts does not offer these controls.
 
-Search **Village**. Expect four men and four women, each once rather than
+Search **Village**. Expect four men, four women, Barmaid and Butcher, each once rather than
 one tile per hairstyle. Collect a mix of bodies. On Village Woman 04 select
 Bald and Full beard, then reset hair and beard. Hair 05 returns without
 changing the body, outfit or complexion. Switch bodies while walking and check

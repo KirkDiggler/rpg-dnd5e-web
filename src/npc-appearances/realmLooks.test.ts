@@ -9,7 +9,7 @@ import {
 } from './npcAppearanceChoices';
 
 it('keeps the original three realm rosters and preserves Village identities', () => {
-  expect(NPC_APPEARANCE_FAMILIES).toHaveLength(139);
+  expect(NPC_APPEARANCE_FAMILIES).toHaveLength(209);
   for (const [name, count] of Object.entries({
     viking: 10,
     elven: 11,

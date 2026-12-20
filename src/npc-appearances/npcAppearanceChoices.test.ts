@@ -26,7 +26,7 @@ describe('published NPC look choices', () => {
     }
   });
   it('offers families, not hundreds of variants in the appearance selector', () => {
-    expect(NPC_APPEARANCE_FAMILIES).toHaveLength(139);
+    expect(NPC_APPEARANCE_FAMILIES).toHaveLength(209);
     const villagers = NPC_APPEARANCE_FAMILIES.filter(
       (f) => f.defaultLook.sourcePack === 'polygon-fantasy-village'
     );
@@ -39,6 +39,8 @@ describe('published NPC look choices', () => {
       'Village Woman 02',
       'Village Woman 03',
       'Village Woman 04',
+      'Barmaid 01',
+      'Butcher 01',
     ]);
     const kingdom = NPC_APPEARANCE_FAMILIES.filter((family) =>
       family.ref.startsWith('dnd5e:npcs:kingdom:')

@@ -1096,11 +1096,15 @@ Shared activity eligibility requires a provider-approved exact appearance or
 an exact standing digest verified against the library binding. A matching
 joint count alone grants nothing. The supported set contains 17 non-moving
 choices and one walk. The 18 embedded-only bodies keep native locomotion.
+The remaining 70 have target-specific idle/walk pairs. Their different
+bindings never become eligible for a shared library by joint count.
 Rules-bound source files can supply looks under distinct presentation IDs;
 that never adds a rules default or grants a weapon socket.
 
-Dark Fantasy, Fantasy Characters and Fantasy Rivals use native palette maps
-without attachments or vertex tints. Palette letters select complete native
+Dark Fantasy, Fantasy Characters and Fantasy Rivals use native palette maps.
+Selected Dark Fantasy and Dungeons Realms heads use verified, extended
+model pairs only when an attachment is selected. Previously published native
+palette IDs keep the original pairs. Palette letters select complete native
 textures, not independent skin colors. Rivals also supports D. Their exact
 look refs and model pairs belong to the separately pinned fantasy release.
 

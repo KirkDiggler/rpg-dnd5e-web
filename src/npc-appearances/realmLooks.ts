@@ -19,6 +19,9 @@ interface RealmGroup {
   id: string;
   native?: boolean;
   jointCount?: number;
+  clips?: string[];
+  palette?: string;
+  baseHash?: string;
   pack: string;
   maps: string[];
   bodies: RealmBody[];
@@ -39,7 +42,12 @@ export function createRealmCatalog(
   recipe: VillageRecipe,
   donor: GeneratedNpcAppearance
 ) {
-  const releases = [recipe.realms, recipe.fantasy, recipe.coverage];
+  const releases = [
+    recipe.realms,
+    recipe.fantasy,
+    recipe.coverage,
+    recipe.retarget,
+  ];
   const families = new Map<string, ReturnType<typeof makeFamily>>();
   const exact = new Map<string, number>();
   const cache = new Map<string, GeneratedNpcAppearance>();
@@ -49,7 +57,13 @@ export function createRealmCatalog(
     body: RealmBody,
     release: RealmRelease
   ) {
-    const pirate = group.id === 'pirate';
+    const pirate = group.id === 'pirate' || group.palette === 'pirate';
+    const village = group.palette === 'village';
+    const upgraded = !!group.baseHash;
+    // Append head combinations after the original native style/skin ordinals.
+    const order = upgraded
+      ? (['hair', 'beard', 'ear', 'color', 'style', 'skin'] as const)
+      : keys;
     const defaults: Choice = {
       style: '01',
       skin: 'A',
@@ -59,19 +73,23 @@ export function createRealmCatalog(
       color: body.color,
     };
     const axes = {
-      style: [...new Set(group.maps.map((code) => code.slice(0, 2)))],
-      skin: pirate
-        ? body.cells
-          ? Object.keys(recipe.skin)
-          : ['A']
-        : [...new Set(group.maps.map((code) => code.slice(3)))],
+      style: group.palette
+        ? Object.keys(recipe.outfits)
+        : [...new Set(group.maps.map((code) => code.slice(0, 2)))],
+      skin: village
+        ? Object.keys(recipe.skin)
+        : pirate
+          ? body.cells
+            ? Object.keys(recipe.skin)
+            : ['A']
+          : [...new Set(group.maps.map((code) => code.slice(3)))],
       hair: ['', ...body.hair],
       beard: ['', ...body.beards],
       ear: ['', ...body.ears],
       color: body.hair.length ? Object.keys(recipe.colors) : [body.color],
     };
     function ordinal(c: Choice) {
-      return keys.reduce((n, k) => {
+      return order.reduce((n, k) => {
         const i = axes[k].indexOf(c[k]);
         if (i < 0) throw new Error('Unsupported realm choice');
         return n * axes[k].length + i;
@@ -86,8 +104,8 @@ export function createRealmCatalog(
     }
     function at(i: number) {
       const choice = { ...defaults };
-      for (let j = keys.length - 1; j >= 0; j--) {
-        const k = keys[j]!;
+      for (let j = order.length - 1; j >= 0; j--) {
+        const k = order[j]!;
         choice[k] = axes[k][i % axes[k].length]!;
         i = Math.floor(i / axes[k].length);
       }
@@ -103,6 +121,7 @@ export function createRealmCatalog(
       at,
       ordinal,
       pirate,
+      village,
       release,
       cells: new Set(body.cells),
     };
@@ -111,13 +130,21 @@ export function createRealmCatalog(
   let stride = 1;
   for (const release of releases) {
     if (!release) continue;
-    for (const group of release.groups)
+    for (const original of release.groups) {
+      const group =
+        recipe.retarget?.upgrades.find((g) => g.id === original.id) ?? original;
+      if (
+        group.baseHash &&
+        release.files[group.id + '-standing.glb'] !== group.baseHash
+      )
+        throw new Error('Unverified head extension');
       for (const body of group.bodies) {
         const row = makeFamily(group, body, release);
         rows.push(row);
         families.set(body.family, row);
         stride = Math.max(stride, row.count);
       }
+    }
   }
   rows.forEach((row, n) => {
     for (let i = 0; i < row.count; i++) {
@@ -143,6 +170,8 @@ export function createRealmCatalog(
     if (!row) return;
     const { body, group, release } = row;
     const { style, skin, hair, beard, ear, color } = choice(ref)!;
+    const models =
+      group.baseHash && (hair || beard || ear) ? recipe.retarget! : release;
     const standing = `${group.id}-standing.glb`,
       downed = `${group.id}-downed.glb`;
     const displayName =
@@ -161,29 +190,37 @@ export function createRealmCatalog(
     const look = Object.freeze({
       ...donor,
       releaseId:
-        release === recipe.coverage
-          ? 'coverage-v1'
-          : group.native
-            ? 'fantasy-v1'
-            : 'realms-v1',
+        release === recipe.retarget
+          ? 'retarget-v1'
+          : release === recipe.coverage
+            ? 'coverage-v1'
+            : group.native
+              ? 'fantasy-v1'
+              : 'realms-v1',
+      animationClips: group.clips ?? donor.animationClips,
       jointCount: group.jointCount ?? donor.jointCount,
-      rootWrapper: group.native
-        ? `Standing ${group.jointCount === 55 ? 'Root' : 'Armature'}; downed Root; centimetres to metres.`
-        : donor.rootWrapper,
+      rootWrapper:
+        release === recipe.retarget
+          ? 'Target skeleton; static mesh in metres.'
+          : group.native
+            ? `Standing ${group.jointCount === 55 ? 'Root' : 'Armature'}; downed Root; centimetres to metres.`
+            : donor.rootWrapper,
       assetRef: ref,
       manifestId: ref,
       displayName,
       sourceName: body.body,
       sourcePack:
-        group.id === 'kingdom-extra'
-          ? 'polygon-fantasy-kingdom'
-          : group.native
-            ? `polygon-${group.id}`
-            : `polygon-${group.id}-realm`,
-      standingUrl: release.root + standing,
-      downedUrl: release.root + downed,
-      standingSha256: release.files[standing]!,
-      downedSha256: release.files[downed]!,
+        release === recipe.retarget
+          ? `polygon-${group.pack.toLowerCase().replaceAll(' ', '-')}`
+          : group.id === 'kingdom-extra'
+            ? 'polygon-fantasy-kingdom'
+            : group.native
+              ? `polygon-${group.id}`
+              : `polygon-${group.id}-realm`,
+      standingUrl: models.root + standing,
+      downedUrl: models.root + downed,
+      standingSha256: models.files[standing]!,
+      downedSha256: models.files[downed]!,
       look: Object.freeze({ familyRef: body.family, style, skinPalette: skin }),
     });
     cache.set(ref, look);
@@ -203,6 +240,9 @@ export function createRealmCatalog(
   function atlas(ref: string) {
     const row = family(ref)!;
     const { style, skin } = choice(ref)!;
+    if (row.village) return recipe.root + recipe.outfits[style]!;
+    if (row.group.palette === 'pirate')
+      return `${recipe.realms!.root}pirate-${style}_A.png`;
     return `${row.release.root}${row.group.id}-${style}_${row.pirate ? 'A' : skin}.png`;
   }
   return {

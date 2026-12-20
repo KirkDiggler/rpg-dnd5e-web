@@ -2,6 +2,7 @@ import { VILLAGE } from '@/generated/npcAppearanceCatalog';
 import { useGLTF, useTexture } from '@react-three/drei';
 import { useEffect, useMemo, type ReactNode } from 'react';
 import {
+  CanvasTexture,
   Color,
   Float32BufferAttribute,
   Mesh,
@@ -70,6 +71,41 @@ export function prepareVillageModel(
   const hair = new Color(recipe.colors[look.color]!);
   const dispose: Array<() => void> = [() => map.dispose()];
   const remove: Mesh[] = [];
+  let hairMap: Texture | undefined;
+  // Only attachment materials use this neutral atlas. Never bleach a shared
+  // body, an ear, a beard clasp or the cached source texture.
+  const boxes =
+    realm?.group.pack === 'Goblin War Camp'
+      ? [[0.058, 0.071, 0.797, 0.816]]
+      : realm?.group.pack === 'Dark Fantasy'
+        ? [
+            [0.044, 0.055, 0.797, 0.816],
+            [0.076, 0.083, 0.797, 0.816],
+          ]
+        : [[0.044, 0.055, 0.797, 0.816]];
+  function neutralHair() {
+    if (hairMap) return hairMap;
+    const canvas = document.createElement('canvas');
+    const image = atlas.image as HTMLImageElement;
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(image, 0, 0);
+    context.fillStyle = '#fff';
+    for (const [l, r, t, b] of boxes)
+      context.fillRect(
+        Math.floor(l! * canvas.width),
+        Math.floor(t! * canvas.height),
+        Math.ceil((r! - l!) * canvas.width) + 1,
+        Math.ceil((b! - t!) * canvas.height) + 1
+      );
+    const result = new CanvasTexture(canvas);
+    result.flipY = false;
+    result.colorSpace = SRGBColorSpace;
+    dispose.push(() => result.dispose());
+    hairMap = result;
+    return result;
+  }
   scene.traverse((node) => {
     if (!(node instanceof Mesh)) return;
     if (node instanceof SkinnedMesh)
@@ -92,6 +128,11 @@ export function prepareVillageModel(
       geometry.scale(1.06, 1, 1);
       geometry.translate(0, downed ? -1.2 : 0.012, 0);
     }
+    const slotTint =
+      realm?.group.native &&
+      !realm.village &&
+      !realm.pirate &&
+      (node.name === look.hair || node.name === look.beard);
     const uv = geometry.getAttribute('uv');
     const rgb = new Float32BufferAttribute(
       new Float32Array(uv.count * 3).fill(1),
@@ -100,8 +141,15 @@ export function prepareVillageModel(
     for (let i = 0; i < uv.count; i++) {
       const u = uv.getX(i),
         v = uv.getY(i);
-      if (realm?.group.native) continue;
-      if (realm) {
+      if (realm?.group.native && !realm.village && !realm.pirate) {
+        if (
+          slotTint &&
+          boxes.some(([l, r, t, b]) => u >= l! && u <= r! && v >= t! && v <= b!)
+        )
+          rgb.setXYZ(i, hair.r, hair.g, hair.b);
+        continue;
+      }
+      if (realm && !realm.village) {
         const x = u * 4096,
           y = v * 4096;
         const pigment = realm.pirate
@@ -138,7 +186,7 @@ export function prepareVillageModel(
     geometry.setAttribute('color', rgb);
     node.geometry = geometry;
     const material = (node.material as MeshStandardMaterial).clone();
-    material.map = map;
+    material.map = slotTint ? neutralHair() : map;
     material.vertexColors = true;
     node.material = material;
     dispose.push(() => {

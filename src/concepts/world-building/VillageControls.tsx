@@ -18,6 +18,8 @@ export function VillageControls({
   const hairSlots = row?.body.hair ?? recipe.hair;
   const beardSlots = row?.body.beards ?? recipe.beard;
   const ears = row?.body.ears ?? [];
+  const onlyHead = row?.group.maps.length === 1 && !row.group.palette;
+  if (onlyHead && !hairSlots.length) return <small>Original appearance</small>;
   const headTitle = ears.length
     ? 'Hair & ears'
     : beardSlots.length
@@ -27,16 +29,18 @@ export function VillageControls({
   return (
     <div className="al-village">
       <div className="al-row">
-        <button aria-pressed={!head} onClick={() => setHead(false)}>
-          Outfit &amp; skin
-        </button>
+        {!onlyHead && (
+          <button aria-pressed={!head} onClick={() => setHead(false)}>
+            Outfit &amp; skin
+          </button>
+        )}
         {!!hairSlots.length && (
-          <button aria-pressed={head} onClick={() => setHead(true)}>
+          <button aria-pressed={onlyHead || head} onClick={() => setHead(true)}>
             {headTitle}
           </button>
         )}
       </div>
-      {head && hairSlots.length > 0 ? (
+      {(onlyHead || head) && hairSlots.length > 0 ? (
         <>
           <strong>
             {beardSlots.length ? 'Hair & beard color' : 'Hair color'}
@@ -64,7 +68,11 @@ export function VillageControls({
             entries={['', ...hairSlots].map((hair) =>
               variant(appearanceRef, { hair })
             )}
-            headLabel={(ref) => choice(ref)!.hair.replace('_', ' ') || 'Bald'}
+            headLabel={(ref) =>
+              choice(ref)!
+                .hair.replace(/^Dwarf_/, '')
+                .replaceAll('_', ' ') || 'Bald'
+            }
           />
           {!!ears.length && (
             <>
@@ -77,7 +85,9 @@ export function VillageControls({
                   realms.variant(appearanceRef, { ear })
                 )}
                 headLabel={(ref) =>
-                  ['Human', 'Short', 'High', 'Swept', 'Long'][
+                  (ears.length === 1
+                    ? ['Natural', 'Pointed']
+                    : ['Human', 'Short', 'High', 'Swept', 'Long'])[
                     ears.indexOf(realms.choice(ref)!.ear) + 1
                   ]!
                 }
@@ -97,7 +107,9 @@ export function VillageControls({
                 headLabel={(ref) =>
                   choice(ref)!.beard
                     ? row
-                      ? choice(ref)!.beard.replace('_', ' ')
+                      ? choice(ref)!
+                          .beard.replace(/^Dwarf_/, '')
+                          .replaceAll('_', ' ')
                       : 'Full beard'
                     : 'Clean-shaven'
                 }

@@ -7,7 +7,7 @@ import { expect, it } from 'vitest';
 import { npcActivityProfile, unsupportedNpcDefault } from './activityProfile';
 
 it('binds only the 121 verified bodies, across every offered palette and fitted head', () => {
-  expect(NPC_APPEARANCE_FAMILIES).toHaveLength(139);
+  expect(NPC_APPEARANCE_FAMILIES).toHaveLength(209);
   const supported = NPC_APPEARANCE_FAMILIES.filter((f) =>
     npcActivityProfile({ appearanceRef: f.ref })
   );

@@ -196,6 +196,7 @@ function parseSelection(selectionPath) {
         'realmsSha256',
         'fantasySha256',
         'coverageSha256',
+        'retargetSha256',
       ].filter((key) => value && Object.hasOwn(value, key)),
     ],
     'release selection'
@@ -320,6 +321,7 @@ function parseSelection(selectionPath) {
     realmsSha256: selection.realmsSha256,
     fantasySha256: selection.fantasySha256,
     coverageSha256: selection.coverageSha256,
+    retargetSha256: selection.retargetSha256,
     releases,
     weaponSets,
     activityProfiles,
@@ -634,8 +636,11 @@ function villageRecipe(
   realmsHash,
   fantasyHash,
   coverageHash,
-  profiles
+  profiles,
+  retargetHash
 ) {
+  if (retargetHash !== undefined && coverageHash === undefined)
+    fail('Retargets require the coverage release');
   if (coverageHash !== undefined && fantasyHash === undefined)
     fail('Coverage requires the complete fantasy roster');
   if (fantasyHash !== undefined && realmsHash === undefined)
@@ -732,6 +737,62 @@ function villageRecipe(
     roster: { ...roster, root: RUNTIME_URL_ROOT + directory },
   };
   if (realmsHash === undefined) return result;
+  function retarget() {
+    const root = 'npcs/looks/retarget-v1/';
+    const { files, groups, upgrades } = readJsonFile(
+      checked('retarget.json', retargetHash, root),
+      'Target-specific motion'
+    ).value;
+    if (
+      groups.length !== 70 ||
+      upgrades
+        .map((g) => g.id)
+        .sort()
+        .join() !== 'dark-fantasy,dungeons-realms'
+    )
+      fail('Unexpected retarget groups');
+    const resources = [];
+    for (const group of [...groups, ...upgrades]) {
+      const { id, bodies, groundShift } = group;
+      if (!/^[a-z0-9-]+$/.test(id) || !group.native)
+        fail('Unexpected retarget ID');
+      const standing = `${id}-standing.glb`;
+      resources.push(standing, `${id}-downed.glb`);
+      if (upgrades.includes(group)) {
+        const profile = profiles.find((p) =>
+          p.standingHashes?.includes(group.baseHash)
+        );
+        if (!profile || profile.jointCount !== group.jointCount)
+          fail('Missing verified head extension binding');
+        profile.standingHashes.push(files[standing]);
+      } else {
+        if (
+          bodies.length !== 1 ||
+          bodies[0].family !== `dnd5e:npcs:retarget:${id}` ||
+          used.has(bodies[0].family) ||
+          !group.clips.includes('Walk_Forward') ||
+          !group.clips.some((c) => /idle/i.test(c))
+        )
+          fail('Invalid retarget pair');
+        used.add(bodies[0].family);
+        resources.push(`${id}-01_A.png`);
+      }
+      for (const b of bodies) {
+        if (
+          !['', ...b.hair].includes(b.defaultHair) ||
+          !['', ...b.beards].includes(b.defaultBeard) ||
+          !['', ...b.ears].includes(b.ear) ||
+          [b.body, ...b.hair, ...b.beards, ...b.ears].some(
+            (n) => !Number.isFinite(groundShift[n])
+          )
+        )
+          fail('Invalid retarget fit');
+      }
+    }
+    exactObject(files, resources, 'Retarget resources');
+    for (const file of resources) checked(file, files[file], root);
+    return { root: RUNTIME_URL_ROOT + root, files, groups, upgrades };
+  }
   function coverage() {
     const root = 'npcs/looks/coverage-v1/';
     const { groups, embedded, files, motion } = readJsonFile(
@@ -942,6 +1003,7 @@ function villageRecipe(
     ...result,
     realms: packRelease('realms', realmsHash),
     ...(coverageHash === undefined ? {} : { coverage: coverage() }),
+    ...(retargetHash === undefined ? {} : { retarget: retarget() }),
     ...(fantasyHash === undefined
       ? {}
       : { fantasy: packRelease('fantasy', fantasyHash) }),
@@ -1026,7 +1088,8 @@ export function generateNpcAppearanceCatalog({
       selection.realmsSha256,
       selection.fantasySha256,
       selection.coverageSha256,
-      manifest.activityProfiles
+      manifest.activityProfiles,
+      selection.retargetSha256
     ),
   });
   if (
