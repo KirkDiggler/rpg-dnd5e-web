@@ -49,6 +49,21 @@ undo and redo a successful one, then reopen the saved site. Previously placed
 actors retain their exact looks even if a look leaves the list. Compare names,
 factions and behaviours with ordinary placement. Use only disposable test sites.
 
+### Village hair, beard and colors
+
+Under **Asset Library → Cast**, select Village Man 01. Choose outfit 03, then
+**Hair & beard → Bald → Full beard → Gray**. Collect that look. Choose Hair 16,
+Clean-shaven and Auburn, and collect again without changing outfits. Switch to
+Walk and back to **Outfit & skin**. All four outfit portraits should show the
+selected hairstyle; changing skin should preserve the outfit and hair color.
+Check that the eyebrows follow the hair and that ties, ribbons and clothing
+keep their own colors. Reset hair and beard without resetting the outfit.
+
+Place both looks using the same creature. Save and reopen, then check the
+same choices in play, the roster portrait and the downed representation.
+A previously saved Village look still uses its original model. A body with
+no published parts does not offer these controls.
+
 ### Update a list idle without changing personal choices
 
 In Asset Library → Cast, give Nobles a **List default idle** of Arms folded

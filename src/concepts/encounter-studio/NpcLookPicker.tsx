@@ -24,7 +24,11 @@ export function NpcLookPicker({
   placement = false,
   entries = defaults,
   exact = false,
+  headLabel,
+  variants,
 }: {
+  variants?: readonly (typeof defaults)[number][];
+  headLabel?: (ref: string) => string;
   exact?: boolean;
   entries?: typeof defaults;
   placement?: boolean;
@@ -36,7 +40,7 @@ export function NpcLookPicker({
   const { family, current } = npcAppearanceOptions(value);
   const selected = current?.look;
   // Only show exact published combinations. Each strip holds the other axis fixed.
-  const looks = selected ? (family?.looks ?? []) : [];
+  const looks = selected ? (variants ?? family?.looks ?? []) : [];
   const styles = looks.filter(
     (entry) => entry.look?.skinPalette === selected?.skinPalette
   );
@@ -61,8 +65,9 @@ export function NpcLookPicker({
     placement ? axis !== 'family' && entries.length > 1 : axis === 'family'
   );
   const queue = visible.flatMap(({ entries }) => entries);
+  const head = !!headLabel;
   const pending = queue.find(
-    (entry) => !THUMBNAILS.has(npcAppearanceThumbnailKey(entry))
+    (entry) => !THUMBNAILS.has(npcAppearanceThumbnailKey(entry, head))
   );
   const settle = useCallback((key: string, thumbnail: Thumbnail): void => {
     THUMBNAILS.set(key, thumbnail);
@@ -83,11 +88,11 @@ export function NpcLookPicker({
               )}
               {entries.map((entry) => {
                 const thumbnail = THUMBNAILS.get(
-                  npcAppearanceThumbnailKey(entry)
+                  npcAppearanceThumbnailKey(entry, head)
                 );
                 const name =
                   axis === 'family'
-                    ? entry.displayName
+                    ? (headLabel?.(entry.assetRef) ?? entry.displayName)
                     : `${title} ${entry.look?.[axis]}`;
                 const active = checked === entry.assetRef;
                 return (
@@ -133,11 +138,12 @@ export function NpcLookPicker({
       {pending && (
         <NpcAppearanceThumbnailProducer
           appearance={pending}
+          head={head}
           onComplete={(key, image) => settle(key, { status: 'ready', image })}
           onError={(key, message) => settle(key, { status: 'error', message })}
           onRootError={(message) => {
             for (const entry of queue) {
-              const key = npcAppearanceThumbnailKey(entry);
+              const key = npcAppearanceThumbnailKey(entry, head);
               if (!THUMBNAILS.has(key))
                 THUMBNAILS.set(key, { status: 'error', message });
             }

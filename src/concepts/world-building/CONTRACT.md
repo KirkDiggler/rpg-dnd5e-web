@@ -1092,6 +1092,17 @@ selectable. Unsupported explicit idles remain visible for repair and prevent
 placement of that look and shuffle of the list. Walk is a preview control.
 Lists carry no monster ref, behaviour or faction.
 
+Village Man 01 additionally exposes a pinned modular recipe. An exact lookup
+selects a complete outfit, skin, hair, facial hair and shared hair color. The
+original appearances keep their refs and bytes. The recipe's immutable axis
+order defines its versioned identifiers. Incoming refs are never parsed to
+construct a path or infer an option. The family roster and ordinary shuffle
+are not expanded into a list of permutations. A collection can contain two
+versions of one outfit. Selected parts use per-instance geometry and materials;
+only the visible parts contribute to the static ground offset. Portraits and
+placements use the same look selection as the Cast preview. The document
+stores `appearanceRef`, not cosmetic fields or model URLs.
+
 Optional `castRoles[].defaultActivityRef` applies to compatible new placements
 without a saved look idle. The library identifies incompatible looks; they use
 their own idle. `scene.castIdleSources` maps linked actor IDs to a list ID and

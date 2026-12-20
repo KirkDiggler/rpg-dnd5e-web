@@ -1,6 +1,8 @@
+import { VILLAGE } from '@/generated/npcAppearanceCatalog';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { CastLibrary } from './CastLibrary';
 import type { CastRole } from './castRoles';
 import { PaletteDiscovery } from './PaletteDiscovery';
 vi.mock('./CastPreview', () => ({
@@ -20,6 +22,49 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
 });
+it('collects two versions of one outfit and remembers the exact hair, beard and color', () => {
+  let saved: CastRole[] = [];
+  function Editor() {
+    const [roles, set] = useState<CastRole[]>([
+      { id: 'court', name: 'Nobles', lookRefs: [] },
+    ]);
+    return (
+      <CastLibrary
+        roles={roles}
+        change={(next) => {
+          saved = next;
+          set(next);
+        }}
+      />
+    );
+  }
+  render(<Editor />);
+  const pick = (name: string) =>
+    fireEvent.click(screen.getByRole('radio', { name }));
+  const click = (name: string) =>
+    fireEvent.click(screen.getByRole('button', { name }));
+  pick('Style 03');
+  click('Hair & beard');
+  pick('Bald');
+  pick('Full beard');
+  click('Gray');
+  click('Add to Nobles');
+  pick('Hair 16');
+  pick('Clean-shaven');
+  click('Auburn');
+  click('Add to Nobles');
+  const refs = saved[0]!.lookRefs;
+  expect(refs.map((r) => VILLAGE.choice(r))).toMatchObject([
+    { style: '03', hair: '', beard: 'Beard_01', color: 'Gray' },
+    { style: '03', hair: 'Hair_16', beard: '', color: 'Auburn' },
+  ]);
+  click('Outfit & skin');
+  pick('Style 04');
+  expect(VILLAGE.choice(screen.getByRole('status').textContent!)).toMatchObject(
+    { style: '04', hair: 'Hair_16', color: 'Auburn' }
+  );
+});
+
 it('curates two bodies without changing prop finishes or needing a region', () => {
   HTMLDialogElement.prototype.showModal = function () {
     this.open = true;
@@ -57,6 +102,7 @@ it('curates two bodies without changing prop finishes or needing a region', () =
     fireEvent.click(screen.getByRole('radio', { name }));
   const add = () => screen.getByRole('button', { name: 'Add to Nobles' });
   pick('Village Man 01');
+  expect(screen.getByRole('radio', { name: 'Skin palette F' })).toBeTruthy();
   pick('Style 03');
   pick('Skin palette B');
   expect(screen.getByRole('status').textContent).toBe(

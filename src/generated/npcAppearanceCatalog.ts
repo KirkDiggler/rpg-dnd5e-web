@@ -2,13 +2,13 @@
 
 import type { MainHandSocket } from '../components/hex-grid/mainHandPresentation';
 import type { NpcActivityProfile } from '../npc-activities/activityTypes';
-
+import { createVillageCatalog } from '../npc-appearances/villageLooks';
 export const GENERATED_NPC_APPEARANCE_PROVIDER = Object.freeze({
-  commit: 'dff41424c07450469656729516b7317635666a83',
+  commit: 'a4dc51c6c11f7e0de3a7a93dae1395d1e9915128',
   manifestSha256:
     'f789d267ccd08dc9d4da0ec7891e0367b77fb1fbef1a96c4107ec7dec70639f0',
   selectionSha256:
-    '5ef7c0de5cd6948604c8241ff0272701285842289a89007b4babd7dd31b9961c',
+    'e2ce7196c568df5f7d0b6d4e1c2b3c984110bf876ec1e9daea65f77953e1be31',
   releases: Object.freeze([
     'goblin-human-palettes-v2',
     'goblin-war-camp-v1',
@@ -9961,7 +9961,110 @@ export const GENERATED_NPC_APPEARANCES: Readonly<
 /** Deterministic exact release selection; it is separate from every prop catalog. */
 export const NPC_APPEARANCE_CATALOG: readonly GeneratedNpcAppearance[] =
   Object.freeze(Object.values(GENERATED_NPC_APPEARANCES));
-
+export const VILLAGE = createVillageCatalog(
+  {
+    family: 'dnd5e:npcs:village:male-01',
+    prefix: 'dnd5e:npcs:village:male-01-v1-',
+    partsSha256:
+      '5f9b85e76bec6ce5156bc8b06e16e7719b49584b21acb557a4f92a74ce630c4b',
+    skin: {
+      A: '#d39364',
+      B: '#f4bb94',
+      C: '#593328',
+      D: '#ffdec2',
+      E: '#b8744d',
+      F: '#874e37',
+    },
+    colors: {
+      Brown: '#69402c',
+      Black: '#211d20',
+      Auburn: '#a34421',
+      Blonde: '#dbac62',
+      Gray: '#908e89',
+      White: '#ffffff',
+    },
+    beard: ['Beard_01'],
+    body: 'SM_Chr_Male_01',
+    groundShift: {
+      Beard_01: -0.23262574851003173,
+      Hair_01: -0.03987262307496413,
+      Hair_02: -0.033805575452850734,
+      Hair_03: -0.03584060892711857,
+      Hair_04: -3.310295276781616e-8,
+      Hair_05: 1.1600524121163636e-8,
+      Hair_06: -0.043185258354829295,
+      Hair_15: -0.04333167915631755,
+      Hair_16: -0.04333167915631755,
+      SM_Chr_Male_01: -0.04476574901114633,
+    },
+    hair: [
+      'Hair_01',
+      'Hair_02',
+      'Hair_03',
+      'Hair_04',
+      'Hair_05',
+      'Hair_06',
+      'Hair_15',
+      'Hair_16',
+    ],
+    outfits: {
+      '01': 'outfit-01.png',
+      '02': 'outfit-02.png',
+      '03': 'outfit-03.png',
+      '04': 'outfit-04.png',
+    },
+    regions: {
+      hair: [[0.045, 0.055, 0.8, 0.806]],
+      skin: [
+        [0.024, 0.031, 0.793, 0.794],
+        [0.024, 0.031, 0.807, 0.818],
+        [0.024, 0.031, 0.834, 0.836],
+      ],
+    },
+    sha256: {
+      'downed.glb':
+        '5119127a833b41b5c32d0d31dd1f7175a121208750a082e6cf94edcb4cd0311c',
+      'outfit-01.png':
+        '438caa955172a07ffcd7d6e2a2178050a6a6576cbdf56ab5174af3a2af0dccb5',
+      'outfit-02.png':
+        '1bed5b42f83cfd89b3379f6568eea4840964e089a987b84f5bfe0c5ce88055ff',
+      'outfit-03.png':
+        '83a65851d76fe45e2ba117c8462722eed9322eda3289f2d727883f19baac75cd',
+      'outfit-04.png':
+        '6b7e4bed6d5ab43021019e9a4da0b1df345f24db398325b3b1334750959d579e',
+      'standing.glb':
+        '425a65de5c661c0acc0c899b7d131b4168fcdfe54346ba89878e7c6ded4f4b53',
+    },
+    tintTriangles: {
+      downed: {
+        Beard_01: { hair: 346, native: 0, skin: 0 },
+        Hair_01: { hair: 714, native: 0, skin: 0 },
+        Hair_02: { hair: 747, native: 0, skin: 0 },
+        Hair_03: { hair: 744, native: 0, skin: 0 },
+        Hair_04: { hair: 364, native: 38, skin: 0 },
+        Hair_05: { hair: 458, native: 36, skin: 0 },
+        Hair_06: { hair: 792, native: 0, skin: 0 },
+        Hair_15: { hair: 402, native: 0, skin: 0 },
+        Hair_16: { hair: 268, native: 180, skin: 0 },
+        SM_Chr_Male_01: { hair: 24, native: 1974, skin: 434 },
+      },
+      standing: {
+        Beard_01: { hair: 346, native: 0, skin: 0 },
+        Hair_01: { hair: 714, native: 0, skin: 0 },
+        Hair_02: { hair: 747, native: 0, skin: 0 },
+        Hair_03: { hair: 744, native: 0, skin: 0 },
+        Hair_04: { hair: 364, native: 38, skin: 0 },
+        Hair_05: { hair: 458, native: 36, skin: 0 },
+        Hair_06: { hair: 792, native: 0, skin: 0 },
+        Hair_15: { hair: 402, native: 0, skin: 0 },
+        Hair_16: { hair: 268, native: 180, skin: 0 },
+        SM_Chr_Male_01: { hair: 24, native: 1974, skin: 434 },
+      },
+    },
+    root: '/models/synty/npcs/looks/village-v1/',
+  },
+  NPC_APPEARANCE_CATALOG
+);
 /** Exact-only lookup. It never substitutes an appearance or rules identity. */
 export function resolveNpcAppearance(
   assetRef: string,
@@ -9969,7 +10072,7 @@ export function resolveNpcAppearance(
 ): GeneratedNpcAppearance | undefined {
   const appearance = Object.hasOwn(GENERATED_NPC_APPEARANCES, assetRef)
     ? GENERATED_NPC_APPEARANCES[assetRef]
-    : undefined;
+    : VILLAGE.looks.get(assetRef);
   if (!appearance) {
     onDiagnostic?.({ assetRef, reason: 'unsupported-exact-asset-ref' });
   }

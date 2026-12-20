@@ -1,4 +1,7 @@
-import { resolveNpcAppearance } from '@/generated/npcAppearanceCatalog';
+import {
+  resolveNpcAppearance,
+  VILLAGE,
+} from '@/generated/npcAppearanceCatalog';
 import {
   npcActivityProfile,
   unsupportedNpcDefault,
@@ -13,6 +16,7 @@ import { castIdleCounts, listActivities, supportsIdle } from './castIdle';
 import { CastPreview } from './CastPreview';
 import type { CastRole } from './castRoles';
 import type { RoomDraft } from './roomDraft';
+import { VillageControls } from './VillageControls';
 
 export interface IdleControls {
   draft: RoomDraft;
@@ -311,13 +315,18 @@ export function CastLibrary({
               </button>
             </section>
           )}
-          {family && family.looks.length > 1 && (
-            <NpcLookPicker
-              label="Appearance"
-              placement
-              value={ref}
-              onChange={pick}
-            />
+          {VILLAGE.choice(ref) ? (
+            <VillageControls appearanceRef={ref} onChange={pick} />
+          ) : (
+            family &&
+            family.looks.length > 1 && (
+              <NpcLookPicker
+                label="Appearance"
+                placement
+                value={ref}
+                onChange={pick}
+              />
+            )
           )}
         </aside>
       </div>

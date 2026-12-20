@@ -1,5 +1,7 @@
 import {
   NPC_APPEARANCE_CATALOG,
+  resolveNpcAppearance,
+  VILLAGE,
   type GeneratedNpcAppearance,
 } from '@/generated/npcAppearanceCatalog';
 
@@ -32,6 +34,26 @@ export const NPC_APPEARANCE_FAMILIES = buildNpcAppearanceFamilies(
   NPC_APPEARANCE_CATALOG
 );
 
+/** Project the outfit grid for this head only; don't add variants to the body roster. */
+export function appearanceFamiliesFor(
+  ref: string | undefined,
+  families = NPC_APPEARANCE_FAMILIES
+) {
+  if (!ref || !VILLAGE.looks.has(ref)) return families;
+  return families.map((f) =>
+    f.ref !== VILLAGE.recipe.family
+      ? f
+      : {
+          ...f,
+          looks: Object.keys(VILLAGE.recipe.outfits).flatMap((style) =>
+            Object.keys(VILLAGE.recipe.skin).map((skin) =>
+              VILLAGE.variant(ref, { style, skin })
+            )
+          ),
+        }
+  );
+}
+
 /** Shared projection for the editor and Arrange. No ref-name conventions. */
 export function npcAppearanceOptions(ref: string | undefined): {
   current: GeneratedNpcAppearance | undefined;
@@ -39,10 +61,8 @@ export function npcAppearanceOptions(ref: string | undefined): {
   styles: string[];
   skinPalettes: string[];
 } {
-  const current = NPC_APPEARANCE_CATALOG.find(
-    (entry) => entry.assetRef === ref
-  );
-  const family = NPC_APPEARANCE_FAMILIES.find(
+  const current = ref ? resolveNpcAppearance(ref) : undefined;
+  const family = appearanceFamiliesFor(ref).find(
     (entry) => entry.ref === (current?.look?.familyRef ?? current?.assetRef)
   );
   return {
@@ -75,14 +95,15 @@ export function chooseNpcAppearance(
   families: readonly NpcAppearanceFamily[] = NPC_APPEARANCE_FAMILIES
 ): string {
   if (input.control === 'family' && input.value === '') return '';
-  const current = families
+  const projected = appearanceFamiliesFor(input.currentRef, families);
+  const current = projected
     .flatMap((family) => family.looks)
     .find((look) => look.assetRef === input.currentRef);
   const familyRef =
     input.control === 'family'
       ? input.value
       : (current?.look?.familyRef ?? current?.assetRef);
-  const family = families.find((candidate) => candidate.ref === familyRef);
+  const family = projected.find((candidate) => candidate.ref === familyRef);
   if (!family) throw new Error('Choose an available appearance first.');
   if (input.control === 'family') {
     const retained =

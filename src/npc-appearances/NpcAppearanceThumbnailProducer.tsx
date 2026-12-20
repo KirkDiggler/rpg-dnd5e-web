@@ -11,6 +11,7 @@ export interface NpcAppearanceThumbnailProducerProps extends Omit<
   'children' | 'fitBounds' | 'requestKey'
 > {
   appearance: GeneratedNpcAppearance;
+  head?: boolean;
 }
 
 /** Captures one exact standing appearance through the shared serial thumbnail
@@ -18,20 +19,33 @@ export interface NpcAppearanceThumbnailProducerProps extends Omit<
  * cache the completed image under the callback's exact request key. */
 export function NpcAppearanceThumbnailProducer({
   appearance,
+  head = false,
   ...captureProps
 }: NpcAppearanceThumbnailProducerProps) {
+  const model = (
+    <ClassCharacterModel
+      url={appearance.standingUrl}
+      {...(appearance.standingUrl.includes('/npcs/looks/')
+        ? { npcAppearanceRef: appearance.assetRef }
+        : {})}
+      facingRotation={0}
+      isMoving={false}
+      isDownedVariant={false}
+    />
+  );
   return (
     <ThumbnailRenderer
       {...captureProps}
-      requestKey={npcAppearanceThumbnailKey(appearance)}
+      requestKey={npcAppearanceThumbnailKey(appearance, head)}
       fitBounds={false}
     >
-      <ClassCharacterModel
-        url={appearance.standingUrl}
-        facingRotation={0}
-        isMoving={false}
-        isDownedVariant={false}
-      />
+      {head ? (
+        <group scale={2.7} position={[0, -2.55, 0]}>
+          {model}
+        </group>
+      ) : (
+        model
+      )}
     </ThumbnailRenderer>
   );
 }

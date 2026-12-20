@@ -1,3 +1,7 @@
+import {
+  resolveNpcAppearance,
+  VILLAGE,
+} from '@/generated/npcAppearanceCatalog';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
@@ -67,6 +71,32 @@ function unsourced<T extends { sourceRef?: string }>(draft: T): T {
 }
 
 describe('the draft as a file (rpg-project#578)', () => {
+  it('keeps two exact modular versions of the same outfit through site YAML', () => {
+    const doc = createPopulatedStudioDocument();
+    const ref = VILLAGE.recipe.family;
+    const looks = [
+      VILLAGE.variant(ref, { hair: '', beard: 'Beard_01', color: 'Gray' }),
+      VILLAGE.variant(ref, { hair: 'Hair_16', color: 'Auburn' }),
+    ];
+    doc.draft.scene.castRoles = [
+      {
+        id: 'court',
+        name: 'Nobles',
+        lookRefs: looks.map((look) => look.assetRef),
+      },
+    ];
+    const actor = doc.draft.room.monsterDeclarations[0]!;
+    actor.appearanceRef = looks[0]!.assetRef;
+    const reopened = readDraftYaml(exportDraftYaml(doc, 'modular-cast'));
+    if (!reopened.ok) throw new Error(reopened.refusal);
+    expect(reopened.draft.room.monsterDeclarations[0]).toEqual(actor);
+    expect(
+      reopened.draft.scene.castRoles![0]!.lookRefs.map((key) =>
+        resolveNpcAppearance(key)
+      )
+    ).toEqual(looks);
+  });
+
   it('round-trips two site cast roles independent of region and rules', () => {
     const doc = createPopulatedStudioDocument();
     const roles = [

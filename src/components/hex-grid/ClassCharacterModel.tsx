@@ -52,6 +52,7 @@ import type {
   ActivityCueRequest,
   NpcActivityProfile,
 } from '@/npc-activities/activityTypes';
+import { VillageSource } from '@/npc-appearances/villageModel';
 import { SYNTY_SCALE } from '@/rendering/calibrationConstants';
 import {
   materialChannelSource,
@@ -100,6 +101,7 @@ import {
 } from './SkinnedAccessoryAttachment';
 
 export interface ClassCharacterModelProps {
+  npcAppearanceRef?: string;
   url: string;
   /** Authoring preview only. A culled body need not drive the entire view. */
   sustainOnDraw?: boolean;
@@ -217,7 +219,23 @@ function restoreMaterial(
   material.needsUpdate = true;
 }
 
-export function ClassCharacterModel({
+export function ClassCharacterModel(props: ClassCharacterModelProps) {
+  if (props.url.startsWith('/models/synty/npcs/looks/village-v1/')) {
+    return (
+      <VillageSource
+        key={props.npcAppearanceRef}
+        url={props.url}
+        appearanceRef={props.npcAppearanceRef ?? ''}
+      >
+        {(scene) => <CharacterInstance {...props} preparedScene={scene} />}
+      </VillageSource>
+    );
+  }
+  return <CharacterInstance {...props} />;
+}
+
+function CharacterInstance({
+  preparedScene,
   url,
   materialChannelTreatment,
   isSelected = false,
@@ -241,12 +259,13 @@ export function ClassCharacterModel({
   onAccessoryStatus,
   outfit,
   onOutfitStatus,
-}: ClassCharacterModelProps) {
+}: ClassCharacterModelProps & { preparedScene?: THREE.Object3D }) {
   // useGLTF returns drei's shared, URL-keyed cache — mutating it directly
   // during render is a render-phase side effect on shared state (same
   // rule SyntyHexFloor.tsx/SyntyHexWall.tsx already follow for this exact
   // reason). Clone per-instance and tint/animate the clone instead.
-  const { scene, animations } = useGLTF(url);
+  const { scene: cachedScene, animations } = useGLTF(url);
+  const scene = preparedScene ?? cachedScene;
 
   // Cloned ONCE per scene load (keyed only on `scene`, not on
   // isSelected/isGhost) — this object's identity must stay stable across

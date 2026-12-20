@@ -1,8 +1,12 @@
 import { ErrorBoundary } from '@/components/ui/Feedback/ErrorBoundary';
-import { resolveNpcAppearance } from '@/generated/npcAppearanceCatalog';
+import {
+  resolveNpcAppearance,
+  VILLAGE,
+} from '@/generated/npcAppearanceCatalog';
 import { createActivityPlayback } from '@/npc-activities/activityPlayback';
 import { npcActivityProfile } from '@/npc-activities/activityProfile';
 import type { NpcActivityProfile } from '@/npc-activities/activityTypes';
+import { VillageSource } from '@/npc-appearances/villageModel';
 import { OrbitControls, useGLTF } from '@react-three/drei';
 import { Canvas, useFrame } from '@react-three/fiber';
 import {
@@ -13,7 +17,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import type { AnimationClip } from 'three';
+import type { AnimationClip, Object3D } from 'three';
 import { AnimationMixer, Box3, SkinnedMesh, Vector3 } from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
@@ -31,8 +35,14 @@ function Character({
   idle,
   profile,
   clips,
-}: PreviewMotion & { profile?: NpcActivityProfile; clips?: AnimationClip[] }) {
-  const { scene, animations } = useGLTF(url);
+  preparedScene,
+}: PreviewMotion & {
+  profile?: NpcActivityProfile;
+  clips?: AnimationClip[];
+  preparedScene?: Object3D;
+}) {
+  const { scene: cachedScene, animations } = useGLTF(url);
+  const scene = preparedScene ?? cachedScene;
   const { body, mixer, scale, offset } = useMemo(() => {
     const body = clone(scene);
     // Skin bounds depend on every joint's world transform, including bones
@@ -139,7 +149,20 @@ export function CastPreview({
             <hemisphereLight intensity={1.9} groundColor="#b4a9a1" />
             <directionalLight position={[3, 5, 4]} intensity={2} />
             <Suspense key={appearanceRef} fallback={null}>
-              {profile ? (
+              {VILLAGE.looks.has(appearanceRef) ? (
+                <VillageSource
+                  url={look.standingUrl}
+                  appearanceRef={appearanceRef}
+                >
+                  {(scene) => (
+                    <Character
+                      preparedScene={scene}
+                      url={look.standingUrl}
+                      walking={walking}
+                    />
+                  )}
+                </VillageSource>
+              ) : profile ? (
                 <BoundCharacter
                   profile={profile}
                   url={look.standingUrl}

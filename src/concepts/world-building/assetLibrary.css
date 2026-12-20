@@ -311,6 +311,37 @@
   padding: 4px;
   font-size: 12px;
 }
+.al-village {
+  display: grid;
+  gap: 10px;
+}
+.al-village > .al-row:first-child {
+  position: sticky;
+  top: -16px;
+  z-index: 1;
+  padding: 10px 0;
+  background: #131f28;
+}
+.al-village .al-row button {
+  font-size: 13px;
+  padding: 7px;
+}
+.al-village .al-hair-color {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+}
+.al-village .al-hair-color[aria-pressed='true'] {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+.asset-library .al-village .es-look-grid {
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  margin: 4px 0;
+}
+.al-village .es-look-option {
+  overflow-wrap: anywhere;
+}
 .cast-list-idle {
   display: grid;
   gap: 8px;
