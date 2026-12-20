@@ -10,6 +10,17 @@ import {
 import { expect, it, vi } from 'vitest';
 import { prepareVillageModel } from './villageModel';
 
+function mockAtlasContext() {
+  const canvas: {
+    getContext(
+      id: '2d'
+    ): Pick<CanvasRenderingContext2D, 'drawImage' | 'fillRect'> | null;
+  } = HTMLCanvasElement.prototype;
+  return vi
+    .spyOn(canvas, 'getContext')
+    .mockReturnValue({ drawImage: vi.fn(), fillRect: vi.fn() });
+}
+
 it.each([
   ['elven:commoner-male-01', 'Hair_04', true],
   ['pirate:captain-03', 'Hair_F_09', true],
@@ -79,12 +90,7 @@ it.each([
       root.add(mesh);
     }
     const atlas = new Texture(document.createElement('canvas'));
-    const mock = vi
-      .spyOn(HTMLCanvasElement.prototype, 'getContext')
-      .mockReturnValue({
-        drawImage: vi.fn(),
-        fillRect: vi.fn(),
-      } as unknown as CanvasRenderingContext2D);
+    const mock = mockAtlasContext();
     try {
       for (const down of [false, true]) {
         const ready = prepareVillageModel(root, ref, atlas, down);
@@ -106,6 +112,55 @@ it.each([
     }
   }
 );
+
+it('colors Dungeon Pack goblin hair on the body and swaps only the ponytail pair', () => {
+  const { realms } = VILLAGE;
+  const ref = 'dnd5e:npcs:retarget:dungeon-pack-goblin-female';
+  const original = realms.variant(ref, { color: 'Black' });
+  const fitted = realms.variant(original.assetRef, { hair: 'Goblin_Hair_01' });
+  const root = new Group();
+  const body = realms.family(ref)!.body.body;
+  const geometry = new BufferGeometry();
+  geometry.setAttribute(
+    'uv',
+    new Float32BufferAttribute(
+      [0.05, 0.802, 0.051, 0.809, 0.305, 0.644, 0.138, 0.556],
+      2
+    )
+  );
+  for (const name of [body, 'Goblin_Hair_01']) {
+    const mesh = new Mesh(geometry, new MeshStandardMaterial());
+    mesh.name = name;
+    root.add(mesh);
+  }
+  const atlas = new Texture(document.createElement('canvas'));
+  const mock = mockAtlasContext();
+  try {
+    for (const look of [original, fitted])
+      for (const down of [false, true]) {
+        const ready = prepareVillageModel(root, look.assetRef, atlas, down);
+        const colors = (
+          ready.scene.getObjectByName(body) as Mesh
+        ).geometry.getAttribute('color');
+        expect(colors.getX(0)).toBeLessThan(0.1);
+        expect(colors.getX(1)).toBeLessThan(0.1);
+        expect(colors.getX(2)).toBe(1);
+        expect(colors.getX(3)).toBe(1);
+        expect(!!ready.scene.getObjectByName('Goblin_Hair_01')).toBe(
+          look === fitted
+        );
+        ready.dispose();
+      }
+  } finally {
+    mock.mockRestore();
+  }
+  expect(original.standingUrl).toContain('/retarget-v1/');
+  expect(fitted.standingUrl).toContain('/goblin-fit-v1/');
+  expect(fitted.downedUrl).toContain('/goblin-fit-v1/');
+  expect(realms.variant(fitted.assetRef, { hair: '' }).assetRef).toBe(
+    original.assetRef
+  );
+});
 
 it('keeps bald, bearded and clean-shaven looks independent and grounds only selected parts', () => {
   const root = new Group();

@@ -136,7 +136,9 @@ export function prepareVillageModel(
       realm?.group.native &&
       !realm.village &&
       !realm.pirate &&
-      (node.name === look.hair || node.name === look.beard);
+      (node.name === look.hair ||
+        node.name === look.beard ||
+        (realm.dungeonGoblin && node.name === body));
     const uv = geometry.getAttribute('uv');
     // Ear_01 ships with a fixed Nomad shadow cell. Sample the wearer's
     // cheek instead, on the cloned ear only, in either pose.

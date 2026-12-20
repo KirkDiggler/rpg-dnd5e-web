@@ -69,9 +69,13 @@ export function VillageControls({
               variant(appearanceRef, { hair })
             )}
             headLabel={(ref) =>
-              choice(ref)!
-                .hair.replace(/^Dwarf_/, '')
-                .replaceAll('_', ' ') || 'Bald'
+              row?.dungeonGoblin
+                ? choice(ref)!.hair
+                  ? 'Ponytail'
+                  : 'Original'
+                : choice(ref)!
+                    .hair.replace(/^Dwarf_/, '')
+                    .replaceAll('_', ' ') || 'Bald'
             }
           />
           {!!ears.length && (

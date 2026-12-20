@@ -122,6 +122,8 @@ export function createRealmCatalog(
       ordinal,
       pirate,
       village,
+      dungeonGoblin:
+        group.pack === 'Dungeon Pack' && body.hair.includes('Goblin_Hair_01'),
       release,
       cells: new Set(body.cells),
     };
@@ -171,7 +173,11 @@ export function createRealmCatalog(
     const { body, group, release } = row;
     const { style, skin, hair, beard, ear, color } = choice(ref)!;
     const models =
-      group.baseHash && (hair || beard || ear) ? recipe.retarget! : release;
+      row.dungeonGoblin && hair && recipe.retarget?.goblinFit
+        ? recipe.retarget.goblinFit
+        : group.baseHash && (hair || beard || ear)
+          ? recipe.retarget!
+          : release;
     const standing = `${group.id}-standing.glb`,
       downed = `${group.id}-downed.glb`;
     const displayName =
@@ -180,7 +186,13 @@ export function createRealmCatalog(
         : [
             body.displayName,
             `${style} ${skin}`,
-            body.hair.length ? hair.replaceAll('_', ' ') || 'Bald' : '',
+            row.dungeonGoblin
+              ? hair
+                ? 'Ponytail'
+                : 'Original'
+              : body.hair.length
+                ? hair.replaceAll('_', ' ') || 'Bald'
+                : '',
             beard.replace('_', ' '),
             ear.replace(/Ear_\w+_/, 'Ears '),
             body.hair.length ? color : '',

@@ -197,6 +197,7 @@ function parseSelection(selectionPath) {
         'fantasySha256',
         'coverageSha256',
         'retargetSha256',
+        'goblinFitSha256',
       ].filter((key) => value && Object.hasOwn(value, key)),
     ],
     'release selection'
@@ -322,6 +323,7 @@ function parseSelection(selectionPath) {
     fantasySha256: selection.fantasySha256,
     coverageSha256: selection.coverageSha256,
     retargetSha256: selection.retargetSha256,
+    goblinFitSha256: selection.goblinFitSha256,
     releases,
     weaponSets,
     activityProfiles,
@@ -637,8 +639,11 @@ function villageRecipe(
   fantasyHash,
   coverageHash,
   profiles,
-  retargetHash
+  retargetHash,
+  goblinFitHash
 ) {
+  if (goblinFitHash !== undefined && retargetHash === undefined)
+    fail('Goblin fit requires retargets');
   if (retargetHash !== undefined && coverageHash === undefined)
     fail('Retargets require the coverage release');
   if (coverageHash !== undefined && fantasyHash === undefined)
@@ -791,7 +796,28 @@ function villageRecipe(
     }
     exactObject(files, resources, 'Retarget resources');
     for (const file of resources) checked(file, files[file], root);
-    return { root: RUNTIME_URL_ROOT + root, files, groups, upgrades };
+    const result = { root: RUNTIME_URL_ROOT + root, files, groups, upgrades };
+    if (goblinFitHash === undefined) return result;
+    const directory = 'npcs/looks/goblin-fit-v1/';
+    const fitted = readJsonFile(
+      checked('fit.json', goblinFitHash, directory),
+      'Dungeon goblin fits'
+    ).value;
+    const models = groups.filter(
+      (g) =>
+        g.pack === 'Dungeon Pack' && g.bodies[0].hair.includes('Goblin_Hair_01')
+    );
+    if (models.length !== 6) fail('Unexpected Dungeon goblin roster');
+    const pairs = models.flatMap((g) => [
+      `${g.id}-standing.glb`,
+      `${g.id}-downed.glb`,
+    ]);
+    exactObject(fitted, pairs, 'Dungeon goblin fits');
+    for (const file of pairs) checked(file, fitted[file], directory);
+    return {
+      ...result,
+      goblinFit: { root: RUNTIME_URL_ROOT + directory, files: fitted },
+    };
   }
   function coverage() {
     const root = 'npcs/looks/coverage-v1/';
@@ -1089,7 +1115,8 @@ export function generateNpcAppearanceCatalog({
       selection.fantasySha256,
       selection.coverageSha256,
       manifest.activityProfiles,
-      selection.retargetSha256
+      selection.retargetSha256,
+      selection.goblinFitSha256
     ),
   });
   if (

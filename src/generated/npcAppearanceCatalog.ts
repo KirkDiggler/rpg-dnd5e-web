@@ -4,11 +4,11 @@ import type { MainHandSocket } from '../components/hex-grid/mainHandPresentation
 import type { NpcActivityProfile } from '../npc-activities/activityTypes';
 import { createVillageCatalog } from '../npc-appearances/villageLooks';
 export const GENERATED_NPC_APPEARANCE_PROVIDER = Object.freeze({
-  commit: '1c8db7bcd59e51e5198a5d799dcf42e012a22da7',
+  commit: '8e08d5c1e7d44d845c67c1dd07d5a52edaac6c18',
   manifestSha256:
     'f789d267ccd08dc9d4da0ec7891e0367b77fb1fbef1a96c4107ec7dec70639f0',
   selectionSha256:
-    '728356bbe4e7af749674b7e5eedb0113c97ef355a66da0d4e2249a9af9262d0c',
+    '42614943e74d2ce4f07cc6a10075ddc9962cc5f77fa8cc703307b5a9dda1a69d',
   releases: Object.freeze([
     'goblin-human-palettes-v2',
     'goblin-war-camp-v1',
@@ -15280,6 +15280,35 @@ export const VILLAGE = createVillageCatalog(
           regions: [],
         },
       ],
+      goblinFit: {
+        root: '/models/synty/npcs/looks/goblin-fit-v1/',
+        files: {
+          'dungeon-pack-goblin-female-downed.glb':
+            '07407f254915eceb4f67415eb174b56d9760c5b6a6fdf2dacf2f900e9c795676',
+          'dungeon-pack-goblin-female-standing.glb':
+            'f914a8ffed222c29c1487416b56724fe151e8f4a1d8beb309aa3075d167c355e',
+          'dungeon-pack-goblin-male-downed.glb':
+            '78b62d4a49ec3a400bcb9cb4a0382fb9e1a69018c476c33354e69beaae78062c',
+          'dungeon-pack-goblin-male-standing.glb':
+            'd6d8df53654462059e1c0441fb8fc36bd0854c6f4ed0ecfa5d231d378a7e717b',
+          'dungeon-pack-goblin-shaman-downed.glb':
+            '233aa8142b19353f7a71249982006f67816b52dbc248ea4293abf50075f0243f',
+          'dungeon-pack-goblin-shaman-standing.glb':
+            '8a6c35029854b6d4eed448dfc717117d5a602801564df2a1ad1202c665189751',
+          'dungeon-pack-goblin-warchief-downed.glb':
+            'aa3a506b722d3a97a46cc723b0e4ffa882f66f7616ad529491ef52a801c800b5',
+          'dungeon-pack-goblin-warchief-standing.glb':
+            'ae7a28aedf870295bc6b91c64ec9ccd0f0579bf69cc2a346247becb2587ef876',
+          'dungeon-pack-goblin-warrior-female-downed.glb':
+            'f5a6c0a4cd1517f181bc395002835e5d51c07ec31777cd46ca4bace447eb3b28',
+          'dungeon-pack-goblin-warrior-female-standing.glb':
+            'a469cf362f3b6c78989332fcca9d6383fc150d40cf02c958e1bd693b851fd9b5',
+          'dungeon-pack-goblin-warrior-male-downed.glb':
+            '1c53df9df6d2c8cc48ed56faeeabec5ed2161d5e02990981dd8a49587ba510dd',
+          'dungeon-pack-goblin-warrior-male-standing.glb':
+            '4898d12f413a83c99623b786b454a5f8d084be8bb3b959391d1d5736d14b2c0b',
+        },
+      },
     },
     fantasy: {
       files: {

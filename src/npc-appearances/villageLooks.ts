@@ -34,7 +34,10 @@ export interface VillageRecipe extends Models {
   roster?: Models & { bodies: Body[] };
   realms?: RealmRelease;
   fantasy?: RealmRelease;
-  retarget?: RealmRelease & { upgrades: RealmRelease['groups'] };
+  retarget?: RealmRelease & {
+    upgrades: RealmRelease['groups'];
+    goblinFit?: Pick<RealmRelease, 'root' | 'files'>;
+  };
   coverage?: RealmRelease & { entries: GeneratedNpcAppearance[] };
 }
 const key = (c: VillageChoice) =>
