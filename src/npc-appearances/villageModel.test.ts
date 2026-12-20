@@ -7,7 +7,7 @@ import {
   MeshStandardMaterial,
   Texture,
 } from 'three';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { prepareVillageModel } from './villageModel';
 
 it.each([
@@ -48,6 +48,61 @@ it.each([
       expect(positions(body).getX(0)).toBe(1);
       expect(geometry.getAttribute('position').getY(0)).toBe(0);
       ready.dispose();
+    }
+  }
+);
+
+it.each([
+  ['dungeons-realms:hero-female-01', 'Hair_Wild_01', 0.022, 0.813],
+  ['dungeons-realms:hero-male-01', 'Hair_Wild_02', 0.022, 0.813],
+  ['dungeons-realms:nomad-male-02', 'Hair_Wild_01', 0.49, 0.509],
+  ['retarget:dungeons-realms-nomad-male-01', 'Hair_Wild_02', 0.49, 0.509],
+] as const)(
+  'colors %s ears from the face and %s from the hair swatch',
+  (id, hair, u, v) => {
+    const { realms } = VILLAGE;
+    const ref = realms.variant(`dnd5e:npcs:${id}`, {
+      hair,
+      ear: 'Ear_01',
+      color: 'Black',
+    }).assetRef;
+    const root = new Group();
+    const body = realms.family(ref)!.body.body;
+    const geometry = new BufferGeometry();
+    geometry.setAttribute(
+      'uv',
+      new Float32BufferAttribute([0.0648, 0.821, 0.0663, 0.8219], 2)
+    );
+    for (const name of [body, hair, 'Ear_01']) {
+      const mesh = new Mesh(geometry, new MeshStandardMaterial());
+      mesh.name = name;
+      root.add(mesh);
+    }
+    const atlas = new Texture(document.createElement('canvas'));
+    const mock = vi
+      .spyOn(HTMLCanvasElement.prototype, 'getContext')
+      .mockReturnValue({
+        drawImage: vi.fn(),
+        fillRect: vi.fn(),
+      } as unknown as CanvasRenderingContext2D);
+    try {
+      for (const down of [false, true]) {
+        const ready = prepareVillageModel(root, ref, atlas, down);
+        const attr = (name: string, key: string) =>
+          (ready.scene.getObjectByName(name) as Mesh).geometry.getAttribute(
+            key
+          );
+        for (const i of [0, 1]) {
+          expect(attr(hair, 'color').getX(i)).toBeLessThan(0.1);
+          expect(attr('Ear_01', 'uv').getX(i)).toBeCloseTo(u, 5);
+          expect(attr('Ear_01', 'uv').getY(i)).toBeCloseTo(v, 5);
+          expect(attr(body, 'color').getX(i)).toBe(1);
+        }
+        expect(geometry.getAttribute('uv').getX(0)).toBeCloseTo(0.0648, 5);
+        ready.dispose();
+      }
+    } finally {
+      mock.mockRestore();
     }
   }
 );

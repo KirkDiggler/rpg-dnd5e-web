@@ -74,8 +74,12 @@ export function prepareVillageModel(
   let hairMap: Texture | undefined;
   // Only attachment materials use this neutral atlas. Never bleach a shared
   // body, an ear, a beard clasp or the cached source texture.
-  const boxes =
-    realm?.group.pack === 'Goblin War Camp'
+  const dungeons = realm?.group.pack === 'Dungeons Realms';
+  const wildHair =
+    dungeons && (look.hair === 'Hair_Wild_01' || look.hair === 'Hair_Wild_02');
+  const boxes = wildHair
+    ? [[0.062, 0.069, 0.818, 0.825]]
+    : realm?.group.pack === 'Goblin War Camp'
       ? [[0.058, 0.071, 0.797, 0.816]]
       : realm?.group.pack === 'Dark Fantasy'
         ? [
@@ -134,6 +138,15 @@ export function prepareVillageModel(
       !realm.pirate &&
       (node.name === look.hair || node.name === look.beard);
     const uv = geometry.getAttribute('uv');
+    // Ear_01 ships with a fixed Nomad shadow cell. Sample the wearer's
+    // cheek instead, on the cloned ear only, in either pose.
+    if (dungeons && node.name === 'Ear_01') {
+      const hero = body === 'Chr_Hero_Female_01' || body === 'Chr_Hero_Male_01';
+      for (let i = 0; i < uv.count; i++) {
+        if (hero) uv.setXY(i, 0.022, 0.813);
+        else if (body.startsWith('Chr_Nomad_')) uv.setXY(i, 0.49, 0.509);
+      }
+    }
     const rgb = new Float32BufferAttribute(
       new Float32Array(uv.count * 3).fill(1),
       3
