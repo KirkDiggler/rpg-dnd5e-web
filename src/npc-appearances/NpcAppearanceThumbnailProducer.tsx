@@ -30,6 +30,7 @@ export function NpcAppearanceThumbnailProducer({
         : {})}
       facingRotation={0}
       isMoving={false}
+      thumbnailPose
       isDownedVariant={false}
     />
   );

@@ -122,6 +122,8 @@ export interface ClassCharacterModelProps {
    * instead of idle. Defaults false (idle), matching every pre-#542 caller
    * unchanged. */
   isMoving?: boolean;
+  /** Hold the first native idle sample for the thumbnail camera. */
+  thumbnailPose?: boolean;
   /** External displacement holds the current pose; it is never a walk. */
   isDisplaced?: boolean;
   presentationSpeed?: number;
@@ -247,6 +249,7 @@ function CharacterInstance({
   remembered = false,
   facingRotation = 0,
   isMoving = false,
+  thumbnailPose = false,
   isDisplaced = false,
   sustainOnDraw = false,
   presentationSpeed = 1,
@@ -601,8 +604,20 @@ function CharacterInstance({
     if (!profile)
       mixer.timeScale = remembered || isDisplaced ? 0 : presentationSpeed;
   }, [mixer, remembered, isDisplaced, profile, presentationSpeed]);
+  useLayoutEffect(() => {
+    if (!thumbnailPose || !resolvedClipName) return;
+    const action = actions[resolvedClipName];
+    if (!action) return;
+    // Capture runs after a few frames, not after the live model's 200ms fade.
+    action.reset().setEffectiveWeight(1).play();
+    action.paused = true;
+    mixer.update(0);
+    return () => {
+      action.stop();
+    };
+  }, [thumbnailPose, actions, resolvedClipName, mixer]);
   useEffect(() => {
-    if (!resolvedClipName) return;
+    if (thumbnailPose || !resolvedClipName) return;
     const action = actions[resolvedClipName];
     if (displacedRef.current) {
       // A body first loaded mid-push has no evaluated pose to hold yet.
@@ -612,7 +627,7 @@ function CharacterInstance({
     return () => {
       action?.fadeOut(0.2);
     };
-  }, [actions, resolvedClipName, mixer]);
+  }, [actions, resolvedClipName, mixer, thumbnailPose]);
 
   // Dev-mode-only zero-clip warning (rpg-dnd5e-web#559 review). A standing
   // model with NO baked clip at all renders at its raw bind pose, which
@@ -675,7 +690,7 @@ function CharacterInstance({
   }, [materialOwnership, sustainOnDraw]);
   useFrame((state) => {
     continueClip.current = null;
-    if (remembered || isDownedVariant || isDisplaced) return;
+    if (thumbnailPose || remembered || isDownedVariant || isDisplaced) return;
     const providerPlaying =
       playbackRef.current && playbackRef.current.state.phase !== 'stopped';
     if (!resolvedClipName && !providerPlaying) return;

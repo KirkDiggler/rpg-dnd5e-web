@@ -102,6 +102,7 @@ describe('NPC appearance thumbnail handoff', () => {
       url: appearance.standingUrl,
       facingRotation: 0,
       isMoving: false,
+      thumbnailPose: true,
       isDownedVariant: false,
     });
   });
