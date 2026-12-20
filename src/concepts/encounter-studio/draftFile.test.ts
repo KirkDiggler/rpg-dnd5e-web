@@ -67,6 +67,27 @@ function unsourced<T extends { sourceRef?: string }>(draft: T): T {
 }
 
 describe('the draft as a file (rpg-project#578)', () => {
+  it('round-trips two site cast roles independent of region and rules', () => {
+    const doc = createPopulatedStudioDocument();
+    const roles = [
+      {
+        id: 'a',
+        name: 'Nobles',
+        lookRefs: [
+          'dnd5e:npcs:village:male-01',
+          'dnd5e:npcs:kingdom:merchant-01',
+        ],
+      },
+      { id: 'b', name: 'Servants', lookRefs: [] },
+    ];
+    doc.draft.scene.castRoles = roles;
+    const read = readDraftYaml(exportDraftYaml(doc, 'cast-lists'));
+    if (!read.ok) throw new Error(read.refusal);
+    expect(read.draft.scene.castRoles).toEqual(roles);
+    expect(read.draft.room.monsterDeclarations).toEqual(
+      doc.draft.room.monsterDeclarations
+    );
+  });
   it('import accepts a binding with addWeapons/removeWeapons (action-augment-walk shape)', () => {
     const read = readDraftYaml(actionAugmentWalkYaml());
     expect(read.ok).toBe(true);

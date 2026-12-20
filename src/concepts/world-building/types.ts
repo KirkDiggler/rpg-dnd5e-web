@@ -68,6 +68,8 @@ export interface WorldScene {
   wallFinishes?: import('./wallFinishTypes').WallFinishes;
   /** Saved editor recipes; never placed or used to enrich runtime actors. */
   creaturePalette?: CreaturePaletteEntry[];
+  /** Site-wide look lists, independent of region and creature recipes. */
+  castRoles?: import('./castRoles').CastRole[];
   /** Per-placement labels for the authoring map, independent of rules names. */
   actorNames?: Record<string, string>;
   /** Notes: presentation-only annotations linked to no region (a region's
