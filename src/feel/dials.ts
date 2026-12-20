@@ -9,6 +9,7 @@
  */
 import { CAMERA_DIAL_SPECS } from '@/components/hex-grid/cameraDials';
 import { DICE_DIAL_SPECS } from '@/components/session/local-world-die/diceDials';
+import { CLEARANCE_DIAL_SPECS } from './clearanceDials';
 import { CONTROL_DIAL_SPECS } from './controlDials';
 import { CUTAWAY_DIAL_SPECS } from './cutawayDials';
 import type { DialSpec } from './dialTypes';
@@ -29,6 +30,7 @@ export const ALL_DIAL_SPECS: readonly DialSpec[] = [
   ...NOTIFICATION_DIAL_SPECS,
   ...CONTROL_DIAL_SPECS,
   ...CUTAWAY_DIAL_SPECS,
+  ...CLEARANCE_DIAL_SPECS,
 ];
 
 const SPECS_BY_KEY: ReadonlyMap<string, DialSpec> = new Map(

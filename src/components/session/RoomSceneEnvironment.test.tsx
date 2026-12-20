@@ -1,6 +1,13 @@
 import { type RoomWorkspace } from '@/concepts/world-building/workspaceGeometry';
+import { ClearanceBinding, ClearanceView } from '@/rendering/clearanceMaterial';
 import type { MaterialChannelAdjustment } from '@/rendering/materialChannelTypes';
+import { PlayerClearance } from '@/rendering/playerClearance';
+import {
+  DoorState,
+  type DoorInfo,
+} from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha1/types_pb';
 import ReactThreeTestRenderer from '@react-three/test-renderer';
+import { useContext } from 'react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -112,6 +119,7 @@ vi.mock('@/components/hex-grid/WorldAssetModel', () => ({
     rotationY: number;
     heightScale: number;
   }) => {
+    const clearance = useContext(ClearanceBinding);
     hoisted.generatedLeafCalls.push({
       ...(materialChannels ? { materialChannels } : {}),
       assetRef,
@@ -121,7 +129,9 @@ vi.mock('@/components/hex-grid/WorldAssetModel', () => ({
     });
     if (hoisted.leafMode === 'error') throw new Error('asset failed');
     if (hoisted.leafMode === 'pending') throw new Promise<never>(() => {});
-    return <group name="stub-world-asset" />;
+    return (
+      <group name="stub-world-asset" userData={{ clearance: !!clearance }} />
+    );
   },
 }));
 
@@ -133,7 +143,7 @@ import {
   paintCells,
   type RoomScenePresentation,
 } from '@/concepts/world-building/roomDraft';
-import { RoomSceneEnvironment } from './RoomSceneEnvironment';
+import { RoomSceneEnvironment, RoomSceneItem } from './RoomSceneEnvironment';
 
 const presentation: RoomScenePresentation = {
   coordinateFrame: {
@@ -220,6 +230,38 @@ function nodes(
 }
 
 describe('RoomSceneEnvironment', () => {
+  it('only gives the live room prop clearance, not memory, supplied, closed or role-defined doors', async () => {
+    const item = {
+      id: 'item',
+      kind: 'prop' as const,
+      label: 'pillar',
+      assetRef: 'dnd5e:props:keep-regalia:heraldic_banner_pillar_01',
+      transform: { x: 0, y: 0, z: 4, rotationY: 0 },
+    };
+    const closed = new Map([
+      ['keep/item', { state: DoorState.CLOSED } as DoorInfo],
+    ]);
+    const rendered = await ReactThreeTestRenderer.create(
+      <ClearanceView.Provider value={new PlayerClearance()}>
+        <RoomSceneItem item={item} />
+        <RoomSceneItem item={item} remembered />
+        <RoomSceneItem item={item} suppliedDoorId="unobserved" />
+        <RoomSceneItem item={item} dungeonKey="keep" doors={closed} />
+        <RoomSceneItem
+          item={{
+            ...item,
+            assetRef: 'dnd5e:env:dark-fortress:wall_door_double_01',
+          }}
+        />
+      </ClearanceView.Provider>
+    );
+    const bindings: boolean[] = [];
+    rendered.scene.instance.traverse((o) => {
+      if (o.name === 'stub-world-asset') bindings.push(o.userData.clearance);
+    });
+    expect(bindings).toEqual([true, false, false, false, false]);
+    await rendered.unmount();
+  });
   it('passes captured prop channels through the shared catalog/model adapters', async () => {
     const captured = structuredClone(presentation);
     const materialChannels: MaterialChannelAdjustment[] = [

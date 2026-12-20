@@ -63,6 +63,23 @@ and foundation indicate an obstruction; neither changes movement, sight,
 fog, selection or lighting. The Feel Dials **Room cutaway** group controls
 treatment, foundation height, outline and wall opacity, and transition time.
 
+## Player clearance
+
+Only the local moving figure inside `SessionCanvas` anchors prop clearance.
+`PlacedProp` registers current, non-door room models through their material
+owner. Remembered props, missing markers, the legacy atlas shell, and Studio
+stay outside the treatment. The camera samples the figure through the actual
+mesh, independently of pointer hit areas and without changing game sight,
+movement, targeting or disclosure. A selected unit or ghost is never a target
+for clearance.
+
+`PlayerClearance` tests again on a changed view, moving figure, registration
+or static placement change. Local mode feathers a window over the figure;
+whole fades each intervening model. The heraldic pillar's banner and crossbar
+withdraw together. Feel Dials → Player clearance controls treatment, radius,
+transparency, edge softness and the two transition times. Settled transitions
+request no additional frames.
+
 ## Door wall contract
 
 `DOOR_CLOSED`, `DOOR_OPEN`, and `DOOR_LOCKED` are all door geometry, not

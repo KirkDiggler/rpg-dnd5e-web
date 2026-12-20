@@ -5,6 +5,7 @@ import type { WorldProp } from '@/concepts/world-building/types';
 import { useContentWorkspace } from '@/concepts/world-building/usePresentationWorkspace';
 import { WorkspaceFloorSurface } from '@/concepts/world-building/WorkspaceFloorUnderlay';
 import { WorldPropModel } from '@/concepts/world-building/WorldPropModel';
+import { PlacedProp } from '@/rendering/ClearanceBinding';
 import { DUNGEON_SURFACE_Y } from '@/rendering/dungeonSurface';
 import {
   DoorState,
@@ -175,21 +176,35 @@ export function RoomSceneItem({
             />
           }
         >
-          <WorldPropModel
-            entry={entry}
-            materialOverrides={item.materialOverrides}
-            materialChannels={item.materialChannels}
-            position={position}
-            rotationY={item.transform.rotationY}
-            heightScale={item.heightScale}
+          <PlacedProp
+            asset={item.assetRef}
             remembered={remembered}
-            open={doorInfo ? doorInfo.state === DoorState.OPEN : undefined}
-            onDoorClick={
-              doorInfo && doorId && onDoorClick
-                ? () => onDoorClick(doorId)
-                : undefined
+            door={
+              !!suppliedDoorId ||
+              !!doorInfo ||
+              (entry.source === 'generated' && !!entry.asset.roles?.length)
             }
-          />
+            x={item.transform.x}
+            y={item.transform.y}
+            z={item.transform.z}
+            rotation={item.transform.rotationY}
+          >
+            <WorldPropModel
+              entry={entry}
+              materialOverrides={item.materialOverrides}
+              materialChannels={item.materialChannels}
+              position={position}
+              rotationY={item.transform.rotationY}
+              heightScale={item.heightScale}
+              remembered={remembered}
+              open={doorInfo ? doorInfo.state === DoorState.OPEN : undefined}
+              onDoorClick={
+                doorInfo && doorId && onDoorClick
+                  ? () => onDoorClick(doorId)
+                  : undefined
+              }
+            />
+          </PlacedProp>
         </ErrorBoundary>
       </Suspense>
     </group>

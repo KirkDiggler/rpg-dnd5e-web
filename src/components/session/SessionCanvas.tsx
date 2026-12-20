@@ -52,6 +52,9 @@ import { useCameraDials } from '@/feel/useFeelDials';
 import type { ActivityCueRequest } from '@/npc-activities/activityTypes';
 import type { ActivityCueSettlement } from '@/npc-activities/sayActivityPresentation';
 import { CAMERA_OFFSET } from '@/rendering/calibrationConstants';
+import { ClearanceFrames } from '@/rendering/ClearanceBinding';
+import { ClearanceView } from '@/rendering/clearanceMaterial';
+import { PlayerClearance } from '@/rendering/playerClearance';
 import { refId } from '@/utils/refs';
 import type { HairCustomization } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/customization/v1alpha1/types_pb';
 import type {
@@ -983,6 +986,8 @@ export function SessionScene({
   // Benchmark harness (rpg-project#750): ?perfProbe samples frame time and
   // draw calls in current play; read once, development-like builds only.
   const perfProbe = useMemo(() => readPerfProbeQuery(), []);
+  const figure = useRef<THREE.Group>(null);
+  const [clearance] = useState(() => new PlayerClearance());
 
   return (
     <>
@@ -990,17 +995,19 @@ export function SessionScene({
         <DevPerfProbe windowMs={perfProbe.windowMs} label={perfProbe.label} />
       )}
       <PerfMarkFirstFrame name="play:first-frame" />
-      <RoomCutawayView scene={scene} seat={myPosition} size={hexSize}>
-        <DungeonEnvironment
-          scene={scene}
-          focus={{ x: target.x, z: target.z }}
-          hexSize={hexSize}
-          doors={doors}
-          onDoorClick={onDoorClick}
-          dungeonKey={dungeonKey}
-          compositionSource={compositionSource}
-        />
-      </RoomCutawayView>
+      <ClearanceView.Provider value={clearance}>
+        <RoomCutawayView scene={scene} seat={myPosition} size={hexSize}>
+          <DungeonEnvironment
+            scene={scene}
+            focus={{ x: target.x, z: target.z }}
+            hexSize={hexSize}
+            doors={doors}
+            onDoorClick={onDoorClick}
+            dungeonKey={dungeonKey}
+            compositionSource={compositionSource}
+          />
+        </RoomCutawayView>
+      </ClearanceView.Provider>
       {/* THE WAYS OUT, MARKED FROM THE START (Kirk's walk, 2026-09-04:
           he dropped the heirloom leaving from the wrong cell because the
           map never said where the exit was). Drawing only — Leave stays
@@ -1085,6 +1092,7 @@ export function SessionScene({
         />
       )}
       <HexEntity
+        clearanceAnchor={figure}
         entityId={characterId}
         targetMarker={targetMarkerFor(characterId)}
         speech={speech?.get(characterId)}
@@ -1289,6 +1297,7 @@ export function SessionScene({
           onPointerOut={() => setMeshHoveredSubject(null)}
         />
       ))}
+      <ClearanceFrames view={clearance} figure={figure} />
     </>
   );
 }

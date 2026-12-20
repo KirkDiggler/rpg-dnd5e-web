@@ -23,7 +23,12 @@ import { useContext, useEffect, useState, type RefObject } from 'react';
 import * as THREE from 'three';
 import { cloneCryptMaterials } from './sceneKnowledge';
 
-/** One writer for finishes, memory, lighting and the optional gameplay wall cut.
+import {
+  ClearanceBinding,
+  clearanceMaterial,
+} from '@/rendering/clearanceMaterial';
+
+/** One writer for finishes, memory, lighting and gameplay wall/prop cuts.
  * Capture after layout,
  * including generated cap courses; cached source maps/geometry stay shared. */
 export function useRememberedModelTint(
@@ -46,6 +51,7 @@ export function useRememberedModelTint(
   }
 ): void {
   const wallCut = useContext(WallCutBinding);
+  const clearance = useContext(ClearanceBinding);
   // Courses created while a previous treatment is mounted can inherit one of
   // its clones. Retain weak provenance, not retired meshes or owned resources.
   const [provenance] = useState(
@@ -126,6 +132,11 @@ export function useRememberedModelTint(
         created.add(material);
         provenance.set(material, source);
       }
+      if (clearance && !remembered) {
+        material = clearanceMaterial(material, clearance.prop);
+        created.add(material);
+        provenance.set(material, source);
+      }
       treated.set(source, material);
       return material;
     };
@@ -146,7 +157,7 @@ export function useRememberedModelTint(
           ? (arrayProvenance.get(mesh.material) ?? mesh.material)
           : original(mesh.material);
         originals.set(mesh, source);
-        if (remembered || visualLighting || wallCut) {
+        if (remembered || visualLighting || wallCut || clearance) {
           if (Array.isArray(source)) {
             const materials = source.map(treat);
             arrayProvenance.set(materials, source);
@@ -158,12 +169,20 @@ export function useRememberedModelTint(
       restore();
       throw error;
     }
-    return restore;
+    const unregister =
+      !remembered && clearance
+        ? clearance.view.register(clearance.prop, Array.from(originals.keys()))
+        : undefined;
+    return () => {
+      unregister?.();
+      restore();
+    };
   }, [
     object,
     provenance,
     arrayProvenance,
     wallCut,
+    clearance,
     remembered,
     revision,
     visualLighting,
