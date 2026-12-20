@@ -194,6 +194,7 @@ function parseSelection(selectionPath) {
         'villageRecipeSha256',
         'villageRosterSha256',
         'realmsSha256',
+        'fantasySha256',
       ].filter((key) => value && Object.hasOwn(value, key)),
     ],
     'release selection'
@@ -316,6 +317,7 @@ function parseSelection(selectionPath) {
     villageRecipeSha256: selection.villageRecipeSha256,
     villageRosterSha256: selection.villageRosterSha256,
     realmsSha256: selection.realmsSha256,
+    fantasySha256: selection.fantasySha256,
     releases,
     weaponSets,
     activityProfiles,
@@ -627,8 +629,11 @@ function villageRecipe(
   expected,
   appearances,
   rosterHash,
-  realmsHash
+  realmsHash,
+  fantasyHash
 ) {
+  if (fantasyHash !== undefined && realmsHash === undefined)
+    fail('Fantasy requires modular roster support');
   if (realmsHash !== undefined && rosterHash === undefined)
     fail('Realms require the shared modular roster');
   if (expected === undefined && rosterHash !== undefined)
@@ -721,57 +726,94 @@ function villageRecipe(
     roster: { ...roster, root: RUNTIME_URL_ROOT + directory },
   };
   if (realmsHash === undefined) return result;
-  const root = 'npcs/looks/realms-v1/';
-  const release = readJsonFile(
-    checked('realms.json', realmsHash, root),
-    'Realm rosters'
-  ).value;
-  const counts = new Map([
-    ['viking', 10],
-    ['elven', 11],
-    ['pirate', 17],
-  ]);
-  const resources = [];
-  for (const group of release.groups) {
-    const { id, bodies, maps, groundShift } = group;
-    if (
-      !counts.has(id) ||
-      bodies.length !== counts.get(id) ||
-      !maps.includes('01_A') ||
-      maps.some((code) => !/^0[1-5]_[ABC]$/.test(code))
-    )
-      fail('Unexpected realm roster or palette');
-    counts.delete(id);
-    resources.push(
-      `${id}-standing.glb`,
-      `${id}-downed.glb`,
-      ...maps.map((code) => `${id}-${code}.png`)
-    );
-    for (const row of bodies) {
+  function packRelease(name, hash) {
+    const native = name === 'fantasy';
+    const root = `npcs/looks/${name}-v1/`;
+    const release = readJsonFile(
+      checked(`${name}.json`, hash, root),
+      `${name} rosters`
+    ).value;
+    const counts = native
+      ? new Map([
+          ['dark-fantasy', 13],
+          ['fantasy-characters', 12],
+          ['fantasy-rivals', 8],
+        ])
+      : new Map([
+          ['viking', 10],
+          ['elven', 11],
+          ['pirate', 17],
+        ]);
+    const resources = [];
+    for (const group of release.groups) {
+      const { id, bodies, maps, groundShift } = group;
       if (
-        !/^SM_Chr_[A-Za-z0-9_]+$/.test(row.body) ||
-        row.family !==
-          `dnd5e:npcs:${id}:${row.body.slice(7).toLowerCase().replaceAll('_', '-')}` ||
-        used.has(row.family)
+        !counts.has(id) ||
+        bodies.length !== counts.get(id) ||
+        !maps.includes('01_A') ||
+        maps.some((code) => !/^0[1-5]_[ABCD]$/.test(code)) ||
+        Boolean(group.native) !== native
       )
-        fail('Invalid realm family');
-      used.add(row.family);
-      if (
-        !['', ...row.hair].includes(row.defaultHair) ||
-        !['', ...row.beards].includes(row.defaultBeard) ||
-        !['', ...row.ears].includes(row.ear) ||
-        !Object.hasOwn(recipe.colors, row.color) ||
-        [row.body, ...row.hair, ...row.beards, ...row.ears].some(
-          (name) => !Number.isFinite(groundShift[name])
+        fail('Unexpected realm roster or palette');
+      if (native) {
+        const letters = id === 'fantasy-rivals' ? 'ABCD' : 'ABC';
+        const expected = Array.from(
+          { length: id === 'fantasy-characters' ? 5 : 4 },
+          (_, i) => [...letters].map((letter) => `0${i + 1}_${letter}`)
+        ).flat();
+        if (
+          group.jointCount !== (id === 'dark-fantasy' ? 50 : 55) ||
+          maps.join() !== expected.join()
         )
-      )
-        fail('Invalid realm slots');
+          fail('Unexpected native binding or atlas');
+      }
+      counts.delete(id);
+      resources.push(
+        `${id}-standing.glb`,
+        `${id}-downed.glb`,
+        ...maps.map((code) => `${id}-${code}.png`)
+      );
+      for (const row of bodies) {
+        if (
+          !/^(SM_Chr_|SK_Character_)[A-Za-z0-9_]+$/.test(row.body) ||
+          (native &&
+            (row.hair.length ||
+              row.beards.length ||
+              row.ears.length ||
+              row.cells)) ||
+          row.family !==
+            `dnd5e:npcs:${id}:${row.body
+              .replace(/^(SM_Chr_|SK_Character_)/, '')
+              .toLowerCase()
+              .replaceAll('_', '-')}` ||
+          used.has(row.family)
+        )
+          fail('Invalid realm family');
+        used.add(row.family);
+        if (
+          !['', ...row.hair].includes(row.defaultHair) ||
+          !['', ...row.beards].includes(row.defaultBeard) ||
+          !['', ...row.ears].includes(row.ear) ||
+          !Object.hasOwn(recipe.colors, row.color) ||
+          [row.body, ...row.hair, ...row.beards, ...row.ears].some(
+            (name) => !Number.isFinite(groundShift[name])
+          )
+        )
+          fail('Invalid realm slots');
+      }
     }
+    if (counts.size) fail('Missing realm roster');
+    exactObject(release.files, resources, 'Realm models and maps');
+    for (const file of resources) checked(file, release.files[file], root);
+    return { ...release, root: RUNTIME_URL_ROOT + root };
   }
-  if (counts.size) fail('Missing realm roster');
-  exactObject(release.files, resources, 'Realm models and maps');
-  for (const file of resources) checked(file, release.files[file], root);
-  return { ...result, realms: { ...release, root: RUNTIME_URL_ROOT + root } };
+  return {
+    ...result,
+    realms: packRelease('realms', realmsHash),
+    ...(fantasyHash === undefined
+      ? {}
+      : { fantasy: packRelease('fantasy', fantasyHash) }),
+  };
 }
 
 const q = (value) => JSON.stringify(value);
@@ -849,7 +891,8 @@ export function generateNpcAppearanceCatalog({
       selection.villageRecipeSha256,
       manifest.appearances,
       selection.villageRosterSha256,
-      selection.realmsSha256
+      selection.realmsSha256,
+      selection.fantasySha256
     ),
   });
   if (

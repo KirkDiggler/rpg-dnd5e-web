@@ -17,6 +17,8 @@ interface RealmBody {
 }
 interface RealmGroup {
   id: string;
+  native?: boolean;
+  jointCount?: number;
   pack: string;
   maps: string[];
   bodies: RealmBody[];
@@ -37,12 +39,16 @@ export function createRealmCatalog(
   recipe: VillageRecipe,
   donor: GeneratedNpcAppearance
 ) {
-  const release = recipe.realms;
+  const releases = [recipe.realms, recipe.fantasy];
   const families = new Map<string, ReturnType<typeof makeFamily>>();
   const exact = new Map<string, number>();
   const cache = new Map<string, GeneratedNpcAppearance>();
   const rows: ReturnType<typeof makeFamily>[] = [];
-  function makeFamily(group: RealmGroup, body: RealmBody) {
+  function makeFamily(
+    group: RealmGroup,
+    body: RealmBody,
+    release: RealmRelease
+  ) {
     const pirate = group.id === 'pirate';
     const defaults: Choice = {
       style: '01',
@@ -58,7 +64,7 @@ export function createRealmCatalog(
         ? body.cells
           ? Object.keys(recipe.skin)
           : ['A']
-        : ['A', 'B', 'C'],
+        : [...new Set(group.maps.map((code) => code.slice(3)))],
       hair: ['', ...body.hair],
       beard: ['', ...body.beards],
       ear: ['', ...body.ears],
@@ -97,18 +103,22 @@ export function createRealmCatalog(
       at,
       ordinal,
       pirate,
+      release,
       cells: new Set(body.cells),
     };
   }
   // The numeric value indexes a local table, never an untrusted ordinal.
   let stride = 1;
-  for (const group of release?.groups ?? [])
-    for (const body of group.bodies) {
-      const row = makeFamily(group, body);
-      rows.push(row);
-      families.set(body.family, row);
-      stride = Math.max(stride, row.count);
-    }
+  for (const release of releases) {
+    if (!release) continue;
+    for (const group of release.groups)
+      for (const body of group.bodies) {
+        const row = makeFamily(group, body, release);
+        rows.push(row);
+        families.set(body.family, row);
+        stride = Math.max(stride, row.count);
+      }
+  }
   rows.forEach((row, n) => {
     for (let i = 0; i < row.count; i++) {
       const ref = row.id(i);
@@ -130,8 +140,8 @@ export function createRealmCatalog(
     const hit = cache.get(ref);
     if (hit) return hit;
     const row = family(ref);
-    if (!row || !release) return;
-    const { body, group } = row;
+    if (!row) return;
+    const { body, group, release } = row;
     const { style, skin, hair, beard, ear, color } = choice(ref)!;
     const standing = `${group.id}-standing.glb`,
       downed = `${group.id}-downed.glb`;
@@ -150,12 +160,18 @@ export function createRealmCatalog(
             .join(' · ');
     const look = Object.freeze({
       ...donor,
-      releaseId: 'realms-v1',
+      releaseId: group.native ? 'fantasy-v1' : 'realms-v1',
+      jointCount: group.jointCount ?? donor.jointCount,
+      rootWrapper: group.native
+        ? `Standing ${group.jointCount === 55 ? 'Root' : 'Armature'}; downed Root; centimetres to metres.`
+        : donor.rootWrapper,
       assetRef: ref,
       manifestId: ref,
       displayName,
       sourceName: body.body,
-      sourcePack: `polygon-${group.id}-realm`,
+      sourcePack: group.native
+        ? `polygon-${group.id}`
+        : `polygon-${group.id}-realm`,
       standingUrl: release.root + standing,
       downedUrl: release.root + downed,
       standingSha256: release.files[standing]!,
@@ -179,7 +195,7 @@ export function createRealmCatalog(
   function atlas(ref: string) {
     const row = family(ref)!;
     const { style, skin } = choice(ref)!;
-    return `${release!.root}${row.group.id}-${style}_${row.pirate ? 'A' : skin}.png`;
+    return `${row.release.root}${row.group.id}-${style}_${row.pirate ? 'A' : skin}.png`;
   }
   return {
     get,

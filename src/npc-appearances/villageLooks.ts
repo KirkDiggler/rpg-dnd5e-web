@@ -33,6 +33,7 @@ export interface VillageRecipe extends Models {
   regions: { skin: number[][]; hair: number[][] };
   roster?: Models & { bodies: Body[] };
   realms?: RealmRelease;
+  fantasy?: RealmRelease;
 }
 const key = (c: VillageChoice) =>
   JSON.stringify([c.style, c.skin, c.hair, c.beard, c.color]);

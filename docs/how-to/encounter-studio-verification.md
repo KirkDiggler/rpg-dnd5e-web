@@ -49,6 +49,14 @@ undo and redo a successful one, then reopen the saved site. Previously placed
 actors retain their exact looks even if a look leaves the list. Compare names,
 factions and behaviours with ordinary placement. Use only disposable test sites.
 
+### Native fantasy palettes
+
+Search **Dark Fantasy**, **Fantasy Characters** and **Fantasy Rivals** in
+Asset Library → Cast. Expect 13, 12 and 8 bodies. Try the skeleton ranger,
+druid and Medusa. Change their outfits and native palettes, including D for
+Rivals. Hair controls should be absent. Collect and shuffle the three looks;
+check the placements after reopening. Walk should keep the chosen outfit.
+
 ### Viking, Elven and Pirate guests
 
 Search **Viking**, **Elven** and **Pirate** separately. Expect 10, 11 and 17

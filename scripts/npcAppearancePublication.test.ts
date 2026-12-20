@@ -165,7 +165,7 @@ describe('approved NPC appearance publication', () => {
   });
   it('exports 13 pack defaults, 66 human palettes, 204 Kingdom and 12 Village looks without provider extras', () => {
     expect(GENERATED_NPC_APPEARANCE_PROVIDER).toMatchObject({
-      commit: 'bbc660ae627f69178fde7c221a3a930634122786',
+      commit: '772403d72375fb9d10e8fd20d32abb665d07247e',
       releases: [
         'goblin-human-palettes-v2',
         'goblin-war-camp-v1',

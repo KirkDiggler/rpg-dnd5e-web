@@ -80,7 +80,7 @@ export function CastLibrary({
   );
   const entries = NPC_APPEARANCE_FAMILIES.map((f) => f.defaultLook).filter(
     (e) =>
-      `${e.displayName} ${e.sourcePack}`
+      `${e.displayName} ${e.sourcePack} ${e.sourcePack.replaceAll('-', ' ')}`
         .toLowerCase()
         .includes(query.trim().toLowerCase())
   );

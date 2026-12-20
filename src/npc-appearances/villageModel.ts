@@ -100,6 +100,7 @@ export function prepareVillageModel(
     for (let i = 0; i < uv.count; i++) {
       const u = uv.getX(i),
         v = uv.getY(i);
+      if (realm?.group.native) continue;
       if (realm) {
         const x = u * 4096,
           y = v * 4096;

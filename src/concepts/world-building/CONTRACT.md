@@ -1092,6 +1092,11 @@ selectable. Unsupported explicit idles remain visible for repair and prevent
 placement of that look and shuffle of the list. Walk is a preview control.
 Lists carry no monster ref, behaviour or faction.
 
+Dark Fantasy, Fantasy Characters and Fantasy Rivals use native palette maps
+without attachments or vertex tints. Palette letters select complete native
+textures, not independent skin colors. Rivals also supports D. Their exact
+look refs and model pairs belong to the separately pinned fantasy release.
+
 Viking, Elven and Pirate looks use separate same-pack slots, models and
 outfit maps. Each body's approved options define its exact versioned IDs;
 changing their order requires a new version. Human ears, bald and shaved

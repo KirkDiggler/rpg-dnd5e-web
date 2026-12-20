@@ -8,8 +8,8 @@ import {
   chooseNpcAppearance,
 } from './npcAppearanceChoices';
 
-it('ships only the three supported rosters and preserves Village identities', () => {
-  expect(NPC_APPEARANCE_FAMILIES).toHaveLength(76);
+it('keeps the original three realm rosters and preserves Village identities', () => {
+  expect(NPC_APPEARANCE_FAMILIES).toHaveLength(109);
   for (const [name, count] of Object.entries({
     viking: 10,
     elven: 11,
@@ -33,6 +33,34 @@ it('ships only the three supported rosters and preserves Village identities', ()
   ).toBeUndefined();
   expect(VILLAGE.choice('dnd5e:npcs:village:male-01-v1-1307')?.hair).toBe('');
 });
+it.each([
+  ['dark-fantasy', 13, 12, 50],
+  ['fantasy-characters', 12, 15, 55],
+  ['fantasy-rivals', 8, 16, 55],
+] as const)(
+  'resolves %s with its own skeleton and native maps',
+  (pack, count, maps, joints) => {
+    const rows = NPC_APPEARANCE_FAMILIES.filter(
+      (f) => f.defaultLook.sourcePack === `polygon-${pack}`
+    );
+    expect(rows).toHaveLength(count);
+    for (const { ref, looks, defaultLook } of rows) {
+      expect(defaultLook.jointCount).toBe(joints);
+      expect(defaultLook.standingUrl).toContain(
+        `/fantasy-v1/${pack}-standing.glb`
+      );
+      expect(defaultLook.downedUrl).toContain(`/fantasy-v1/${pack}-downed.glb`);
+      expect(looks).toHaveLength(maps);
+      expect(() => VILLAGE.realms.variant(ref, { hair: 'Hair_01' })).toThrow();
+      for (const look of looks) {
+        expect(resolveNpcAppearance(look.assetRef)).toBe(look);
+        expect(VILLAGE.realms.atlas(look.assetRef)).toContain(
+          `/${pack}-${look.look!.style}_${look.look!.skinPalette}.png`
+        );
+      }
+    }
+  }
+);
 it('keeps the exact head through palette changes and rejects unsupported slots', () => {
   const r = VILLAGE.realms;
   const elf = 'dnd5e:npcs:elven:queen-female-01';
