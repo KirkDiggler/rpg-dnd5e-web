@@ -292,6 +292,7 @@ export interface SessionCanvasProps {
    * is only ever the whole route, and reporting it per cell later is an
    * extra call rather than a changed shape (`moveController.ts`). */
   onMovementPainted?: (member: string, seq: number, reached: number) => void;
+  onLocalLanding?: (seq: number, cell: CubeCoord) => void;
   /** Every OTHER member the local player currently perceives
    * (`GetView.sightings`, mapped by `sightingsToEntities`). Drawn as a
    * player or monster `HexEntity` per `member.kind` (rpg-dnd5e-web#792 —
@@ -422,6 +423,7 @@ export function SessionScene({
   cellAimEnabled = false,
   onHoverEntity,
   onMovementPainted,
+  onLocalLanding,
   otherMembers,
   roster,
   doors,
@@ -1128,6 +1130,7 @@ export function SessionScene({
         moveSeq={selfMovement?.seq}
         moveKind={selfMovement?.kind}
         moveContinuesFrom={selfMovement?.continuedFrom}
+        onMovementLanding={onLocalLanding}
         deferPositionReconciliation={
           heldMovementMembers?.has(characterId) ?? false
         }

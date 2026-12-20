@@ -2311,6 +2311,77 @@ describe('SessionEncounterView production combat integration', () => {
     expect(hoisted.castFn).not.toHaveBeenCalled();
   });
 
+  it.each([
+    'stream first',
+    'response first',
+    'continued stream first',
+    'continued response first',
+  ])(
+    'presents personal floor only at the matching landing (%s)',
+    async (order) => {
+      readyTurn();
+      const stream = liveActs();
+      const response = deferred<unknown>();
+      hoisted.moveFn.mockReturnValue(response.promise);
+      const cells = [0, 1, 2, 3].map((x) => ({ x, y: 0 }));
+      hoisted.atlasResult.atlas = pointyAtlas({ cells });
+      renderView();
+      const canvas = () => hoisted.lastCanvasProps.current!;
+      const floor = () =>
+        [1, 2, 3].filter((x) =>
+          canvas().scene?.floorTiles.has(`${x},${-x - 1},1`)
+        );
+      fireEvent.click(await screen.findByRole('button', { name: /move/i }));
+      act(() => canvas().onHexClick?.({ x: 3, y: -3, z: 0 }));
+      await waitFor(() => expect(hoisted.moveFn).toHaveBeenCalledOnce());
+      const events = cells.slice(1).flatMap(({ x }) => {
+        const walk = walkAct('char-1', cells.slice(Math.max(1, x - 1), x + 1));
+        const learned = makeAct(Family.PERCEPTION, {
+          case: 'perception',
+          value: {
+            observer: memberParty('char-1'),
+            cells: { regions: [{ id: 'hall', cells: [{ x, y: 1 }] }] },
+          },
+        } as Act['body']);
+        walk.act = learned.act = 'move:corner';
+        learned.verb = 'move';
+        return [walk, learned];
+      });
+      const continues = order.startsWith('continued');
+      const answer = async () => {
+        response.resolve({
+          steps: cells
+            .slice(1, continues ? 2 : 4)
+            .map((position) => ({ position })),
+          continues,
+          through: continues ? events[0].id : '',
+        });
+        await waitFor(() =>
+          expect(canvas().movements?.has('char-1')).toBe(true)
+        );
+      };
+      if (order.endsWith('response first')) await answer();
+      const reads = hoisted.turnFn.mock.calls.length;
+      act(() => stream.push(...events));
+      await waitFor(() =>
+        expect(hoisted.turnFn.mock.calls.length).toBeGreaterThan(reads)
+      );
+      expect(floor()).toEqual([]);
+      if (order.endsWith('stream first')) await answer();
+      await waitFor(() =>
+        expect(canvas().movements?.get('char-1')?.route).toHaveLength(3)
+      );
+      const seq = canvas().movements!.get('char-1')!.seq;
+      for (const x of [1, 2, 3]) {
+        act(() => canvas().onLocalLanding?.(seq, { x, y: -x, z: 0 }));
+        expect(floor()).toEqual([1, 2, 3].slice(0, x));
+        expect(canvas().movements!.get('char-1')!.reached).toBe(0);
+      }
+      act(() => canvas().onMovementPainted?.('char-1', seq, 3));
+      expect(floor()).toEqual([1, 2, 3]);
+    }
+  );
+
   it('keeps Move selected after walking and remaps it to refreshed declarations', async () => {
     readyTurn();
     hoisted.affordFn

@@ -82,6 +82,7 @@ import type { TrayPlaneProjection } from '../ui/dice/trayPlaneProjection';
 import { ErrorDisplay, LoadingOverlay } from '../ui/Feedback';
 import type { ActDeliveryMetadata } from './actFeed';
 import { refreshKeysForAct } from './actRefreshKeys';
+import { ownWalk } from './arrivingWalk';
 import {
   type AtlasPathIndex,
   buildAtlasPathIndex,
@@ -201,6 +202,7 @@ import { useSessionActStream } from './useSessionActStream';
 import { useSessionRecordStream } from './useSessionRecordStream';
 import { type MoveOutcome, useSessionWalk } from './useSessionWalk';
 import { type TurnBeat, useTurnOrderFollow } from './useTurnOrderFollow';
+import { useWalkDiscovery } from './useWalkDiscovery';
 import { useWalkPresentation } from './useWalkPresentation';
 import { VendorPopover } from './vendor/VendorPopover';
 import { watchZoneCells, zonesBehindWalkers } from './watchZoneCells';
@@ -491,9 +493,10 @@ function SessionEncounterScope({
   // playing: a run that has ended still declares nothing, spends no turn and
   // opens no door, but it can be looked at for as long as the player likes.
 
+  const { sceneAtlas, playback: discovery } = useWalkDiscovery(member, atlas);
   const layoutOutcome = useMemo(
-    () => (atlas ? resolveSceneLayout(atlas) : null),
-    [atlas]
+    () => (sceneAtlas ? resolveSceneLayout(sceneAtlas) : null),
+    [sceneAtlas]
   );
   // The ONE scene build, memoized by the atlas and the room it was
   // handed. A build either succeeds whole or reports a named refusal;
@@ -508,20 +511,20 @@ function SessionEncounterScope({
   // suppresses it. Names only, never state: the universe is the authored
   // `place[].id`, the present set is `atlas.placed[].id`.
   const hiddenPlacedIds = useMemo(
-    () => hiddenPlacedPropIds(placedPropIds, atlas?.placed),
-    [atlas, placedPropIds]
+    () => hiddenPlacedPropIds(placedPropIds, sceneAtlas?.placed),
+    [sceneAtlas, placedPropIds]
   );
   // FOG OF WAR (rpg-project#586): what this seat knows per cell — the atlas is
   // every known cell, `visible_cells` the ones its character sees now. Read off
   // what the server sent; no visibility is computed here or below.
-  const atlasCells = atlas?.cells;
+  const atlasCells = sceneAtlas?.cells;
   const seatKnowledge = useMemo(
     () =>
       atlasCells ? cellKnowledge(atlasCells, knowledgeView.visibleCells) : null,
     [atlasCells, knowledgeView.visibleCells]
   );
   const sceneBuild = useMemo(() => {
-    if (!atlas || !layoutOutcome?.ok) return null;
+    if (!sceneAtlas || !layoutOutcome?.ok) return null;
     // A dungeon whose room is still being read is not yet a scene.
     // Building one now would draw the atlas's own legacy props for a
     // frame and then replace them with the authored room — the wrong
@@ -531,7 +534,7 @@ function SessionEncounterScope({
     try {
       const built = {
         ...buildScene3D(
-          atlas,
+          sceneAtlas,
           HEX_SIZE,
           layoutOutcome.layout,
           roomScene ?? undefined,
@@ -557,7 +560,7 @@ function SessionEncounterScope({
       return {
         ok: true as const,
         scene: seatKnowledge
-          ? applyCellKnowledge(built, seatKnowledge, atlas, HEX_SIZE)
+          ? applyCellKnowledge(built, seatKnowledge, sceneAtlas, HEX_SIZE)
           : built,
       };
     } catch (error) {
@@ -567,7 +570,7 @@ function SessionEncounterScope({
       };
     }
   }, [
-    atlas,
+    sceneAtlas,
     layoutOutcome,
     roomScene,
     roomSceneLoading,
@@ -701,19 +704,19 @@ function SessionEncounterScope({
   // controller learns whether the walk goes on from the stream after the
   // answer's `through`. Own acts that reach it while the Move is in flight
   // are held for the answer (rpg-project#890).
-  const { answerMove, moveDispatched, moveFailed } = moves;
+  const { answerMove, moveDispatched, moveFailed, continueOwnWalk } = moves;
   const answerLocalMove = useCallback(
-    (answer: MoveAnswer) => answerMove(member, answer),
-    [answerMove, member]
+    (answer: MoveAnswer) => discovery.bind(answerMove(member, answer)),
+    [answerMove, discovery, member]
   );
-  const localMoveDispatched = useCallback(
-    () => moveDispatched(member),
-    [moveDispatched, member]
-  );
-  const localMoveFailed = useCallback(
-    () => moveFailed(member),
-    [moveFailed, member]
-  );
+  const localMoveDispatched = useCallback(() => {
+    discovery.begin();
+    moveDispatched(member);
+  }, [discovery, moveDispatched, member]);
+  const localMoveFailed = useCallback(() => {
+    discovery.reset();
+    moveFailed(member);
+  }, [discovery, moveFailed, member]);
 
   const otherMembers = useMemo(
     () => sightingsToEntities(sightings, member),
@@ -790,6 +793,9 @@ function SessionEncounterScope({
   // replaces SessionCanvas. Use the same fact for queued and active walks.
   const canPresentMovement =
     canDrawScene && !scenePresentationError && runEnded === null;
+  useEffect(() => {
+    if (!canPresentMovement) discovery.reset();
+  }, [canPresentMovement, discovery]);
   const presentableMembers = useMemo(
     () => (canPresentMovement ? liveSighted : new Set<string>()),
     [canPresentMovement, liveSighted]
@@ -814,7 +820,7 @@ function SessionEncounterScope({
     canPresent: canPresentMovement,
     beginRoute: moves.beginRoute,
     forgetRoute: moves.forgetRoute,
-    continueOwnWalk: moves.continueOwnWalk,
+    continueOwnWalk,
   });
 
   const publicMemberNames = useMemo(
@@ -1615,8 +1621,24 @@ function SessionEncounterScope({
       invalidateAuthority();
       const keys = new Set<SessionRefreshKey>(['turn', 'afford']);
       noteTableActs(run);
+      if (metadata.source === 'catchup') discovery.reset();
       for (const act of run) {
         acceptKnowledgeAct(act);
+        if (
+          metadata.source === 'live' &&
+          act.session === sessionId &&
+          canPresentMovement
+        ) {
+          // The Story cursor paces other actors, not our own Move. Its answer
+          // may cover only a prefix; let the controller reconcile `through`
+          // and any held segments before associating their discoveries.
+          const walk = ownWalk(act, member);
+          if (walk) {
+            const started = continueOwnWalk(member, walk);
+            if (started) discovery.bind(started.seq);
+          }
+          discovery.accept(act);
+        }
         for (const key of refreshKeysForAct(act, member)) keys.add(key);
 
         // Remote routes are released by the existing presentation cursor,
@@ -1654,6 +1676,10 @@ function SessionEncounterScope({
     },
     [
       acceptKnowledgeAct,
+      canPresentMovement,
+      continueOwnWalk,
+      discovery,
+      sessionId,
       acceptStreamActs,
       acceptTableActs,
       acceptTurnOrderActs,
@@ -1666,12 +1692,19 @@ function SessionEncounterScope({
   );
 
   const handleStreamAgedOut = useCallback(() => {
+    discovery.reset();
     invalidateAuthority();
     resetTurnOrder();
     scheduleRefresh(['characterData', 'turn', 'afford', 'atlas']);
     // A fresh coherent snapshot restores geometry, observations and carriage.
     void refetchTables();
-  }, [invalidateAuthority, resetTurnOrder, scheduleRefresh, refetchTables]);
+  }, [
+    discovery,
+    invalidateAuthority,
+    resetTurnOrder,
+    scheduleRefresh,
+    refetchTables,
+  ]);
   const streamState = useSessionActStream(
     sessionId,
     member,
@@ -1703,9 +1736,12 @@ function SessionEncounterScope({
       walkPresentation.movementPainted(paintedMember, seq, reached);
       // Only the local player's command path holds a reconcile open.
       // Remote completion releases presentation, never authoritative rules.
-      if (paintedMember === member) onWalkAnimationComplete();
+      if (paintedMember === member) {
+        discovery.finish(seq);
+        onWalkAnimationComplete();
+      }
     },
-    [moves, member, onWalkAnimationComplete, walkPresentation]
+    [discovery, moves, member, onWalkAnimationComplete, walkPresentation]
   );
 
   const handleDoorClick = useCallback(
@@ -2561,6 +2597,7 @@ function SessionEncounterScope({
                     cellAimEnabled={
                       runEnded === null ? combat.cellCastArmed : false
                     }
+                    onLocalLanding={discovery.land}
                     onMovementPainted={
                       runEnded === null ? handleMovementPainted : undefined
                     }
@@ -2595,7 +2632,7 @@ function SessionEncounterScope({
                     movementBudgetFeet={movementBudgetFeet(
                       coherentDeclarations
                     )}
-                    fitRequest={atlas?.regions.length ?? 0}
+                    fitRequest={sceneAtlas?.regions.length ?? 0}
                     speech={speech}
                     selfWalkOff={walkOffFor(combat.relocateCut)}
                     voices={voices}

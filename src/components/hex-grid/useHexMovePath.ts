@@ -99,6 +99,8 @@ export interface StepState {
 }
 
 export interface WalkAnimationGate {
+  /** A leg reached its supplied cell. Not a route completion or a displacement. */
+  readonly onLanding?: (seq: number, cell: CubeCoord) => void;
   /** A body moved without its legs: slides, keeps facing, ignores the gate. */
   readonly displaced?: boolean;
   /** Readiness belongs to this exact outstanding route, not an older walk. */
@@ -521,6 +523,10 @@ export function useHexMovePath(
     if (advanced.stepComplete) {
       s.index += 1;
       s.elapsed = 0;
+      // The points can include the drawn start or just an appended tail.
+      // Count from the common destination, not from the first path entry.
+      const cell = movePath?.at(s.index - s.points.length);
+      if (cell && seq !== undefined) gate?.onLanding?.(seq, cell);
       reportBoundaries(s.index);
       // Once per segment, not once per frame — the heading only changes when
       // the leg does.
