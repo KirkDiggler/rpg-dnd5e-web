@@ -68,7 +68,7 @@ export function VillageControls({
             onClick={() =>
               onChange(
                 variant(appearanceRef, {
-                  hair: 'Hair_02',
+                  hair: VILLAGE.bodyFor(appearanceRef)!.defaultHair,
                   beard: '',
                   color: 'Brown',
                 }).assetRef
@@ -83,11 +83,7 @@ export function VillageControls({
           {...shared}
           placement
           label="Appearance"
-          variants={Object.keys(recipe.outfits).flatMap((style) =>
-            Object.keys(recipe.skin).map((skin) =>
-              variant(appearanceRef, { style, skin })
-            )
-          )}
+          variants={VILLAGE.palette(appearanceRef)}
         />
       )}
     </div>

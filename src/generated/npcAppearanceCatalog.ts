@@ -4,11 +4,11 @@ import type { MainHandSocket } from '../components/hex-grid/mainHandPresentation
 import type { NpcActivityProfile } from '../npc-activities/activityTypes';
 import { createVillageCatalog } from '../npc-appearances/villageLooks';
 export const GENERATED_NPC_APPEARANCE_PROVIDER = Object.freeze({
-  commit: 'a4dc51c6c11f7e0de3a7a93dae1395d1e9915128',
+  commit: '87782fc3f9e8e519e262fa0652a29d1166756f2f',
   manifestSha256:
     'f789d267ccd08dc9d4da0ec7891e0367b77fb1fbef1a96c4107ec7dec70639f0',
   selectionSha256:
-    'e2ce7196c568df5f7d0b6d4e1c2b3c984110bf876ec1e9daea65f77953e1be31',
+    '96a34882f17da7f6b3098e6d8a8926cb42aa8267449a085950eb6d68818d4604',
   releases: Object.freeze([
     'goblin-human-palettes-v2',
     'goblin-war-camp-v1',
@@ -10062,6 +10062,80 @@ export const VILLAGE = createVillageCatalog(
       },
     },
     root: '/models/synty/npcs/looks/village-v1/',
+    roster: {
+      bodies: [
+        {
+          body: 'SM_Chr_Male_02',
+          defaultHair: 'Hair_01',
+          displayName: 'Village Man 02',
+          family: 'dnd5e:npcs:village:male-02',
+        },
+        {
+          body: 'SM_Chr_Male_03',
+          defaultHair: 'Hair_03',
+          displayName: 'Village Man 03',
+          family: 'dnd5e:npcs:village:male-03',
+        },
+        {
+          body: 'SM_Chr_Male_04',
+          defaultHair: 'Hair_06',
+          displayName: 'Village Man 04',
+          family: 'dnd5e:npcs:village:male-04',
+        },
+        {
+          body: 'SM_Chr_Female_01',
+          defaultHair: 'Hair_15',
+          displayName: 'Village Woman 01',
+          family: 'dnd5e:npcs:village:female-01',
+        },
+        {
+          body: 'SM_Chr_Female_02',
+          defaultHair: 'Hair_16',
+          displayName: 'Village Woman 02',
+          family: 'dnd5e:npcs:village:female-02',
+        },
+        {
+          body: 'SM_Chr_Female_03',
+          defaultHair: 'Hair_04',
+          displayName: 'Village Woman 03',
+          family: 'dnd5e:npcs:village:female-03',
+        },
+        {
+          body: 'SM_Chr_Female_04',
+          defaultHair: 'Hair_05',
+          displayName: 'Village Woman 04',
+          family: 'dnd5e:npcs:village:female-04',
+        },
+      ],
+      groundShift: {
+        Beard_01: -0.23262574851003173,
+        Hair_01: -0.03987262307496413,
+        Hair_02: -0.033805575452850734,
+        Hair_03: -0.03584060892711857,
+        Hair_04: -3.310295276781616e-8,
+        Hair_05: 1.1600524121163636e-8,
+        Hair_06: -0.043185258354829295,
+        Hair_15: -0.04333167915631755,
+        Hair_16: -0.04333167915631755,
+        SM_Chr_Female_01: -0.006393701861581088,
+        SM_Chr_Female_02: -0.07397589809038434,
+        SM_Chr_Female_03: -0.034969204100690134,
+        SM_Chr_Female_04: -0.06088549336522436,
+        SM_Chr_Male_01: -0.04476574901114633,
+        SM_Chr_Male_02: -0.035120141379534564,
+        SM_Chr_Male_03: -0.05062474978286131,
+        SM_Chr_Male_04: -0.006728202692892244,
+      },
+      partsSha256:
+        '5f9b85e76bec6ce5156bc8b06e16e7719b49584b21acb557a4f92a74ce630c4b',
+      sha256: {
+        'downed.glb':
+          'e289c10d02e2fc02d1a804d2e145156e06c42b13b652a45d470ae55e8af4f96c',
+        'standing.glb':
+          'c1bbf833977205ae8596b522c50c0065123f8e1710ef73356a22cdd6c0f2a8f2',
+      },
+      root: '/models/synty/npcs/looks/village-roster-v1/',
+    },
   },
   NPC_APPEARANCE_CATALOG
 );

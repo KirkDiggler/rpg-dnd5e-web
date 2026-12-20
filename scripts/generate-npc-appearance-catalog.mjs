@@ -188,9 +188,12 @@ function parseSelection(selectionPath) {
     value,
     [
       ...SELECTION_KEYS,
-      ...['weaponSets', 'activityProfiles', 'villageRecipeSha256'].filter(
-        (key) => value && Object.hasOwn(value, key)
-      ),
+      ...[
+        'weaponSets',
+        'activityProfiles',
+        'villageRecipeSha256',
+        'villageRosterSha256',
+      ].filter((key) => value && Object.hasOwn(value, key)),
     ],
     'release selection'
   );
@@ -310,6 +313,7 @@ function parseSelection(selectionPath) {
   return {
     selectionSha256: hashBytes(bytes),
     villageRecipeSha256: selection.villageRecipeSha256,
+    villageRosterSha256: selection.villageRosterSha256,
     releases,
     weaponSets,
     activityProfiles,
@@ -615,12 +619,20 @@ function parseManifest(providerRoot, runtimeRoot, selection) {
   };
 }
 
-function villageRecipe(providerRoot, runtimeRoot, expected, appearances) {
+function villageRecipe(
+  providerRoot,
+  runtimeRoot,
+  expected,
+  appearances,
+  rosterHash
+) {
+  if (expected === undefined && rosterHash !== undefined)
+    fail('Village roster requires its parts recipe');
   if (expected === undefined) return;
   const modelRoot = resolve(providerRoot, PROVIDER_MODEL_ROOT);
   const folder = 'npcs/looks/village-v1/';
-  function checked(file, hash) {
-    const relativePath = folder + file;
+  function checked(file, hash, directory = folder) {
+    const relativePath = directory + file;
     verifyModelBytes({
       modelRoot,
       runtimeRoot,
@@ -665,7 +677,41 @@ function villageRecipe(providerRoot, runtimeRoot, expected, appearances) {
     names.some((key) => !Number.isFinite(parts.groundShift[key]))
   )
     fail('Invalid Village slots');
-  return { ...recipe, ...parts, root: RUNTIME_URL_ROOT + folder };
+  const base = { ...recipe, ...parts, root: RUNTIME_URL_ROOT + folder };
+  if (rosterHash === undefined) return base;
+  const directory = 'npcs/looks/village-roster-v1/';
+  const roster = readJsonFile(
+    checked('roster.json', rosterHash, directory),
+    'Village roster'
+  ).value;
+  if (
+    roster.partsSha256 !== recipe.partsSha256 ||
+    !Array.isArray(roster.bodies) ||
+    roster.bodies.length !== 7
+  )
+    fail('Wrong Village roster or rig');
+  const used = new Set(appearances.map((a) => a.assetRef));
+  const nodes = new Set(names);
+  for (const body of roster.bodies) {
+    const match = /^SM_Chr_(Female|Male)_(0[1-4])$/.exec(body.body);
+    if (
+      !match ||
+      body.family !==
+        `dnd5e:npcs:village:${match[1].toLowerCase()}-${match[2]}` ||
+      used.has(body.family) ||
+      nodes.has(body.body) ||
+      !parts.hair.includes(body.defaultHair)
+    )
+      fail('Invalid or duplicate Village roster body');
+    nonempty(body.displayName, 'Village name', 64);
+    nodes.add(body.body);
+    used.add(body.family);
+  }
+  if ([...nodes].some((node) => !Number.isFinite(roster.groundShift[node])))
+    fail('Missing Village ground offset');
+  for (const file of ['standing.glb', 'downed.glb'])
+    checked(file, roster.sha256[file], directory);
+  return { ...base, roster: { ...roster, root: RUNTIME_URL_ROOT + directory } };
 }
 
 const q = (value) => JSON.stringify(value);
@@ -741,7 +787,8 @@ export function generateNpcAppearanceCatalog({
       canonicalProvider,
       runtimeRoot,
       selection.villageRecipeSha256,
-      manifest.appearances
+      manifest.appearances,
+      selection.villageRosterSha256
     ),
   });
   if (

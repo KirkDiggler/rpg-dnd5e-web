@@ -64,6 +64,13 @@ same choices in play, the roster portrait and the downed representation.
 A previously saved Village look still uses its original model. A body with
 no published parts does not offer these controls.
 
+Search **Village**. Expect four men and four women, each once rather than
+one tile per hairstyle. Collect a mix of bodies. On Village Woman 04 select
+Bald and Full beard, then reset hair and beard. Hair 05 returns without
+changing the body, outfit or complexion. Switch bodies while walking and check
+that only one body shows, then place from the mixed list and reopen. Existing
+Village Man 01 refs must still select the same head and clothing.
+
 ### Update a list idle without changing personal choices
 
 In Asset Library → Cast, give Nobles a **List default idle** of Arms folded

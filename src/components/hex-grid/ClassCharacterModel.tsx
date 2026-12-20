@@ -220,7 +220,7 @@ function restoreMaterial(
 }
 
 export function ClassCharacterModel(props: ClassCharacterModelProps) {
-  if (props.url.startsWith('/models/synty/npcs/looks/village-v1/')) {
+  if (props.url.startsWith('/models/synty/npcs/looks/')) {
     return (
       <VillageSource
         key={props.npcAppearanceRef}

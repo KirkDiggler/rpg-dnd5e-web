@@ -1092,7 +1092,12 @@ selectable. Unsupported explicit idles remain visible for repair and prevent
 placement of that look and shuffle of the list. Walk is a preview control.
 Lists carry no monster ref, behaviour or faction.
 
-Village Man 01 additionally exposes a pinned modular recipe. An exact lookup
+The eight standard Fantasy Village bodies share a pinned modular recipe.
+The original Village Man 01 keeps its published model pair. A separately
+pinned roster supplies the other seven bodies and names each starting hair
+style. The renderer selects a single body mesh and its parts, using that
+model pair's ground shifts. Only requested combinations need complete
+presentation records; portraits and placements resolve the same IDs. An exact lookup
 selects a complete outfit, skin, hair, facial hair and shared hair color. The
 original appearances keep their refs and bytes. The recipe's immutable axis
 order defines its versioned identifiers. Incoming refs are never parsed to

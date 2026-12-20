@@ -30,9 +30,10 @@ export function buildNpcAppearanceFamilies(
   });
 }
 
-export const NPC_APPEARANCE_FAMILIES = buildNpcAppearanceFamilies(
-  NPC_APPEARANCE_CATALOG
-);
+export const NPC_APPEARANCE_FAMILIES = buildNpcAppearanceFamilies([
+  ...NPC_APPEARANCE_CATALOG,
+  ...VILLAGE.rosterLooks,
+]);
 
 /** Project the outfit grid for this head only; don't add variants to the body roster. */
 export function appearanceFamiliesFor(
@@ -40,17 +41,9 @@ export function appearanceFamiliesFor(
   families = NPC_APPEARANCE_FAMILIES
 ) {
   if (!ref || !VILLAGE.looks.has(ref)) return families;
+  const body = VILLAGE.bodyFor(ref);
   return families.map((f) =>
-    f.ref !== VILLAGE.recipe.family
-      ? f
-      : {
-          ...f,
-          looks: Object.keys(VILLAGE.recipe.outfits).flatMap((style) =>
-            Object.keys(VILLAGE.recipe.skin).map((skin) =>
-              VILLAGE.variant(ref, { style, skin })
-            )
-          ),
-        }
+    f.ref === body?.family ? { ...f, looks: VILLAGE.palette(ref) } : f
   );
 }
 

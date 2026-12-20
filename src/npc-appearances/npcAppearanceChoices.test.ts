@@ -26,7 +26,20 @@ describe('published NPC look choices', () => {
     }
   });
   it('offers families, not hundreds of variants in the appearance selector', () => {
-    expect(NPC_APPEARANCE_FAMILIES).toHaveLength(31);
+    expect(NPC_APPEARANCE_FAMILIES).toHaveLength(38);
+    const villagers = NPC_APPEARANCE_FAMILIES.filter(
+      (f) => f.defaultLook.sourcePack === 'polygon-fantasy-village'
+    );
+    expect(villagers.map((f) => f.defaultLook.displayName)).toEqual([
+      'Village Man 01',
+      'Village Man 02',
+      'Village Man 03',
+      'Village Man 04',
+      'Village Woman 01',
+      'Village Woman 02',
+      'Village Woman 03',
+      'Village Woman 04',
+    ]);
     const kingdom = NPC_APPEARANCE_FAMILIES.filter((family) =>
       family.ref.startsWith('dnd5e:npcs:kingdom:')
     );

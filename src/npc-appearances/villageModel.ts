@@ -26,7 +26,8 @@ export function prepareVillageModel(
   const look = choice(ref);
   if (!look || !VILLAGE.looks.has(ref))
     throw new Error('Unknown modular appearance');
-  const names = [recipe.body, look.hair, look.beard].filter(Boolean);
+  const family = VILLAGE.bodyFor(ref)!;
+  const names = [family.body, look.hair, look.beard].filter(Boolean);
   for (const name of names)
     if (!(source.getObjectByName(name) instanceof Mesh))
       throw new Error(`Missing Village slot: ${name}`);
@@ -81,7 +82,7 @@ export function prepareVillageModel(
   for (const part of remove) part.removeFromParent();
   if (downed) {
     // Apply below the model root so world scale also scales the ground shift.
-    const ground = Math.max(...names.map((n) => recipe.groundShift[n]!));
+    const ground = Math.max(...names.map((n) => family.models.groundShift[n]!));
     for (const child of scene.children) child.position.y += ground;
   }
   return { scene, dispose: () => dispose.forEach((release) => release()) };

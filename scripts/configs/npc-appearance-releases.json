@@ -2388,6 +2388,7 @@
   ],
   "schemaVersion": 1,
   "villageRecipeSha256": "5ada506dac54b1b15292fa43df35094b3ebef01d1f56f66fd9c5134e16f1a291",
+  "villageRosterSha256": "11571b23c1347d6eb800132c8a76218aab90342bb9cdeede3fcb6ddaf2fc16c2",
   "activityProfiles": [
     {
       "file": "npcs/activities/warcamp-human-idles-v1/profile.json",
