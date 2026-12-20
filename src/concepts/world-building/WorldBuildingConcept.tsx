@@ -1358,7 +1358,13 @@ export function WorldBuildingConcept({
           `${member!.name}'s default faction ${faction} no longer exists. Choose another in the cast.`
         );
       const id = idFactory();
+      const defaultActivityRef = armedCreature?.roleId
+        ? current.draft.scene.castRoles?.find(
+            (role) => role.id === armedCreature.roleId
+          )?.lookIdles?.[armedCreature.appearanceRef]
+        : undefined;
       const next = placeRoomMonster(roomDraft, {
+        ...(defaultActivityRef ? { defaultActivityRef } : {}),
         id,
         ref: member?.ref ?? armedMonsterRef,
         ...(armedCreature?.appearanceRef
@@ -5413,6 +5419,16 @@ export function WorldBuildingConcept({
                           new Error('Cast list no longer exists.')
                         );
                       if (!appearanceRef) {
+                        if (
+                          role.lookRefs.some(
+                            (key) => !availableRoleLook(roles, roleId, key)
+                          )
+                        )
+                          return rejectEdit(
+                            new Error(
+                              'Repair unavailable looks or idles before shuffling.'
+                            )
+                          );
                         try {
                           draw = dealLook(
                             role.lookRefs,

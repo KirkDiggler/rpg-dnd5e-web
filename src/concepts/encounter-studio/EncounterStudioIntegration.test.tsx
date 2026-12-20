@@ -571,7 +571,12 @@ it('deals a site list across families to the same cast member without changing b
     'dnd5e:npcs:kingdom:merchant-01',
   ];
   original.draft.scene.castRoles = [
-    { id: 'court', name: 'Nobles', lookRefs: looks },
+    {
+      id: 'court',
+      name: 'Nobles',
+      lookRefs: looks,
+      lookIdles: { [looks[1]!]: 'dnd5e:activities:arms-folded' },
+    },
     { id: 'staff', name: 'Staff', lookRefs: [looks[1]!] },
   ];
   const storage = new MemoryStorage(original);
@@ -598,6 +603,12 @@ it('deals a site list across families to the same cast member without changing b
   const placed = storage.document();
   const pair = placed.draft.room.monsterDeclarations.slice(-2);
   expect(new Set(pair.map((p) => p.appearanceRef))).toEqual(new Set(looks));
+  expect(
+    pair.find((p) => p.appearanceRef === looks[1])?.defaultActivityRef
+  ).toBe('dnd5e:activities:arms-folded');
+  expect(pair.find((p) => p.appearanceRef === looks[0])).not.toHaveProperty(
+    'defaultActivityRef'
+  );
   expect(pair.map((p) => p.ref)).toEqual([
     'dnd5e:monsters:goblin',
     'dnd5e:monsters:goblin',

@@ -1,8 +1,32 @@
 import { expect, it } from 'vitest';
-import { availableRoleLook, dealLook } from './castRoles';
+import { availableRoleLook, dealLook, validateCastRoles } from './castRoles';
 const a = 'dnd5e:npcs:village:male-01',
   b = 'dnd5e:npcs:kingdom:merchant-01';
 const missing = 'dnd5e:npcs:village:retired';
+it('keeps an explicit idle on its exact published look and refuses invalid assignments', () => {
+  const role = {
+    id: 'guests',
+    name: 'Guests',
+    lookRefs: [a, b],
+    lookIdles: { [b]: 'dnd5e:activities:arms-folded' },
+  };
+  expect(validateCastRoles([role])).toEqual([role]);
+  expect(availableRoleLook([role], role.id, b)).toBe(true);
+  for (const [ref, activity] of [
+    [a, 'dnd5e:activities:arms-folded'],
+    [b, 'dnd5e:activities:walk'],
+    [b, 'dnd5e:activities:retired'],
+  ] as const) {
+    const invalid = { ...role, lookIdles: { [ref]: activity } };
+    expect(availableRoleLook([invalid], role.id, ref)).toBe(false);
+  }
+  expect(() => validateCastRoles([{ ...role, lookRefs: [a] }])).toThrow(
+    /lookIdles/
+  );
+  expect(() =>
+    validateCastRoles([{ ...role, lookIdles: { [b]: 'bogus' } }])
+  ).toThrow(/lookIdles/);
+});
 it('deals published looks without replacement and refills an empty deck', () => {
   const refs = [a, b];
   const first = dealLook(refs, [], () => 0);

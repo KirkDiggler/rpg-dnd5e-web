@@ -1,12 +1,37 @@
 import { ErrorBoundary } from '@/components/ui/Feedback/ErrorBoundary';
 import { resolveNpcAppearance } from '@/generated/npcAppearanceCatalog';
+import { createActivityPlayback } from '@/npc-activities/activityPlayback';
+import { npcActivityProfile } from '@/npc-activities/activityProfile';
+import type { NpcActivityProfile } from '@/npc-activities/activityTypes';
 import { OrbitControls, useGLTF } from '@react-three/drei';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import {
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import type { AnimationClip } from 'three';
 import { AnimationMixer, Box3, SkinnedMesh, Vector3 } from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
-function Character({ url, clip }: { url: string; clip: string }) {
+type PreviewMotion = { url: string; walking: boolean; idle?: string };
+function BoundCharacter({
+  profile,
+  ...props
+}: PreviewMotion & { profile: NpcActivityProfile }) {
+  const library = useGLTF(profile.library.url);
+  return <Character {...props} profile={profile} clips={library.animations} />;
+}
+function Character({
+  url,
+  walking,
+  idle,
+  profile,
+  clips,
+}: PreviewMotion & { profile?: NpcActivityProfile; clips?: AnimationClip[] }) {
   const { scene, animations } = useGLTF(url);
   const { body, mixer, scale, offset } = useMemo(() => {
     const body = clone(scene);
@@ -18,14 +43,42 @@ function Character({ url, clip }: { url: string; clip: string }) {
     const offset = bounds.getCenter(new Vector3()).multiplyScalar(-scale);
     return { body, mixer: new AnimationMixer(body), scale, offset };
   }, [scene]);
-  useEffect(() => {
+  const playback = useRef<ReturnType<typeof createActivityPlayback> | null>(
+    null
+  );
+  useLayoutEffect(() => {
+    if (!profile || !clips) return;
+    const owner = createActivityPlayback({
+      profile,
+      mixer,
+      clips: [...animations, ...clips],
+      ready: () => {},
+    });
+    playback.current = owner;
+    return () => {
+      owner.dispose();
+      playback.current = null;
+    };
+  }, [animations, clips, profile, mixer]);
+  useLayoutEffect(() => {
+    if (playback.current) {
+      playback.current.update({
+        active: true,
+        wantsWalk: walking,
+        defaultActivityRef: idle,
+        speed: 1,
+        transitionSpeed: 1.5,
+      });
+      return;
+    }
+    const clip = walking ? 'Walk_Forward' : 'Idle_Relaxed';
     const take = animations.find((a) => a.name === clip);
     if (!take) return;
     const action = mixer.clipAction(take).reset().play();
     return () => {
       action.stop();
     };
-  }, [animations, clip, mixer]);
+  }, [animations, clips, profile, idle, walking, mixer]);
   useEffect(
     () => () => {
       mixer.stopAllAction();
@@ -45,8 +98,18 @@ function Character({ url, clip }: { url: string; clip: string }) {
   );
 }
 
-export function CastPreview({ appearanceRef }: { appearanceRef: string }) {
-  const [walking, walk] = useState(false);
+export function CastPreview({
+  appearanceRef,
+  walking,
+  walk,
+  idle,
+}: {
+  appearanceRef: string;
+  walking: boolean;
+  walk: (value: boolean) => void;
+  idle?: string;
+}) {
+  const profile = npcActivityProfile({ appearanceRef });
   const [reset, setReset] = useState(0);
   const look = resolveNpcAppearance(appearanceRef);
   if (!look) return <p>Look unavailable.</p>;
@@ -76,10 +139,16 @@ export function CastPreview({ appearanceRef }: { appearanceRef: string }) {
             <hemisphereLight intensity={1.9} groundColor="#b4a9a1" />
             <directionalLight position={[3, 5, 4]} intensity={2} />
             <Suspense key={appearanceRef} fallback={null}>
-              <Character
-                url={look.standingUrl}
-                clip={walking ? 'Walk_Forward' : 'Idle_Relaxed'}
-              />
+              {profile ? (
+                <BoundCharacter
+                  profile={profile}
+                  url={look.standingUrl}
+                  walking={walking}
+                  idle={idle}
+                />
+              ) : (
+                <Character url={look.standingUrl} walking={walking} />
+              )}
             </Suspense>
             <OrbitControls makeDefault minDistance={0.5} maxDistance={9} />
           </Canvas>

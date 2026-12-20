@@ -73,6 +73,9 @@ describe('the draft as a file (rpg-project#578)', () => {
       {
         id: 'a',
         name: 'Nobles',
+        lookIdles: {
+          'dnd5e:npcs:kingdom:merchant-01': 'dnd5e:activities:arms-folded',
+        },
         lookRefs: [
           'dnd5e:npcs:village:male-01',
           'dnd5e:npcs:kingdom:merchant-01',

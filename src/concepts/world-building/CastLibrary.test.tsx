@@ -4,9 +4,13 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { CastRole } from './castRoles';
 import { PaletteDiscovery } from './PaletteDiscovery';
 vi.mock('./CastPreview', () => ({
-  CastPreview: ({ appearanceRef }: { appearanceRef: string }) => (
-    <output>{appearanceRef}</output>
-  ),
+  CastPreview: ({
+    appearanceRef,
+    idle,
+  }: {
+    appearanceRef: string;
+    idle?: string;
+  }) => <output data-idle={idle}>{appearanceRef}</output>,
 }));
 vi.mock('@/npc-appearances', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/npc-appearances')>()),
@@ -59,8 +63,23 @@ it('curates two bodies without changing prop finishes or needing a region', () =
     'dnd5e:npcs:village:male-01-style-03-b'
   );
   fireEvent.click(add());
+  expect(screen.queryByLabelText('Look idle')).toBeNull();
   pick('Merchant');
+  const idle = 'dnd5e:activities:arms-folded';
+  fireEvent.change(screen.getByLabelText('Look idle'), {
+    target: { value: idle },
+  });
+  expect(screen.getByRole('status').getAttribute('data-idle')).toBe(idle);
+  expect(saved[0]?.lookIdles).toBeUndefined();
   fireEvent.click(add());
+  expect(saved[0]?.lookIdles).toEqual({
+    'dnd5e:npcs:kingdom:merchant-01': idle,
+  });
+  fireEvent.change(screen.getByLabelText('Look idle'), {
+    target: { value: '' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Update look' }));
+  expect(saved[0]?.lookIdles).toBeUndefined();
   expect(saved[0]?.lookRefs).toEqual([
     'dnd5e:npcs:village:male-01-style-03-b',
     'dnd5e:npcs:kingdom:merchant-01',

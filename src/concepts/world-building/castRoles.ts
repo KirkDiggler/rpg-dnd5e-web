@@ -1,4 +1,8 @@
 import { resolveNpcAppearance } from '@/generated/npcAppearanceCatalog';
+import {
+  npcActivityProfile,
+  unsupportedNpcDefault,
+} from '@/npc-activities/activityProfile';
 import { parseRef } from '@/utils/refs';
 import { carryUnknownKeys, objectShape } from './strictShape';
 import type { WorldScene } from './types';
@@ -8,6 +12,8 @@ export interface CastRole {
   id: string;
   name: string;
   lookRefs: string[];
+  /** Resting choices by exact appearance, scoped to this list. */
+  lookIdles?: Record<string, string>;
 }
 
 export function validateCastRoles(value: unknown): CastRole[] {
@@ -36,7 +42,24 @@ export function validateCastRoles(value: unknown): CastRole[] {
       throw new Error(
         `${path}.lookRefs must contain distinct NPC appearance references.`
       );
-    return carryUnknownKeys(row, ['id', 'name', 'lookRefs'], {
+    const idles = Object.hasOwn(row, 'lookIdles')
+      ? Object.entries(objectShape(row.lookIdles, `${path}.lookIdles`))
+      : [];
+    const lookIdles = Object.fromEntries(
+      idles.map(([ref, idle]) => {
+        if (
+          !lookRefs.includes(ref) ||
+          typeof idle !== 'string' ||
+          parseRef(idle)?.type !== 'activities'
+        )
+          throw new Error(
+            `${path}.lookIdles must assign activity references to listed looks.`
+          );
+        return [ref, idle];
+      })
+    );
+    return carryUnknownKeys(row, ['id', 'name', 'lookRefs', 'lookIdles'], {
+      ...(idles.length ? { lookIdles } : {}),
       id,
       name,
       lookRefs: [...lookRefs],
@@ -49,9 +72,14 @@ export function availableRoleLook(
   roleId: string,
   ref: string
 ): boolean {
+  const role = roles?.find((entry) => entry.id === roleId);
   return (
-    !!roles?.find((role) => role.id === roleId)?.lookRefs.includes(ref) &&
-    !!resolveNpcAppearance(ref)
+    !!role?.lookRefs.includes(ref) &&
+    !!resolveNpcAppearance(ref) &&
+    !unsupportedNpcDefault({
+      profile: npcActivityProfile({ appearanceRef: ref }),
+      defaultActivityRef: role.lookIdles?.[ref],
+    })
   );
 }
 

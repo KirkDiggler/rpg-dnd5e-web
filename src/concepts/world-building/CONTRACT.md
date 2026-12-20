@@ -1085,7 +1085,12 @@ runtime knowledge never resolves actor appearance or names from this palette.
 The Asset Library's Cast tab stores optional `scene.castRoles` as site-wide
 editor metadata, independent of `regionPresentation` and `creaturePalette`.
 Each entry has a unique `id`, a `name` and ordered distinct `lookRefs` (exact
-NPC appearance references). Lists carry no monster ref, behaviour or faction.
+NPC appearance references). Optional `lookIdles` maps a listed exact ref to
+its resting `defaultActivityRef` in that list. It is not a separate shuffle
+pool. Only non-moving activities in the appearance’s published profile are
+selectable. Unsupported explicit idles remain visible for repair and prevent
+placement of that look and shuffle of the list. Walk is a preview control.
+Lists carry no monster ref, behaviour or faction.
 Membership never rewrites actors. A missing published look remains visible for
 removal and prevents shuffling until repaired. Direct selection of other
 published entries remains available.
@@ -1094,8 +1099,9 @@ A cast list is an explicit alternative to the default family for a new
 placement. The owner checks membership and publication both on arming and at
 the map click. One successful shuffled placement consumes one look without
 replacement until exhausted. Draw progress is transient, not saved site data;
-editing lists restarts the draw. Only the resolved appearance is stamped onto
-the new actor. This does not change the existing family shuffle for actors
+editing lists restarts the draw. The resolved appearance and any saved idle
+are stamped together onto the new actor. The placement inspector can change
+that actor’s idle independently. This does not change the existing family shuffle for actors
 already on the map.
 
 Encounter creates/configures recipes; it does not place them. Build/3D exposes

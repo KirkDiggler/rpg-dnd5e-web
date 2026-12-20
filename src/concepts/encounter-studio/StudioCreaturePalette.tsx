@@ -10,7 +10,7 @@ import {
   hasStandardCastLook,
   type CastMember,
 } from '../world-building/cast';
-import type { CastRole } from '../world-building/castRoles';
+import { availableRoleLook, type CastRole } from '../world-building/castRoles';
 import { NpcLookPicker } from './NpcLookPicker';
 import type { EncounterStudioSession } from './studioSession';
 
@@ -178,7 +178,9 @@ function ListPlacement({
   const [error, fail] = useState(false);
   const entries = role.lookRefs.map((key) => ({
     key,
-    look: resolveNpcAppearance(key),
+    look: availableRoleLook([role], role.id, key)
+      ? resolveNpcAppearance(key)
+      : undefined,
   }));
   const missing = entries.some((e) => !e.look);
   const allowed = ref
@@ -223,7 +225,8 @@ function ListPlacement({
         <p>Add looks in Asset Library → Cast.</p>
       ) : missing ? (
         <p>
-          Remove unavailable looks before shuffling, or pick an available look.
+          Repair unavailable looks or idles in Asset Library before shuffling,
+          or pick an available look.
         </p>
       ) : (
         <p className="es-help">
