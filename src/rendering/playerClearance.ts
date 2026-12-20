@@ -128,12 +128,6 @@ export class PlayerClearance {
       this.previous.copy(this.actor);
       for (const [prop, meshes] of this.props) {
         prop.hit = meshes.some((mesh) => this.blocks(mesh, camera));
-        prop.feet.copy(this.actor);
-        prop.feet.y += 0.18;
-        prop.feet.applyMatrix4(camera.matrixWorldInverse);
-        prop.head.copy(this.actor);
-        prop.head.y += 1.51;
-        prop.head.applyMatrix4(camera.matrixWorldInverse);
       }
     }
     this.dirty = !active;
@@ -146,6 +140,16 @@ export class PlayerClearance {
         Math.min(dt, 0.05) / Number(hit ? values.propFade : values.propRestore);
       prop.amount = T.MathUtils.clamp(prop.amount + (hit ? step : -step), 0, 1);
       if (prop.amount !== Number(hit)) moving = true;
+      // Off stops hit testing immediately, but the last window still moves
+      // with the player and camera until the restore transition settles.
+      if (changed && (hit || prop.amount > 0)) {
+        prop.feet.copy(this.actor);
+        prop.feet.y += 0.18;
+        prop.feet.applyMatrix4(camera.matrixWorldInverse);
+        prop.head.copy(this.actor);
+        prop.head.y += 1.51;
+        prop.head.applyMatrix4(camera.matrixWorldInverse);
+      }
       prop.body.set(
         radius,
         Math.min(radius, Number(values.propSoftness)),

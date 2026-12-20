@@ -45,6 +45,8 @@ describe('clearance from the camera to the moving local figure', () => {
       expect([front, near, behind, adjacent].map((p) => p.prop.body.z)).toEqual(
         [0.66, 0.66, 0, 0]
       );
+      expect(front.prop.feet.toArray()).toEqual([0, 0.18 - 1, -10]);
+      expect(front.prop.head.toArray()).toEqual([0, 1.51 - 1, -10]);
       camera.position.z = -10;
       camera.lookAt(0, 1, 0);
       settle();
@@ -56,6 +58,28 @@ describe('clearance from the camera to the moving local figure', () => {
       expect(behind.prop.body.z).toBe(0);
     }
   );
+  it('keeps the retiring local window on the moving figure during an orbit without testing new hits', () => {
+    const camera = new T.OrthographicCamera(-5, 5, 5, -5, 0.01, 60);
+    const { actor, dials, add, settle, frame } = fixture(camera);
+    const { prop } = add(0, 4);
+    settle();
+    dials.propCut = 'off';
+    camera.position.set(10, 1, 0);
+    camera.lookAt(0, 1, 0);
+    actor.position.set(1, 0, 2);
+    const spy = vi.spyOn(T.Mesh.prototype, 'raycast');
+    try {
+      expect(frame(0.016)).toBe(true);
+      expect(prop.body.z).toBeGreaterThan(0);
+      expect(prop.feet.x).toBeCloseTo(-2);
+      expect(prop.feet.z).toBeCloseTo(-9);
+      expect(prop.head.x).toBeCloseTo(-2);
+      expect(prop.head.z).toBeCloseTo(-9);
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
   it('uses the mesh, not just the bounding box, excludes hidden geometry and respects the shoulder', () => {
     const { add, settle } = fixture();
     const gap = add(0, 4),
