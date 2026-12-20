@@ -44,6 +44,7 @@
 
 import type { OutfitPresentation } from '@/character/customization/outfitCustomization';
 import { ErrorBoundary } from '@/components/ui/Feedback/ErrorBoundary';
+import { VILLAGE } from '@/generated/npcAppearanceCatalog';
 import {
   createActivityPlayback,
   type WalkingReadiness,
@@ -220,7 +221,10 @@ function restoreMaterial(
 }
 
 export function ClassCharacterModel(props: ClassCharacterModelProps) {
-  if (props.url.startsWith('/models/synty/npcs/looks/')) {
+  if (
+    props.url.startsWith('/models/synty/npcs/looks/') &&
+    !VILLAGE.embedded.has(props.npcAppearanceRef ?? '')
+  ) {
     return (
       <VillageSource
         key={props.npcAppearanceRef}

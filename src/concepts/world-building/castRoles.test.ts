@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { availableRoleLook, dealLook, validateCastRoles } from './castRoles';
-const a = 'dnd5e:npcs:village:male-01',
+const a = 'dnd5e:npcs:goblin:warrior-male-01',
   b = 'dnd5e:npcs:kingdom:merchant-01';
 const missing = 'dnd5e:npcs:village:retired';
 it('keeps an explicit idle on its exact published look and refuses invalid assignments', () => {

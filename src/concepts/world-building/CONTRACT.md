@@ -1092,6 +1092,13 @@ selectable. Unsupported explicit idles remain visible for repair and prevent
 placement of that look and shuffle of the list. Walk is a preview control.
 Lists carry no monster ref, behaviour or faction.
 
+Shared activity eligibility requires a provider-approved exact appearance or
+an exact standing digest verified against the library binding. A matching
+joint count alone grants nothing. The supported set contains 17 non-moving
+choices and one walk. The 18 embedded-only bodies keep native locomotion.
+Rules-bound source files can supply looks under distinct presentation IDs;
+that never adds a rules default or grants a weapon socket.
+
 Dark Fantasy, Fantasy Characters and Fantasy Rivals use native palette maps
 without attachments or vertex tints. Palette letters select complete native
 textures, not independent skin colors. Rivals also supports D. Their exact

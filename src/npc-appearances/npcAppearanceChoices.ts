@@ -34,6 +34,7 @@ export const NPC_APPEARANCE_FAMILIES = buildNpcAppearanceFamilies([
   ...NPC_APPEARANCE_CATALOG,
   ...VILLAGE.rosterLooks,
   ...VILLAGE.realms.rosterLooks,
+  ...VILLAGE.embedded.values(),
 ]);
 
 /** Project the outfit grid for this head only; don't add variants to the body roster. */

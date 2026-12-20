@@ -109,7 +109,12 @@ it('curates two bodies without changing prop finishes or needing a region', () =
     'dnd5e:npcs:village:male-01-style-03-b'
   );
   fireEvent.click(add());
-  expect(screen.queryByLabelText('Look idle')).toBeNull();
+  expect(
+    screen.getByLabelText('Look idle').querySelectorAll('option')
+  ).toHaveLength(18);
+  expect(screen.getByLabelText('Look idle').textContent).toContain(
+    'Kneeling prayer'
+  );
   pick('Merchant');
   const idle = 'dnd5e:activities:arms-folded';
   fireEvent.change(screen.getByLabelText('Look idle'), {

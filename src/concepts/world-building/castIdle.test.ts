@@ -6,13 +6,13 @@ import { removeRoomMonster, setRoomMonsterAppearance } from './roomDraft';
 import { applyStudioActorArrange } from './studioArrange';
 
 const merchant = 'dnd5e:npcs:kingdom:merchant-01';
-const village = 'dnd5e:npcs:village:male-01';
+const native = 'dnd5e:npcs:goblin:warrior-male-01';
 const folded = 'dnd5e:activities:arms-folded';
 const thoughtful = 'dnd5e:activities:thoughtful';
 const role = {
   id: 'court',
   name: 'Nobles',
-  lookRefs: [merchant, village],
+  lookRefs: [merchant, native],
   defaultActivityRef: folded,
 };
 function fixture() {
@@ -34,7 +34,7 @@ function fixture() {
   ].map((id, q) => ({
     id,
     ref: 'dnd5e:monsters:goblin',
-    appearanceRef: id === 'four' ? village : merchant,
+    appearanceRef: id === 'four' ? native : merchant,
     ...(id === 'four' ? {} : { defaultActivityRef: folded }),
     startingCell: { location: { q, r: 0 } },
   }));
@@ -59,7 +59,7 @@ it('only updates eligible list followers on request, even when all idles match',
   expect(
     changeCastIdle(updated, role.id, '', true).room.monsterDeclarations[0]
   ).not.toHaveProperty('defaultActivityRef');
-  expect(idleForLook(role, village)).toBeUndefined();
+  expect(idleForLook(role, native)).toBeUndefined();
   expect(idleForLook(role, merchant)).toBe(folded);
   expect(
     idleForLook({ ...role, lookIdles: { [merchant]: thoughtful } }, merchant)
@@ -89,8 +89,7 @@ it('protects an explicit identical choice, restores list mode and retires links'
     removeRoomMonster(restored, 'one').scene.castIdleSources?.one
   ).toBeUndefined();
   expect(
-    setRoomMonsterAppearance(restored, 'one', village).scene.castIdleSources
-      ?.one
+    setRoomMonsterAppearance(restored, 'one', native).scene.castIdleSources?.one
   ).toBeUndefined();
 });
 it('round trips explicit sources and collection defaults through YAML', () => {

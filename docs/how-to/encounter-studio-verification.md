@@ -49,6 +49,16 @@ undo and redo a successful one, then reopen the saved site. Previously placed
 actors retain their exact looks even if a look leaves the list. Compare names,
 factions and behaviours with ordinary placement. Use only disposable test sites.
 
+### Shared Cast motion
+
+Select Hero Female 01 from Dungeons Realms, Fairy 01 and a customized Village
+Woman 04. Choose Kneeling prayer, Large wave and Drink respectively under
+Look idle. Check that Walk interrupts the resting sequence and Idle returns
+to it. Save to one list and shuffle three placements. Reopen and check that
+each appearance carries its own exact activity. Eating and drinking are
+currently gestures without props. A goblin warrior or ghost retains its own
+gait and must not offer unsupported activity choices.
+
 ### Native fantasy palettes
 
 Search **Dark Fantasy**, **Fantasy Characters** and **Fantasy Rivals** in

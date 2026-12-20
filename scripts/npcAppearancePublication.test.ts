@@ -160,12 +160,12 @@ describe('approved NPC appearance publication', () => {
       exit: 'Idle_Thoughtful_Exit',
     });
     expect(profile.library.sha256).toBe(
-      '86a68a5c78aefd7422d050589a29f977669c46035b61bd22d6f6d48caeee4d69'
+      'f063cab4d4071d3248963ce3dcecc4487c5802a2a13f076d98dc671f570f9843'
     );
   });
   it('exports 13 pack defaults, 66 human palettes, 204 Kingdom and 12 Village looks without provider extras', () => {
     expect(GENERATED_NPC_APPEARANCE_PROVIDER).toMatchObject({
-      commit: '772403d72375fb9d10e8fd20d32abb665d07247e',
+      commit: 'f29488d33d7306b935cca7315ad36f8042a6b18b',
       releases: [
         'goblin-human-palettes-v2',
         'goblin-war-camp-v1',

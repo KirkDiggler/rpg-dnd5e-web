@@ -34,6 +34,7 @@ export interface VillageRecipe extends Models {
   roster?: Models & { bodies: Body[] };
   realms?: RealmRelease;
   fantasy?: RealmRelease;
+  coverage?: RealmRelease & { entries: GeneratedNpcAppearance[] };
 }
 const key = (c: VillageChoice) =>
   JSON.stringify([c.style, c.skin, c.hair, c.beard, c.color]);
@@ -159,8 +160,12 @@ export function createVillageCatalog(
     );
   }
   const realms = createRealmCatalog(recipe, base);
+  const embedded = new Map(
+    recipe.coverage?.entries.map((e) => [e.assetRef, Object.freeze(e)] as const)
+  );
   return {
     realms,
+    embedded,
     recipe,
     variant,
     palette,

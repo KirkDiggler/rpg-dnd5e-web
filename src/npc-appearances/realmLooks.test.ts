@@ -9,7 +9,7 @@ import {
 } from './npcAppearanceChoices';
 
 it('keeps the original three realm rosters and preserves Village identities', () => {
-  expect(NPC_APPEARANCE_FAMILIES).toHaveLength(109);
+  expect(NPC_APPEARANCE_FAMILIES).toHaveLength(139);
   for (const [name, count] of Object.entries({
     viking: 10,
     elven: 11,
@@ -41,7 +41,9 @@ it.each([
   'resolves %s with its own skeleton and native maps',
   (pack, count, maps, joints) => {
     const rows = NPC_APPEARANCE_FAMILIES.filter(
-      (f) => f.defaultLook.sourcePack === `polygon-${pack}`
+      (f) =>
+        f.defaultLook.sourcePack === `polygon-${pack}` &&
+        f.defaultLook.releaseId === 'fantasy-v1'
     );
     expect(rows).toHaveLength(count);
     for (const { ref, looks, defaultLook } of rows) {

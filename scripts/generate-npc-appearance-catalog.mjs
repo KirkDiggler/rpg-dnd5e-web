@@ -195,6 +195,7 @@ function parseSelection(selectionPath) {
         'villageRosterSha256',
         'realmsSha256',
         'fantasySha256',
+        'coverageSha256',
       ].filter((key) => value && Object.hasOwn(value, key)),
     ],
     'release selection'
@@ -318,6 +319,7 @@ function parseSelection(selectionPath) {
     villageRosterSha256: selection.villageRosterSha256,
     realmsSha256: selection.realmsSha256,
     fantasySha256: selection.fantasySha256,
+    coverageSha256: selection.coverageSha256,
     releases,
     weaponSets,
     activityProfiles,
@@ -630,8 +632,12 @@ function villageRecipe(
   appearances,
   rosterHash,
   realmsHash,
-  fantasyHash
+  fantasyHash,
+  coverageHash,
+  profiles
 ) {
+  if (coverageHash !== undefined && fantasyHash === undefined)
+    fail('Coverage requires the complete fantasy roster');
   if (fantasyHash !== undefined && realmsHash === undefined)
     fail('Fantasy requires modular roster support');
   if (realmsHash !== undefined && rosterHash === undefined)
@@ -726,6 +732,131 @@ function villageRecipe(
     roster: { ...roster, root: RUNTIME_URL_ROOT + directory },
   };
   if (realmsHash === undefined) return result;
+  function coverage() {
+    const root = 'npcs/looks/coverage-v1/';
+    const { groups, embedded, files, motion } = readJsonFile(
+      checked('coverage.json', coverageHash, root),
+      'Cast coverage'
+    ).value;
+    const counts = new Map([
+      ['dungeons-realms', 9],
+      ['prototype', 6],
+      ['kingdom-extra', 3],
+    ]);
+    const resources = [
+      'animated-armor-open-helm-downed.glb',
+      'bartender-01-downed.glb',
+      'kingdom.glb',
+      'warcamp.glb',
+    ];
+    for (const g of groups) {
+      if (
+        !counts.has(g.id) ||
+        g.bodies.length !== counts.get(g.id) ||
+        !g.native ||
+        g.maps.join() !== '01_A' ||
+        g.jointCount !== (g.id === 'dungeons-realms' ? 50 : 55)
+      )
+        fail('Wrong Cast coverage group');
+      counts.delete(g.id);
+      resources.push(
+        ...['standing.glb', 'downed.glb', '01_A.png'].map(
+          (file) => `${g.id}-${file}`
+        )
+      );
+      for (const row of g.bodies) {
+        if (
+          !row.family.startsWith(`dnd5e:npcs:${g.id}:`) ||
+          used.has(row.family) ||
+          !Number.isFinite(g.groundShift[row.body]) ||
+          row.hair.length ||
+          row.beards.length ||
+          row.ears.length
+        )
+          fail('Invalid native Cast body');
+        used.add(row.family);
+      }
+    }
+    if (counts.size || embedded.length !== 12 || motion.length !== 2)
+      fail('Incomplete Cast coverage');
+    exactObject(files, resources, 'Cast resources');
+    for (const file of resources) checked(file, files[file], root);
+    // Existing rules/weapon bindings are not author-selectable identities.
+    // Approve the same geometry under distinct presentation-only IDs.
+    const presentationRefs = new Map([
+      [
+        'dnd5e:npcs:skeleton:soldier-01',
+        'dnd5e:npcs:dungeon:skeleton-soldier-01',
+      ],
+      ['dnd5e:npcs:thug:01', 'dnd5e:npcs:kingdom-extra:headsman-01'],
+      ['dnd5e:npcs:bandit:01', 'dnd5e:npcs:pirate-pack:seaman-01'],
+    ]);
+    const entries = embedded.map(({ standing, downed, ...entry }) => {
+      const assetRef = presentationRefs.get(entry.assetRef) ?? entry.assetRef;
+      if (
+        used.has(assetRef) ||
+        !entry.assetRef.startsWith('dnd5e:npcs:') ||
+        !/^npcs\/[a-z0-9-]+\.glb$/.test(standing) ||
+        !/^npcs\/(looks\/coverage-v1\/)?[a-z0-9-]+-downed\.glb$/.test(downed) ||
+        !entry.animationClips.includes('Walk_Forward') ||
+        !entry.animationClips.some((c) => /idle/i.test(c))
+      )
+        fail('Unexpected embedded Cast body');
+      used.add(assetRef);
+      checked(standing, entry.standingSha256, '');
+      checked(downed, entry.downedSha256, '');
+      return {
+        ...entry,
+        assetRef,
+        manifestId: entry.assetRef,
+        releaseId: 'coverage-v1',
+        rulesRef: null,
+        pose: 'Embedded gait with static downed sibling.',
+        rootWrapper: 'Source runtime wrapper',
+        forwardAxis: '+Z',
+        standingUrl: RUNTIME_URL_ROOT + standing,
+        downedUrl: RUNTIME_URL_ROOT + downed,
+      };
+    });
+    const bound = new Set();
+    for (const extension of motion) {
+      const profile = profiles.find((p) => p.id === extension.id);
+      if (
+        !profile ||
+        profile.library.sha256 !== extension.baseSha256 ||
+        !['kingdom.glb', 'warcamp.glb'].includes(extension.file)
+      )
+        fail('Unverified motion donor');
+      const clips = [...profile.library.clips];
+      for (const [ref, a] of Object.entries(extension.activities)) {
+        if (
+          !/^dnd5e:activities:[a-z-]+$/.test(ref) ||
+          Object.hasOwn(profile.activities, ref) ||
+          a.moving
+        )
+          fail('Unexpected gesture');
+        clips.push(a.enter, a.sustain, a.exit);
+      }
+      if (
+        new Set(clips).size !== 48 ||
+        clips.sort().join() !== [...extension.clips].sort().join()
+      )
+        fail('Missing Cast motion phase');
+      for (const hash of extension.standing) {
+        sha256(hash, 'standing body');
+        if (bound.has(hash)) fail('Ambiguous Cast rig');
+        bound.add(hash);
+      }
+      profile.activities = { ...profile.activities, ...extension.activities };
+      profile.library = {
+        url: RUNTIME_URL_ROOT + root + extension.file,
+        sha256: files[extension.file],
+        clips: extension.clips,
+      };
+      profile.standingHashes = extension.standing;
+    }
+    return { root: RUNTIME_URL_ROOT + root, groups, files, entries };
+  }
   function packRelease(name, hash) {
     const native = name === 'fantasy';
     const root = `npcs/looks/${name}-v1/`;
@@ -810,6 +941,7 @@ function villageRecipe(
   return {
     ...result,
     realms: packRelease('realms', realmsHash),
+    ...(coverageHash === undefined ? {} : { coverage: coverage() }),
     ...(fantasyHash === undefined
       ? {}
       : { fantasy: packRelease('fantasy', fantasyHash) }),
@@ -850,7 +982,7 @@ export function renderNpcAppearanceCatalogModule({
           )}\n    animationClips: Object.freeze(${q(appearance.animationClips)}),\n    jointCount: ${q(appearance.jointCount)},\n    pose: ${q(appearance.pose)},\n    rootWrapper: ${q(appearance.rootWrapper)},\n    forwardAxis: ${q(appearance.forwardAxis)},\n${appearance.look ? `    look: Object.freeze(${q(appearance.look)}),\n` : ''}  }),`
     )
     .join('\n');
-  const source = `// Generated by scripts/generate-npc-appearance-catalog.mjs. Do not edit.\n\nimport type { MainHandSocket } from '../components/hex-grid/mainHandPresentation';\nimport type { NpcActivityProfile } from '../npc-activities/activityTypes';\n${village ? `import { createVillageCatalog } from '../npc-appearances/villageLooks';` : ''}\nexport const GENERATED_NPC_APPEARANCE_PROVIDER = Object.freeze({\n  commit: ${q(commit)},\n  manifestSha256: ${q(manifestSha256)},\n  selectionSha256: ${q(selectionSha256)},\n  releases: Object.freeze(${q(releases)}),\n});\n\nexport interface GeneratedNpcAppearance {\n  readonly releaseId: string;\n  readonly manifestId: string;\n  readonly assetRef: string;\n  readonly displayName: string;\n  readonly rulesRef: null;\n  readonly sourceName: string;\n  readonly sourcePack: string;\n  readonly standingUrl: string;\n  readonly downedUrl: string;\n  readonly standingSha256: string;\n  readonly downedSha256: string;\n  readonly animationClips: readonly string[];\n  readonly jointCount: number;\n  readonly pose: string;\n  readonly rootWrapper: string;\n  readonly forwardAxis: string;\n  readonly look?: { readonly familyRef: string; readonly style: string; readonly skinPalette: string };\n}\n\nexport interface GeneratedNpcWeapon {\n  readonly weaponRef: string;\n  readonly itemRef: string;\n  readonly weaponUrl: string;\n  readonly weaponSha256: string;\n  readonly socket: MainHandSocket;\n}\n\nexport interface GeneratedNpcWeaponSet {\n  readonly appearanceRef: string;\n  readonly bodyUrl: string;\n  readonly bodySha256: string;\n  readonly catalogSha256: string;\n  readonly weapons: readonly GeneratedNpcWeapon[];\n}\n\n/** Exact standing-body fits, governed by the same NPC provider pin. */\nexport const NPC_WEAPON_SETS: readonly GeneratedNpcWeaponSet[] = Object.freeze(${q(weaponSets)} as const);\n\nexport const NPC_ACTIVITY_PROFILES: readonly NpcActivityProfile[] = Object.freeze(${q(activityProfiles)} as const);\n\nexport interface NpcAppearanceResolutionDiagnostic {\n  readonly assetRef: string;\n  readonly reason: 'unsupported-exact-asset-ref';\n}\n\nexport const GENERATED_NPC_APPEARANCES: Readonly<Record<string, GeneratedNpcAppearance>> = Object.freeze({\n${entries}\n});\n\n/** Deterministic exact release selection; it is separate from every prop catalog. */\nexport const NPC_APPEARANCE_CATALOG: readonly GeneratedNpcAppearance[] =\n  Object.freeze(Object.values(GENERATED_NPC_APPEARANCES));\n${village ? `export const VILLAGE = createVillageCatalog(${q(village)},NPC_APPEARANCE_CATALOG);` : ''}\n/** Exact-only lookup. It never substitutes an appearance or rules identity. */\nexport function resolveNpcAppearance(\n  assetRef: string,\n  onDiagnostic?: (diagnostic: NpcAppearanceResolutionDiagnostic) => void\n): GeneratedNpcAppearance | undefined {\n  const appearance = Object.hasOwn(GENERATED_NPC_APPEARANCES, assetRef)\n    ? GENERATED_NPC_APPEARANCES[assetRef]\n    : ${village ? 'VILLAGE.looks.get(assetRef) ?? VILLAGE.realms.get(assetRef)' : 'undefined'};\n  if (!appearance) {\n    onDiagnostic?.({ assetRef, reason: 'unsupported-exact-asset-ref' });\n  }\n  return appearance;\n}\n`;
+  const source = `// Generated by scripts/generate-npc-appearance-catalog.mjs. Do not edit.\n\nimport type { MainHandSocket } from '../components/hex-grid/mainHandPresentation';\nimport type { NpcActivityProfile } from '../npc-activities/activityTypes';\n${village ? `import { createVillageCatalog } from '../npc-appearances/villageLooks';` : ''}\nexport const GENERATED_NPC_APPEARANCE_PROVIDER = Object.freeze({\n  commit: ${q(commit)},\n  manifestSha256: ${q(manifestSha256)},\n  selectionSha256: ${q(selectionSha256)},\n  releases: Object.freeze(${q(releases)}),\n});\n\nexport interface GeneratedNpcAppearance {\n  readonly releaseId: string;\n  readonly manifestId: string;\n  readonly assetRef: string;\n  readonly displayName: string;\n  readonly rulesRef: null;\n  readonly sourceName: string;\n  readonly sourcePack: string;\n  readonly standingUrl: string;\n  readonly downedUrl: string;\n  readonly standingSha256: string;\n  readonly downedSha256: string;\n  readonly animationClips: readonly string[];\n  readonly jointCount: number;\n  readonly pose: string;\n  readonly rootWrapper: string;\n  readonly forwardAxis: string;\n  readonly look?: { readonly familyRef: string; readonly style: string; readonly skinPalette: string };\n}\n\nexport interface GeneratedNpcWeapon {\n  readonly weaponRef: string;\n  readonly itemRef: string;\n  readonly weaponUrl: string;\n  readonly weaponSha256: string;\n  readonly socket: MainHandSocket;\n}\n\nexport interface GeneratedNpcWeaponSet {\n  readonly appearanceRef: string;\n  readonly bodyUrl: string;\n  readonly bodySha256: string;\n  readonly catalogSha256: string;\n  readonly weapons: readonly GeneratedNpcWeapon[];\n}\n\n/** Exact standing-body fits, governed by the same NPC provider pin. */\nexport const NPC_WEAPON_SETS: readonly GeneratedNpcWeaponSet[] = Object.freeze(${q(weaponSets)} as const);\n\nexport const NPC_ACTIVITY_PROFILES: readonly NpcActivityProfile[] = Object.freeze(${q(activityProfiles)} as const);\n\nexport interface NpcAppearanceResolutionDiagnostic {\n  readonly assetRef: string;\n  readonly reason: 'unsupported-exact-asset-ref';\n}\n\nexport const GENERATED_NPC_APPEARANCES: Readonly<Record<string, GeneratedNpcAppearance>> = Object.freeze({\n${entries}\n});\n\n/** Deterministic exact release selection; it is separate from every prop catalog. */\nexport const NPC_APPEARANCE_CATALOG: readonly GeneratedNpcAppearance[] =\n  Object.freeze(Object.values(GENERATED_NPC_APPEARANCES));\n${village ? `export const VILLAGE = createVillageCatalog(${q(village)},NPC_APPEARANCE_CATALOG);` : ''}\n/** Exact-only lookup. It never substitutes an appearance or rules identity. */\nexport function resolveNpcAppearance(\n  assetRef: string,\n  onDiagnostic?: (diagnostic: NpcAppearanceResolutionDiagnostic) => void\n): GeneratedNpcAppearance | undefined {\n  const appearance = Object.hasOwn(GENERATED_NPC_APPEARANCES, assetRef)\n    ? GENERATED_NPC_APPEARANCES[assetRef]\n    : ${village ? 'VILLAGE.looks.get(assetRef) ?? VILLAGE.realms.get(assetRef) ?? VILLAGE.embedded.get(assetRef)' : 'undefined'};\n  if (!appearance) {\n    onDiagnostic?.({ assetRef, reason: 'unsupported-exact-asset-ref' });\n  }\n  return appearance;\n}\n`;
   return execFileSync(
     process.execPath,
     [PRETTIER_CLI, '--stdin-filepath', GENERATED_FORMAT_PATH],
@@ -892,7 +1024,9 @@ export function generateNpcAppearanceCatalog({
       manifest.appearances,
       selection.villageRosterSha256,
       selection.realmsSha256,
-      selection.fantasySha256
+      selection.fantasySha256,
+      selection.coverageSha256,
+      manifest.activityProfiles
     ),
   });
   if (

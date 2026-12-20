@@ -39,7 +39,7 @@ export function createRealmCatalog(
   recipe: VillageRecipe,
   donor: GeneratedNpcAppearance
 ) {
-  const releases = [recipe.realms, recipe.fantasy];
+  const releases = [recipe.realms, recipe.fantasy, recipe.coverage];
   const families = new Map<string, ReturnType<typeof makeFamily>>();
   const exact = new Map<string, number>();
   const cache = new Map<string, GeneratedNpcAppearance>();
@@ -160,7 +160,12 @@ export function createRealmCatalog(
             .join(' · ');
     const look = Object.freeze({
       ...donor,
-      releaseId: group.native ? 'fantasy-v1' : 'realms-v1',
+      releaseId:
+        release === recipe.coverage
+          ? 'coverage-v1'
+          : group.native
+            ? 'fantasy-v1'
+            : 'realms-v1',
       jointCount: group.jointCount ?? donor.jointCount,
       rootWrapper: group.native
         ? `Standing ${group.jointCount === 55 ? 'Root' : 'Armature'}; downed Root; centimetres to metres.`
@@ -169,9 +174,12 @@ export function createRealmCatalog(
       manifestId: ref,
       displayName,
       sourceName: body.body,
-      sourcePack: group.native
-        ? `polygon-${group.id}`
-        : `polygon-${group.id}-realm`,
+      sourcePack:
+        group.id === 'kingdom-extra'
+          ? 'polygon-fantasy-kingdom'
+          : group.native
+            ? `polygon-${group.id}`
+            : `polygon-${group.id}-realm`,
       standingUrl: release.root + standing,
       downedUrl: release.root + downed,
       standingSha256: release.files[standing]!,

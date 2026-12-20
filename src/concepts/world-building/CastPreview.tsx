@@ -25,7 +25,7 @@ type PreviewMotion = { url: string; walking: boolean; idle?: string };
 function BoundCharacter({
   profile,
   ...props
-}: PreviewMotion & { profile: NpcActivityProfile }) {
+}: PreviewMotion & { profile: NpcActivityProfile; preparedScene?: Object3D }) {
   const library = useGLTF(profile.library.url);
   return <Character {...props} profile={profile} clips={library.animations} />;
 }
@@ -81,8 +81,9 @@ function Character({
       });
       return;
     }
-    const clip = walking ? 'Walk_Forward' : 'Idle_Relaxed';
-    const take = animations.find((a) => a.name === clip);
+    const take = animations.find((a) =>
+      walking ? a.name === 'Walk_Forward' : /idle/i.test(a.name)
+    );
     if (!take) return;
     const action = mixer.clipAction(take).reset().play();
     return () => {
@@ -155,13 +156,23 @@ export function CastPreview({
                   url={look.standingUrl}
                   appearanceRef={appearanceRef}
                 >
-                  {(scene) => (
-                    <Character
-                      preparedScene={scene}
-                      url={look.standingUrl}
-                      walking={walking}
-                    />
-                  )}
+                  {(scene) =>
+                    profile ? (
+                      <BoundCharacter
+                        preparedScene={scene}
+                        profile={profile}
+                        url={look.standingUrl}
+                        walking={walking}
+                        idle={idle}
+                      />
+                    ) : (
+                      <Character
+                        preparedScene={scene}
+                        url={look.standingUrl}
+                        walking={walking}
+                      />
+                    )
+                  }
                 </VillageSource>
               ) : profile ? (
                 <BoundCharacter

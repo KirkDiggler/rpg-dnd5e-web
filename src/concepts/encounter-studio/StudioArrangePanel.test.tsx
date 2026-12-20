@@ -919,6 +919,12 @@ describe('Arrange staged fields joined to the actual document owner', () => {
     'drunken-sway',
     'arms-folded-grumpy',
     'hands-on-hips-grumpy',
+    'kneel',
+    'wave',
+    'large-wave',
+    'eat',
+    'drink',
+    'aggressive',
   ])(
     'saves provider default %s with undo/redo and preserves it across an unsupported look change',
     (name) => {
@@ -1001,7 +1007,7 @@ describe('Arrange staged fields joined to the actual document owner', () => {
       'Default activity'
     ) as HTMLSelectElement;
     expect(select.disabled).toBe(false);
-    expect(Array.from(select.options).filter((o) => o.value)).toHaveLength(11);
+    expect(Array.from(select.options).filter((o) => o.value)).toHaveLength(17);
     change('Default activity', 'dnd5e:activities:arms-folded');
     const saved = parseRoomDocumentJson(
       joined.bytes.get(ROOM_DRAFT_STORAGE_KEY)!
