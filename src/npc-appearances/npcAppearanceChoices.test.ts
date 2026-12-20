@@ -26,7 +26,7 @@ describe('published NPC look choices', () => {
     }
   });
   it('offers families, not hundreds of variants in the appearance selector', () => {
-    expect(NPC_APPEARANCE_FAMILIES).toHaveLength(38);
+    expect(NPC_APPEARANCE_FAMILIES).toHaveLength(76);
     const villagers = NPC_APPEARANCE_FAMILIES.filter(
       (f) => f.defaultLook.sourcePack === 'polygon-fantasy-village'
     );

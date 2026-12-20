@@ -33,6 +33,7 @@ export function buildNpcAppearanceFamilies(
 export const NPC_APPEARANCE_FAMILIES = buildNpcAppearanceFamilies([
   ...NPC_APPEARANCE_CATALOG,
   ...VILLAGE.rosterLooks,
+  ...VILLAGE.realms.rosterLooks,
 ]);
 
 /** Project the outfit grid for this head only; don't add variants to the body roster. */
@@ -40,6 +41,12 @@ export function appearanceFamiliesFor(
   ref: string | undefined,
   families = NPC_APPEARANCE_FAMILIES
 ) {
+  if (ref && VILLAGE.realms.has(ref))
+    return families.map((f) =>
+      f.ref === VILLAGE.realms.family(ref)?.body.family
+        ? { ...f, looks: VILLAGE.realms.palette(ref) }
+        : f
+    );
   if (!ref || !VILLAGE.looks.has(ref)) return families;
   const body = VILLAGE.bodyFor(ref);
   return families.map((f) =>

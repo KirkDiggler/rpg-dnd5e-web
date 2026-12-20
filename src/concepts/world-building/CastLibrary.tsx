@@ -315,7 +315,7 @@ export function CastLibrary({
               </button>
             </section>
           )}
-          {VILLAGE.choice(ref) ? (
+          {VILLAGE.choice(ref) || VILLAGE.realms.has(ref) ? (
             <VillageControls appearanceRef={ref} onChange={pick} />
           ) : (
             family &&

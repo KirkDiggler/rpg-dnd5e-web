@@ -23,11 +23,17 @@ export function prepareVillageModel(
   downed: boolean
 ) {
   const { recipe, choice } = VILLAGE;
-  const look = choice(ref);
-  if (!look || !VILLAGE.looks.has(ref))
+  const realm = VILLAGE.realms.family(ref);
+  const realmLook = VILLAGE.realms.choice(ref);
+  const look = realmLook ?? choice(ref);
+  const family = VILLAGE.bodyFor(ref);
+  if (!look || (!realm && (!family || !VILLAGE.looks.has(ref))))
     throw new Error('Unknown modular appearance');
-  const family = VILLAGE.bodyFor(ref)!;
-  const names = [family.body, look.hair, look.beard].filter(Boolean);
+  const body = realm?.body.body ?? family!.body;
+  const groundShift = realm?.group.groundShift ?? family!.models.groundShift;
+  const names = [body, look.hair, look.beard, realmLook?.ear ?? ''].filter(
+    Boolean
+  );
   for (const name of names)
     if (!(source.getObjectByName(name) instanceof Mesh))
       throw new Error(`Missing Village slot: ${name}`);
@@ -36,7 +42,11 @@ export function prepareVillageModel(
   map.flipY = false;
   map.colorSpace = SRGBColorSpace;
   map.needsUpdate = true;
-  const skin = new Color(recipe.skin[look.skin]!);
+  const skin = new Color(
+    look.skin === 'A' && realm?.body.skin
+      ? realm.body.skin
+      : recipe.skin[look.skin]!
+  );
   const hair = new Color(recipe.colors[look.color]!);
   const dispose: Array<() => void> = [() => map.dispose()];
   const remove: Mesh[] = [];
@@ -57,6 +67,29 @@ export function prepareVillageModel(
     for (let i = 0; i < uv.count; i++) {
       const u = uv.getX(i),
         v = uv.getY(i);
+      if (realm) {
+        const x = u * 4096,
+          y = v * 4096;
+        const pigment = realm.pirate
+          ? u >= 0.044 && u <= 0.055 && v >= 0.798 && v <= 0.814
+          : realm.group.regions.some(
+              ([l, t, r, b]) => x >= l! && y >= t! && x < r! && y < b!
+            );
+        if (pigment) {
+          const shade =
+            realm.group.id === 'viking' && y >= 3690
+              ? y >= 3772
+                ? 0.55
+                : 0.78
+              : 1;
+          rgb.setXYZ(i, hair.r * shade, hair.g * shade, hair.b * shade);
+        } else if (
+          node.name === body &&
+          realm.cells.has(Math.floor(y) * 4096 + Math.floor(x))
+        )
+          rgb.setXYZ(i, skin.r, skin.g, skin.b);
+        continue;
+      }
       const inside = (boxes: number[][]) =>
         boxes.some(
           ([x0, x1, y0, y1]) => u >= x0! && u <= x1! && v >= y0! && v <= y1!
@@ -82,7 +115,7 @@ export function prepareVillageModel(
   for (const part of remove) part.removeFromParent();
   if (downed) {
     // Apply below the model root so world scale also scales the ground shift.
-    const ground = Math.max(...names.map((n) => family.models.groundShift[n]!));
+    const ground = Math.max(...names.map((n) => groundShift[n]!));
     for (const child of scene.children) child.position.y += ground;
   }
   return { scene, dispose: () => dispose.forEach((release) => release()) };
@@ -97,12 +130,15 @@ export function VillageSource({
   appearanceRef: string;
   children: (scene: Object3D) => ReactNode;
 }) {
-  const look = VILLAGE.looks.get(appearanceRef);
+  const look =
+    VILLAGE.looks.get(appearanceRef) ?? VILLAGE.realms.get(appearanceRef);
   if (!look || (url !== look.standingUrl && url !== look.downedUrl))
     throw new Error('Unverified Village model');
   const { scene } = useGLTF(url);
   const atlas = useTexture(
-    VILLAGE.recipe.root + VILLAGE.recipe.outfits[look.look!.style]!
+    VILLAGE.realms.has(appearanceRef)
+      ? VILLAGE.realms.atlas(appearanceRef)
+      : VILLAGE.recipe.root + VILLAGE.recipe.outfits[look.look!.style]!
   );
   const prepared = useMemo(
     () =>

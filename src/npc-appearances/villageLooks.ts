@@ -1,5 +1,6 @@
 import type { GeneratedNpcAppearance } from '@/generated/npcAppearanceCatalog';
 
+import { createRealmCatalog, type RealmRelease } from './realmLooks';
 export interface VillageChoice {
   style: string;
   skin: string;
@@ -31,6 +32,7 @@ export interface VillageRecipe extends Models {
   outfits: Record<string, string>;
   regions: { skin: number[][]; hair: number[][] };
   roster?: Models & { bodies: Body[] };
+  realms?: RealmRelease;
 }
 const key = (c: VillageChoice) =>
   JSON.stringify([c.style, c.skin, c.hair, c.beard, c.color]);
@@ -155,7 +157,9 @@ export function createVillageCatalog(
       Object.keys(recipe.skin).map((skin) => variant(ref, { style, skin }))
     );
   }
+  const realms = createRealmCatalog(recipe, base);
   return {
+    realms,
     recipe,
     variant,
     palette,

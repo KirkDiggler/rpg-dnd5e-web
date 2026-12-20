@@ -11,8 +11,18 @@ export function VillageControls({
   onChange: (value: string) => void;
 }) {
   const [head, setHead] = useState(false);
-  const { recipe, choice, variant } = VILLAGE;
+  const { recipe, realms } = VILLAGE;
+  const row = realms.family(appearanceRef);
+  const { choice, variant, palette } = row ? realms : VILLAGE;
   const current = choice(appearanceRef)!;
+  const hairSlots = row?.body.hair ?? recipe.hair;
+  const beardSlots = row?.body.beards ?? recipe.beard;
+  const ears = row?.body.ears ?? [];
+  const headTitle = ears.length
+    ? 'Hair & ears'
+    : beardSlots.length
+      ? 'Hair & beard'
+      : 'Hair';
   const shared = { value: appearanceRef, onChange };
   return (
     <div className="al-village">
@@ -20,13 +30,17 @@ export function VillageControls({
         <button aria-pressed={!head} onClick={() => setHead(false)}>
           Outfit &amp; skin
         </button>
-        <button aria-pressed={head} onClick={() => setHead(true)}>
-          Hair &amp; beard
-        </button>
+        {!!hairSlots.length && (
+          <button aria-pressed={head} onClick={() => setHead(true)}>
+            {headTitle}
+          </button>
+        )}
       </div>
-      {head ? (
+      {head && hairSlots.length > 0 ? (
         <>
-          <strong>Hair &amp; beard color</strong>
+          <strong>
+            {beardSlots.length ? 'Hair & beard color' : 'Hair color'}
+          </strong>
           <div className="al-row">
             {Object.entries(recipe.colors).map(([color, hex]) => (
               <button
@@ -47,35 +61,71 @@ export function VillageControls({
             {...shared}
             exact
             label="Hair"
-            entries={['', ...recipe.hair].map((hair) =>
+            entries={['', ...hairSlots].map((hair) =>
               variant(appearanceRef, { hair })
             )}
             headLabel={(ref) => choice(ref)!.hair.replace('_', ' ') || 'Bald'}
           />
-          <strong>Facial hair</strong>
-          <NpcLookPicker
-            {...shared}
-            exact
-            label="Facial hair"
-            entries={['', ...recipe.beard].map((beard) =>
-              variant(appearanceRef, { beard })
-            )}
-            headLabel={(ref) =>
-              choice(ref)!.beard ? 'Full beard' : 'Clean-shaven'
-            }
-          />
+          {!!ears.length && (
+            <>
+              <strong>Ears</strong>
+              <NpcLookPicker
+                {...shared}
+                exact
+                label="Ears"
+                entries={['', ...ears].map((ear) =>
+                  realms.variant(appearanceRef, { ear })
+                )}
+                headLabel={(ref) =>
+                  ['Human', 'Short', 'High', 'Swept', 'Long'][
+                    ears.indexOf(realms.choice(ref)!.ear) + 1
+                  ]!
+                }
+              />
+            </>
+          )}
+          {!!beardSlots.length && (
+            <>
+              <strong>Facial hair</strong>
+              <NpcLookPicker
+                {...shared}
+                exact
+                label="Facial hair"
+                entries={['', ...beardSlots].map((beard) =>
+                  variant(appearanceRef, { beard })
+                )}
+                headLabel={(ref) =>
+                  choice(ref)!.beard
+                    ? row
+                      ? choice(ref)!.beard.replace('_', ' ')
+                      : 'Full beard'
+                    : 'Clean-shaven'
+                }
+              />
+            </>
+          )}
           <button
             onClick={() =>
               onChange(
-                variant(appearanceRef, {
-                  hair: VILLAGE.bodyFor(appearanceRef)!.defaultHair,
-                  beard: '',
-                  color: 'Brown',
-                }).assetRef
+                variant(
+                  appearanceRef,
+                  row
+                    ? {
+                        hair: row.defaults.hair,
+                        beard: row.defaults.beard,
+                        color: row.defaults.color,
+                        ear: row.defaults.ear,
+                      }
+                    : {
+                        hair: VILLAGE.bodyFor(appearanceRef)!.defaultHair,
+                        beard: '',
+                        color: 'Brown',
+                      }
+                ).assetRef
               )
             }
           >
-            Reset hair &amp; beard
+            Reset {headTitle.toLowerCase()}
           </button>
         </>
       ) : (
@@ -83,7 +133,7 @@ export function VillageControls({
           {...shared}
           placement
           label="Appearance"
-          variants={VILLAGE.palette(appearanceRef)}
+          variants={palette(appearanceRef)}
         />
       )}
     </div>

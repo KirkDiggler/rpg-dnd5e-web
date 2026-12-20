@@ -1092,6 +1092,13 @@ selectable. Unsupported explicit idles remain visible for repair and prevent
 placement of that look and shuffle of the list. Walk is a preview control.
 Lists carry no monster ref, behaviour or faction.
 
+Viking, Elven and Pirate looks use separate same-pack slots, models and
+outfit maps. Each body's approved options define its exact versioned IDs;
+changing their order requires a new version. Human ears, bald and shaved
+are deliberate empty slots. Only supported controls appear. Pirate skin
+uses measured cells, not a whole-material tint. Viking and Elven complexions
+are native palette variants. The head reset preserves the chosen palette.
+
 The eight standard Fantasy Village bodies share a pinned modular recipe.
 The original Village Man 01 keeps its published model pair. A separately
 pinned roster supplies the other seven bodies and names each starting hair

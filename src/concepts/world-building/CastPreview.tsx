@@ -149,7 +149,8 @@ export function CastPreview({
             <hemisphereLight intensity={1.9} groundColor="#b4a9a1" />
             <directionalLight position={[3, 5, 4]} intensity={2} />
             <Suspense key={appearanceRef} fallback={null}>
-              {VILLAGE.looks.has(appearanceRef) ? (
+              {VILLAGE.looks.has(appearanceRef) ||
+              VILLAGE.realms.has(appearanceRef) ? (
                 <VillageSource
                   url={look.standingUrl}
                   appearanceRef={appearanceRef}

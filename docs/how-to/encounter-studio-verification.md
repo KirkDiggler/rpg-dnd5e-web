@@ -49,6 +49,19 @@ undo and redo a successful one, then reopen the saved site. Previously placed
 actors retain their exact looks even if a look leaves the list. Compare names,
 factions and behaviours with ordinary placement. Use only disposable test sites.
 
+### Viking, Elven and Pirate guests
+
+Search **Viking**, **Elven** and **Pirate** separately. Expect 10, 11 and 17
+characters. Collect a Viking leader with a different beard, an Elven queen
+with Long ears and a Pirate captain with a different outfit. Change style
+and skin palette after the head choices. Each portrait should retain the
+chosen head. Reset restores the selected character's own head, not the
+previous character's. Captain 02 has no beard options. The two wide-headed
+male creatures use their own heads. The large Pirate is not in this roster.
+
+Place three times from that shuffled list. Reopen and check the same three
+looks with the original creature rules. Check the matching downed bodies.
+
 ### Village hair, beard and colors
 
 Under **Asset Library → Cast**, select Village Man 01. Choose outfit 03, then
