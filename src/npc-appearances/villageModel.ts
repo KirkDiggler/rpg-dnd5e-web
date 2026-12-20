@@ -14,6 +14,26 @@ import {
 } from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 
+// Measured wider crowns in the pinned realms-v1 pairs. Match provider mesh
+// names, never infer fit from an appearance ref or the wearer's chosen hair color.
+const wideElfHeads = new Set([
+  'SM_Chr_Commoner_Male_01',
+  'SM_Chr_King_Male_01',
+  'SM_Chr_Knight_Male_01',
+  'SM_Chr_Nobility_Male_01',
+  'SM_Chr_Scholar_Male_01',
+  'SM_Chr_Soldier_Male_01',
+]);
+const widePirateHeads = new Set([
+  'SM_Chr_Captain_01',
+  'SM_Chr_Captain_02',
+  'SM_Chr_Captain_03',
+  'SM_Chr_Captain_04',
+  'SM_Chr_Male_01',
+  'SM_Chr_Male_02',
+  'SM_Chr_Male_03',
+]);
+
 /** Immutable inputs from drei's cache; this look owns only its selected geometry,
  * material instances and atlas view. No topology or color leaks to another actor. */
 export function prepareVillageModel(
@@ -59,6 +79,19 @@ export function prepareVillageModel(
       return;
     }
     const geometry = node.geometry.clone();
+    if (
+      (realm?.group.id === 'elven' &&
+        node.name === 'Hair_04' &&
+        wideElfHeads.has(body)) ||
+      (realm?.group.id === 'pirate' &&
+        node.name === 'Hair_F_09' &&
+        widePirateHeads.has(body))
+    ) {
+      // Apply before skinning. pose_downed bakes head-up (+Y metres) into
+      // local -Y centimetres. Neither axis here changes static floor height.
+      geometry.scale(1.06, 1, 1);
+      geometry.translate(0, downed ? -1.2 : 0.012, 0);
+    }
     const uv = geometry.getAttribute('uv');
     const rgb = new Float32BufferAttribute(
       new Float32Array(uv.count * 3).fill(1),

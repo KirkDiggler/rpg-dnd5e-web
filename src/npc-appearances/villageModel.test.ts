@@ -10,6 +10,48 @@ import {
 import { expect, it } from 'vitest';
 import { prepareVillageModel } from './villageModel';
 
+it.each([
+  ['elven:commoner-male-01', 'Hair_04', true],
+  ['pirate:captain-03', 'Hair_F_09', true],
+  ['elven:priestess-female-01', 'Hair_04', false],
+  ['pirate:female-01', 'Hair_F_09', false],
+  ['elven:commoner-male-01', 'Hair_05', false],
+  ['pirate:captain-03', 'Hair_F_08', false],
+  ['viking:leader-male-01', 'Hair_04', false],
+] as const)(
+  'fits %s %s in standing and downed mesh space without changing shared geometry',
+  (id, hair, adjust) => {
+    const { realms } = VILLAGE;
+    const ref = realms.variant(`dnd5e:npcs:${id}`, { hair }).assetRef;
+    const body = realms.family(ref)!.body.body;
+    const choice = realms.choice(ref)!;
+    const root = new Group();
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new Float32BufferAttribute([1, 0, 0], 3));
+    geometry.setAttribute('uv', new Float32BufferAttribute([0, 0], 2));
+    for (const name of [body, hair, choice.beard, choice.ear].filter(Boolean)) {
+      const mesh = new Mesh(geometry, new MeshStandardMaterial());
+      mesh.name = name;
+      root.add(mesh);
+    }
+    for (const downed of [false, true]) {
+      const ready = prepareVillageModel(root, ref, new Texture(), downed);
+      const positions = (name: string) =>
+        (ready.scene.getObjectByName(name) as Mesh).geometry.getAttribute(
+          'position'
+        );
+      expect(positions(hair).getX(0)).toBeCloseTo(adjust ? 1.06 : 1);
+      expect(positions(hair).getY(0)).toBeCloseTo(
+        adjust ? (downed ? -1.2 : 0.012) : 0,
+        5
+      );
+      expect(positions(body).getX(0)).toBe(1);
+      expect(geometry.getAttribute('position').getY(0)).toBe(0);
+      ready.dispose();
+    }
+  }
+);
+
 it('keeps bald, bearded and clean-shaven looks independent and grounds only selected parts', () => {
   const root = new Group();
   const shared = new MeshStandardMaterial();
