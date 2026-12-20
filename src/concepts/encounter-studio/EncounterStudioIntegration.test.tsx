@@ -564,6 +564,53 @@ it('saves a reusable creature without a position, then places independent looks 
   expect(storage.document()).toEqual(final);
 });
 
+it('deals a site list across families to the same cast member without changing bindings', () => {
+  const original = seed();
+  const looks = [
+    'dnd5e:npcs:village:male-01-style-03-b',
+    'dnd5e:npcs:kingdom:merchant-01',
+  ];
+  original.draft.scene.castRoles = [
+    { id: 'court', name: 'Nobles', lookRefs: looks },
+    { id: 'staff', name: 'Staff', lookRefs: [looks[1]!] },
+  ];
+  const storage = new MemoryStorage(original);
+  mount(storage);
+  switchTo('3D');
+  fireEvent.click(button('Monsters & NPCs'));
+  const panel = within(
+    screen.getByRole('region', { name: 'Monsters and NPCs palette' })
+  );
+  const list = panel.getByLabelText('Cast look list');
+  fireEvent.change(list, { target: { value: 'court' } });
+  const arm = () =>
+    fireEvent.click(panel.getByRole('button', { name: 'Place on map' }));
+  arm();
+  fireEvent.change(list, { target: { value: 'staff' } });
+  expect(storage.document().draft.room.monsterDeclarations).toEqual(
+    original.draft.room.monsterDeclarations
+  );
+  fireEvent.change(list, { target: { value: 'court' } });
+  for (const q of [0, 1]) {
+    arm();
+    act(() => viewport().roomAuthoring!.onPlaceMonster!({ q, r: 0 }));
+  }
+  const placed = storage.document();
+  const pair = placed.draft.room.monsterDeclarations.slice(-2);
+  expect(new Set(pair.map((p) => p.appearanceRef))).toEqual(new Set(looks));
+  expect(pair.map((p) => p.ref)).toEqual([
+    'dnd5e:monsters:goblin',
+    'dnd5e:monsters:goblin',
+  ]);
+  expect(placed.draft.room.monsterBindings).toEqual(
+    original.draft.room.monsterBindings
+  );
+  expect(placed.draft.scene.castRoles).toEqual(original.draft.scene.castRoles);
+  fireEvent.click(button('Undo'));
+  fireEvent.click(button('Redo'));
+  expect(storage.document()).toEqual(placed);
+});
+
 it('the palette lists every cast member, including a rulebook member, and opens the cast', () => {
   const storage = new MemoryStorage(seed());
   const before = storage.document();

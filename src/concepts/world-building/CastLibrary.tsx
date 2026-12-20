@@ -143,27 +143,35 @@ export function CastLibrary({
         {!role?.lookRefs.length && (
           <small>Collect looks here, then choose a cast member in 3D.</small>
         )}
-        {role?.lookRefs.map((key) => {
-          const look = resolveNpcAppearance(key);
-          const title = look?.displayName ?? `Unavailable: ${key}`;
-          return (
-            <div className="al-reference" key={key}>
-              <button
-                disabled={!look}
-                aria-pressed={ref === key}
-                onClick={() => pick(key)}
-              >
-                {title}
-              </button>
-              <button
-                aria-label={`Remove ${title}`}
-                onClick={() => update(role.lookRefs.filter((v) => v !== key))}
-              >
-                Remove
-              </button>
-            </div>
-          );
-        })}
+        {added && role && (
+          <button
+            aria-label={`Remove ${current?.displayName}`}
+            onClick={() => update(role.lookRefs.filter((key) => key !== ref))}
+          >
+            Remove selected
+          </button>
+        )}
+        {!!role?.lookRefs.length && (
+          <NpcLookPicker
+            exact
+            label="Collected looks"
+            entries={role.lookRefs.flatMap(
+              (key) => resolveNpcAppearance(key) ?? []
+            )}
+            value={ref}
+            onChange={pick}
+          />
+        )}
+        {role?.lookRefs
+          .filter((key) => !resolveNpcAppearance(key))
+          .map((key) => (
+            <button
+              key={key}
+              onClick={() => update(role.lookRefs.filter((v) => v !== key))}
+            >
+              Remove unavailable: {key}
+            </button>
+          ))}
       </footer>
     </>
   );

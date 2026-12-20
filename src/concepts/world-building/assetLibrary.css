@@ -356,9 +356,37 @@
   flex-shrink: 0;
   color: var(--gold);
 }
-.cast-strip .al-reference button {
-  min-width: 112px;
-  padding: 7px;
+.cast-strip > button {
+  flex-shrink: 0;
+}
+.cast-strip .es-look-picker {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  flex-shrink: 0;
+}
+.cast-strip legend {
+  position: absolute;
+  clip-path: inset(50%);
+}
+.cast-strip .es-look-grid {
+  display: flex;
+  overflow: visible;
+}
+.cast-strip .es-look-option {
+  grid-template-columns: 64px minmax(70px, 110px);
+  padding: 4px;
+  font-size: 13px;
+  align-items: center;
+}
+.cast-strip .es-look-option img,
+.cast-strip .es-look-thumbnail-fallback {
+  width: 64px;
+  height: 64px;
+}
+.cast-strip .es-look-option[aria-checked='true'] {
+  outline: 2px solid var(--mint);
+  outline-offset: -2px;
 }
 @media (max-width: 800px) {
   .cast-library .al-catalog {

@@ -1,3 +1,4 @@
+import { resolveNpcAppearance } from '@/generated/npcAppearanceCatalog';
 import {
   chooseNpcAppearance,
   npcAppearanceOptions,
@@ -9,6 +10,7 @@ import {
   hasStandardCastLook,
   type CastMember,
 } from '../world-building/cast';
+import type { CastRole } from '../world-building/castRoles';
 import { NpcLookPicker } from './NpcLookPicker';
 import type { EncounterStudioSession } from './studioSession';
 
@@ -161,6 +163,88 @@ function PlacementChoice({
   );
 }
 
+function ListPlacement({
+  role,
+  member,
+  session,
+  onPlace,
+}: {
+  role: CastRole;
+  member: CastMember;
+  session: EncounterStudioSession;
+  onPlace: EncounterStudioSession['creatures']['armPlacement'];
+}) {
+  const [ref, select] = useState('');
+  const [error, fail] = useState(false);
+  const entries = role.lookRefs.map((key) => ({
+    key,
+    look: resolveNpcAppearance(key),
+  }));
+  const missing = entries.some((e) => !e.look);
+  const allowed = ref
+    ? entries.some((e) => e.key === ref && e.look)
+    : !!entries.length && !missing;
+  return (
+    <section aria-label="Placement appearance">
+      <h3>{member.name}</h3>
+      <label>
+        Look
+        <select
+          aria-label="List look"
+          value={ref}
+          onChange={(e) => {
+            session.cancelTransients();
+            select(e.target.value);
+            fail(false);
+          }}
+        >
+          <option value="">Shuffle · {entries.length} looks</option>
+          {entries.map(({ key, look }) => (
+            <option key={key} value={key} disabled={!look}>
+              {look?.displayName ?? `Unavailable: ${key}`}
+            </option>
+          ))}
+        </select>
+      </label>
+      {!!entries.length && (
+        <NpcLookPicker
+          exact
+          label="Choose a look"
+          value={ref}
+          entries={entries.flatMap((e) => e.look ?? [])}
+          onChange={(next) => {
+            session.cancelTransients();
+            select(next);
+            fail(false);
+          }}
+        />
+      )}
+      {!entries.length ? (
+        <p>Add looks in Asset Library → Cast.</p>
+      ) : missing ? (
+        <p>
+          Remove unavailable looks before shuffling, or pick an available look.
+        </p>
+      ) : (
+        <p className="es-help">
+          {ref
+            ? 'Use this exact look.'
+            : 'Draw without repeats until the list runs out.'}{' '}
+          Rules and behaviour stay with {member.name}.
+        </p>
+      )}
+      <button
+        type="button"
+        disabled={!allowed}
+        onClick={() => fail(!onPlace(member.ref, ref, role.id))}
+      >
+        Place on map
+      </button>
+      {error && <p role="alert">Choose the list and look again.</p>}
+    </section>
+  );
+}
+
 /** Lists the cast. Only picker state is local; placement stays
  * owner-controlled and writes a ref to the stat block, never its fields. */
 export function StudioCreaturePalette({
@@ -170,9 +254,12 @@ export function StudioCreaturePalette({
 }: {
   session: EncounterStudioSession;
   onConfigure(): void;
-  onPlace(ref: string, appearanceRef: string): boolean;
+  onPlace: EncounterStudioSession['creatures']['armPlacement'];
 }): React.JSX.Element {
   const [selectedRef, setSelectedRef] = useState('');
+  const [roleId, chooseRole] = useState('');
+  const roles = session.document.draft.scene.castRoles ?? [];
+  const role = roles.find((r) => r.id === roleId);
   const cast = castOf(session.document);
   const selected = cast.find((member) => member.ref === selectedRef) ?? cast[0];
   return (
@@ -203,7 +290,36 @@ export function StudioCreaturePalette({
           </li>
         ))}
       </ul>
-      {selected && (
+      {!!roles.length && (
+        <label>
+          Cast look list
+          <select
+            aria-label="Cast look list"
+            value={role?.id ?? ''}
+            onChange={(e) => {
+              session.cancelTransients();
+              chooseRole(e.target.value);
+            }}
+          >
+            <option value="">Member’s own look</option>
+            {roles.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name} · {r.lookRefs.length}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {selected && role && (
+        <ListPlacement
+          key={JSON.stringify([session.document.draft.id, selected.ref, role])}
+          member={selected}
+          role={role}
+          session={session}
+          onPlace={onPlace}
+        />
+      )}
+      {selected && !role && (
         <PlacementChoice
           key={JSON.stringify([
             session.document.draft.id,

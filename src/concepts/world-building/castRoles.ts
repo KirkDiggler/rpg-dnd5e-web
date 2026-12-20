@@ -1,3 +1,4 @@
+import { resolveNpcAppearance } from '@/generated/npcAppearanceCatalog';
 import { parseRef } from '@/utils/refs';
 import { carryUnknownKeys, objectShape } from './strictShape';
 import type { WorldScene } from './types';
@@ -41,6 +42,33 @@ export function validateCastRoles(value: unknown): CastRole[] {
       lookRefs: [...lookRefs],
     });
   });
+}
+
+export function availableRoleLook(
+  roles: readonly CastRole[] | undefined,
+  roleId: string,
+  ref: string
+): boolean {
+  return (
+    !!roles?.find((role) => role.id === roleId)?.lookRefs.includes(ref) &&
+    !!resolveNpcAppearance(ref)
+  );
+}
+
+/** Preview a single draw; the caller keeps the remainder only after placing. */
+export function dealLook(
+  refs: readonly string[],
+  remaining: readonly string[],
+  random: () => number
+): { appearanceRef: string; remaining: string[] } {
+  if (!refs.length) throw new Error('This cast list is empty.');
+  if (refs.some((ref) => !resolveNpcAppearance(ref)))
+    throw new Error('Remove unavailable looks before shuffling.');
+  if (remaining.some((ref) => !refs.includes(ref)))
+    throw new Error('This cast list changed. Choose it again.');
+  const deck = remaining.length ? [...remaining] : [...refs];
+  const [appearanceRef] = deck.splice(Math.floor(random() * deck.length), 1);
+  return { appearanceRef: appearanceRef!, remaining: deck };
 }
 
 export function setCastRoles(

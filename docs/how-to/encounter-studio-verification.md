@@ -27,6 +27,23 @@ saving does not change the original destination. Use a disposable context and
 only test-owned world files for writes. Cast and selected-NPC controls are not
 part of this change.
 
+## Site-wide cast look lists
+
+Open Build → Asset Library → Cast, create **Nobles**, then select Village Man 01,
+style 03, skin B. Orbit and zoom, preview Walk, and add that exact look. Add a
+Kingdom Merchant too. Pick either collected portrait to inspect it. Opening a
+list or previewing a motion must not change the room. Switch to Props and back:
+the region's furnishing collection stays separate. Cast also works without a
+region. Save the site and reopen to check both exact looks are still listed.
+
+In Build → 3D → Monsters & NPCs, pick a cast member, choose **Nobles** under
+**Cast look list**, and leave **Shuffle** selected. Place twice with **Place on
+map** and two different hexes. Expect two different looks and the same rules.
+Pick a specific thumbnail for the next placement. Cancel an armed placement,
+undo and redo a successful one, then reopen the saved site. Previously placed
+actors retain their exact looks even if a look leaves the list. Compare names,
+factions and behaviours with ordinary placement. Use only disposable test sites.
+
 ## Cast appearances
 
 Encounter → Cast offers a member list and one focused appearance editor. **Add

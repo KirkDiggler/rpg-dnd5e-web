@@ -10,6 +10,9 @@ function Character({ url, clip }: { url: string; clip: string }) {
   const { scene, animations } = useGLTF(url);
   const { body, mixer, scale, offset } = useMemo(() => {
     const body = clone(scene);
+    // Skin bounds depend on every joint's world transform, including bones
+    // visited after the mesh during the first bounds traversal.
+    body.updateMatrixWorld(true);
     const bounds = new Box3().setFromObject(body, true);
     const scale = 2 / Math.max(0.01, bounds.max.y - bounds.min.y);
     const offset = bounds.getCenter(new Vector3()).multiplyScalar(-scale);
@@ -64,7 +67,9 @@ export function CastPreview({ appearanceRef }: { appearanceRef: string }) {
         aria-label={`Preview ${look.displayName}`}
       >
         <ErrorBoundary
-          fallback={<p>Preview unavailable. Select another look.</p>}
+          fallback={
+            <p>Preview unavailable. Choose a look and reset the view.</p>
+          }
           key={reset}
         >
           <Canvas dpr={[1, 1.5]} camera={{ fov: 35, position: [0, 0.12, 4] }}>

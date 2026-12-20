@@ -65,7 +65,13 @@ it('curates two bodies without changing prop finishes or needing a region', () =
     'dnd5e:npcs:village:male-01-style-03-b',
     'dnd5e:npcs:kingdom:merchant-01',
   ]);
-  fireEvent.click(screen.getByRole('button', { name: 'Remove Merchant' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Village Man 01 · 03 B' }));
+  expect(screen.getByRole('status').textContent).toBe(
+    'dnd5e:npcs:village:male-01-style-03-b'
+  );
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Remove Village Man 01 · 03 B' })
+  );
   expect(saved[0]?.lookRefs).toHaveLength(1);
   expect(change).not.toHaveBeenCalled();
 });

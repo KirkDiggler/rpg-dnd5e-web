@@ -56,7 +56,7 @@ import {
   shuffleCastLooks,
   type CastEdit,
 } from './cast';
-import { setCastRoles } from './castRoles';
+import { availableRoleLook, dealLook, setCastRoles } from './castRoles';
 import {
   WORLD_BUILDING_CATALOG,
   WORLD_BUILDING_CATALOG_BY_REF,
@@ -477,6 +477,8 @@ export function WorldBuildingConcept({
   // Synchronous owner truth lets several intents in one event compose in order,
   // rather than each rebuilding the render's old snapshot.
   const roomHistoryRef = useRef(roomHistory);
+  // A draw is transient. Only the placed actor's exact look belongs in the site.
+  const castDecks = useRef(new Map<string, string[]>());
   const setRoomHistory = useCallback(
     (
       next:
@@ -485,6 +487,12 @@ export function WorldBuildingConcept({
     ) => {
       const resolved =
         typeof next === 'function' ? next(roomHistoryRef.current) : next;
+      if (
+        typeof next !== 'function' ||
+        JSON.stringify(resolved.present.draft.scene.castRoles) !==
+          JSON.stringify(roomHistoryRef.current.present.draft.scene.castRoles)
+      )
+        castDecks.current.clear();
       roomHistoryRef.current = resolved;
       storeRoomHistory(resolved);
     },
@@ -565,6 +573,8 @@ export function WorldBuildingConcept({
   const [armedCreature, setArmedCreature] = useState<{
     ref: string;
     appearanceRef: string;
+    roleId?: string;
+    remaining?: string[];
   } | null>(null);
   const [selectedActorId, setSelectedActorId] = useState<string | null>(null);
   const [activeDrag, setActiveDrag] = useState<WorldBuildingDragPayload | null>(
@@ -1327,10 +1337,16 @@ export function WorldBuildingConcept({
       if (
         armedCreature &&
         (!member ||
-          !castPlacementAppearanceAvailable(
-            member,
-            armedCreature.appearanceRef
-          ))
+          !(armedCreature.roleId
+            ? availableRoleLook(
+                current.draft.scene.castRoles,
+                armedCreature.roleId,
+                armedCreature.appearanceRef
+              )
+            : castPlacementAppearanceAvailable(
+                member,
+                armedCreature.appearanceRef
+              )))
       )
         throw new Error('This cast member or look is no longer available.');
       const faction = member?.defaults?.faction;
@@ -1372,6 +1388,8 @@ export function WorldBuildingConcept({
       )
         return;
       if (armedCreature) {
+        if (armedCreature.roleId && armedCreature.remaining)
+          castDecks.current.set(armedCreature.roleId, armedCreature.remaining);
         setArmedCreature(null);
         setRoomTool('select');
       }
@@ -5371,7 +5389,11 @@ export function WorldBuildingConcept({
                       }
                     : null,
                 armPlacement: guardSnapshotIntent(
-                  (ref: string, appearanceRef: string): boolean => {
+                  (
+                    ref: string,
+                    appearanceRef: string,
+                    roleId?: string
+                  ): boolean => {
                     if (refuseWhilePublishing()) return false;
                     const member = castMemberOf(
                       roomHistoryRef.current.present,
@@ -5381,7 +5403,37 @@ export function WorldBuildingConcept({
                       return rejectEdit(
                         new Error(`${ref} is not in the cast.`)
                       );
-                    if (
+                    const roles =
+                      roomHistoryRef.current.present.draft.scene.castRoles;
+                    let draw: ReturnType<typeof dealLook> | undefined;
+                    if (roleId !== undefined) {
+                      const role = roles?.find((row) => row.id === roleId);
+                      if (!role)
+                        return rejectEdit(
+                          new Error('Cast list no longer exists.')
+                        );
+                      if (!appearanceRef) {
+                        try {
+                          draw = dealLook(
+                            role.lookRefs,
+                            castDecks.current.get(roleId) ?? [],
+                            Math.random
+                          );
+                        } catch (error) {
+                          return rejectEdit(error);
+                        }
+                      }
+                      if (
+                        !availableRoleLook(
+                          roles,
+                          roleId,
+                          draw?.appearanceRef ?? appearanceRef
+                        )
+                      )
+                        return rejectEdit(
+                          new Error('That look is unavailable in this list.')
+                        );
+                    } else if (
                       !castPlacementAppearanceAvailable(member, appearanceRef)
                     )
                       return rejectEdit(
@@ -5393,7 +5445,12 @@ export function WorldBuildingConcept({
                       );
                     cancelTransients();
                     setArmedMonsterRef(member.ref);
-                    setArmedCreature({ ref: member.ref, appearanceRef });
+                    setArmedCreature({
+                      ref: member.ref,
+                      appearanceRef: draw?.appearanceRef ?? appearanceRef,
+                      roleId,
+                      remaining: draw?.remaining,
+                    });
                     setRoomTool('monster');
                     setTool('select');
                     setSelectedActorId(null);

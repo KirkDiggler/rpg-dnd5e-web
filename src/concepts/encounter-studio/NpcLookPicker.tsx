@@ -23,7 +23,9 @@ export function NpcLookPicker({
   onChange,
   placement = false,
   entries = defaults,
+  exact = false,
 }: {
+  exact?: boolean;
   entries?: typeof defaults;
   placement?: boolean;
   label: string;
@@ -40,7 +42,12 @@ export function NpcLookPicker({
   );
   const skins = looks.filter((entry) => entry.look?.style === selected?.style);
   const groups = [
-    { title: label, entries, checked: family?.ref, axis: 'family' },
+    {
+      title: label,
+      entries,
+      checked: exact ? value : family?.ref,
+      axis: 'family',
+    },
     { title: 'Style', entries: styles, checked: value, axis: 'style' },
     {
       title: 'Skin palette',
