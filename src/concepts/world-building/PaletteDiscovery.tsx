@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import type { EncounterStudioView } from '../encounter-studio/studioSession';
 import { StudioViewTabs } from '../encounter-studio/StudioViewTabs';
 import './assetLibrary.css';
-import { CastLibrary } from './CastLibrary';
+import { CastLibrary, type IdleControls } from './CastLibrary';
 import type { CastRole } from './castRoles';
 import { workshopEnabled, workshopOrigin } from './discoveryBridge';
 import {
@@ -27,6 +27,7 @@ interface Props {
   regions: RoomRegion[];
   target?: RoomRegion;
   roles?: CastRole[];
+  idleControls?: IdleControls;
   changeRoles?: (roles: CastRole[]) => void;
   choose: (id: string) => void;
   looks: PropLook[];
@@ -80,6 +81,7 @@ export function PaletteDiscovery({
   regions,
   target,
   roles = [],
+  idleControls,
   changeRoles,
   choose,
   looks,
@@ -265,7 +267,11 @@ export function PaletteDiscovery({
       >
         <header className="al-bar">{navigation}</header>
         {open && changeRoles && (
-          <CastLibrary roles={roles} change={changeRoles} />
+          <CastLibrary
+            roles={roles}
+            change={changeRoles}
+            idleControls={idleControls}
+          />
         )}
       </dialog>,
       document.body

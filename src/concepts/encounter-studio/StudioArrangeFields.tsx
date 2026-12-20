@@ -5,6 +5,7 @@ import {
   NPC_APPEARANCE_FAMILIES,
   npcAppearanceOptions,
 } from '@/npc-appearances/npcAppearanceChoices';
+import { listActivities, supportsIdle } from '../world-building/castIdle';
 import { documentPlacementNames } from '../world-building/placementNames';
 import { LIGHTING_STUDIO_ONLY_HELP } from './FieldHelp';
 import type {
@@ -209,6 +210,32 @@ export function arrangeFields(
       const activityChoices = Object.entries(profile?.activities ?? {})
         .filter(([, activity]) => !activity.moving)
         .map(([value, activity]) => ({ value, label: activity.label }));
+      const link =
+        ref === selection.monster.appearanceRef
+          ? selection.idleLink
+          : undefined;
+      const sourceChoices = link
+        ? [
+            {
+              source: 'list',
+              label: `Use ${link.role.name} default`,
+              idle: link.role.defaultActivityRef,
+            },
+            {
+              source: 'look',
+              label: 'Use saved look',
+              idle: link.role.lookIdles?.[ref],
+            },
+          ].filter(
+            (option) =>
+              (option.source === 'list' || option.idle) &&
+              supportsIdle(ref, option.idle)
+          )
+        : [];
+      const applied = sourceChoices.find(
+        (option) =>
+          option.source === link?.source && (option.idle ?? '') === activityRef
+      );
       const unavailableActivity =
         activityRef && !activityChoices.some((c) => c.value === activityRef);
       const { current, family, styles, skinPalettes } =
@@ -275,10 +302,14 @@ export function arrangeFields(
           key: 'defaultActivityRef',
           label: 'Default activity',
           applyOnChange: true,
-          value: activityRef,
-          disabled: !profile && !activityRef,
+          value: applied ? `@${applied.source}` : activityRef,
+          disabled: !profile && !activityRef && !sourceChoices.length,
           help: 'The configured rest activity. It resumes after walking; it does not change orders or rules.',
           choices: [
+            ...sourceChoices.map((option) => ({
+              value: `@${option.source}`,
+              label: `${option.label} · ${option.idle ? listActivities.get(option.idle) : 'Natural'}`,
+            })),
             { value: '', label: 'Use appearance default activity' },
             ...(unavailableActivity
               ? [{ value: activityRef, label: `Unavailable: ${activityRef}` }]
@@ -496,9 +527,17 @@ export function arrangeIntent(
         ...(draft.appearanceRef !== undefined
           ? { appearanceRef: draft.appearanceRef || null }
           : {}),
-        ...(draft.defaultActivityRef !== undefined
-          ? { defaultActivityRef: draft.defaultActivityRef || null }
-          : {}),
+        ...(draft.defaultActivityRef === '@list' ||
+        draft.defaultActivityRef === '@look'
+          ? {
+              idleSource:
+                draft.defaultActivityRef === '@list'
+                  ? ('list' as const)
+                  : ('look' as const),
+            }
+          : draft.defaultActivityRef !== undefined
+            ? { defaultActivityRef: draft.defaultActivityRef || null }
+            : {}),
         ...(draft.q !== undefined || draft.r !== undefined
           ? { location: cell(selection.startingCell.location) }
           : {}),

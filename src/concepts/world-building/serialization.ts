@@ -1,4 +1,5 @@
 import { validateRegionPresentation } from './authoringRegions';
+import { validateCastIdleSources } from './castIdle';
 import { validateCastRoles } from './castRoles';
 import { WORLD_BUILDING_CATALOG_BY_REF } from './catalog';
 import { validateActorNames, validateCreaturePalette } from './creaturePalette';
@@ -29,6 +30,7 @@ const SCENE_KEYS = [
   'regionPresentation',
   'creaturePalette',
   'castRoles',
+  'castIdleSources',
   'actorNames',
   'wallFinishes',
 ];
@@ -406,6 +408,9 @@ export function validateScene(
       ? { regionPresentation }
       : {}),
     ...(creaturePalette.length > 0 ? { creaturePalette } : {}),
+    ...(Object.hasOwn(input, 'castIdleSources')
+      ? { castIdleSources: validateCastIdleSources(input.castIdleSources) }
+      : {}),
     ...(Object.hasOwn(input, 'castRoles')
       ? { castRoles: validateCastRoles(input.castRoles) }
       : {}),

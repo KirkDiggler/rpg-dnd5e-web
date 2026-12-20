@@ -9,13 +9,22 @@ import {
 } from '@/npc-appearances/npcAppearanceChoices';
 import { useState } from 'react';
 import { NpcLookPicker } from '../encounter-studio/NpcLookPicker';
+import { castIdleCounts, listActivities, supportsIdle } from './castIdle';
 import { CastPreview } from './CastPreview';
 import type { CastRole } from './castRoles';
+import type { RoomDraft } from './roomDraft';
+
+export interface IdleControls {
+  draft: RoomDraft;
+  apply(roleId: string, idle: string, existing: boolean): boolean;
+}
 
 export function CastLibrary({
   roles,
   change,
+  idleControls,
 }: {
+  idleControls?: IdleControls;
   roles: readonly CastRole[];
   change: (roles: CastRole[]) => void;
 }) {
@@ -23,6 +32,8 @@ export function CastLibrary({
   const [name, rename] = useState('');
   const [listId, chooseList] = useState('');
   const [draftIdle, stageIdle] = useState<string>();
+  const [listDraft, stageList] = useState<string>();
+  const [bulk, setBulk] = useState(false);
   const [walking, walk] = useState(false);
   const [ref, setRef] = useState(
     NPC_APPEARANCE_FAMILIES.find((f) => f.ref === 'dnd5e:npcs:village:male-01')
@@ -35,6 +46,21 @@ export function CastLibrary({
   const savedIdle = role?.lookIdles?.[ref] ?? '';
   const idle = draftIdle ?? savedIdle;
   const invalid = unsupportedNpcDefault({ profile, defaultActivityRef: idle });
+  const listIdle = listDraft ?? role?.defaultActivityRef ?? '';
+  const counts =
+    role &&
+    idleControls &&
+    castIdleCounts(idleControls.draft, role.id, listIdle);
+  const compatible = supportsIdle(ref, listIdle);
+  const effective = idle || (compatible ? listIdle : '');
+  const usingList =
+    listIdle && compatible
+      ? `List default · ${listActivities.get(listIdle)}`
+      : 'Appearance default';
+  const incompatible =
+    role?.lookRefs.filter(
+      (key) => !role.lookIdles?.[key] && !supportsIdle(key, listIdle)
+    ).length ?? 0;
   function pick(next: string) {
     setRef(next);
     stageIdle(undefined);
@@ -42,6 +68,8 @@ export function CastLibrary({
   function selectList(id: string) {
     chooseList(id);
     stageIdle(undefined);
+    stageList(undefined);
+    setBulk(false);
   }
   const duplicate = roles.some(
     (r) => r.name.trim().toLowerCase() === name.trim().toLowerCase()
@@ -100,12 +128,16 @@ export function CastLibrary({
           </div>
           <CastPreview
             appearanceRef={ref}
-            idle={invalid ? undefined : idle}
+            idle={invalid ? undefined : effective}
             walking={walking}
             walk={walk}
           />
           {!profile && !invalid && (
-            <small>This character has one idle. Walk is preview only.</small>
+            <small>
+              {listIdle
+                ? 'List idle unsupported here. This character uses its own idle.'
+                : 'This character has one idle. Walk is preview only.'}
+            </small>
           )}
           {(profile || invalid) && (
             <label className="al-row">
@@ -118,7 +150,7 @@ export function CastLibrary({
                   walk(false);
                 }}
               >
-                <option value="">Appearance default</option>
+                <option value="">{usingList}</option>
                 {invalid && (
                   <option value={idle} disabled>
                     Unavailable: {idle}
@@ -202,6 +234,83 @@ export function CastLibrary({
           <small>
             Available across the site. Shuffling changes looks only.
           </small>
+          {role && idleControls && counts && (
+            <section
+              className="cast-list-idle"
+              aria-label="Collection presentation"
+            >
+              <label>
+                List default idle
+                <select
+                  aria-label="List default idle"
+                  value={listIdle}
+                  onChange={(e) => {
+                    stageList(e.target.value);
+                    setBulk(false);
+                    walk(false);
+                  }}
+                >
+                  <option value="">Appearance default</option>
+                  {listIdle && !listActivities.has(listIdle) && (
+                    <option disabled value={listIdle}>
+                      Unavailable: {listIdle}
+                    </option>
+                  )}
+                  {Array.from(listActivities, ([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {incompatible > 0 && (
+                <small>
+                  {incompatible} incompatible{' '}
+                  {incompatible === 1 ? 'look keeps its' : 'looks keep their'}{' '}
+                  own idle.
+                </small>
+              )}
+              <small>
+                Placed: {counts.list} list · {counts.look} saved look ·{' '}
+                {counts.individual} individual
+                {counts.unsupported
+                  ? ` · ${counts.unsupported} incompatible`
+                  : ''}
+              </small>
+              {counts.list > 0 && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={bulk}
+                    onChange={(e) => setBulk(e.target.checked)}
+                  />{' '}
+                  Update {counts.list} existing{' '}
+                  {counts.list === 1 ? 'placement' : 'placements'}
+                </label>
+              )}
+              <button
+                disabled={
+                  (!!listIdle && !listActivities.has(listIdle)) ||
+                  (listIdle === (role.defaultActivityRef ?? '') &&
+                    !(bulk && counts.list))
+                }
+                onClick={() => {
+                  if (
+                    idleControls.apply(
+                      role.id,
+                      listIdle,
+                      bulk && counts.list > 0
+                    )
+                  ) {
+                    stageList(undefined);
+                    setBulk(false);
+                  }
+                }}
+              >
+                Apply list idle
+              </button>
+            </section>
+          )}
           {family && family.looks.length > 1 && (
             <NpcLookPicker
               label="Appearance"

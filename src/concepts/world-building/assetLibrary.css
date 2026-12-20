@@ -311,6 +311,20 @@
   padding: 4px;
   font-size: 12px;
 }
+.cast-list-idle {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0;
+  border-block: 1px solid var(--border);
+}
+.cast-list-idle select {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+.cast-list-idle input {
+  accent-color: var(--mint);
+}
 .cast-library .es-look-picker {
   border: 0;
   padding: 0;

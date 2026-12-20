@@ -564,6 +564,50 @@ it('saves a reusable creature without a position, then places independent looks 
   expect(storage.document()).toEqual(final);
 });
 
+it('opts in to updating collection idles and undoes the list and placement together', () => {
+  const doc = seed();
+  const ref = 'dnd5e:npcs:kingdom:merchant-01';
+  const actor = doc.draft.room.monsterDeclarations[0]!;
+  actor.appearanceRef = ref;
+  doc.draft.scene.castRoles = [
+    { id: 'nobles', name: 'Nobles', lookRefs: [ref] },
+  ];
+  doc.draft.scene.castIdleSources = {
+    [actor.id]: { roleId: 'nobles', source: 'list' },
+  };
+  const storage = new MemoryStorage(doc);
+  const before = storage.document();
+  mount(storage);
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
+  fireEvent.click(button('Asset Library'));
+  const panel = within(screen.getByRole('dialog', { name: 'Asset Library' }));
+  fireEvent.click(panel.getByRole('button', { name: 'Cast' }));
+  fireEvent.change(panel.getByLabelText('List default idle'), {
+    target: { value: 'dnd5e:activities:thoughtful' },
+  });
+  const opt = panel.getByRole('checkbox', {
+    name: 'Update 1 existing placement',
+  }) as HTMLInputElement;
+  expect(opt.checked).toBe(false);
+  expect(storage.document()).toEqual(before);
+  fireEvent.click(opt);
+  fireEvent.click(panel.getByRole('button', { name: 'Apply list idle' }));
+  expect(
+    storage.document().draft.room.monsterDeclarations[0]?.defaultActivityRef
+  ).toBe('dnd5e:activities:thoughtful');
+  expect(
+    storage.document().draft.scene.castRoles?.[0]?.defaultActivityRef
+  ).toBe('dnd5e:activities:thoughtful');
+  fireEvent.click(panel.getByRole('button', { name: '3D' }));
+  fireEvent.click(button('Undo'));
+  expect(storage.document()).toEqual(before);
+});
+
 it('deals a site list across families to the same cast member without changing bindings', () => {
   const original = seed();
   const looks = [
@@ -575,6 +619,7 @@ it('deals a site list across families to the same cast member without changing b
       id: 'court',
       name: 'Nobles',
       lookRefs: looks,
+      defaultActivityRef: 'dnd5e:activities:thoughtful',
       lookIdles: { [looks[1]!]: 'dnd5e:activities:arms-folded' },
     },
     { id: 'staff', name: 'Staff', lookRefs: [looks[1]!] },
@@ -603,6 +648,11 @@ it('deals a site list across families to the same cast member without changing b
   const placed = storage.document();
   const pair = placed.draft.room.monsterDeclarations.slice(-2);
   expect(new Set(pair.map((p) => p.appearanceRef))).toEqual(new Set(looks));
+  for (const actor of pair)
+    expect(placed.draft.scene.castIdleSources?.[actor.id]).toEqual({
+      roleId: 'court',
+      source: actor.appearanceRef === looks[1] ? 'look' : 'list',
+    });
   expect(
     pair.find((p) => p.appearanceRef === looks[1])?.defaultActivityRef
   ).toBe('dnd5e:activities:arms-folded');

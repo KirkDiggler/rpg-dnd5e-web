@@ -56,6 +56,7 @@ import {
   shuffleCastLooks,
   type CastEdit,
 } from './cast';
+import { changeCastIdle, idleForLook, setCastIdleSource } from './castIdle';
 import { availableRoleLook, dealLook, setCastRoles } from './castRoles';
 import {
   WORLD_BUILDING_CATALOG,
@@ -1358,11 +1359,25 @@ export function WorldBuildingConcept({
           `${member!.name}'s default faction ${faction} no longer exists. Choose another in the cast.`
         );
       const id = idFactory();
-      const defaultActivityRef = armedCreature?.roleId
+      const role = armedCreature?.roleId
         ? current.draft.scene.castRoles?.find(
-            (role) => role.id === armedCreature.roleId
-          )?.lookIdles?.[armedCreature.appearanceRef]
+            (row) => row.id === armedCreature.roleId
+          )
         : undefined;
+      const defaultActivityRef =
+        role && armedCreature
+          ? idleForLook(role, armedCreature.appearanceRef)
+          : undefined;
+      const named = member ? setActorName(scene, id, member.name) : scene;
+      const placedScene =
+        role && armedCreature
+          ? setCastIdleSource(named, id, {
+              roleId: role.id,
+              source: role.lookIdles?.[armedCreature.appearanceRef]
+                ? 'look'
+                : 'list',
+            })
+          : named;
       const next = placeRoomMonster(roomDraft, {
         ...(defaultActivityRef ? { defaultActivityRef } : {}),
         id,
@@ -1385,14 +1400,7 @@ export function WorldBuildingConcept({
                 changeMonsterFaction(next.room.monsterBindings?.[id], faction)
               ),
             };
-      if (
-        !commit(
-          member ? setActorName(scene, id, member.name) : scene,
-          selectedIds,
-          room
-        )
-      )
-        return;
+      if (!commit(placedScene, selectedIds, room)) return;
       if (armedCreature) {
         if (armedCreature.roleId && armedCreature.remaining)
           castDecks.current.set(armedCreature.roleId, armedCreature.remaining);
@@ -6399,6 +6407,13 @@ export function WorldBuildingConcept({
                       regions={roomDraft.room.regions}
                       target={paletteTarget}
                       roles={roomDraft.scene.castRoles}
+                      idleControls={{
+                        draft: roomDraft,
+                        apply: (roleId, idle, existing) =>
+                          editRegionById((draft) =>
+                            changeCastIdle(draft, roleId, idle, existing)
+                          ),
+                      }}
                       changeRoles={(roles) =>
                         editRegionById((draft) => ({
                           ...draft,

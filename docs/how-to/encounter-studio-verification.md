@@ -49,6 +49,19 @@ undo and redo a successful one, then reopen the saved site. Previously placed
 actors retain their exact looks even if a look leaves the list. Compare names,
 factions and behaviours with ordinary placement. Use only disposable test sites.
 
+### Update a list idle without changing personal choices
+
+In Asset Library → Cast, give Nobles a **List default idle** of Arms folded
+and click **Apply list idle**. Add a supported Merchant with no look override.
+Place it twice. In one actor's **Default activity**, choose Arms folded explicitly,
+even though it matches the current list default. Choose Thoughtful for Nobles.
+The update checkbox starts off and offers only the one list-managed placement.
+Applying without checking it leaves both actors unchanged. Check it and apply
+again: only the eligible merchant changes. Undo and redo. Use the inspector's
+**Use Nobles default** to return the second merchant to list control. Check
+that a personal idle, a saved look idle, an incompatible body and an older
+unlinked placement are never changed by the update.
+
 ## Cast appearances
 
 Encounter → Cast offers a member list and one focused appearance editor. **Add

@@ -12,6 +12,7 @@ export interface CastRole {
   id: string;
   name: string;
   lookRefs: string[];
+  defaultActivityRef?: string;
   /** Resting choices by exact appearance, scoped to this list. */
   lookIdles?: Record<string, string>;
 }
@@ -58,12 +59,25 @@ export function validateCastRoles(value: unknown): CastRole[] {
         return [ref, idle];
       })
     );
-    return carryUnknownKeys(row, ['id', 'name', 'lookRefs', 'lookIdles'], {
-      ...(idles.length ? { lookIdles } : {}),
-      id,
-      name,
-      lookRefs: [...lookRefs],
-    });
+    const idle = row.defaultActivityRef;
+    if (
+      Object.hasOwn(row, 'defaultActivityRef') &&
+      (typeof idle !== 'string' || parseRef(idle)?.type !== 'activities')
+    )
+      throw new Error(
+        `${path}.defaultActivityRef must be an activity reference.`
+      );
+    return carryUnknownKeys(
+      row,
+      ['id', 'name', 'lookRefs', 'lookIdles', 'defaultActivityRef'],
+      {
+        ...(typeof idle === 'string' ? { defaultActivityRef: idle } : {}),
+        ...(idles.length ? { lookIdles } : {}),
+        id,
+        name,
+        lookRefs: [...lookRefs],
+      }
+    );
   });
 }
 

@@ -1091,6 +1091,19 @@ pool. Only non-moving activities in the appearance’s published profile are
 selectable. Unsupported explicit idles remain visible for repair and prevent
 placement of that look and shuffle of the list. Walk is a preview control.
 Lists carry no monster ref, behaviour or faction.
+
+Optional `castRoles[].defaultActivityRef` applies to compatible new placements
+without a saved look idle. The library identifies incompatible looks; they use
+their own idle. `scene.castIdleSources` maps linked actor IDs to a list ID and
+`list`, `look` or `individual`. The actor's resolved `defaultActivityRef`
+remains the runtime value. The source, not equality of activity values, decides
+who qualifies for a counted, opt-in list update. Applying to existing placements
+changes only compatible `list` actors in that collection and commits with the
+list as one undoable edit. Without opt-in, existing actors do not change.
+An explicit inspector choice is personal even if it matches the list. The
+inspector can reselect the list or a supported saved look idle. Removing an
+actor or replacing its appearance retires the link. No link is inferred for
+legacy actors.
 Membership never rewrites actors. A missing published look remains visible for
 removal and prevents shuffling until repaired. Direct selection of other
 published entries remains available.
