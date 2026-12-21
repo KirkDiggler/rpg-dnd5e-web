@@ -2316,6 +2316,7 @@ describe('SessionEncounterView production combat integration', () => {
     'response first',
     'continued stream first',
     'continued response first',
+    'continued prefix painted',
   ])(
     'presents personal floor only at the matching landing (%s)',
     async (order) => {
@@ -2361,23 +2362,38 @@ describe('SessionEncounterView production combat integration', () => {
         );
       };
       if (order.endsWith('response first')) await answer();
+      const prefix = order === 'continued prefix painted';
+      if (prefix) {
+        await answer();
+        const seq = canvas().movements!.get('char-1')!.seq;
+        const reads = hoisted.turnFn.mock.calls.length;
+        act(() => stream.push(...events.slice(0, 2)));
+        await waitFor(() =>
+          expect(hoisted.turnFn.mock.calls.length).toBeGreaterThan(reads)
+        );
+        act(() => canvas().onLocalLanding?.(seq, { x: 1, y: -1, z: 0 }));
+        act(() => canvas().onMovementPainted?.('char-1', seq, 1));
+        expect(floor()).toEqual([1]);
+      }
       const reads = hoisted.turnFn.mock.calls.length;
-      act(() => stream.push(...events));
+      act(() => stream.push(...events.slice(prefix ? 2 : 0)));
       await waitFor(() =>
         expect(hoisted.turnFn.mock.calls.length).toBeGreaterThan(reads)
       );
-      expect(floor()).toEqual([]);
+      expect(floor()).toEqual(prefix ? [1] : []);
       if (order.endsWith('stream first')) await answer();
       await waitFor(() =>
-        expect(canvas().movements?.get('char-1')?.route).toHaveLength(3)
+        expect(canvas().movements?.get('char-1')?.route).toHaveLength(
+          prefix ? 2 : 3
+        )
       );
       const seq = canvas().movements!.get('char-1')!.seq;
-      for (const x of [1, 2, 3]) {
+      for (const x of prefix ? [2, 3] : [1, 2, 3]) {
         act(() => canvas().onLocalLanding?.(seq, { x, y: -x, z: 0 }));
         expect(floor()).toEqual([1, 2, 3].slice(0, x));
         expect(canvas().movements!.get('char-1')!.reached).toBe(0);
       }
-      act(() => canvas().onMovementPainted?.('char-1', seq, 3));
+      act(() => canvas().onMovementPainted?.('char-1', seq, prefix ? 2 : 3));
       expect(floor()).toEqual([1, 2, 3]);
     }
   );

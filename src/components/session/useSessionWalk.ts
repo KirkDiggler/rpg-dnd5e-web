@@ -145,7 +145,7 @@ export function useSessionWalk(
   onAnswered: (answer: MoveAnswer) => void = () => {},
   /** A Move is about to be sent: the controller holds own walk acts that
    * reach it before the answer does (rpg-project#890). */
-  onDispatched: () => void = () => {},
+  onDispatched: (destination: CubeCoord) => void = () => {},
   /** The Move failed with no answer: nothing held is its walk. */
   onFailed: () => void = () => {}
 ): UseSessionWalkResult {
@@ -222,7 +222,7 @@ export function useSessionWalk(
       setNotYourTurn(false);
 
       let accepted = false;
-      onDispatchedRef.current();
+      onDispatchedRef.current(path.at(-1)!);
       void (async () => {
         try {
           const response = await sessionClient.move({
