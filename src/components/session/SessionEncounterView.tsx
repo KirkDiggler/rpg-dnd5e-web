@@ -73,6 +73,7 @@ import {
   type ComponentType,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -1154,14 +1155,23 @@ function SessionEncounterScope({
   // while the player's own d20 is still tumbling. Hold the felled subject on
   // its feet until that roll has actually been revealed; nothing else about
   // the sighting is touched. See downedReveal.ts.
+  const lastSceneMembers = useRef<readonly (typeof otherMembers)[number][]>([]);
   const revealedMembers = useMemo(
-    () => holdDownedReveal(otherMembers, combat.unresolvedAttackTargets),
+    () =>
+      holdDownedReveal(
+        otherMembers,
+        combat.unresolvedAttackTargets,
+        lastSceneMembers.current
+      ),
     [otherMembers, combat.unresolvedAttackTargets]
   );
   const sceneMembers = useMemo(
     () => membersDuringWalk(revealedMembers, departure),
     [revealedMembers, departure]
   );
+  useLayoutEffect(() => {
+    lastSceneMembers.current = sceneMembers;
+  }, [sceneMembers]);
   // WHERE A SPEAK TARGET STANDS, as this viewer knows it: a creature's live
   // sighting (never a remembered one), a prop's atlas cell. The walk toward
   // it is the ordinary Move composition, stopping within reach.
