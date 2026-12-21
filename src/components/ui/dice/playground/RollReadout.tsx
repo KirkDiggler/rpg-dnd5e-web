@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState } from 'react';
-import type { Playback } from './TossTray';
+import { describeDie } from './presentation';
 import { fps } from './toss';
+import type { Playback } from './TossTray';
 
 // Uses the same clock as the mesh, including when the tray is closed.
 export function RollReadout({ playback }: { playback: Playback }) {
@@ -43,14 +44,27 @@ export function RollReadout({ playback }: { playback: Playback }) {
         const history = cues?.filter((c) => c.index === index) ?? [];
         const text = [...history.map((c) => c.before), die.value].join(' → ');
         const reasons = history.map((c) => c.label || 'Reroll').join(' → ');
+        const identity = describeDie(die.presentation);
+        const title =
+          [identity, reasons].filter(Boolean).join(' · ') || undefined;
+        const description = [text, identity].filter(Boolean).join(' · ');
         return (
           <Fragment key={index}>
-            {index > 0 ? ' · ' : ''}d{die.sides}{' '}
-            {duration === 0 && reasons && `${reasons}: `}
+            {die.subtract ? (index ? ' − ' : '−') : index ? ' · ' : ''}d
+            {die.sides} {duration === 0 && reasons && `${reasons}: `}
             {kept?.[index] === false ? (
-              <s aria-label={`${text} discarded`}>{text}</s>
+              <s title={title} aria-label={`${description} discarded`}>
+                {' '}
+                {text}
+              </s>
             ) : (
-              <span title={reasons || undefined}>{text}</span>
+              <span
+                title={title}
+                aria-label={identity ? description : undefined}
+                style={{ color: die.presentation?.appearance?.ink }}
+              >
+                {text}
+              </span>
             )}
           </Fragment>
         );

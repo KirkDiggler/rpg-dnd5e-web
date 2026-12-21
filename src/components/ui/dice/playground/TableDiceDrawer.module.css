@@ -92,8 +92,8 @@
   line-height: 1.4;
 }
 .closed output {
-  padding: 7px 10px;
-  max-width: min(300px, 65vw);
+  padding: 1px 8px;
+  max-width: min(330px, 72vw);
   width: max-content;
 }
 .anchor output i {

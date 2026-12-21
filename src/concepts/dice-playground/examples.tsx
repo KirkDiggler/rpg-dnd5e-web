@@ -33,7 +33,14 @@ export const attack = create(RollSchema, {
   total: 19,
   terms: [
     { count: 1, dieSize: 20, rolled: [7, 15], keptIndices: [1], faces: [15] },
-    { count: 1, dieSize: 4, rolled: [4], faces: [4], sourceName: 'Bless' },
+    {
+      count: 1,
+      dieSize: 4,
+      rolled: [4],
+      faces: [4],
+      sourceName: 'Bless',
+      sourceId: 'mira',
+    },
   ],
 });
 export const iconForSource = (ref: string) =>
