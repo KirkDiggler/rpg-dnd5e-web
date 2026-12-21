@@ -10,6 +10,8 @@
 
 - Keep the live knowledge cache current for commands and use the dispatch-time atlas as the scene's starting point. Rejoin the cache at route completion or explicit bypass, not on an arbitrary delay — [walk case](https://github.com/KirkDiggler/rpg-project/pull/1910).
 
+- A painted prefix is not arrival. Keep the projection through gaps until the requested endpoint actually lands. WalkAct has no terminal flag, so bypass after ten idle seconds if a stopped or missing continuation never arrives; never run that fallback during motion. A failed structural patch keeps the last good projection until reconciliation — [review reproductions](https://github.com/KirkDiggler/rpg-dnd5e-web/pull/1636#pullrequestreview-6434029416).
+
 ## Found
 
 - The castle harness delivers five newly known cells at each of three landings; a local browser probe with the complete new atlas available up front rendered 124 → 129 → 134 → 139 floor tiles — [reference corner](https://github.com/KirkDiggler/rpg-dnd5e-web/issues/1506).

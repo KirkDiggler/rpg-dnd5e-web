@@ -3,9 +3,14 @@ import type {
   GetViewResponse,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha1/service_pb';
 import type { Act } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CubeCoord } from '../hex-grid/hexMath';
-import { applyCellsRevealed, type CellsPatch } from './applyReveal';
+import { coordToKey } from '../hex-grid/hexMath';
+import {
+  applyCellsRevealed,
+  MissingStructuralWallError,
+  type CellsPatch,
+} from './applyReveal';
 import type { SightedMember } from './sightingEntities';
 import { WalkDiscovery } from './walkDiscovery';
 
@@ -47,7 +52,17 @@ export function useWalkDiscovery(
   const [playback] = useState(() => {
     let director: WalkDiscovery | undefined;
     let projected: GetAtlasResponse | null = null;
-    function begin() {
+    let destination: string | undefined;
+    let continuing = false;
+    let idle: ReturnType<typeof setTimeout> | undefined;
+    function cancelIdle() {
+      clearTimeout(idle);
+      idle = undefined;
+    }
+    function begin(target?: CubeCoord) {
+      cancelIdle();
+      destination = target && coordToKey(target);
+      continuing = false;
       director = new WalkDiscovery(member);
       const start = latest.current;
       projected = start.atlas;
@@ -59,28 +74,48 @@ export function useWalkDiscovery(
       setShown(projected);
     }
     function reset() {
+      cancelIdle();
+      continuing = false;
       director = undefined;
       projected = null;
       setDeparture(undefined);
       setShown(null);
     }
+    function painted() {
+      if (!continuing) return reset();
+      // WalkAct has no final-segment flag. A stopped or lost continuation
+      // may never reach the requested cell. Bypass only in a gap with no
+      // route playing; a new binding cancels this safety exit.
+      if (idle === undefined) idle = setTimeout(reset, 10000);
+    }
     function release(read: (walk: WalkDiscovery) => CellsPatch[]) {
       if (!director || !projected) return;
-      try {
-        const patches = read(director);
-        if (!patches.length) return;
-        projected = patches.reduce(applyCellsRevealed, projected);
+      for (const patch of read(director)) {
+        try {
+          projected = applyCellsRevealed(projected, patch);
+        } catch (error) {
+          if (!(error instanceof MissingStructuralWallError)) continue;
+          // Only the departure scene can lack a wall already in the live
+          // cache. Defer the linked wall/door layout and its presentations,
+          // not the floor learned at this landing. Never patch the cache.
+          projected = applyCellsRevealed(projected, {
+            ...patch,
+            structuralWalls: [],
+            structuralDoors: [],
+            structuralWallOpeningsReplacements: [],
+            propPresentations: [],
+          });
+        }
         setShown(projected);
-      } catch {
-        // A structural replacement can require a baseline newer than the
-        // displayed one. Only useSessionKnowledge owns recovery and errors.
-        reset();
       }
     }
     return {
       begin,
-      bind(seq: number | undefined) {
-        if (seq === undefined) return reset();
+      cancelIdle,
+      bind(seq: number | undefined, continues?: boolean) {
+        cancelIdle();
+        if (continues !== undefined) continuing = continues;
+        if (seq === undefined) return painted();
         // A streamed continuation may start after the earlier route finished.
         if (!director) begin();
         director?.bind(seq);
@@ -89,14 +124,17 @@ export function useWalkDiscovery(
         release((walk) => walk.accept(act));
       },
       land(seq: number, cell: CubeCoord) {
+        if (director?.isCurrent(seq) && coordToKey(cell) === destination)
+          continuing = false;
         release((walk) => walk.land(seq, cell));
       },
       finish(seq: number) {
-        if (director?.isCurrent(seq)) reset();
+        if (director?.isCurrent(seq)) painted();
       },
       reset,
     };
   });
+  useEffect(() => playback.cancelIdle, [playback]);
   // A view is a snapshot, not a per-step visibility delta. Keep the old
   // light on known floor until arrival. Only newly learned tiles can take
   // their live lighting earlier, as the timeline adds them to sceneAtlas.

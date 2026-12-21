@@ -714,13 +714,17 @@ function SessionEncounterScope({
   // are held for the answer (rpg-project#890).
   const { answerMove, moveDispatched, moveFailed, continueOwnWalk } = moves;
   const answerLocalMove = useCallback(
-    (answer: MoveAnswer) => discovery.bind(answerMove(member, answer)),
+    (answer: MoveAnswer) =>
+      discovery.bind(answerMove(member, answer), answer.continues),
     [answerMove, discovery, member]
   );
-  const localMoveDispatched = useCallback(() => {
-    discovery.begin();
-    moveDispatched(member);
-  }, [discovery, moveDispatched, member]);
+  const localMoveDispatched = useCallback(
+    (destination: CubeCoord) => {
+      discovery.begin(destination);
+      moveDispatched(member);
+    },
+    [discovery, moveDispatched, member]
+  );
   const localMoveFailed = useCallback(() => {
     discovery.reset();
     moveFailed(member);
