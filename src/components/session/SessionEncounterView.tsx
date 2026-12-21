@@ -202,7 +202,7 @@ import { useSessionActStream } from './useSessionActStream';
 import { useSessionRecordStream } from './useSessionRecordStream';
 import { type MoveOutcome, useSessionWalk } from './useSessionWalk';
 import { type TurnBeat, useTurnOrderFollow } from './useTurnOrderFollow';
-import { useWalkDiscovery } from './useWalkDiscovery';
+import { membersDuringWalk, useWalkDiscovery } from './useWalkDiscovery';
 import { useWalkPresentation } from './useWalkPresentation';
 import { VendorPopover } from './vendor/VendorPopover';
 import { watchZoneCells, zonesBehindWalkers } from './watchZoneCells';
@@ -493,7 +493,16 @@ function SessionEncounterScope({
   // playing: a run that has ended still declares nothing, spends no turn and
   // opens no door, but it can be looked at for as long as the player likes.
 
-  const { sceneAtlas, playback: discovery } = useWalkDiscovery(member, atlas);
+  const otherMembers = useMemo(
+    () => sightingsToEntities(sightings, member),
+    [member, sightings]
+  );
+  const {
+    sceneAtlas,
+    sceneVisible,
+    departure,
+    playback: discovery,
+  } = useWalkDiscovery(member, atlas, knowledgeView.visibleCells, otherMembers);
   const layoutOutcome = useMemo(
     () => (sceneAtlas ? resolveSceneLayout(sceneAtlas) : null),
     [sceneAtlas]
@@ -519,9 +528,8 @@ function SessionEncounterScope({
   // what the server sent; no visibility is computed here or below.
   const atlasCells = sceneAtlas?.cells;
   const seatKnowledge = useMemo(
-    () =>
-      atlasCells ? cellKnowledge(atlasCells, knowledgeView.visibleCells) : null,
-    [atlasCells, knowledgeView.visibleCells]
+    () => (atlasCells ? cellKnowledge(atlasCells, sceneVisible) : null),
+    [atlasCells, sceneVisible]
   );
   const sceneBuild = useMemo(() => {
     if (!sceneAtlas || !layoutOutcome?.ok) return null;
@@ -717,11 +725,6 @@ function SessionEncounterScope({
     discovery.reset();
     moveFailed(member);
   }, [discovery, moveFailed, member]);
-
-  const otherMembers = useMemo(
-    () => sightingsToEntities(sightings, member),
-    [member, sightings]
-  );
 
   const occupantPassages = useMemo(
     () => indexOccupantPassages(otherMembers),
@@ -1127,6 +1130,10 @@ function SessionEncounterScope({
   const revealedMembers = useMemo(
     () => holdDownedReveal(otherMembers, combat.unresolvedAttackTargets),
     [otherMembers, combat.unresolvedAttackTargets]
+  );
+  const sceneMembers = useMemo(
+    () => membersDuringWalk(revealedMembers, departure),
+    [revealedMembers, departure]
   );
   // WHERE A SPEAK TARGET STANDS, as this viewer knows it: a creature's live
   // sighting (never a remembered one), a prop's atlas cell. The walk toward
@@ -2601,7 +2608,7 @@ function SessionEncounterScope({
                     onMovementPainted={
                       runEnded === null ? handleMovementPainted : undefined
                     }
-                    otherMembers={revealedMembers}
+                    otherMembers={sceneMembers}
                     attackableTargets={
                       runEnded === null ? [...attackableTargets] : []
                     }

@@ -7339,6 +7339,87 @@ describe('fog of war: draw what the seat knows (rpg-project#586)', () => {
     ]);
   });
 
+  it('keeps a remembered room and last-seen guard in shadow until the return walk lands', async () => {
+    readyTurn();
+    const stream = liveActs();
+    const path = [1, 2, 3].map((x) => ({ x, y: 0 }));
+    const start = { x: 0, y: 0 };
+    const room = { x: 4, y: 0 };
+    hoisted.atlasResult.atlas = pointyAtlas({ cells: [start, ...path, room] });
+    const guard = (subject: string, x: number, live: boolean) => ({
+      subject,
+      name: subject,
+      kind: MemberKind.MONSTER,
+      seen: { position: { x, y: 0 }, standing: Standing.UP },
+      currentVia: live ? ['sight'] : [],
+      passage: Passage.PASS_THROUGH,
+    });
+    const base = hoisted.getKnowledgeFn.getMockImplementation()!;
+    const memory = {
+      visibleCells: [start],
+      sightings: [guard('captain', 4, false)],
+    };
+    hoisted.getKnowledgeFn.mockImplementation(async (...args: unknown[]) => ({
+      ...(await base(...args)),
+      view: create(GetViewResponseSchema, memory),
+    }));
+    hoisted.getViewFn.mockResolvedValue(memory);
+    hoisted.moveFn.mockResolvedValue({
+      steps: path.map((position) => ({ position })),
+    });
+    renderView();
+    const canvas = () => hoisted.lastCanvasProps.current!;
+    const light = () => canvas().scene?.floorLitByCell?.get('4,-4,0');
+    const actors = () =>
+      canvas().otherMembers?.map((m) => [
+        m.subject,
+        m.remembered,
+        m.position.x,
+      ]);
+    const move = await screen.findByRole('button', { name: /move/i });
+    await waitFor(() => expect(actors()).toEqual([['captain', true, 4]]));
+    expect(light()).toBe(0);
+    fireEvent.click(move);
+    act(() => canvas().onHexClick?.({ x: 3, y: -3, z: 0 }));
+    await waitFor(() =>
+      expect(canvas().movements?.get('char-1')?.route).toHaveLength(3)
+    );
+    const seq = canvas().movements!.get('char-1')!.seq;
+    const reads = hoisted.getViewFn.mock.calls.length;
+    hoisted.getViewFn.mockResolvedValue({
+      visibleCells: [...path, room],
+      sightings: [guard('captain', 5, true), guard('gate-2', 4, true)],
+    });
+    const walk = walkAct('char-1', path);
+    const gain = makeAct(Family.PERCEPTION, {
+      case: 'perception',
+      value: {
+        observer: memberParty('char-1'),
+        sense: Sense.SIGHT,
+        sighted: { gained: ['captain', 'gate-2'], knowledgeChanged: true },
+      },
+    } as Act['body']);
+    gain.act = walk.act;
+    act(() => stream.push(walk, gain));
+    await waitFor(() =>
+      expect(hoisted.getViewFn.mock.calls.length).toBeGreaterThan(reads)
+    );
+    for (const x of [1, 2]) {
+      act(() => canvas().onLocalLanding?.(seq, { x, y: -x, z: 0 }));
+      expect(light()).toBe(0);
+      expect(actors()).toEqual([['captain', true, 4]]);
+    }
+    act(() => {
+      canvas().onLocalLanding?.(seq, { x: 3, y: -3, z: 0 });
+      canvas().onMovementPainted?.('char-1', seq, 3);
+    });
+    await waitFor(() => expect(light()).toBe(1));
+    expect(actors()).toEqual([
+      ['captain', false, 5],
+      ['gate-2', false, 4],
+    ]);
+  });
+
   it('re-reads the view on the member’s own move, so seen-now follows the seat', async () => {
     readyScene();
     const live = deferredActs([walkAct('char-1', [{ x: 1, y: 0 }])]);

@@ -91,7 +91,7 @@ describe('scene atlas during a local Move', () => {
   });
   it('holds a complete early snapshot, folds a late patch and rejoins the cache only on current completion', () => {
     const { result, rerender } = renderHook(
-      (atlas) => useWalkDiscovery('alice', atlas),
+      (atlas) => useWalkDiscovery('alice', atlas, [], []),
       { initialProps: before }
     );
     const { playback } = result.current;
@@ -118,7 +118,7 @@ describe('scene atlas during a local Move', () => {
   });
   it('leaves recovery to the knowledge cache when a structural update needs a newer baseline', () => {
     const { result, rerender } = renderHook(
-      (atlas) => useWalkDiscovery('alice', atlas),
+      (atlas) => useWalkDiscovery('alice', atlas, [], []),
       { initialProps: before }
     );
     const { playback } = result.current;
@@ -148,7 +148,7 @@ describe('scene atlas during a local Move', () => {
   });
   it('drops held geometry on cancellation, and a zero-step response cannot strand a hold', () => {
     const { result, rerender } = renderHook(
-      (atlas) => useWalkDiscovery('alice', atlas),
+      (atlas) => useWalkDiscovery('alice', atlas, [], []),
       { initialProps: before }
     );
     const { playback } = result.current;
