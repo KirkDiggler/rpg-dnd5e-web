@@ -6,6 +6,7 @@ import {
 import { createActivityPlayback } from '@/npc-activities/activityPlayback';
 import { npcActivityProfile } from '@/npc-activities/activityProfile';
 import type { NpcActivityProfile } from '@/npc-activities/activityTypes';
+import { zombieWalkClips } from '@/npc-activities/zombieWalk';
 import { VillageSource } from '@/npc-appearances/villageModel';
 import { OrbitControls, useGLTF } from '@react-three/drei';
 import { Canvas, useFrame } from '@react-three/fiber';
@@ -41,7 +42,8 @@ function Character({
   clips?: AnimationClip[];
   preparedScene?: Object3D;
 }) {
-  const { scene: cachedScene, animations } = useGLTF(url);
+  const { scene: cachedScene, animations: sourceClips } = useGLTF(url);
+  const animations = useMemo(() => zombieWalkClips(sourceClips), [sourceClips]);
   const scene = preparedScene ?? cachedScene;
   const { body, mixer, scale, offset } = useMemo(() => {
     const body = clone(scene);

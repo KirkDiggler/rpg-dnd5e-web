@@ -53,6 +53,7 @@ import type {
   ActivityCueRequest,
   NpcActivityProfile,
 } from '@/npc-activities/activityTypes';
+import { zombieWalkClips } from '@/npc-activities/zombieWalk';
 import { VillageSource } from '@/npc-appearances/villageModel';
 import { SYNTY_SCALE } from '@/rendering/calibrationConstants';
 import {
@@ -271,7 +272,8 @@ function CharacterInstance({
   // during render is a render-phase side effect on shared state (same
   // rule SyntyHexFloor.tsx/SyntyHexWall.tsx already follow for this exact
   // reason). Clone per-instance and tint/animate the clone instead.
-  const { scene: cachedScene, animations } = useGLTF(url);
+  const { scene: cachedScene, animations: sourceClips } = useGLTF(url);
+  const animations = useMemo(() => zombieWalkClips(sourceClips), [sourceClips]);
   const scene = preparedScene ?? cachedScene;
 
   // Cloned ONCE per scene load (keyed only on `scene`, not on
