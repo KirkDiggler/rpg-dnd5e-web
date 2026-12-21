@@ -3587,10 +3587,32 @@ describe('SessionEncounterView production combat integration', () => {
       const fall = stateAct(StateKind.DOWNED, 'skeleton-1');
       fall.act = strike.act;
       hoisted.getViewFn.mockResolvedValue(view(Standing.DOWNED));
-      stream.push(strike, fall);
+      const dissolved = clockAct(ClockMark.FIGHT_DISSOLVED, {
+        dissolved: {
+          members: [memberParty('char-1'), memberParty('skeleton-1')],
+          cause: 'defeat',
+        },
+      });
+      dissolved.act = strike.act;
+      hoisted.turnFn.mockResolvedValue({
+        clock: ClockKind.WORLD,
+        active: '',
+        participants: [],
+        order: [],
+        round: 0,
+      });
+      hoisted.affordFn.mockResolvedValue({
+        clock: ClockKind.WORLD,
+        declarations: [],
+      });
+      stream.push(strike, fall, dissolved);
       const roll = await screen.findByRole('button', { name: 'Settle attack' });
       await waitFor(() => expect(hoisted.getViewFn).toHaveBeenCalledTimes(2));
       const checkHidden = () => {
+        expect(screen.queryByTestId('session-combat-free-roam')).toBeNull();
+        expect(
+          screen.getByTestId('session-combat-initiative').textContent
+        ).toContain('Skeleton');
         expect(standing()).toBe(Standing.UP);
         expect(
           screen.queryByRole('button', { name: /loot skeleton/i })
@@ -3609,12 +3631,96 @@ describe('SessionEncounterView production combat integration', () => {
       checkHidden();
       fireEvent.click(damage);
       await waitFor(() => expect(standing()).toBe(Standing.DOWNED));
+      await screen.findByTestId('session-combat-free-roam');
       expect(screen.getByTestId('session-combat-log').textContent).toMatch(
         /14.*falls/i
       );
       expect(
         screen.getByRole('button', { name: /loot skeleton/i })
       ).toBeTruthy();
+    }
+  );
+
+  it.each([false, true])(
+    'holds refreshed personal HP and linked ending until damage (lethal %s)',
+    async (lethal) => {
+      readyTurn();
+      const feed = liveActs();
+      renderView({
+        DiceRenderer: ({ active }) => (
+          <>
+            {active.map((t) => (
+              <button key={t.id} onClick={() => t.finish('settled')}>
+                Finish {t.kind}
+              </button>
+            ))}
+          </>
+        ),
+      });
+      await screen.findByText('24/28');
+      const strike = makeAct(
+        Family.ACT,
+        {
+          case: 'attack',
+          value: {
+            by: memberParty('skeleton-1'),
+            to: memberParty('char-1'),
+            outcome: AttackOutcome.HIT,
+            roll: { dice: [18], total: 21, against: 16 },
+            damage: lethal ? 30 : 7,
+            damageComponents: [{ roll: { dice: [5], total: 5 } }],
+          },
+        } as Act['body'],
+        actId(),
+        'attack'
+      );
+      const down = stateAct(StateKind.DOWNED, 'char-1');
+      const ending = clockAct(ClockMark.ENDED, { ending: 'party_defeated' });
+      ending.act = down.act = strike.act;
+      hoisted.getCharacterDataFn.mockResolvedValue({
+        character: privateCharacterData({
+          hitPoints: { current: lethal ? 0 : 17, max: 28, temp: 0 },
+        }),
+      });
+      hoisted.turnFn.mockResolvedValue({
+        clock: ClockKind.TURN,
+        active: 'skeleton-1',
+        round: 2,
+        order: ['char-1', 'skeleton-1'],
+        participants: [
+          participant('char-1', {
+            standing: lethal ? Standing.DOWNED : Standing.UP,
+          }),
+          participant('skeleton-1', { active: true }),
+        ],
+      });
+      hoisted.affordFn.mockResolvedValue({
+        clock: ClockKind.TURN,
+        declarations: [],
+      });
+      feed.push(strike, ...(lethal ? [down, ending] : []));
+      await waitFor(() =>
+        expect(hoisted.getCharacterDataFn).toHaveBeenCalledTimes(2)
+      );
+      const roll = await screen.findByText(
+        'Finish attack',
+        {},
+        { timeout: 4000 }
+      );
+      const held = () => {
+        expect.soft(screen.queryByTestId('run-ended-toast')).toBeNull();
+        expect.soft(screen.queryByText('24/28')).toBeTruthy();
+        expect.soft(hoisted.lastCanvasProps.current?.localIsDowned).toBe(false);
+        expect.soft(screen.queryByTitle(/Aldric.*downed/)).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Longsword' })).toBeNull();
+      };
+      held();
+      fireEvent.click(roll);
+      held();
+      fireEvent.click(await screen.findByText('Finish damage'));
+      await screen.findByText(lethal ? '0/28' : '17/28');
+      expect(hoisted.lastCanvasProps.current?.localIsDowned).toBe(lethal);
+      if (lethal) await screen.findByTestId('run-ended-toast');
     }
   );
 
