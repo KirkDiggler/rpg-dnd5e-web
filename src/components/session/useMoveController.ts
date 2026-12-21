@@ -45,7 +45,10 @@ export interface UseMoveControllerResult {
    * controller records whether the walk goes on after it, and own acts held
    * while it was in flight that continue it are appended
    * (`moveController.moveAnswered`). */
-  readonly answerMove: (member: string, answer: MoveAnswer) => void;
+  readonly answerMove: (
+    member: string,
+    answer: MoveAnswer
+  ) => number | undefined;
   /** One of `member`'s own walk acts off the stream. When it continues their
    * answered walk, its new cells extend the journey (`continueRoute`) and the
    * exact sequence and route length to wait on are returned; undefined when
@@ -173,11 +176,12 @@ export function useMoveController(
       if (stateRef.current.scope !== scope) return;
       const result = moveAnswered(continuationsRef.current, actor, answer);
       continuationsRef.current = result.continuations;
-      begin(actor, answer.route);
+      const seq = begin(actor, answer.route);
       if (result.cells.length > 0)
-        allocate(actor, (previous) =>
+        return allocate(actor, (previous) =>
           continueRoute(previous, actor, result.cells)
         );
+      return seq;
     },
     [allocate, begin, scope]
   );

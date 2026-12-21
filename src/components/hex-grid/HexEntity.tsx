@@ -226,6 +226,7 @@ export interface HexEntityProps {
   moveContinuesFrom?: number;
   /** Presentation-only completion for this entity's exact move sequence. */
   onMovementPresentationComplete?: (entityId: string, moveSeq: number) => void;
+  onMovementLanding?: (moveSeq: number, cell: CubeCoord) => void;
   deferPositionReconciliation?: boolean;
   /** `Seen.facing_degrees`, verbatim: the compass bearing this viewer
    * observed the subject facing (0 = north, clockwise). When present it
@@ -452,6 +453,7 @@ export function HexEntity({
   moveKind = 'own',
   moveContinuesFrom,
   onMovementPresentationComplete,
+  onMovementLanding,
   deferPositionReconciliation = false,
   seenFacingDegrees,
   presentationDrift,
@@ -590,6 +592,7 @@ export function HexEntity({
     !remembered && deferPositionReconciliation,
     {
       speed: presentationSpeed,
+      onLanding: onMovementLanding,
       displaced: moveKind === 'displaced',
       canAdvance: (seq) =>
         !activityProfile ||
