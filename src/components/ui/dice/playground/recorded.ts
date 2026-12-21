@@ -24,6 +24,7 @@ export interface RollPlan {
     sides: Sides;
     value: number;
     kept: boolean;
+    subtract?: boolean;
     presentation?: DiePresentation;
   }[];
   rerolls: Reroll[];
@@ -60,6 +61,7 @@ export function readRoll(
         sides,
         value,
         kept: kept.includes(i),
+        subtract: term.subtract,
         presentation: term.sourceName ? { reason: term.sourceName } : undefined,
       });
     });
@@ -128,6 +130,7 @@ export async function recordedThrow(plan: RollPlan, random = Math.random) {
       const rolls = natural.map((die, i) => ({
         ...landOn(die, plan.dice[i].value),
         presentation: plan.dice[i].presentation,
+        subtract: plan.dice[i].subtract,
       }));
       const cues = plan.rerolls.map((event) => appendHop(rolls, event));
       return { rolls, cues, kept: plan.dice.map((d) => d.kept) };

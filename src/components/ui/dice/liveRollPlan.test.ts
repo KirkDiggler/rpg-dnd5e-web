@@ -50,6 +50,30 @@ it('keeps component order, offsets later rerolls and never invents a contributor
     owner: undefined,
   });
 });
+it('carries the sign on each die of a subtracted pool without changing the recorded faces', () => {
+  const rolls = [
+    create(RollSchema, {
+      terms: [
+        { dieSize: 20, count: 1, faces: [15] },
+        {
+          dieSize: 4,
+          count: 2,
+          faces: [3, 1],
+          sourceRef: 'bane',
+          subtract: true,
+        },
+      ],
+    }),
+  ];
+  const { dice } = liveRollPlan({ ...cue, rolls });
+  expect(dice.map((d) => [d.value, d.subtract])).toEqual([
+    [15, false],
+    [3, true],
+    [1, true],
+  ]);
+  expect(dice[1].presentation?.owner).toBeUndefined();
+});
+
 it('rejects partial animation when one component is missing its face history', () => {
   const missing = create(RollSchema, { dice: [2], modifiers: [{ value: 5 }] });
   expect(() =>

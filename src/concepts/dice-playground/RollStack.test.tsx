@@ -53,6 +53,13 @@ it('keeps a supplied total when there are no recorded faces to animate', () => {
   expect(prepare).not.toHaveBeenCalled();
 });
 
+it('keeps the open 3D view for the next individual fixture', () => {
+  const ui = render(<RollStack incoming={[]} />);
+  fireEvent.click(screen.getByRole('button', { name: /Watch Aldric/ }));
+  ui.rerender(<RollStack incoming={fixtureBeats([tableActs[1]], 'live')} />);
+  expect(screen.getByRole('region', { name: 'Mira dice tray' })).toBeTruthy();
+});
+
 it('runs independent queues, follows the chosen roller and replays without generating another throw', async () => {
   vi.useFakeTimers();
   vi.stubGlobal('matchMedia', () => ({ matches: false }));

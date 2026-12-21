@@ -50,8 +50,8 @@ export function RollReadout({ playback }: { playback: Playback }) {
         const description = [text, identity].filter(Boolean).join(' · ');
         return (
           <Fragment key={index}>
-            {index > 0 ? ' · ' : ''}d{die.sides}{' '}
-            {duration === 0 && reasons && `${reasons}: `}
+            {die.subtract ? (index ? ' − ' : '−') : index ? ' · ' : ''}d
+            {die.sides} {duration === 0 && reasons && `${reasons}: `}
             {kept?.[index] === false ? (
               <s title={title} aria-label={`${description} discarded`}>
                 {' '}

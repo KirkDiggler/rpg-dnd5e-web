@@ -27,6 +27,14 @@ export function LiveDiceDrawer({ active }: LiveDiceDrawerProps) {
   if (previous !== active) {
     setPrevious(active);
     const incoming = new Map(active.map((cue) => [cue.roller.id, cue]));
+    // Opening a tray opts into 3D for the next release too. Don't interrupt
+    // an active roller or switch views merely because the array reordered.
+    if (open !== undefined && !incoming.has(open)) {
+      const fresh = active.find(
+        (cue) => !previous.some((prior) => prior.id === cue.id)
+      );
+      if (fresh) setOpen(fresh.roller.id);
+    }
     const next = rows.flatMap((row) => {
       const replacement = incoming.get(row.cue.roller.id);
       if (!replacement) return row.done ? [row] : [];

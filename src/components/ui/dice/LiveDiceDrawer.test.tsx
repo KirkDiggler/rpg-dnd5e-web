@@ -19,7 +19,13 @@ vi.mock('./playground/recorded', async (original) => ({
   ...(await original<typeof import('./playground/recorded')>()),
   recordedThrow: prepare,
 }));
-vi.mock('./playground/TossTray', () => ({ TossTray: () => <div>3D</div> }));
+const surface = vi.hoisted(() => vi.fn());
+vi.mock('./playground/TossTray', () => ({
+  TossTray: () => {
+    surface();
+    return <div>3D</div>;
+  },
+}));
 function cue(id = 'a', name = 'Mira'): LiveThrow {
   return {
     id,
@@ -89,6 +95,8 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   prepare.mockReset();
+  surface.mockReset();
+  vi.restoreAllMocks();
 });
 
 it('settles at the last reroll, retains the supplied result and replays locally', async () => {
@@ -142,6 +150,46 @@ it('keys independent throws by id through reorder, removal and replacement', asy
   await tick(900);
   expect(c.finish).not.toHaveBeenCalled();
 });
+it('keeps 3D open across rollers without taking over a simultaneous throw or reopening after collapse', async () => {
+  const mira = cue(),
+    archer = cue('b', 'Archer'),
+    next = cue('c', 'Cleric');
+  const ui = render(view(mira));
+  await tick(10);
+  click(/Watch Mira/);
+  await tick(2000);
+  ui.rerender(view());
+  ui.rerender(view(archer));
+  await tick(10);
+  expect(screen.getByRole('region', { name: 'Archer dice tray' })).toBeTruthy();
+  expect(screen.getByText('3D')).toBeTruthy();
+  ui.rerender(view(next, archer));
+  await tick(10);
+  expect(screen.getByRole('region', { name: 'Archer dice tray' })).toBeTruthy();
+  click(/Collapse Archer/);
+  ui.rerender(view(cue('d', 'Bard')));
+  await tick(5);
+  expect(screen.queryByRole('region')).toBeNull();
+  expect(archer.finish).not.toHaveBeenCalled();
+  expect(next.finish).not.toHaveBeenCalled();
+  expect(mira.finish).toHaveBeenCalledExactlyOnceWith('settled');
+});
+
+it('reports a failing tray once and keeps the supplied result available', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  surface.mockImplementation(() => {
+    throw new Error('WebGL unavailable');
+  });
+  const a = cue();
+  render(view(a));
+  await tick(10);
+  click(/Watch Mira/);
+  expect(screen.getByText('No recorded animation')).toBeTruthy();
+  expect(screen.getByText('47')).toBeTruthy();
+  await tick(2500);
+  expect(a.finish).toHaveBeenCalledExactlyOnceWith('unavailable');
+});
+
 it('cancels preparation silently when removed', async () => {
   const a = cue();
   let resolve!: (frames: ReturnType<typeof animate>) => void;

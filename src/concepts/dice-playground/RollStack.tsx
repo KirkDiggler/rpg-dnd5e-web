@@ -42,6 +42,12 @@ export function RollStack({ incoming }: { incoming: readonly Beat[] }) {
   useEffect(() => {
     if (last.current === incoming) return;
     last.current = incoming;
+    // An individual fixture button advances the viewing lane. A simultaneous
+    // batch leaves the chosen roller in view.
+    if (incoming.length === 1)
+      setOpen((current) =>
+        current === undefined ? undefined : incoming[0].roller
+      );
     enqueue(incoming);
   }, [incoming, enqueue]);
   const advance = useCallback((beat: Entry) => {
