@@ -1,6 +1,7 @@
 import type { Roll } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import type { ReactNode } from 'react';
 import { Quaternion, Vector3 } from 'three';
+import type { DiePresentation } from './presentation';
 import { kinds, type Sides } from './shapes';
 import {
   CockedDieError,
@@ -19,17 +20,24 @@ interface Reroll {
   icon?: ReactNode;
 }
 export interface RollPlan {
-  dice: { sides: Sides; value: number; kept: boolean }[];
+  dice: {
+    sides: Sides;
+    value: number;
+    kept: boolean;
+    subtract?: boolean;
+    presentation?: DiePresentation;
+  }[];
   rerolls: Reroll[];
 }
 export interface Cue extends Reroll {
   start: number;
+  lift: number;
   end: number;
 }
 
 // The API indexes dice within a term. Flatten exactly once, before presentation.
 export function readRoll(
-  roll: Roll,
+  roll: Pick<Roll, 'terms'>,
   iconFor?: (sourceRef: string) => ReactNode
 ): RollPlan {
   const plan: RollPlan = { dice: [], rerolls: [] };
@@ -49,7 +57,13 @@ export function readRoll(
       : values.map((_, i) => i);
     values.forEach((value, i) => {
       check(value);
-      plan.dice.push({ sides, value, kept: kept.includes(i) });
+      plan.dice.push({
+        sides,
+        value,
+        kept: kept.includes(i),
+        subtract: term.subtract,
+        presentation: term.sourceName ? { reason: term.sourceName } : undefined,
+      });
     });
     for (const event of term.rerolls) {
       const { dieIndex, before, after, sourceName, sourceLabel, sourceRef } =
@@ -105,7 +119,7 @@ function appendHop(rolls: Throw[], event: Reroll): Cue {
     }
   }
   die.value = event.after;
-  return { ...event, start, end: die.frames.length - 1 };
+  return { ...event, start, lift: start + pause, end: die.frames.length - 1 };
 }
 
 export async function recordedThrow(plan: RollPlan, random = Math.random) {
@@ -113,7 +127,11 @@ export async function recordedThrow(plan: RollPlan, random = Math.random) {
   for (let attempt = 0; ; attempt++) {
     try {
       const natural = await tossPool(pool, random);
-      const rolls = natural.map((die, i) => landOn(die, plan.dice[i].value));
+      const rolls = natural.map((die, i) => ({
+        ...landOn(die, plan.dice[i].value),
+        presentation: plan.dice[i].presentation,
+        subtract: plan.dice[i].subtract,
+      }));
       const cues = plan.rerolls.map((event) => appendHop(rolls, event));
       return { rolls, cues, kept: plan.dice.map((d) => d.kept) };
     } catch (error) {

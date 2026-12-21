@@ -14,6 +14,7 @@ import type {
 import { useDialValues } from '@/feel/dialStore';
 import type { ActivityCueRequest } from '@/npc-activities/activityTypes';
 import type { ActivityCueSettlement } from '@/npc-activities/sayActivityPresentation';
+import type { LiveThrow } from '@/playback/liveDice';
 import type { DeathSaveResponse } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha1/service_pb';
 import {
   ClockKind,
@@ -82,6 +83,7 @@ import type {
   CombatExperienceRollWindow,
   CombatExperienceStoryExchange,
 } from './types';
+import { useAttackPlayback } from './useAttackPlayback';
 import {
   attackResponseFact,
   deathSaveResponseFact,
@@ -178,6 +180,7 @@ export interface UseSessionCombatExperienceArgs {
   /** The turn order follows the paced story's driven turns (rpg-project#685). */
   onTurnBeat?: (beat: TurnBeat) => void;
   onPresentWalk?: PresentWalk;
+  hasAttackRenderer?: boolean;
   presentableMembers?: ReadonlySet<string>;
   presentableActivityMembers?: ReadonlySet<string>;
   /**
@@ -199,6 +202,9 @@ export interface UseSessionCombatExperienceArgs {
 }
 
 export interface UseSessionCombatExperienceResult {
+  activeThrows: readonly LiveThrow[];
+  pendingAttackCauses: ReadonlySet<string>;
+  verdicts: readonly string[];
   presentationState: CombatExperiencePresentationState;
   phase: CombatExperiencePhase;
   showTurnNotice: boolean;
@@ -462,6 +468,7 @@ export function useSessionCombatExperience({
   viewerCell = null,
   onTurnBeat,
   onPresentWalk,
+  hasAttackRenderer = false,
   presentableMembers,
   presentableActivityMembers,
   approach,
@@ -739,6 +746,11 @@ export function useSessionCombatExperience({
     presentableMembers,
     presentableActivityMembers,
   });
+  const playback = useAttackPlayback(
+    presentation,
+    pacing.hiddenIds,
+    hasAttackRenderer
+  );
   // THIS HOOK'S OWN VERBS (rpg-project#1370). Set when the hook SENDS Attack,
   // DeathSave, Activate, Cast, Speak, Interact, EndTurn or React; cleared at
   // the next fresh read. The player's own walk is sent by the route, not
@@ -3281,17 +3293,24 @@ export function useSessionCombatExperience({
       phase,
       showTurnNotice,
       logMode,
-      story: pacing.story,
-      result: pacing.result,
+      activeThrows: playback.active,
+      pendingAttackCauses: playback.pendingCauses,
+      verdicts: playback.verdicts,
+      story: hasAttackRenderer ? playback.story : pacing.story,
+      result: hasAttackRenderer ? playback.result : pacing.result,
       rollWindow,
       pendingDeathSaveResponse,
       concealsDeathSaveTruth: presentation.concealsDeathSaveTruth,
       concealedDeathSavePresentationKey:
         presentation.concealedDeathSavePresentationKey,
-      unresolvedAttackTargets: presentation.unresolvedAttackTargets,
-      diceEvents: presentation.diceEvents,
-      diceSemanticFallback: presentation.semanticFallback,
-      diceWitnessRole: presentation.diceWitnessRole,
+      unresolvedAttackTargets: hasAttackRenderer
+        ? playback.unresolvedAttackTargets
+        : presentation.unresolvedAttackTargets,
+      diceEvents: playback.diceEvents,
+      diceSemanticFallback: !playback.managed && presentation.semanticFallback,
+      diceWitnessRole: playback.managed
+        ? ('spectator' as const)
+        : presentation.diceWitnessRole,
       diceRollerName: presentation.diceRollerName,
       pacingNotice: pacing.notice,
       monsterTurnIds: pacing.monsterTurnIds,
@@ -3360,6 +3379,8 @@ export function useSessionCombatExperience({
       hailFocus,
       relocate.cut,
       onConfirmTargets,
+      hasAttackRenderer,
+      playback,
       pacing.notice,
       pacing.monsterTurnIds,
       pacing.heldMovementMembers,
@@ -3372,7 +3393,6 @@ export function useSessionCombatExperience({
       presentation.blocksManualEndTurn,
       presentation.concealedDeathSavePresentationKey,
       presentation.concealsDeathSaveTruth,
-      presentation.diceEvents,
       presentation.diceRollerName,
       presentation.diceWitnessRole,
       presentation.onDiceReleaseRequest,

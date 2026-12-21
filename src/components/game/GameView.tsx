@@ -25,6 +25,7 @@
 import type { CompositionSource } from '@/compositions/compositionSource';
 import { useState } from 'react';
 import { SessionEncounterView } from '../session/SessionEncounterView';
+import { LiveDiceDrawer } from '../ui/dice/LiveDiceDrawer';
 import { LobbyFlow } from './LobbyFlow';
 
 export interface GameViewProps {
@@ -81,6 +82,7 @@ export function GameView({
   if (sessionId) {
     return (
       <SessionEncounterView
+        DiceRenderer={LiveDiceDrawer}
         sessionId={sessionId}
         characterId={lobbyCharacterId ?? characterId}
         playerId={playerId}

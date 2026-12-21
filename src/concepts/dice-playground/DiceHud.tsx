@@ -1,16 +1,19 @@
 import { useState } from 'react';
-import { TableDiceDrawer } from '../../components/ui/dice/playground/TableDiceDrawer';
-import { useTrayPlayback } from '../../components/ui/dice/playground/useTrayPlayback';
+import { LiveDiceDrawer } from '../../components/ui/dice/LiveDiceDrawer';
 import { DESKTOP_HOTBAR_PROFILES } from '../desktop-hotbar/fixtures';
 import { OrganizedHudConcept } from '../organized-hud/OrganizedHudConcept';
 import styles from './DiceHud.module.css';
-import { hudRolls } from './hudRolls';
+import { fixtureBeats, hudRolls, tableActs, type Beat } from './hudRolls';
+import { RollStack } from './RollStack';
+import { useReleasedFixtures } from './useReleasedFixtures';
 
 export default function DiceHud() {
-  const { playback, play, busy, error } = useTrayPlayback();
-  const [label, setLabel] = useState('My dice');
-  const preview =
-    new URLSearchParams(window.location.search).get('preview') === '1';
+  const [incoming, setIncoming] = useState<Beat[]>([]);
+  const params = new URLSearchParams(window.location.search);
+  const preview = params.get('preview') === '1';
+  const released = params.get('released') === '1';
+  const fixtures = useReleasedFixtures();
+  const deliver = released ? fixtures.deliver : setIncoming;
   return (
     <>
       <div
@@ -19,20 +22,28 @@ export default function DiceHud() {
         role="group"
         aria-label="Fixture rolls"
       >
-        <span>Fixture rolls</span>
-        {hudRolls.map(({ name, plan }) => (
-          <button
-            type="button"
-            key={name}
-            disabled={busy}
-            onClick={() => {
-              setLabel(name);
-              void play(plan);
-            }}
-          >
-            {name}
-          </button>
-        ))}
+        <span>{released ? 'Released rolls' : 'Fixture rolls'}</span>
+        <button
+          type="button"
+          className={styles.demo}
+          onClick={() => deliver(fixtureBeats(tableActs, 'live'))}
+        >
+          Roll together
+        </button>
+        {hudRolls.map(({ name, plan, act, total, roll, kind }) => {
+          const actor = fixtureBeats([act], 'live')[0];
+          return (
+            <button
+              type="button"
+              key={name}
+              onClick={() =>
+                deliver([{ ...actor, label: name, plan, total, roll, kind }])
+              }
+            >
+              {name}
+            </button>
+          );
+        })}
       </div>
       <OrganizedHudConcept
         profiles={DESKTOP_HOTBAR_PROFILES}
@@ -41,16 +52,11 @@ export default function DiceHud() {
         iconExperiment
         previewWait
         turnAccessory={
-          <TableDiceDrawer
-            playback={playback}
-            busy={busy}
-            error={error}
-            label={label}
-            onRoll={() => {
-              setLabel('My dice');
-              void play({ sides: 20, count: 1 });
-            }}
-          />
+          released ? (
+            <LiveDiceDrawer active={fixtures.active} />
+          ) : (
+            <RollStack incoming={incoming} />
+          )
         }
       />
     </>

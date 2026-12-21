@@ -31,6 +31,11 @@
   padding: 5px 9px;
   cursor: pointer;
 }
+.controls button.demo {
+  background: #e8c588;
+  color: #18242e;
+  font-weight: 700;
+}
 .controls button:hover {
   border-color: #deb978;
 }

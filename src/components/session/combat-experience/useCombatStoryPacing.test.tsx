@@ -18,6 +18,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { actStoryId, buildActStory } from './actStory';
 import { createAttackAuthorityFixture } from './presentation.test-fixtures';
 import type { CombatExperienceStoryExchange } from './types';
+import { useAttackPlayback } from './useAttackPlayback';
+import { useCombatPresentation } from './useCombatPresentation';
 import {
   COMBAT_STORY_PACE_MS,
   useCombatStoryPacing,
@@ -55,6 +57,61 @@ describe('useCombatStoryPacing scope', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.useRealTimers();
+  });
+
+  it('waits for a monster walk to paint before releasing its attack, even with both Acts in hand', () => {
+    const monster = 'skeleton-guard';
+    const walk = create(ActSchema, {
+      session: 'crypt-run',
+      id: 'walk',
+      family: Family.ACT,
+      body: {
+        case: 'walk',
+        value: {
+          mover: { kind: PartyKind.MEMBER, id: monster },
+          path: [{ cell: { x: 1 } }, { cell: { x: 2 } }],
+        },
+      },
+    });
+    const strike = createAttackAuthorityFixture({
+      attacker: monster,
+      target: 'aldric',
+      hit: false,
+    }).act;
+    let painted: () => void;
+    const { result } = renderHook(() => {
+      const raw = useCombatPresentation({
+        session: 'crypt-run',
+        viewerMember: 'aldric',
+        memberRoles: { [monster]: 'monster' },
+      });
+      const pacing = useCombatStoryPacing({
+        session: 'crypt-run',
+        member: 'aldric',
+        participants,
+        story: raw.story,
+        presentableMembers: new Set([monster]),
+        onPresentWalk: ({ complete }) => {
+          painted = () => complete('painted');
+          return () => {};
+        },
+      });
+      const shown = useAttackPlayback(raw, pacing.hiddenIds);
+      return { raw, pacing, shown };
+    });
+    act(() => {
+      result.current.raw.acceptStreamActs([walk, strike], { source: 'live' });
+      result.current.pacing.acceptActs([walk, strike], { source: 'live' });
+    });
+    act(() => vi.advanceTimersByTime(5 * COMBAT_STORY_PACE_MS));
+    expect(result.current.shown.active).toEqual([]);
+    expect(result.current.shown.result).toBeUndefined();
+    act(() => painted());
+    act(() => vi.advanceTimersByTime(COMBAT_STORY_PACE_MS));
+    expect(result.current.shown.active[0]?.roller.id).toBe(monster);
+    expect(result.current.shown.result).toBeUndefined();
+    act(() => result.current.shown.active[0]!.finish('settled'));
+    expect(result.current.shown.result?.hit).toBe(false);
   });
 
   it.each(['cast', 'activate', 'speech'] as const)(

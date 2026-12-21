@@ -199,6 +199,7 @@ function CombatExperienceContent({
   clock,
   round,
   participants,
+  initiative = { clock, round, participants },
   participantSides,
   declarations,
   characterData,
@@ -598,15 +599,15 @@ function CombatExperienceContent({
           )}
         </div>
 
-        {clock === ClockKind.TURN ? (
+        {initiative.clock === ClockKind.TURN ? (
           <div
             data-testid="session-combat-initiative"
             className={styles.initiative}
-            aria-label={`Round ${round} initiative`}
+            aria-label={`Round ${initiative.round} initiative`}
           >
             <span className={styles.roundMarker}>
               <small>Round</small>
-              {round}
+              {initiative.round}
             </span>
             {actionPresentation?.mode === 'organized-hud' && (
               <button
@@ -635,7 +636,7 @@ function CombatExperienceContent({
                 actionPresentation?.mode === 'organized-hud' ? 0 : undefined
               }
             >
-              {participants.map((participant) => (
+              {initiative.participants.map((participant) => (
                 <InitiativeEntry
                   key={participant.member}
                   participant={participant}
@@ -655,7 +656,7 @@ function CombatExperienceContent({
               </button>
             )}
           </div>
-        ) : clock === ClockKind.WORLD ? (
+        ) : initiative.clock === ClockKind.WORLD ? (
           <div
             data-testid="session-combat-free-roam"
             className={styles.freeRoamStatus}
