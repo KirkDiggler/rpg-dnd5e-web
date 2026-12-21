@@ -13,6 +13,29 @@ import { StudioCreaturePalette } from './StudioCreaturePalette';
 
 afterEach(cleanup);
 
+it('reuses an imported modular guard without a list', () => {
+  const read = readDraftYaml(castleYaml);
+  if (!read.ok) throw new Error(read.refusal);
+  const ref = 'dnd5e:monsters:guard';
+  const look = 'dnd5e:npcs:village:male-01-v1-1307';
+  for (const actor of read.draft.room.monsterDeclarations)
+    if (actor.ref === ref) actor.appearanceRef = look;
+  const onPlace = vi.fn(() => true);
+  render(
+    <StudioCreaturePalette
+      session={{
+        ...createFakeStudioSession(),
+        document: { draft: read.draft, scope: read.scope },
+      }}
+      onPlace={onPlace}
+      onConfigure={vi.fn()}
+    />
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Guard' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Place on map' }));
+  expect(onPlace).toHaveBeenCalledWith(ref, look);
+});
+
 it('picks a specific look thumbnail from a site list without changing the cast member', () => {
   const read = readDraftYaml(castleYaml);
   if (!read.ok) throw new Error(read.refusal);

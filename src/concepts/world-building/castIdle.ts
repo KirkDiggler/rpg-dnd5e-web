@@ -5,7 +5,7 @@ import {
 } from '@/npc-activities/activityProfile';
 import type { CastRole } from './castRoles';
 import type { RoomDraft, RoomMonsterPlacement } from './roomDraft';
-import { objectShape } from './strictShape';
+import { carryUnknownKeys, objectShape } from './strictShape';
 import type { WorldScene } from './types';
 
 export interface CastIdleSource {
@@ -27,7 +27,8 @@ export function validateCastIdleSources(
   const path = 'scene.castIdleSources';
   return Object.fromEntries(
     Object.entries(objectShape(value, path)).map(([id, entry]) => {
-      const { roleId, source } = objectShape(entry, `${path}.${id}`);
+      const row = objectShape(entry, `${path}.${id}`);
+      const { roleId, source } = row;
       if (
         !id.trim() ||
         typeof roleId !== 'string' ||
@@ -35,7 +36,13 @@ export function validateCastIdleSources(
         (source !== 'list' && source !== 'look' && source !== 'individual')
       )
         throw new Error(`${path}.${id} must name a list and an idle source.`);
-      return [id, { roleId, source } satisfies CastIdleSource];
+      return [
+        id,
+        carryUnknownKeys(row, ['roleId', 'source'], {
+          roleId,
+          source,
+        } satisfies CastIdleSource),
+      ];
     })
   );
 }
@@ -56,7 +63,7 @@ export function setCastIdleSource(
   const sources = { ...scene.castIdleSources };
   if (link)
     Object.defineProperty(sources, id, {
-      value: link,
+      value: { ...old, ...link },
       enumerable: true,
       configurable: true,
       writable: true,

@@ -4,7 +4,7 @@ import type { MainHandSocket } from '../components/hex-grid/mainHandPresentation
 import type { NpcActivityProfile } from '../npc-activities/activityTypes';
 import { createVillageCatalog } from '../npc-appearances/villageLooks';
 export const GENERATED_NPC_APPEARANCE_PROVIDER = Object.freeze({
-  commit: 'd2403b54c450b7311e81e95dfb4270788d00ae78',
+  commit: 'de139ebc0952b5436ce9d8dff13687cbed1836ab',
   manifestSha256:
     'f789d267ccd08dc9d4da0ec7891e0367b77fb1fbef1a96c4107ec7dec70639f0',
   selectionSha256:

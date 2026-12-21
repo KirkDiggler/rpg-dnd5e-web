@@ -236,6 +236,15 @@ export function arrangeFields(
         (option) =>
           option.source === link?.source && (option.idle ?? '') === activityRef
       );
+      const retained =
+        link && link.source !== 'individual' && !applied
+          ? [
+              {
+                value: '@retained',
+                label: `Retained ${link.source === 'list' ? link.role.name + ' default' : 'saved look'} · ${activityRef ? (listActivities.get(activityRef) ?? activityRef) : 'Natural'}`,
+              },
+            ]
+          : [];
       const unavailableActivity =
         activityRef && !activityChoices.some((c) => c.value === activityRef);
       const { current, family, styles, skinPalettes } =
@@ -302,10 +311,13 @@ export function arrangeFields(
           key: 'defaultActivityRef',
           label: 'Default activity',
           applyOnChange: true,
-          value: applied ? `@${applied.source}` : activityRef,
+          value: applied
+            ? `@${applied.source}`
+            : (retained[0]?.value ?? activityRef),
           disabled: !profile && !activityRef && !sourceChoices.length,
           help: 'The configured rest activity. It resumes after walking; it does not change orders or rules.',
           choices: [
+            ...retained,
             ...sourceChoices.map((option) => ({
               value: `@${option.source}`,
               label: `${option.label} · ${option.idle ? listActivities.get(option.idle) : 'Natural'}`,
@@ -535,7 +547,8 @@ export function arrangeIntent(
                   ? ('list' as const)
                   : ('look' as const),
             }
-          : draft.defaultActivityRef !== undefined
+          : draft.defaultActivityRef !== undefined &&
+              draft.defaultActivityRef !== '@retained'
             ? { defaultActivityRef: draft.defaultActivityRef || null }
             : {}),
         ...(draft.q !== undefined || draft.r !== undefined

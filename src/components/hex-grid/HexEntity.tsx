@@ -769,9 +769,14 @@ export function HexEntity({
     // Monsters and unsupported profiles retain one-step MediumHumanoid degradation.
     const generatedClassFallbackUrl =
       type === 'player' ? playerModelResolution?.fallbackUrl : undefined;
+    // Modular looks share a GLB but load their own outfit separately.
+    const modelLoadKey = (url: string) =>
+      appearance.kind === 'resolved'
+        ? `${url}|${appearance.appearanceRef}`
+        : url;
     const effectiveModelUrl = [resolvedModelUrl, generatedClassFallbackUrl]
       .filter((url): url is string => Boolean(url))
-      .find((url) => !failedEntityModelUrls.has(url));
+      .find((url) => !failedEntityModelUrls.has(modelLoadKey(url)));
     const isPrimaryCustomizationBody =
       effectiveModelUrl === classModelUrl &&
       playerModelResolution?.customizationProfileRef !== undefined &&
@@ -960,7 +965,7 @@ export function HexEntity({
                 modelFallback
               ) : effectiveModelUrl ? (
                 <ErrorBoundary
-                  key={`${effectiveModelUrl}|${activityProfile?.id ?? ''}`}
+                  key={`${modelLoadKey(effectiveModelUrl)}|${activityProfile?.id ?? ''}`}
                   fallback={modelFallback}
                   onError={() => {
                     if (activityProfile) {
@@ -969,7 +974,7 @@ export function HexEntity({
                     }
                     setFailedEntityModelUrls((failed) => {
                       const next = new Set(failed);
-                      next.add(effectiveModelUrl);
+                      next.add(modelLoadKey(effectiveModelUrl));
                       return next;
                     });
                   }}

@@ -11,6 +11,8 @@
 - A list deals appearances, not creature rules. Applying its default to existing followers requires an explicit counted edit so personal choices survive — [list defaults](https://github.com/KirkDiggler/rpg-dnd5e-web/commit/234ed8cb).
 - Preserve native motion rather than offering unsupported choices. Independent walk overrides remain outside this release — [playtest](https://github.com/KirkDiggler/rpg-project/issues/1872).
 
+- Keep the v1 recipe axis order, reserved Village pilot IDs and appended head combinations fixed because changing ordinals would silently change already saved actors — [Village recipes](https://github.com/KirkDiggler/rpg-dnd5e-web/commit/a85fad67) and [head extensions](https://github.com/KirkDiggler/rpg-dnd5e-web/commit/0716075e).
+
 ## Found
 
 - A fresh-context server reopen preserved the four exact looks and three placement sources. Play and reconnect returned the same 488-byte roster for Arthur — [gate walk](https://github.com/KirkDiggler/rpg-project/issues/1871#issuecomment-7899463240).

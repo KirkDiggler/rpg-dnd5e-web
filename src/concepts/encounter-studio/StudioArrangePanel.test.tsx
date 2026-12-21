@@ -1024,6 +1024,46 @@ describe('Arrange staged fields joined to the actual document owner', () => {
     expect(token('Default activity')).toBe('dnd5e:activities:arms-folded');
   });
 
+  it('distinguishes a retained list idle from an equal personal choice through Undo', () => {
+    const doc = createPopulatedStudioDocument();
+    const merchant = 'dnd5e:npcs:kingdom:merchant-01';
+    const folded = 'dnd5e:activities:arms-folded';
+    const actor = doc.draft.room.monsterDeclarations.find(
+      (a) => a.id === 'goblin-1'
+    )!;
+    actor.appearanceRef = merchant;
+    actor.defaultActivityRef = folded;
+    doc.draft.scene.castRoles = [
+      {
+        id: 'court',
+        name: 'Nobles',
+        lookRefs: [merchant],
+        defaultActivityRef: 'dnd5e:activities:thoughtful',
+      },
+    ];
+    const imported = {
+      roleId: 'court',
+      source: 'list',
+      marker: 'keep',
+    } as const;
+    doc.draft.scene.castIdleSources = { [actor.id]: imported };
+    expect(
+      parseRoomDocumentJson(stringifyRoomDraft(doc.draft, doc.scope)).draft
+        .scene.castIdleSources?.[actor.id]
+    ).toEqual(imported);
+    const joined = owner(doc);
+    joined.selectActor();
+    expect(token('Default activity')).toBe('@retained');
+    change('Default activity', folded);
+    expect(token('Default activity')).toBe(folded);
+    expect(
+      parseRoomDocumentJson(joined.bytes.get(ROOM_DRAFT_STORAGE_KEY)!).draft
+        .scene.castIdleSources?.[actor.id]
+    ).toEqual({ roleId: 'court', source: 'individual', marker: 'keep' });
+    act(() => joined.session.undo());
+    expect(token('Default activity')).toBe('@retained');
+  });
+
   it('each apply-on-change picker edit is its own history entry', () => {
     const joined = owner();
     joined.selectActor();

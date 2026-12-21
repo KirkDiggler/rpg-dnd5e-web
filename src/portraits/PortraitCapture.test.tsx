@@ -46,6 +46,21 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('portrait capture readiness', () => {
+  it('holds the first native idle sample for explicit NPCs', () => {
+    const current = {
+      ...source(),
+      npcAppearanceRef: 'dnd5e:npcs:village:male-01-v1-1307',
+    };
+    render(
+      <PortraitCapture
+        source={current}
+        onComplete={vi.fn()}
+        onError={vi.fn()}
+        onRootError={vi.fn()}
+      />
+    );
+    expect(model().thumbnailPose).toBe(true);
+  });
   it.each([
     [0, Math.PI / 3],
     [Math.PI, (4 * Math.PI) / 3],

@@ -1,3 +1,4 @@
+import { NPC_ACTIVITY_PROFILES } from '@/generated/npcAppearanceCatalog';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
@@ -70,8 +71,12 @@ describe('say activity fields through the real answer editor', () => {
       'Activity for success entry'
     ) as HTMLSelectElement;
     const refs = Array.from(select.options).map((option) => option.value);
-    expect(refs).toHaveLength(18); // No activity plus 17 resting choices.
-    expect(refs).toContain('dnd5e:activities:wave');
+    const resting = NPC_ACTIVITY_PROFILES.flatMap((profile) =>
+      Object.entries(profile.activities)
+        .filter(([, activity]) => !activity.moving)
+        .map(([ref]) => ref)
+    );
+    expect(new Set(refs)).toEqual(new Set(['', ...resting]));
     expect(new Set(refs).size).toBe(refs.length);
     expect(refs).not.toContain('dnd5e:activities:walk');
   });
