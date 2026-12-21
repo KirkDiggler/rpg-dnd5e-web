@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Playback } from './TossTray';
 import { recordedThrow, type RollPlan } from './recorded';
 import type { Sides } from './shapes';
@@ -42,32 +42,45 @@ export function useTrayPlayback() {
       setError(false);
     }
   }
-  async function play(input: RollPlan | LocalThrow) {
-    if (active.current) return;
+  const startPlayback = useCallback((result: Playback) => {
+    setPlayback(result);
+    timer.current = window.setTimeout(() => {
+      active.current = false;
+      setBusy(false);
+    }, result.duration);
+  }, []);
+  function replay() {
+    if (!playback || active.current) return;
     active.current = true;
     setBusy(true);
-    setError(false);
-    try {
-      const result =
-        'dice' in input ? await recordedThrow(input) : await freeThrow(input);
-      if (!active.current) return;
-      const duration = window.matchMedia('(prefers-reduced-motion: reduce)')
-        .matches
-        ? 0
-        : ((result.rolls[0].frames.length - 1) * 1000) / fps;
-      setPlayback({ ...result, start: performance.now(), duration });
-      timer.current = window.setTimeout(() => {
-        active.current = false;
-        setBusy(false);
-      }, duration);
-    } catch {
-      if (active.current) {
-        active.current = false;
-        setBusy(false);
-        setError(true);
-        setPlayback(undefined);
-      }
-    }
+    startPlayback({ ...playback, start: performance.now() });
   }
-  return { playback, busy, error, play, clear };
+  const play = useCallback(
+    async (input: RollPlan | LocalThrow) => {
+      if (active.current) return;
+      active.current = true;
+      setPlayback(undefined);
+      setBusy(true);
+      setError(false);
+      try {
+        const result =
+          'dice' in input ? await recordedThrow(input) : await freeThrow(input);
+        if (!active.current) return;
+        const duration = window.matchMedia('(prefers-reduced-motion: reduce)')
+          .matches
+          ? 0
+          : ((result.rolls[0].frames.length - 1) * 1000) / fps;
+        startPlayback({ ...result, start: performance.now(), duration });
+      } catch {
+        if (active.current) {
+          active.current = false;
+          setBusy(false);
+          setError(true);
+          setPlayback(undefined);
+        }
+      }
+    },
+    [startPlayback]
+  );
+  return { playback, busy, error, play, clear, replay };
 }

@@ -1,0 +1,220 @@
+import type { LiveThrow } from '@/playback/liveDice';
+import { create } from '@bufbuild/protobuf';
+import { RollSchema } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
+import { StrictMode } from 'react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { LiveDiceDrawer } from './LiveDiceDrawer';
+import type { RollPlan } from './playground/recorded';
+import { fps } from './playground/toss';
+
+const prepare = vi.hoisted(() => vi.fn());
+vi.mock('./playground/recorded', async (original) => ({
+  ...(await original<typeof import('./playground/recorded')>()),
+  recordedThrow: prepare,
+}));
+vi.mock('./playground/TossTray', () => ({ TossTray: () => <div>3D</div> }));
+function cue(id = 'a', name = 'Mira'): LiveThrow {
+  return {
+    id,
+    roller: { id: name, name },
+    kind: 'damage',
+    label: 'Damage',
+    total: 47,
+    finish: vi.fn(),
+    rolls: [
+      create(RollSchema, {
+        terms: [
+          {
+            dieSize: 6,
+            count: 1,
+            faces: [6],
+            rolled: [1],
+            rerolls: [
+              { dieIndex: 0, before: 1, after: 6, sourceName: 'Style' },
+            ],
+          },
+        ],
+      }),
+      create(RollSchema, {
+        terms: [
+          {
+            dieSize: 4,
+            count: 1,
+            faces: [3],
+            sourceName: 'Bless',
+            sourceId: 'other',
+          },
+        ],
+        modifiers: [{ source: 'Bonus', value: 5 }],
+      }),
+    ],
+  };
+}
+function animate(plan: RollPlan) {
+  return {
+    rolls: plan.dice.map((d, i) => ({
+      ...d,
+      value: i === 0 ? 6 : 3,
+      frames: Array(2 * fps + 1).fill({}),
+    })),
+    cues: [{ ...plan.rerolls[0], start: fps, lift: fps * 1.5, end: fps * 2 }],
+  };
+}
+const tick = async (ms: number) => {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+};
+const click = (name: RegExp) =>
+  fireEvent.click(screen.getByRole('button', { name }));
+const view = (...active: LiveThrow[]) => (
+  <StrictMode>
+    <LiveDiceDrawer active={active} />
+  </StrictMode>
+);
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  prepare.mockImplementation(async (plan: RollPlan) => animate(plan));
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  prepare.mockReset();
+});
+
+it('settles at the last reroll, retains the supplied result and replays locally', async () => {
+  const a = cue();
+  const ui = render(view(a));
+  await tick(1000);
+  expect(screen.queryByText('47')).toBeNull();
+  expect(screen.queryByText('+5')).toBeNull();
+  expect(prepare).toHaveBeenCalledTimes(1);
+  expect(
+    prepare.mock.calls[0][0].dice.map((d: { sides: number }) => d.sides)
+  ).toEqual([6, 4]);
+  click(/Watch Mira/);
+  click(/Collapse Mira/);
+  await tick(999);
+  expect(a.finish).not.toHaveBeenCalled();
+  await tick(1);
+  expect(a.finish).toHaveBeenCalledWith('settled');
+  ui.rerender(view());
+  expect(screen.getByText('47')).toBeTruthy();
+  click(/Watch Mira/);
+  expect(screen.getByText('+5')).toBeTruthy();
+  click(/Replay/);
+  await tick(2100);
+  expect(prepare).toHaveBeenCalledTimes(1);
+  expect(a.finish).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText('Roll d20')).toBeNull();
+});
+it('keys independent throws by id through reorder, removal and replacement', async () => {
+  const a = cue(),
+    b = cue('b', 'Archer'),
+    c = cue('c');
+  const ui = render(view(a, b));
+  await tick(500);
+  click(/Watch Mira/);
+  ui.rerender(view({ ...b }, { ...a }));
+  await tick(100);
+  expect(prepare).toHaveBeenCalledTimes(2);
+  ui.rerender(view(c, b));
+  expect(
+    screen
+      .getAllByRole('button', { name: /Watch|Collapse/ })[0]
+      .getAttribute('aria-label')
+  ).toContain('Mira');
+  await tick(1400);
+  expect(b.finish).toHaveBeenCalledWith('settled');
+  expect(a.finish).not.toHaveBeenCalled();
+  expect(c.finish).not.toHaveBeenCalled();
+  expect(screen.getByRole('region', { name: 'Mira dice tray' })).toBeTruthy();
+  ui.unmount();
+  await tick(900);
+  expect(c.finish).not.toHaveBeenCalled();
+});
+it('cancels preparation silently when removed', async () => {
+  const a = cue();
+  let resolve!: (frames: ReturnType<typeof animate>) => void;
+  prepare.mockReturnValueOnce(
+    new Promise((done) => {
+      resolve = done;
+    })
+  );
+  const ui = render(view(a));
+  await tick(1);
+  ui.rerender(view());
+  resolve(animate(prepare.mock.calls[0][0]));
+  await tick(3000);
+  expect(a.finish).not.toHaveBeenCalled();
+  expect(screen.queryByText('Mira')).toBeNull();
+});
+it('never resurrects a settled throw after its replacement is cancelled', async () => {
+  const a = cue(),
+    b = cue('next');
+  const ui = render(view(a));
+  await tick(2100);
+  ui.rerender(view(b));
+  await tick(500);
+  ui.rerender(view());
+  await tick(2500);
+  expect(a.finish).toHaveBeenCalledTimes(1);
+  expect(b.finish).not.toHaveBeenCalled();
+  expect(prepare).toHaveBeenCalledTimes(2);
+  expect(screen.queryByText('Mira')).toBeNull();
+});
+
+it('keeps the supplied total for missing history and failed physics', async () => {
+  const a = { ...cue(), rolls: [] },
+    b = cue('b', 'Archer');
+  prepare.mockRejectedValueOnce(new Error('unavailable'));
+  render(view(a, b));
+  await tick(5);
+  expect(a.finish).toHaveBeenCalledWith('unavailable');
+  expect(b.finish).toHaveBeenCalledWith('unavailable');
+  expect(screen.getAllByText('47')).toHaveLength(2);
+  expect(prepare).toHaveBeenCalledTimes(1);
+});
+it('keeps completed rows for replay and expires them only while collapsed', async () => {
+  const a = cue();
+  const ui = render(view(a));
+  await tick(2050);
+  ui.rerender(view());
+  click(/Watch Mira/);
+  await tick(16000);
+  expect(screen.getByText('Replay')).toBeTruthy();
+  click(/Collapse Mira/);
+  await tick(15001);
+  expect(screen.queryByText('Mira')).toBeNull();
+  expect(a.finish).toHaveBeenCalledTimes(1);
+});
+
+it('reports an explicit skip once, never a later settlement', async () => {
+  const a = cue();
+  render(view(a));
+  await tick(25);
+  click(/Watch Mira/);
+  click(/Skip/);
+  await tick(2500);
+  expect(a.finish).toHaveBeenCalledExactlyOnceWith('skipped');
+  expect(screen.getByText('47')).toBeTruthy();
+});
+it('settles reduced motion and never reports again on rerender', async () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  const a = cue();
+  const ui = render(view(a));
+  await tick(5);
+  ui.rerender(view({ ...a }));
+  await tick(50);
+  expect(a.finish).toHaveBeenCalledExactlyOnceWith('settled');
+  expect(screen.getByText('47')).toBeTruthy();
+});

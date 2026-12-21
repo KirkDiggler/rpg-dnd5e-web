@@ -1,0 +1,117 @@
+.line,
+.die {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.line {
+  overflow: hidden;
+  min-height: 38px;
+}
+.caption {
+  font:
+    small-caps 15px Georgia,
+    serif;
+  color: #edd9ab;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  margin-right: 5px;
+}
+.die {
+  cursor: default;
+  user-select: none;
+  color: #ffd688;
+  flex-shrink: 0;
+  gap: 1px;
+}
+.die small {
+  color: #ccb897;
+  font-size: 11px;
+}
+.die[data-active='true'] {
+  color: #85f2d1;
+}
+.die[data-discarded='true'] {
+  color: #a0acb6;
+  opacity: 0.68;
+  text-decoration: line-through;
+}
+.token {
+  display: grid;
+  place-items: center;
+  width: clamp(25px, 6vw, 32px);
+  aspect-ratio: 1;
+  position: relative;
+  isolation: isolate;
+  font: bold 13px system-ui;
+}
+.token svg {
+  position: absolute;
+  width: 100%;
+  inset: 0;
+  z-index: -1;
+  fill: #253341;
+  stroke: currentColor;
+  stroke-linejoin: round;
+  stroke-width: 1.55;
+}
+.token span {
+  text-shadow:
+    0 1px 3px #000,
+    0 0 3px #000;
+}
+.vertex {
+  padding-top: 6px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .token[data-motion] {
+    animation: roll ease-out both;
+  }
+  .token[data-motion='hop'] {
+    animation-name: hop;
+  }
+  .die:nth-child(even) .token[data-motion='roll'] {
+    animation-name: tumble;
+  }
+}
+@keyframes roll {
+  0% {
+    transform: translateX(-36px) rotate(-780deg);
+  }
+  55% {
+    transform: translate(0, -3px) rotate(-145deg);
+  }
+  85% {
+    transform: translateX(2px) rotate(11deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes tumble {
+  0% {
+    transform: translateX(-30px) rotate(-620deg);
+  }
+  45% {
+    transform: translate(0, 3px) rotate(-190deg);
+  }
+  75% {
+    transform: translate(3px, -2px) rotate(22deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes hop {
+  0% {
+    transform: none;
+  }
+  50% {
+    transform: translateY(-4px) scale(0.86) rotate(180deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
