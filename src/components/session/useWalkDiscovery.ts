@@ -6,7 +6,11 @@ import type { Act } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CubeCoord } from '../hex-grid/hexMath';
 import { coordToKey } from '../hex-grid/hexMath';
-import { applyCellsRevealed, type CellsPatch } from './applyReveal';
+import {
+  applyCellsRevealed,
+  MissingStructuralWallError,
+  type CellsPatch,
+} from './applyReveal';
 import type { SightedMember } from './sightingEntities';
 import { WalkDiscovery } from './walkDiscovery';
 
@@ -89,11 +93,20 @@ export function useWalkDiscovery(
       for (const patch of read(director)) {
         try {
           projected = applyCellsRevealed(projected, patch);
-          setShown(projected);
-        } catch {
-          // Keep the last good projection. The knowledge owner recovers
-          // the missing baseline; rejoin it only after the journey.
+        } catch (error) {
+          if (!(error instanceof MissingStructuralWallError)) continue;
+          // Only the departure scene can lack a wall already in the live
+          // cache. Defer the linked wall/door layout and its presentations,
+          // not the floor learned at this landing. Never patch the cache.
+          projected = applyCellsRevealed(projected, {
+            ...patch,
+            structuralWalls: [],
+            structuralDoors: [],
+            structuralWallOpeningsReplacements: [],
+            propPresentations: [],
+          });
         }
+        setShown(projected);
       }
     }
     return {

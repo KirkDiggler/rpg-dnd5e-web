@@ -180,45 +180,51 @@ describe('scene atlas during a local Move', () => {
       vi.useRealTimers();
     }
   });
-  it('leaves recovery to the knowledge cache when a structural update needs a newer baseline', () => {
-    const { result, rerender } = renderHook(
-      (atlas) => useWalkDiscovery('alice', atlas, [], []),
-      { initialProps: before }
-    );
-    const { playback } = result.current;
-    const update = create(ActSchema, {
-      act: 'move:one',
-      family: Family.PERCEPTION,
-      body: {
-        case: 'perception',
-        value: {
-          observer: member,
-          sense: Sense.CELLS,
-          cells: {
-            structuralWallOpeningsReplacements: [{ wallId: 'missing' }],
+  it.each([false, true])(
+    'keeps floor on its landing when a structural update needs a newer baseline (mixed: %s)',
+    (mixed) => {
+      const { result, rerender } = renderHook(
+        (atlas) => useWalkDiscovery('alice', atlas, [], []),
+        { initialProps: before }
+      );
+      const { playback } = result.current;
+      const update = create(ActSchema, {
+        act: 'move:one',
+        family: Family.PERCEPTION,
+        body: {
+          case: 'perception',
+          value: {
+            observer: member,
+            sense: Sense.CELLS,
+            cells: {
+              regions: mixed ? [{ id: 'hall', cells: [{ x: 10 }] }] : [],
+              structuralWallOpeningsReplacements: [{ wallId: 'missing' }],
+            },
           },
         },
-      },
-    });
-    act(() => {
-      playback.begin();
-      playback.bind(1);
-      playback.accept(step(1));
-      playback.accept(update);
-    });
-    rerender(fresh);
-    act(() => playback.land(1, hex(1)));
-    expect(result.current.sceneAtlas).toBe(before);
-    act(() => {
-      playback.accept(step(2));
-      playback.accept(cells(20));
-    });
-    expect(result.current.sceneAtlas).toBe(before);
-    act(() => playback.land(1, hex(2)));
-    expect(result.current.sceneAtlas?.cells.map((c) => c.x)).toEqual([0, 20]);
-    act(() => playback.finish(1));
-    expect(result.current.sceneAtlas).toBe(fresh);
-  });
+      });
+      act(() => {
+        playback.begin();
+        playback.bind(1);
+        playback.accept(step(1));
+        playback.accept(update);
+      });
+      rerender(fresh);
+      act(() => playback.land(1, hex(1)));
+      const landed = mixed ? [0, 10] : [0];
+      const floor = () => result.current.sceneAtlas?.cells.map((c) => c.x);
+      expect(floor()).toEqual(landed);
+      act(() => {
+        playback.accept(step(2));
+        playback.accept(cells(20));
+      });
+      expect(floor()).toEqual(landed);
+      act(() => playback.land(1, hex(2)));
+      expect(floor()).toEqual([...landed, 20]);
+      act(() => playback.finish(1));
+      expect(result.current.sceneAtlas).toBe(fresh);
+    }
+  );
   it('drops held geometry on cancellation, and a zero-step response cannot strand a hold', () => {
     const { result, rerender } = renderHook(
       (atlas) => useWalkDiscovery('alice', atlas, [], []),
