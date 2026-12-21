@@ -48,6 +48,7 @@ import { mark } from '@/dev/perfMarks';
 import { CLICK_TO_ACT_DIAL } from '@/feel/controlDials';
 import { useDialValues } from '@/feel/dialStore';
 import { useDiceDials } from '@/feel/useFeelDials';
+import type { LiveDiceDrawerProps } from '@/playback/liveDice';
 import { errorMessage } from '@/utils/combatFormat';
 import type {
   VendorStockEntry,
@@ -68,7 +69,14 @@ import {
   ClockMark,
   EndingResult,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type ComponentType,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { classLabel } from '../game/encounterDockHelpers';
 import { EquipmentPopover } from '../game/equipment/EquipmentPopover';
@@ -208,6 +216,7 @@ import { VendorPopover } from './vendor/VendorPopover';
 import { watchZoneCells, zonesBehindWalkers } from './watchZoneCells';
 
 export interface SessionEncounterViewProps {
+  DiceRenderer?: ComponentType<LiveDiceDrawerProps>;
   sessionId: string;
   characterId?: string;
   playerId: string;
@@ -248,6 +257,7 @@ export function SessionEncounterView(props: SessionEncounterViewProps) {
 }
 
 function SessionEncounterScope({
+  DiceRenderer,
   sessionId,
   characterId,
   playerId,
@@ -970,6 +980,7 @@ function SessionEncounterScope({
     viewerCell: wherePosition,
     onTurnBeat,
     onPresentWalk: walkPresentation.presentWalk,
+    hasAttackRenderer: Boolean(DiceRenderer),
     presentableMembers,
     presentableActivityMembers,
     approach: approachSpeakTarget,
@@ -2351,6 +2362,18 @@ function SessionEncounterScope({
             />
           )}
           <CombatExperience
+            turnAccessory={
+              DiceRenderer && (
+                <>
+                  {combat.verdicts.map((text, index) => (
+                    <span role="status" key={index}>
+                      {text}
+                    </span>
+                  ))}
+                  <DiceRenderer active={combat.activeThrows} />
+                </>
+              )
+            }
             relocateCut={combat.relocateCut}
             partySharing={partySharing}
             portraits={{

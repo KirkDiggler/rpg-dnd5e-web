@@ -54,6 +54,8 @@ export interface UseCombatStoryPacingArgs {
 }
 
 export interface UseCombatStoryPacingResult {
+  /** Rows waiting behind the cursor, including rolls whose Story is not visible yet. */
+  hiddenIds: ReadonlySet<string>;
   activityCues: ReadonlyMap<string, ActivityCueRequest>;
   settleActivityCue: (input: ActivityCueSettlement) => void;
   story: readonly CombatExperienceStoryExchange[];
@@ -614,6 +616,7 @@ export function useCombatStoryPacing({
       ? result
       : undefined;
   return {
+    hiddenIds: currentPacing?.hiddenIds ?? EMPTY_MEMBERS,
     activityCues: currentPacing?.activityCues ?? EMPTY_CUES,
     settleActivityCue,
     story: visibleStory,
