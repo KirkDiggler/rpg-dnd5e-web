@@ -80,6 +80,8 @@ import { useEntityFacing } from './useEntityFacing';
 import { useHexMovePath } from './useHexMovePath';
 
 export interface HexEntityProps {
+  /** Local player's presentation anchor only; not a target or a pick mesh. */
+  clearanceAnchor?: React.RefObject<THREE.Group | null>;
   entityId: string;
   name: string;
   position: CubeCoord;
@@ -404,6 +406,7 @@ function resolveShield(
 }
 
 export function HexEntity({
+  clearanceAnchor,
   entityId,
   name,
   position,
@@ -903,6 +906,7 @@ export function HexEntity({
         {/* The body walks off inside its own group (rpg-project#925); the
             speech and the target marker stay on the moving group. */}
         <group ref={driftGroupRef}>
+          {clearanceAnchor && <group ref={clearanceAnchor} />}
           {/* Raycast proxy (rpg-dnd5e-web unit/game-fidelity, Bug A): a
             THREE.SkinnedMesh raycasts against its BIND-POSE geometry, not
             the pose the idle/walk clip actually renders — the animation

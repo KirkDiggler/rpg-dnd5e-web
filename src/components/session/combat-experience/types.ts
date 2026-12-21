@@ -314,6 +314,8 @@ interface CombatExperienceBaseProps {
   explorationControls?: ReactNode;
   /** Direct-access mode controls beneath actions; their caller owns state and availability. */
   actionUtilityControls?: ReactNode;
+  /** Optional companion above the organized HUD's Wait / End turn control. */
+  turnAccessory?: ReactNode;
   /** Readable operation feedback; distinct from action/roll pacing authority. */
   sceneNotice?: ReactNode;
   /** Presentation-only readable pacing notice; authority is already ingested. */

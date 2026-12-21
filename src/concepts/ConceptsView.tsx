@@ -1,6 +1,6 @@
 import type { CompositionSource } from '@/compositions/compositionSource';
 import { motion } from 'framer-motion';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { AssetAnchorLabConcept } from '../author/AssetAnchorLabConcept';
 import { DungeonBuilderSandbox } from '../author/DungeonBuilderSandbox';
 import { ActionInformationConcept } from './action-information/ActionInformationConcept';
@@ -24,7 +24,12 @@ import { SessionTombConcept } from './session-tomb/SessionTombConcept';
 import { WeaponAttachmentConcept } from './weapon-attachment/WeaponAttachmentConcept';
 import { WorldBuildingConcept } from './world-building/WorldBuildingConcept';
 
+import DiceHud from './dice-playground/DiceHud';
+const DicePlayground = lazy(() => import('./dice-playground/DicePlayground'));
+
 type ConceptPage =
+  | 'dice-hud'
+  | 'dice-playground'
   | 'action-information'
   | 'attack-die-3d'
   | 'class-selection'
@@ -59,6 +64,8 @@ const CONCEPT_PAGES: { id: ConceptPage; label: string }[] = [
   { id: 'equipment', label: 'Equipment' },
   { id: 'combat-pacing', label: 'Combat Pacing' },
   { id: 'just-roll', label: 'Just Roll' },
+  { id: 'dice-playground', label: 'Dice Playground' },
+  { id: 'dice-hud', label: 'Dice HUD' },
   { id: 'fog-of-war', label: 'Fog of War' },
   { id: 'dungeon-intel', label: 'Dungeon Intel' },
   { id: 'session-combat', label: 'Session Combat' },
@@ -167,6 +174,12 @@ export function ConceptsView({ onBack, compositionSource }: ConceptsViewProps) {
         {activePage === 'equipment' && <EquipmentConcept />}
         {activePage === 'combat-pacing' && <CombatPacingConcept />}
         {activePage === 'just-roll' && <JustRollConcept />}
+        {activePage === 'dice-hud' && <DiceHud />}
+        {activePage === 'dice-playground' && (
+          <Suspense fallback="Loading dice…">
+            <DicePlayground />
+          </Suspense>
+        )}
         {activePage === 'fog-of-war' && <FogOfWarConcept />}
         {activePage === 'dungeon-intel' && <DungeonIntelConcept />}
         {activePage === 'session-combat' && <SessionCombatConcept />}

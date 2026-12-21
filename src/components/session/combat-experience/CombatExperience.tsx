@@ -230,6 +230,7 @@ function CombatExperienceContent({
   navigationSupplement,
   explorationControls,
   actionUtilityControls,
+  turnAccessory,
   sceneNotice,
   pacingNotice,
   monsterTurnIds,
@@ -953,7 +954,11 @@ function CombatExperienceContent({
             className={styles.organizedEndTurnSlot}
             role="group"
             aria-label="Turn controls"
-          />
+          >
+            {turnAccessory && (
+              <span className={styles.turnAccessory}>{turnAccessory}</span>
+            )}
+          </span>
         )}
       </div>
     </div>

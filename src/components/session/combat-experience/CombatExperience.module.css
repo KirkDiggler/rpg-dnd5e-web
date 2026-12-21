@@ -2463,6 +2463,23 @@ button.diceDrawerCue:focus-visible {
   margin: 0;
   pointer-events: auto;
 }
+.organizedEndTurnSlot:has(.turnAccessory) {
+  position: relative;
+  align-self: stretch;
+  align-items: flex-end;
+  pointer-events: none;
+}
+.organizedEndTurnSlot:has(.turnAccessory) .endTurn {
+  pointer-events: auto;
+}
+.turnAccessory {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: flex-end;
+  padding-right: inherit;
+  pointer-events: none;
+}
 .organizedEndTurnSlot {
   display: inline-flex;
   justify-content: flex-end;

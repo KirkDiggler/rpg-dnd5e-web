@@ -15,6 +15,32 @@ afterEach(() => {
 });
 
 describe('FeelDialsDrawer', () => {
+  it('restores the Forecourt clearance independently of room walls', () => {
+    render(<FeelDialsDrawer open onClose={() => {}} />);
+    expect(defaultDialValues()).toMatchObject({
+      propCut: 'local',
+      propClearance: 1.51,
+      propTransparency: 0.66,
+      propSoftness: 0.66,
+      propFade: 0.28,
+      propRestore: 0.3,
+    });
+    const buttons = Array.from(
+      screen.getByTestId('dial-propCut').querySelectorAll('button')
+    );
+    for (const choice of ['whole', 'off']) {
+      const b = buttons.find((b) => b.textContent === choice)!;
+      fireEvent.click(b);
+      expect(b.getAttribute('aria-pressed')).toBe('true');
+    }
+    fireEvent.click(screen.getByLabelText('Reset Prop treatment'));
+    expect(
+      buttons
+        .find((b) => b.textContent === 'local')!
+        .getAttribute('aria-pressed')
+    ).toBe('true');
+  });
+
   it('tunes room walls live and restores the playtested hybrid defaults', () => {
     render(<FeelDialsDrawer open onClose={() => {}} />);
     expect(defaultDialValues()).toMatchObject({
