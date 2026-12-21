@@ -137,6 +137,7 @@ interface AuthoritySnapshot {
   readonly critical?: boolean;
   readonly damage?: number;
   readonly attack?: AttackSnapshot;
+  readonly paused?: boolean;
   readonly deathSave?: DeathSaveSnapshot;
   readonly save?: SaveSnapshot;
   /** The die this roll is shown on. Every roll today is the combat d20. */
@@ -345,6 +346,7 @@ function authorityFromResponse(fact: AttackResponseFact): AuthoritySnapshot {
     critical: response.critical,
     damage: response.damage,
     attack: attackSnapshot(response.attack),
+    ...(response.paused ? { paused: true } : {}),
     die: COMBAT_D20,
   });
 }
@@ -840,7 +842,7 @@ function createRequest(
   });
 }
 
-function createNeutralRelease(
+export function createNeutralRelease(
   request: DicePresentationRequestedEvent
 ): DicePresentationReleasedEvent {
   return Object.freeze({
