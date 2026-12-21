@@ -3512,6 +3512,112 @@ describe('SessionEncounterView production combat integration', () => {
     expect(hoisted.attackFn).toHaveBeenCalledTimes(1);
   });
 
+  it.each(['char-1', 'char-2'])(
+    'settles the released attack and damage before revealing a fall (roller %s)',
+    async (by) => {
+      readyTurn();
+      const roster = await hoisted.getRosterFn();
+      hoisted.getRosterFn.mockResolvedValue({
+        members: [
+          ...roster.members,
+          { ...roster.members[0], id: 'char-2', name: 'Lyra' },
+        ],
+      });
+      const view = (standing: Standing) => ({
+        sightings: [
+          {
+            subject: 'skeleton-1',
+            name: 'Skeleton',
+            kind: MemberKind.MONSTER,
+            seen: { position: { x: 1, y: 0 }, standing },
+            currentVia: ['sight'],
+          },
+        ],
+      });
+      hoisted.getViewFn.mockResolvedValue(view(Standing.UP));
+      const stream = liveActs();
+      renderView({
+        DiceRenderer: ({ active }) => (
+          <>
+            {active.map((t) => (
+              <button
+                key={t.id}
+                onClick={() => t.finish('settled')}
+              >{`Settle ${t.kind}`}</button>
+            ))}
+          </>
+        ),
+      });
+      const standing = () =>
+        hoisted.lastCanvasProps.current?.otherMembers?.find(
+          (m) => m.subject === 'skeleton-1'
+        )?.standing;
+      await waitFor(() => expect(standing()).toBe(Standing.UP));
+      const strike = makeAct(
+        Family.ACT,
+        {
+          case: 'attack',
+          value: {
+            by: memberParty(by),
+            to: memberParty('skeleton-1'),
+            outcome: AttackOutcome.HIT,
+            presentationId: 'swing',
+            roll: {
+              dice: [15],
+              total: 20,
+              against: 13,
+              beaten: true,
+              terms: [{ count: 1, dieSize: 20, faces: [15] }],
+            },
+            damage: 14,
+            damageComponents: [
+              {
+                roll: {
+                  dice: [6, 5],
+                  total: 11,
+                  terms: [{ count: 2, dieSize: 6, faces: [6, 5] }],
+                },
+              },
+            ],
+          },
+        } as Act['body'],
+        actId(),
+        'attack'
+      );
+      const fall = stateAct(StateKind.DOWNED, 'skeleton-1');
+      fall.act = strike.act;
+      hoisted.getViewFn.mockResolvedValue(view(Standing.DOWNED));
+      stream.push(strike, fall);
+      const roll = await screen.findByRole('button', { name: 'Settle attack' });
+      await waitFor(() => expect(hoisted.getViewFn).toHaveBeenCalledTimes(2));
+      const checkHidden = () => {
+        expect(standing()).toBe(Standing.UP);
+        expect(
+          screen.queryByRole('button', { name: /loot skeleton/i })
+        ).toBeNull();
+        expect(
+          screen.getByTestId('session-combat-log').textContent
+        ).not.toMatch(/14|falls|strikes/i);
+        expect(screen.queryByText('Preparing shared d20')).toBeNull();
+      };
+      checkHidden();
+      fireEvent.click(roll);
+      const damage = await screen.findByRole('button', {
+        name: 'Settle damage',
+      });
+      screen.getByText(`${by === 'char-1' ? 'Aldric' : 'Lyra'} · Hit`);
+      checkHidden();
+      fireEvent.click(damage);
+      await waitFor(() => expect(standing()).toBe(Standing.DOWNED));
+      expect(screen.getByTestId('session-combat-log').textContent).toMatch(
+        /14.*falls/i
+      );
+      expect(
+        screen.getByRole('button', { name: /loot skeleton/i })
+      ).toBeTruthy();
+    }
+  );
+
   it('does not offer a body for loot while its fall is still concealed', async () => {
     readyTurn();
     const view = (standing: Standing) => ({
