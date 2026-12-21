@@ -3771,6 +3771,64 @@ describe('SessionEncounterView production combat integration', () => {
     }
   );
 
+  it('keeps an already downed target and its loot visible through a witnessed miss', async () => {
+    readyTurn();
+    const roster = await hoisted.getRosterFn();
+    hoisted.getRosterFn.mockResolvedValue({
+      members: [
+        ...roster.members,
+        { ...roster.members[0], id: 'char-2', name: 'Lyra' },
+      ],
+    });
+    hoisted.getViewFn.mockResolvedValue({
+      sightings: [
+        {
+          subject: 'skeleton-1',
+          name: 'Skeleton',
+          kind: MemberKind.MONSTER,
+          seen: { position: { x: 1, y: 0 }, standing: Standing.DOWNED },
+          currentVia: ['sight'],
+        },
+      ],
+    });
+    const feed = liveActs();
+    renderView({
+      DiceRenderer: ({ active }) => (
+        <>
+          {active.map((t) => (
+            <button key={t.id} onClick={() => t.finish('settled')}>
+              Finish {t.kind}
+            </button>
+          ))}
+        </>
+      ),
+    });
+    const body = () =>
+      hoisted.lastCanvasProps.current?.otherMembers?.find(
+        (m) => m.subject === 'skeleton-1'
+      );
+    await screen.findByRole('button', { name: /loot skeleton/i });
+    expect(body()?.standing).toBe(Standing.DOWNED);
+    feed.push(
+      swingAct({
+        by: 'char-2',
+        to: 'skeleton-1',
+        roll: 3,
+        total: 8,
+        against: 13,
+        hit: false,
+        damage: 0,
+        presentationId: 'miss-down',
+      })
+    );
+    const finish = await screen.findByText('Finish attack');
+    expect(body()?.standing).toBe(Standing.DOWNED);
+    screen.getByRole('button', { name: /loot skeleton/i });
+    fireEvent.click(finish);
+    expect(body()?.standing).toBe(Standing.DOWNED);
+    screen.getByRole('button', { name: /loot skeleton/i });
+  });
+
   it('does not offer a body for loot while its fall is still concealed', async () => {
     readyTurn();
     const view = (standing: Standing) => ({

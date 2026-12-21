@@ -9,6 +9,8 @@
 - Use the [existing Story cursor](../../components/session/combat-experience/useCombatStoryPacing.ts) to start each reconciled swing because delivery can precede a monster's walk. A missing renderer report has a bounded exit per released throw, never a countdown while the walk is pending.
 - Reserve an ordinary response for the matching trace, but leave paused rolls with the [choice flow](../../components/session/combat-experience/useAttackPlayback.ts) because that outcome cannot arrive until someone answers.
 
+- Hold the target’s [last displayed health and initiative](../../components/session/useAttackTruth.ts) and [observed standing](../../components/session/downedReveal.ts), not the live declarations. A refresh can remove the whole strip before the dice settle, and an attack alone cannot establish the target’s previous standing. Commands still need the server’s latest permissions.
+
 ## Found
 
 - [Roller and witness route tests](../../components/session/SessionEncounterView.test.tsx) exercise an early downed sighting, linked fall, Story, map and loot. The attack pool omits the supplied AC and beaten flag; the drawer needs neither to render the dice.
