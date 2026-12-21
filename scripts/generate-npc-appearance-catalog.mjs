@@ -199,6 +199,7 @@ function parseSelection(selectionPath) {
         'retargetSha256',
         'goblinFitSha256',
         'warcampFitSha256',
+        'largeHeadFitSha256',
       ].filter((key) => value && Object.hasOwn(value, key)),
     ],
     'release selection'
@@ -326,6 +327,7 @@ function parseSelection(selectionPath) {
     retargetSha256: selection.retargetSha256,
     goblinFitSha256: selection.goblinFitSha256,
     warcampFitSha256: selection.warcampFitSha256,
+    largeHeadFitSha256: selection.largeHeadFitSha256,
     releases,
     weaponSets,
     activityProfiles,
@@ -643,8 +645,11 @@ function villageRecipe(
   profiles,
   retargetHash,
   goblinFitHash,
-  warcampFitHash
+  warcampFitHash,
+  largeHeadFitHash
 ) {
+  if (largeHeadFitHash !== undefined && warcampFitHash === undefined)
+    fail('Large head fits require the head fit roster');
   if (warcampFitHash !== undefined && goblinFitHash === undefined)
     fail('War Camp fits require the goblin roster');
   if (goblinFitHash !== undefined && retargetHash === undefined)
@@ -835,7 +840,23 @@ function villageRecipe(
       groups.filter((g) => g.pack === 'Goblin War Camp'),
       2
     );
-    return { ...result, goblinFit, warcampFit };
+    const headFits = [warcampFit];
+    if (largeHeadFitHash !== undefined) {
+      const ids = new Set([
+        'bosszombies-zombieboss-slobber-01',
+        'fantasy-village-barmaid-01',
+        'fantasy-village-butcher-01',
+      ]);
+      headFits.push(
+        fit(
+          'large-head',
+          largeHeadFitHash,
+          groups.filter((g) => ids.has(g.id)),
+          ids.size
+        )
+      );
+    }
+    return { ...result, goblinFit, headFits };
   }
   function coverage() {
     const root = 'npcs/looks/coverage-v1/';
@@ -1135,7 +1156,8 @@ export function generateNpcAppearanceCatalog({
       manifest.activityProfiles,
       selection.retargetSha256,
       selection.goblinFitSha256,
-      selection.warcampFitSha256
+      selection.warcampFitSha256,
+      selection.largeHeadFitSha256
     ),
   });
   if (

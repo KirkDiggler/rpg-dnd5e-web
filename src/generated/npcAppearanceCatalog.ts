@@ -4,11 +4,11 @@ import type { MainHandSocket } from '../components/hex-grid/mainHandPresentation
 import type { NpcActivityProfile } from '../npc-activities/activityTypes';
 import { createVillageCatalog } from '../npc-appearances/villageLooks';
 export const GENERATED_NPC_APPEARANCE_PROVIDER = Object.freeze({
-  commit: 'dffcbb35b6c41d469f662058ba96473b509e0db3',
+  commit: '65c5dfdd174d68bd73682eecd880f4ae1ab0a74a',
   manifestSha256:
     'f789d267ccd08dc9d4da0ec7891e0367b77fb1fbef1a96c4107ec7dec70639f0',
   selectionSha256:
-    '00d75ac12df9c5d862e3b5b48ecbca62b96ea0c3bd0e97337c23669d739fe56b',
+    'dd20915f5aefc7040b3743a7268a1d80a3cbf2509041fa5ad3ee532cbca09227',
   releases: Object.freeze([
     'goblin-human-palettes-v2',
     'goblin-war-camp-v1',
@@ -15309,19 +15309,38 @@ export const VILLAGE = createVillageCatalog(
             '4898d12f413a83c99623b786b454a5f8d084be8bb3b959391d1d5736d14b2c0b',
         },
       },
-      warcampFit: {
-        root: '/models/synty/npcs/looks/warcamp-fit-v1/',
-        files: {
-          'goblin-war-camp-king-02-downed.glb':
-            'eb2786579a1b3693881cde2b0e26da0ca2c0af8ae7ef13bb750c3752aebf8f27',
-          'goblin-war-camp-king-02-standing.glb':
-            '4084d4d7defb69bb2f7b9c923c8a10c18addf350df1e6efd7fdefb3dedfc258a',
-          'goblin-war-camp-troll-01-downed.glb':
-            'f0c44d74c7b3d3d85117b9649fdc625055291425cedcde5b7c99db47c2c4cc39',
-          'goblin-war-camp-troll-01-standing.glb':
-            'b5c7c2890ff48ad9d9442524d73905f7f82cd90ecb111881263201059440f4fa',
+      headFits: [
+        {
+          root: '/models/synty/npcs/looks/warcamp-fit-v1/',
+          files: {
+            'goblin-war-camp-king-02-downed.glb':
+              'eb2786579a1b3693881cde2b0e26da0ca2c0af8ae7ef13bb750c3752aebf8f27',
+            'goblin-war-camp-king-02-standing.glb':
+              '4084d4d7defb69bb2f7b9c923c8a10c18addf350df1e6efd7fdefb3dedfc258a',
+            'goblin-war-camp-troll-01-downed.glb':
+              'f0c44d74c7b3d3d85117b9649fdc625055291425cedcde5b7c99db47c2c4cc39',
+            'goblin-war-camp-troll-01-standing.glb':
+              'b5c7c2890ff48ad9d9442524d73905f7f82cd90ecb111881263201059440f4fa',
+          },
         },
-      },
+        {
+          root: '/models/synty/npcs/looks/large-head-fit-v1/',
+          files: {
+            'bosszombies-zombieboss-slobber-01-downed.glb':
+              'c43b58f42dd02ae38558ff7740b88a5eaa09007f3a23039711b310cd9559bf67',
+            'bosszombies-zombieboss-slobber-01-standing.glb':
+              'faa435f6819c68294ee894d00b3f2ce5a9c95b56b04802f6a2604b74efb1ee1e',
+            'fantasy-village-barmaid-01-downed.glb':
+              '9c4448601c1af99acaa468d807865b4a01abaa1c562e6c172354348657308d76',
+            'fantasy-village-barmaid-01-standing.glb':
+              '60b752e74b8fc0f41fcc32829f2589d76b07c6e7a9c1f0c1288d38c2e969e0b9',
+            'fantasy-village-butcher-01-downed.glb':
+              'ab5fc2897d6cf2fa8953016267822f8a9cedc5aeb94153e00f13d3adad08b16c',
+            'fantasy-village-butcher-01-standing.glb':
+              '6c2561317376c41d42d718853859bc892a330bf9a65045d1861b7afe3b6d5b71',
+          },
+        },
+      ],
     },
     fantasy: {
       files: {

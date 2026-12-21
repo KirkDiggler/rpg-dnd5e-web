@@ -49,6 +49,22 @@ it.each(['king-02', 'troll-01'])(
       }
   }
 );
+it.each([
+  'bosszombies-zombieboss-slobber-01',
+  'fantasy-village-barmaid-01',
+  'fantasy-village-butcher-01',
+])('fits %s hairstyles without changing the saved choice or outfit', (id) => {
+  const ref = `dnd5e:npcs:retarget:${id}`;
+  const body = r.family(ref)!.body;
+  expect(body.hair).toHaveLength(id.startsWith('fantasy') ? 6 : 1);
+  for (const hair of body.hair) {
+    const look = r.variant(ref, { hair, color: 'Gray' });
+    expect(look.standingUrl).toContain(`/large-head-fit-v1/${id}-standing.glb`);
+    expect(look.downedUrl).toContain(`/large-head-fit-v1/${id}-downed.glb`);
+    expect(r.atlas(look.assetRef)).toBe(r.atlas(ref));
+    expect(r.choice(look.assetRef)).toMatchObject({ hair, color: 'Gray' });
+  }
+});
 it('keeps the large bodies and dwarves on their own head groups', () => {
   const ref = 'dnd5e:npcs:retarget:dungeons-realms-dwarf-king-01';
   expect(r.family(ref)?.body.beards).toHaveLength(8);

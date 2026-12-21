@@ -173,16 +173,18 @@ export function createRealmCatalog(
     if (!row) return;
     const { body, group, release } = row;
     const { style, skin, hair, beard, ear, color } = choice(ref)!;
-    const models =
-      row.warcampGoblin && recipe.retarget?.warcampFit
-        ? recipe.retarget.warcampFit
-        : row.dungeonGoblin && hair && recipe.retarget?.goblinFit
-          ? recipe.retarget.goblinFit
-          : group.baseHash && (hair || beard || ear)
-            ? recipe.retarget!
-            : release;
     const standing = `${group.id}-standing.glb`,
       downed = `${group.id}-downed.glb`;
+    const fittedPair = recipe.retarget?.headFits?.find((fit) =>
+      Object.hasOwn(fit.files, standing)
+    );
+    const models =
+      fittedPair ??
+      (row.dungeonGoblin && hair && recipe.retarget?.goblinFit
+        ? recipe.retarget.goblinFit
+        : group.baseHash && (hair || beard || ear)
+          ? recipe.retarget!
+          : release);
     const displayName =
       ref === body.family
         ? body.displayName

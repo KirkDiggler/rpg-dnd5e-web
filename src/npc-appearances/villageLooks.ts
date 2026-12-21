@@ -37,7 +37,7 @@ export interface VillageRecipe extends Models {
   retarget?: RealmRelease & {
     upgrades: RealmRelease['groups'];
     goblinFit?: Pick<RealmRelease, 'root' | 'files'>;
-    warcampFit?: Pick<RealmRelease, 'root' | 'files'>;
+    headFits?: readonly Pick<RealmRelease, 'root' | 'files'>[];
   };
   coverage?: RealmRelease & { entries: GeneratedNpcAppearance[] };
 }
