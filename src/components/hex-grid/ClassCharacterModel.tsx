@@ -44,6 +44,7 @@
 
 import type { OutfitPresentation } from '@/character/customization/outfitCustomization';
 import { ErrorBoundary } from '@/components/ui/Feedback/ErrorBoundary';
+import { VILLAGE } from '@/generated/npcAppearanceCatalog';
 import {
   createActivityPlayback,
   type WalkingReadiness,
@@ -52,6 +53,8 @@ import type {
   ActivityCueRequest,
   NpcActivityProfile,
 } from '@/npc-activities/activityTypes';
+import { zombieWalkClips } from '@/npc-activities/zombieWalk';
+import { VillageSource } from '@/npc-appearances/villageModel';
 import { SYNTY_SCALE } from '@/rendering/calibrationConstants';
 import {
   materialChannelSource,
@@ -100,6 +103,7 @@ import {
 } from './SkinnedAccessoryAttachment';
 
 export interface ClassCharacterModelProps {
+  npcAppearanceRef?: string;
   url: string;
   /** Authoring preview only. A culled body need not drive the entire view. */
   sustainOnDraw?: boolean;
@@ -119,6 +123,8 @@ export interface ClassCharacterModelProps {
    * instead of idle. Defaults false (idle), matching every pre-#542 caller
    * unchanged. */
   isMoving?: boolean;
+  /** Hold the first native idle sample for the thumbnail camera. */
+  thumbnailPose?: boolean;
   /** External displacement holds the current pose; it is never a walk. */
   isDisplaced?: boolean;
   presentationSpeed?: number;
@@ -217,7 +223,26 @@ function restoreMaterial(
   material.needsUpdate = true;
 }
 
-export function ClassCharacterModel({
+export function ClassCharacterModel(props: ClassCharacterModelProps) {
+  if (
+    props.url.startsWith('/models/synty/npcs/looks/') &&
+    !VILLAGE.embedded.has(props.npcAppearanceRef ?? '')
+  ) {
+    return (
+      <VillageSource
+        key={props.npcAppearanceRef}
+        url={props.url}
+        appearanceRef={props.npcAppearanceRef ?? ''}
+      >
+        {(scene) => <CharacterInstance {...props} preparedScene={scene} />}
+      </VillageSource>
+    );
+  }
+  return <CharacterInstance {...props} />;
+}
+
+function CharacterInstance({
+  preparedScene,
   url,
   materialChannelTreatment,
   isSelected = false,
@@ -225,6 +250,7 @@ export function ClassCharacterModel({
   remembered = false,
   facingRotation = 0,
   isMoving = false,
+  thumbnailPose = false,
   isDisplaced = false,
   sustainOnDraw = false,
   presentationSpeed = 1,
@@ -241,12 +267,14 @@ export function ClassCharacterModel({
   onAccessoryStatus,
   outfit,
   onOutfitStatus,
-}: ClassCharacterModelProps) {
+}: ClassCharacterModelProps & { preparedScene?: THREE.Object3D }) {
   // useGLTF returns drei's shared, URL-keyed cache — mutating it directly
   // during render is a render-phase side effect on shared state (same
   // rule SyntyHexFloor.tsx/SyntyHexWall.tsx already follow for this exact
   // reason). Clone per-instance and tint/animate the clone instead.
-  const { scene, animations } = useGLTF(url);
+  const { scene: cachedScene, animations: sourceClips } = useGLTF(url);
+  const animations = useMemo(() => zombieWalkClips(sourceClips), [sourceClips]);
+  const scene = preparedScene ?? cachedScene;
 
   // Cloned ONCE per scene load (keyed only on `scene`, not on
   // isSelected/isGhost) — this object's identity must stay stable across
@@ -578,8 +606,20 @@ export function ClassCharacterModel({
     if (!profile)
       mixer.timeScale = remembered || isDisplaced ? 0 : presentationSpeed;
   }, [mixer, remembered, isDisplaced, profile, presentationSpeed]);
+  useLayoutEffect(() => {
+    if (!thumbnailPose || !resolvedClipName) return;
+    const action = actions[resolvedClipName];
+    if (!action) return;
+    // Capture runs after a few frames, not after the live model's 200ms fade.
+    action.reset().setEffectiveWeight(1).play();
+    action.paused = true;
+    mixer.update(0);
+    return () => {
+      action.stop();
+    };
+  }, [thumbnailPose, actions, resolvedClipName, mixer]);
   useEffect(() => {
-    if (!resolvedClipName) return;
+    if (thumbnailPose || !resolvedClipName) return;
     const action = actions[resolvedClipName];
     if (displacedRef.current) {
       // A body first loaded mid-push has no evaluated pose to hold yet.
@@ -589,7 +629,7 @@ export function ClassCharacterModel({
     return () => {
       action?.fadeOut(0.2);
     };
-  }, [actions, resolvedClipName, mixer]);
+  }, [actions, resolvedClipName, mixer, thumbnailPose]);
 
   // Dev-mode-only zero-clip warning (rpg-dnd5e-web#559 review). A standing
   // model with NO baked clip at all renders at its raw bind pose, which
@@ -652,7 +692,7 @@ export function ClassCharacterModel({
   }, [materialOwnership, sustainOnDraw]);
   useFrame((state) => {
     continueClip.current = null;
-    if (remembered || isDownedVariant || isDisplaced) return;
+    if (thumbnailPose || remembered || isDownedVariant || isDisplaced) return;
     const providerPlaying =
       playbackRef.current && playbackRef.current.state.phase !== 'stopped';
     if (!resolvedClipName && !providerPlaying) return;

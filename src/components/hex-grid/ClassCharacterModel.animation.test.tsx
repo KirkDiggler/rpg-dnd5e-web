@@ -193,6 +193,28 @@ describe('Bard idle/walk playback through ClassCharacterModel', () => {
     expect(fixture.played).toEqual(['Walk_Forward']);
     await renderer.unmount();
   });
+  it.each(['Idle_Relaxed', 'Zombie_Idle_Stagger'])(
+    'poses thumbnails at full %s weight before the first frame',
+    async (name) => {
+      fixture.animations = [
+        new THREE.AnimationClip('Walk_Forward', 1, []),
+        new THREE.AnimationClip(name, 1, [
+          new THREE.NumberKeyframeTrack(
+            'MotionTarget.position[x]',
+            [0, 1],
+            [1, 2]
+          ),
+        ]),
+      ];
+      const renderer = await ReactThreeTestRenderer.create(
+        <ClassCharacterModel url="/body.glb" thumbnailPose />
+      );
+      expect(motionTarget(renderer).position.x).toBe(1);
+      await renderer.advanceFrames(3, 1 / 120);
+      expect(motionTarget(renderer).position.x).toBe(1);
+      await renderer.unmount();
+    }
+  );
   it('initializes an unprofiled late-loaded displaced body to idle rather than bind pose', async () => {
     fixture.animations = [
       new THREE.AnimationClip('Idle_Relaxed', 1, [

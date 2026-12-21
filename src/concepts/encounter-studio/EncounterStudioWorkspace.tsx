@@ -2493,10 +2493,11 @@ function StudioSurface({
                             changeHome('encounter');
                             setEncounterSection('cast');
                           }}
-                          onPlace={(id, appearanceRef) => {
+                          onPlace={(id, appearanceRef, roleId) => {
                             const accepted = session.creatures.armPlacement(
                               id,
-                              appearanceRef
+                              appearanceRef,
+                              roleId
                             );
                             if (accepted) setSidebarOpen(true);
                             return accepted;

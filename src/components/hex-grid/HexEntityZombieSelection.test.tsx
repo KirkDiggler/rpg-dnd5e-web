@@ -221,7 +221,8 @@ describe('HexEntity zombie rendering (one look, real render path)', () => {
       />
     );
     expect(uniqueCalledUrls()).toEqual([
-      '/models/synty/npcs/activities/kingdom-human-idles-v1/clips.glb',
+      NPC_ACTIVITY_PROFILES.find((p) => p.id === 'kingdom-human-idles-v1')!
+        .library.url,
       '/models/synty/npcs/castle-merchant-01.glb',
     ]);
     hoisted.useGLTFSpy.mockClear();
@@ -272,7 +273,8 @@ describe('HexEntity zombie rendering (one look, real render path)', () => {
       );
       expect(new Set(uniqueCalledUrls())).toEqual(
         new Set([
-          '/models/synty/npcs/activities/kingdom-human-idles-v1/clips.glb',
+          NPC_ACTIVITY_PROFILES.find((p) => p.id === 'kingdom-human-idles-v1')!
+            .library.url,
           '/models/synty/npcs/castle-merchant-01.glb',
         ])
       );

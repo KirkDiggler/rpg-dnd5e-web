@@ -73,7 +73,11 @@ export function ActivityCharacterModel({
           catalog: catalog.catalog,
           adjustments: materialChannels,
         });
-  const model = { ...props, materialChannelTreatment };
+  const model = {
+    ...props,
+    npcAppearanceRef: appearanceRef,
+    materialChannelTreatment,
+  };
   return profile ? (
     <BoundActivityModel
       {...model}

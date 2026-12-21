@@ -29,11 +29,12 @@ vi.mock('@react-three/drei', async (importOriginal) => {
     ...actual,
     Html: () => <group name="activity-diagnostic" />,
     useGLTF: (url: string) => {
-      if (!url.includes('/activities/') && fixture.failBody)
+      const library = profiles.some((profile) => profile.library.url === url);
+      if (!library && fixture.failBody)
         throw new Error('fixture body load failure');
       return {
         scene: body,
-        animations: url.includes('/activities/') ? libraryClips : bodyClips,
+        animations: library ? libraryClips : bodyClips,
       };
     },
     useAnimations: (clips: THREE.AnimationClip[], root: THREE.Object3D) => {
