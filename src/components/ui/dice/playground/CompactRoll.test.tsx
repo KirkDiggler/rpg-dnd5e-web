@@ -80,6 +80,8 @@ it('seeks into the hop when closing the drawer mid-reroll', () => {
 
 it('preserves a subtractive term through real playback without attributing an unknown source to the roller', async () => {
   const plan = liveRollPlan({
+    experienceId: 'swing',
+    rollId: 'attack',
     id: 'bane',
     roller: { id: 'aldric', name: 'Aldric' },
     label: 'Attack',

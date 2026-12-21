@@ -101,6 +101,12 @@ describe('attack release after combat pacing', () => {
       ).toBe(true);
       const damage = result.current.shown.active[0]!;
       expect(damage.kind).toBe('damage');
+      expect(d20.experienceId).toBeTruthy();
+      expect(damage.experienceId).toBe(d20.experienceId);
+      expect(d20.rollId).toBeTruthy();
+      expect(damage.rollId).toBeTruthy();
+      expect(damage.rollId).not.toBe(d20.rollId);
+      expect(damage.id).not.toBe(d20.id);
       act(() => damage.finish('settled'));
       expect(result.current.shown.active).toHaveLength(0);
       expect(result.current.shown.story).toHaveLength(2);
@@ -129,6 +135,7 @@ describe('attack release after combat pacing', () => {
       'aldric',
       'guard',
     ]);
+    expect(other!.experienceId).not.toBe(first!.experienceId);
     act(() => other!.finish('settled'));
     expect(result.current.shown.active).toEqual([first]);
     act(() => first!.finish('settled'));
@@ -136,6 +143,9 @@ describe('attack release after combat pacing', () => {
     act(() => result.current.shown.active[0]!.finish('settled'));
     expect(result.current.shown.active[0]?.kind).toBe('attack');
     expect(result.current.shown.active[0]?.id).not.toBe(first!.id);
+    expect(result.current.shown.active[0]?.experienceId).not.toBe(
+      first!.experienceId
+    );
   });
   it('bypasses a silent renderer for each released throw, not a walk still playing', () => {
     vi.useFakeTimers();

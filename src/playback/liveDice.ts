@@ -3,7 +3,12 @@ import type { Playback } from './timeline';
 
 /** A single released pool. No target, verdict, future rolls or game commands. */
 export interface ThrowCue {
-  /** Unique playback instance, not the provider's presentation token. */
+  /** Opaque, seat-local history entry. A second swing starts a new entry. */
+  readonly experienceId: string;
+  /** Within this experience, contributions share the original roll's key.
+   * Damage starts a new roll. Compare keys; never parse them or group by kind. */
+  readonly rollId: string;
+  /** Unique throw instance, not the provider's presentation token. */
   readonly id: string;
   readonly roller: { readonly id: string; readonly name: string };
   readonly kind: 'attack' | 'damage' | 'save' | 'contribution';

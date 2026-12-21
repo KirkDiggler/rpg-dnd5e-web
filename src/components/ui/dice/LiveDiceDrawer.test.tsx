@@ -29,6 +29,8 @@ vi.mock('./playground/TossTray', () => ({
 function cue(id = 'a', name = 'Mira'): LiveThrow {
   return {
     id,
+    experienceId: `entry-${id}`,
+    rollId: 'damage',
     roller: { id: name, name },
     kind: 'damage',
     label: 'Damage',

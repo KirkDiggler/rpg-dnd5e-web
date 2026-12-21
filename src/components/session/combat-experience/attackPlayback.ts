@@ -32,6 +32,8 @@ export class AttackPlayback {
     const first =
       roll &&
       this.timeline.add({
+        experienceId: id,
+        rollId: 'attack',
         id: `${id}/attack`,
         roller,
         kind: 'attack',
@@ -54,6 +56,8 @@ export class AttackPlayback {
       if (rolls.some((r) => r.terms.length || r.dice.length)) {
         const damage = this.timeline.add(
           {
+            experienceId: id,
+            rollId: 'damage',
             id: `${id}/damage`,
             roller,
             kind: 'damage',
