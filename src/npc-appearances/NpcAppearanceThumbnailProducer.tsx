@@ -7,6 +7,7 @@ import {
   VILLAGE,
   type GeneratedNpcAppearance,
 } from '@/generated/npcAppearanceCatalog';
+import { SYNTY_SCALE } from '@/rendering/calibrationConstants';
 import { npcAppearanceThumbnailKey } from './npcAppearanceThumbnailKey';
 
 export interface NpcAppearanceThumbnailProducerProps extends Omit<
@@ -25,8 +26,14 @@ export function NpcAppearanceThumbnailProducer({
   head = false,
   ...captureProps
 }: NpcAppearanceThumbnailProducerProps) {
-  const goblinHead =
-    head && VILLAGE.realms.family(appearance.assetRef)?.dungeonGoblin;
+  const family = head ? VILLAGE.realms.family(appearance.assetRef) : undefined;
+  // First idle sample, in model space. Both rigs crouch forward, but the
+  // larger War Camp heads sit lower and farther out than Dungeon goblins.
+  const pivot = family?.warcampGoblin
+    ? ([-0.13, 1.15, 0.567] as const)
+    : family?.dungeonGoblin
+      ? ([-0.114, 1.245, 0.426] as const)
+      : undefined;
   const model = (
     <ClassCharacterModel
       url={appearance.standingUrl}
@@ -45,11 +52,19 @@ export function NpcAppearanceThumbnailProducer({
       requestKey={npcAppearanceThumbnailKey(appearance, head)}
       fitBounds={false}
     >
-      {goblinHead ? (
-        // The Dungeon goblin idle crouches forward. Center its crown before
-        // turning the portrait sideways so a ponytail is visible behind it.
-        <group rotation={[0, -0.65, 0]}>
-          <group scale={2.7} position={[0.23, -1.94, -0.86]}>
+      {pivot ? (
+        <group
+          position={[0, 0.7, 0]}
+          rotation={[-0.39, 0.26, 0, 'YXZ']}
+          scale={3.8}
+        >
+          <group
+            position={[
+              -pivot[0] * SYNTY_SCALE,
+              -pivot[1] * SYNTY_SCALE,
+              -pivot[2] * SYNTY_SCALE,
+            ]}
+          >
             {model}
           </group>
         </group>

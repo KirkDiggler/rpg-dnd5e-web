@@ -32,6 +32,23 @@ it('keeps the old exact palette IDs and only selects the extended model when nee
   expect(r.variant(custom.assetRef, { hair: '' }).assetRef).toBe(ref);
   expect(() => r.variant(ref, { hair: 'Dwarf_Hair_Fancy_01' })).toThrow();
 });
+it.each(['king-02', 'troll-01'])(
+  'uses fitted War Camp head parts for %s in both poses',
+  (id) => {
+    const ref = `dnd5e:npcs:retarget:goblin-war-camp-${id}`;
+    const body = r.family(ref)!.body;
+    expect(body.hair).toHaveLength(7);
+    expect(body.beards).toHaveLength(2);
+    for (const hair of ['', ...body.hair])
+      for (const beard of ['', ...body.beards]) {
+        const look = r.variant(ref, { hair, beard });
+        expect(look.standingUrl).toContain('/warcamp-fit-v1/');
+        expect(look.downedUrl).toContain('/warcamp-fit-v1/');
+        expect(r.atlas(look.assetRef)).toContain('/retarget-v1/');
+        expect(r.choice(look.assetRef)).toMatchObject({ hair, beard });
+      }
+  }
+);
 it('keeps the large bodies and dwarves on their own head groups', () => {
   const ref = 'dnd5e:npcs:retarget:dungeons-realms-dwarf-king-01';
   expect(r.family(ref)?.body.beards).toHaveLength(8);

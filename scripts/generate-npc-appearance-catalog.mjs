@@ -198,6 +198,7 @@ function parseSelection(selectionPath) {
         'coverageSha256',
         'retargetSha256',
         'goblinFitSha256',
+        'warcampFitSha256',
       ].filter((key) => value && Object.hasOwn(value, key)),
     ],
     'release selection'
@@ -324,6 +325,7 @@ function parseSelection(selectionPath) {
     coverageSha256: selection.coverageSha256,
     retargetSha256: selection.retargetSha256,
     goblinFitSha256: selection.goblinFitSha256,
+    warcampFitSha256: selection.warcampFitSha256,
     releases,
     weaponSets,
     activityProfiles,
@@ -640,8 +642,11 @@ function villageRecipe(
   coverageHash,
   profiles,
   retargetHash,
-  goblinFitHash
+  goblinFitHash,
+  warcampFitHash
 ) {
+  if (warcampFitHash !== undefined && goblinFitHash === undefined)
+    fail('War Camp fits require the goblin roster');
   if (goblinFitHash !== undefined && retargetHash === undefined)
     fail('Goblin fit requires retargets');
   if (retargetHash !== undefined && coverageHash === undefined)
@@ -798,26 +803,39 @@ function villageRecipe(
     for (const file of resources) checked(file, files[file], root);
     const result = { root: RUNTIME_URL_ROOT + root, files, groups, upgrades };
     if (goblinFitHash === undefined) return result;
-    const directory = 'npcs/looks/goblin-fit-v1/';
-    const fitted = readJsonFile(
-      checked('fit.json', goblinFitHash, directory),
-      'Dungeon goblin fits'
-    ).value;
-    const models = groups.filter(
-      (g) =>
-        g.pack === 'Dungeon Pack' && g.bodies[0].hair.includes('Goblin_Hair_01')
+    function fit(name, hash, models, count) {
+      const directory = `npcs/looks/${name}-fit-v1/`;
+      const fitted = readJsonFile(
+        checked('fit.json', hash, directory),
+        `${name} fits`
+      ).value;
+      if (models.length !== count) fail(`Unexpected ${name} roster`);
+      const pairs = models.flatMap((g) => [
+        `${g.id}-standing.glb`,
+        `${g.id}-downed.glb`,
+      ]);
+      exactObject(fitted, pairs, `${name} fits`);
+      for (const file of pairs) checked(file, fitted[file], directory);
+      return { root: RUNTIME_URL_ROOT + directory, files: fitted };
+    }
+    const goblinFit = fit(
+      'goblin',
+      goblinFitHash,
+      groups.filter(
+        (g) =>
+          g.pack === 'Dungeon Pack' &&
+          g.bodies[0].hair.includes('Goblin_Hair_01')
+      ),
+      6
     );
-    if (models.length !== 6) fail('Unexpected Dungeon goblin roster');
-    const pairs = models.flatMap((g) => [
-      `${g.id}-standing.glb`,
-      `${g.id}-downed.glb`,
-    ]);
-    exactObject(fitted, pairs, 'Dungeon goblin fits');
-    for (const file of pairs) checked(file, fitted[file], directory);
-    return {
-      ...result,
-      goblinFit: { root: RUNTIME_URL_ROOT + directory, files: fitted },
-    };
+    if (warcampFitHash === undefined) return { ...result, goblinFit };
+    const warcampFit = fit(
+      'warcamp',
+      warcampFitHash,
+      groups.filter((g) => g.pack === 'Goblin War Camp'),
+      2
+    );
+    return { ...result, goblinFit, warcampFit };
   }
   function coverage() {
     const root = 'npcs/looks/coverage-v1/';
@@ -1116,7 +1134,8 @@ export function generateNpcAppearanceCatalog({
       selection.coverageSha256,
       manifest.activityProfiles,
       selection.retargetSha256,
-      selection.goblinFitSha256
+      selection.goblinFitSha256,
+      selection.warcampFitSha256
     ),
   });
   if (

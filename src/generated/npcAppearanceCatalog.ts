@@ -4,11 +4,11 @@ import type { MainHandSocket } from '../components/hex-grid/mainHandPresentation
 import type { NpcActivityProfile } from '../npc-activities/activityTypes';
 import { createVillageCatalog } from '../npc-appearances/villageLooks';
 export const GENERATED_NPC_APPEARANCE_PROVIDER = Object.freeze({
-  commit: '8e08d5c1e7d44d845c67c1dd07d5a52edaac6c18',
+  commit: 'dffcbb35b6c41d469f662058ba96473b509e0db3',
   manifestSha256:
     'f789d267ccd08dc9d4da0ec7891e0367b77fb1fbef1a96c4107ec7dec70639f0',
   selectionSha256:
-    '42614943e74d2ce4f07cc6a10075ddc9962cc5f77fa8cc703307b5a9dda1a69d',
+    '00d75ac12df9c5d862e3b5b48ecbca62b96ea0c3bd0e97337c23669d739fe56b',
   releases: Object.freeze([
     'goblin-human-palettes-v2',
     'goblin-war-camp-v1',
@@ -15307,6 +15307,19 @@ export const VILLAGE = createVillageCatalog(
             '1c53df9df6d2c8cc48ed56faeeabec5ed2161d5e02990981dd8a49587ba510dd',
           'dungeon-pack-goblin-warrior-male-standing.glb':
             '4898d12f413a83c99623b786b454a5f8d084be8bb3b959391d1d5736d14b2c0b',
+        },
+      },
+      warcampFit: {
+        root: '/models/synty/npcs/looks/warcamp-fit-v1/',
+        files: {
+          'goblin-war-camp-king-02-downed.glb':
+            'eb2786579a1b3693881cde2b0e26da0ca2c0af8ae7ef13bb750c3752aebf8f27',
+          'goblin-war-camp-king-02-standing.glb':
+            '4084d4d7defb69bb2f7b9c923c8a10c18addf350df1e6efd7fdefb3dedfc258a',
+          'goblin-war-camp-troll-01-downed.glb':
+            'f0c44d74c7b3d3d85117b9649fdc625055291425cedcde5b7c99db47c2c4cc39',
+          'goblin-war-camp-troll-01-standing.glb':
+            'b5c7c2890ff48ad9d9442524d73905f7f82cd90ecb111881263201059440f4fa',
         },
       },
     },
