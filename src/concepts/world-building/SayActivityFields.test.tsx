@@ -70,7 +70,8 @@ describe('say activity fields through the real answer editor', () => {
       'Activity for success entry'
     ) as HTMLSelectElement;
     const refs = Array.from(select.options).map((option) => option.value);
-    expect(refs).toHaveLength(12);
+    expect(refs).toHaveLength(18); // No activity plus 17 resting choices.
+    expect(refs).toContain('dnd5e:activities:wave');
     expect(new Set(refs).size).toBe(refs.length);
     expect(refs).not.toContain('dnd5e:activities:walk');
   });

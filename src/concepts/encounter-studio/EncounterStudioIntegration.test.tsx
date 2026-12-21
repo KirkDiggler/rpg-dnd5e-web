@@ -656,9 +656,9 @@ it('deals a site list across families to the same cast member without changing b
   expect(
     pair.find((p) => p.appearanceRef === looks[1])?.defaultActivityRef
   ).toBe('dnd5e:activities:arms-folded');
-  expect(pair.find((p) => p.appearanceRef === looks[0])).not.toHaveProperty(
-    'defaultActivityRef'
-  );
+  expect(
+    pair.find((p) => p.appearanceRef === looks[0])?.defaultActivityRef
+  ).toBe('dnd5e:activities:thoughtful');
   expect(pair.map((p) => p.ref)).toEqual([
     'dnd5e:monsters:goblin',
     'dnd5e:monsters:goblin',
