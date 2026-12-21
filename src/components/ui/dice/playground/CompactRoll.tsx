@@ -71,7 +71,7 @@ export function CompactRoll({
           {caption}
         </span>
       )}
-      {rolls.map(({ sides, value, presentation }, index) => {
+      {rolls.map(({ sides, value, presentation, subtract }, index) => {
         const identity = describeDie(presentation);
         const appearance = presentation?.appearance;
         const history = cues.filter((c) => c.index === index);
@@ -85,9 +85,10 @@ export function CompactRoll({
         const from = hop ? ms(hop.lift) : 0;
         const until = hop ? ms(hop.end) : initial;
         const discarded = done && kept?.[index] === false;
+        const kind = `${subtract ? 'minus ' : ''}d${sides}`;
         const text = moving
-          ? `d${sides} rolling`
-          : `d${sides}: ${[...past.map((c) => c.before), face].join(' → ')}${discarded ? ' discarded' : ''}`;
+          ? `${kind} rolling`
+          : `${kind}: ${[...past.map((c) => c.before), face].join(' → ')}${discarded ? ' discarded' : ''}`;
         const [outline, facets] = glyphs[sides];
         return (
           <span
@@ -101,6 +102,7 @@ export function CompactRoll({
             data-discarded={discarded}
             data-active={active?.index === index}
           >
+            {subtract && <span>−</span>}
             {past.length > 0 && <small>{past[past.length - 1].before}→</small>}
             <span
               className={styles.token}

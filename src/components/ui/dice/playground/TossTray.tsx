@@ -13,21 +13,58 @@ interface TrayProps {
 }
 
 export interface Playback {
-  rolls: (Throw & { presentation?: DiePresentation })[];
+  rolls: (Throw & { presentation?: DiePresentation; subtract?: boolean })[];
   cues?: Cue[];
   kept?: boolean[];
   start: number;
   duration: number;
 }
 function Dice({ playback, sides }: TrayProps) {
-  return (playback?.rolls ?? [{ sides }]).map((roll, index) => (
-    <Die key={index} sides={roll.sides} playback={playback} index={index} />
+  const rolls = playback?.rolls;
+  // The tray owns the GPU resources. Share by finish (not owner or reason),
+  // keep them across replay, and release them together when the pool changes.
+  const assets = useMemo(() => {
+    const cache = new Map<string, ReturnType<typeof numberedDie>>();
+    return (rolls ?? [{ sides, presentation: undefined }]).map((roll) => {
+      const appearance = roll.presentation?.appearance;
+      const key = JSON.stringify([
+        roll.sides,
+        appearance?.body,
+        appearance?.edge,
+        appearance?.ink,
+      ]);
+      let asset = cache.get(key);
+      if (!asset) {
+        asset = numberedDie(roll.sides, appearance);
+        cache.set(key, asset);
+      }
+      return asset;
+    });
+  }, [rolls, sides]);
+  useEffect(
+    () => () => {
+      for (const { texture, geometry } of new Set(assets)) {
+        texture.dispose();
+        geometry.dispose();
+      }
+    },
+    [assets]
+  );
+  return assets.map((asset, index) => (
+    <Die key={index} asset={asset} playback={playback} index={index} />
   ));
 }
-function Die({ playback, sides, index: i }: TrayProps & { index: number }) {
+function Die({
+  playback,
+  asset,
+  index: i,
+}: {
+  playback?: Playback;
+  asset: ReturnType<typeof numberedDie>;
+  index: number;
+}) {
   const ref = useRef<Mesh>(null);
   const presentation = playback?.rolls[i].presentation;
-  const appearance = presentation?.appearance;
   const canvas = useThree((s) => s.gl.domElement);
   const title = describeDie(presentation);
   useEffect(
@@ -36,17 +73,7 @@ function Die({ playback, sides, index: i }: TrayProps & { index: number }) {
     },
     [canvas, title, playback]
   );
-  const { geometry, texture, upright, height } = useMemo(
-    () => numberedDie(sides, appearance),
-    [sides, appearance]
-  );
-  useEffect(
-    () => () => {
-      texture.dispose();
-      geometry.dispose();
-    },
-    [geometry, texture]
-  );
+  const { geometry, texture, upright, height } = asset;
   const invalidate = useThree((s) => s.invalidate);
   useEffect(() => invalidate(), [playback, invalidate]);
   useFrame(() => {

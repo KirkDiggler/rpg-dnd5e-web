@@ -1,3 +1,5 @@
+import { create } from '@bufbuild/protobuf';
+import { RollSchema } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import {
   act,
   cleanup,
@@ -6,9 +8,11 @@ import {
   screen,
 } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { liveRollPlan } from '../liveRollPlan';
+import { recordedThrow } from './recorded';
 import { TableDiceDrawer } from './TableDiceDrawer';
-import type { Playback } from './TossTray';
 import { fps } from './toss';
+import type { Playback } from './TossTray';
 vi.mock('./TossTray', () => ({ TossTray: () => null }));
 
 const roll: Playback = {
@@ -72,6 +76,42 @@ it('seeks into the hop when closing the drawer mid-reroll', () => {
   expect(screen.getByRole('img', { name: 'd4: 3' })).toBeTruthy();
   act(() => vi.advanceTimersByTime(500));
   expect(screen.getByRole('img', { name: 'd6: 2 → 1' })).toBeTruthy();
+});
+
+it('preserves a subtractive term through real playback without attributing an unknown source to the roller', async () => {
+  const plan = liveRollPlan({
+    id: 'bane',
+    roller: { id: 'aldric', name: 'Aldric' },
+    label: 'Attack',
+    kind: 'attack',
+    total: 12,
+    rolls: [
+      create(RollSchema, {
+        terms: [
+          { dieSize: 20, count: 1, faces: [15] },
+          {
+            dieSize: 4,
+            count: 1,
+            faces: [3],
+            subtract: true,
+            sourceName: 'Bane',
+          },
+        ],
+      }),
+    ],
+  });
+  let seed = 47;
+  const result = await recordedThrow(
+    plan,
+    () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  );
+  render(drawer({ ...result, start: 0, duration: 0 }));
+  expect(
+    screen.getByRole('img', { name: 'minus d4: 3 · Bane' }).textContent
+  ).toBe('−3');
+  expect(result.rolls[1].presentation?.appearance).toBeUndefined();
+  fireEvent.click(screen.getByRole('button', { name: 'Open dice tray' }));
+  expect(screen.getByRole('status').textContent).toBe('d20 15 − d4 3');
 });
 
 it('shows history immediately with reduced motion and marks discarded dice', () => {

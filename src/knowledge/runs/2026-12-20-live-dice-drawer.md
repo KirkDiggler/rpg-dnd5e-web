@@ -12,9 +12,13 @@ Slice [web#1638](https://github.com/KirkDiggler/rpg-dnd5e-web/issues/1638) of [r
 - KirkDiggler approved following the existing timing on 2026-12-19: the drawer consumes only released groups so it cannot reveal the next attack or damage early — [R4](https://github.com/KirkDiggler/rpg-project/issues/1907#issuecomment-7879441607).
 - Released dice use stable accents from supplied identities, not fixture owners or an inferred faction, because the contract carries no appearance registry — [handoff](https://github.com/KirkDiggler/rpg-project/issues/1907#issuecomment-7900114714).
 
+- A collapsed result retires after 15 seconds without focus, hover or playback to leave time for inspection without filling the HUD with history — [drawer review](https://github.com/KirkDiggler/rpg-dnd5e-web/pull/1639#discussion_r4996944620).
+- A replacement permanently retires the prior result even if cancelled; otherwise an old roll can remount as new work — [cancellation test](https://github.com/KirkDiggler/rpg-dnd5e-web/blob/935bf41c/src/components/ui/dice/LiveDiceDrawer.test.tsx).
+- KirkDiggler requested keeping 3D open for the next roll on 2026-12-20 because it was hard to open the new row in time. An active roller keeps the tray during overlapping throws; closing opts out — [renderer slice](https://github.com/KirkDiggler/rpg-dnd5e-web/issues/1638).
+
 ## Found
 
-- The focused dice, Concepts dice and playback suites passed 997 tests; Chrome showed a replay for Mira followed by Aldric's recorded reroll and supplied total — [preview evidence](https://github.com/KirkDiggler/rpg-project/issues/1907#issuecomment-7900264555).
+- The initial focused dice, Concepts dice and playback run reported 997 passing tests; the reviewer’s later run reported 996 passing and one skipped; Chrome showed a replay for Mira followed by Aldric's recorded reroll and supplied total — [preview evidence](https://github.com/KirkDiggler/rpg-project/issues/1907#issuecomment-7900264555).
 
 ## Mistaken
 

@@ -12,6 +12,8 @@ interface Props {
   onRoll: () => void;
   label?: string;
 }
+/** Single-roll test harness for switching between the real compact and expanded
+ * readouts without the live session or the Concepts multi-roller fixture. */
 export function TableDiceDrawer({
   playback,
   busy,

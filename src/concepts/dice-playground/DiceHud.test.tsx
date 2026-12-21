@@ -65,6 +65,7 @@ it('reads attack, damage, save and reroll terms from generated session acts', ()
     'save',
     'attack',
     'attack',
+    'attack',
   ]);
   expect(hudRolls.map((r) => r.plan.dice.map((d) => d.sides))).toEqual([
     [20, 20, 4],
@@ -72,6 +73,7 @@ it('reads attack, damage, save and reroll terms from generated session acts', ()
     [20],
     [6, 6, 4],
     [20],
+    [20, 4],
   ]);
   expect(hudRolls[3].plan.rerolls[0]).toMatchObject({
     before: 2,

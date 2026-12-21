@@ -37,6 +37,23 @@ function strike(damage: Roll, attackRoll = attack, id = 'aldric') {
   });
 }
 const swing = strike(single(8, 6));
+const bane = create(RollSchema, {
+  expression: '1d20-1d4',
+  dice: [15, 3],
+  total: 12,
+  terms: [
+    { count: 1, dieSize: 20, rolled: [15], faces: [15] },
+    {
+      count: 1,
+      dieSize: 4,
+      rolled: [3],
+      faces: [3],
+      subtract: true,
+      sourceName: 'Bane',
+      sourceId: 'archer',
+    },
+  ],
+});
 const save = create(ActSchema, {
   body: {
     case: 'save',
@@ -112,6 +129,13 @@ export const hudRolls = [
     'attack',
     [monster],
     ['Shortbow']
+  ),
+  sample(
+    'Bane',
+    strike(single(8, 6), bane),
+    'attack',
+    [player, monster],
+    ['Attack']
   ),
 ];
 
