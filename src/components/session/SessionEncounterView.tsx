@@ -1954,8 +1954,8 @@ function SessionEncounterScope({
   // Bodies and current lootable placements share the Loot menu. The
   // affordance helper checks reach, never which body is worth looting.
   const targetsToLoot = useMemo(
-    () => lootTargets(otherMembers, viewerCube, atlas),
-    [otherMembers, viewerCube, atlas]
+    () => lootTargets(revealedMembers, viewerCube, atlas),
+    [revealedMembers, viewerCube, atlas]
   );
   const propsToHold = useMemo(
     () => holdTargets(atlas, viewerCube),

@@ -3496,6 +3496,45 @@ describe('SessionEncounterView production combat integration', () => {
     expect(hoisted.attackFn).toHaveBeenCalledTimes(1);
   });
 
+  it('does not offer a body for loot while its fall is still concealed', async () => {
+    readyTurn();
+    const view = (standing: Standing) => ({
+      sightings: [
+        {
+          subject: 'skeleton-1',
+          name: 'Skeleton',
+          kind: MemberKind.MONSTER,
+          seen: { position: { x: 1, y: 0 }, standing },
+          currentVia: ['sight'],
+        },
+      ],
+    });
+    hoisted.getViewFn.mockResolvedValue(view(Standing.UP));
+    const stream = liveActs();
+    renderView();
+    const skeleton = () =>
+      hoisted.lastCanvasProps.current?.otherMembers?.find(
+        (m) => m.subject === 'skeleton-1'
+      );
+    await waitFor(() => expect(skeleton()?.standing).toBe(Standing.UP));
+    hoisted.getViewFn.mockResolvedValue(view(Standing.DOWNED));
+    stream.push(
+      swingAct({
+        by: 'char-1',
+        to: 'skeleton-1',
+        roll: 15,
+        total: 20,
+        against: 13,
+        hit: true,
+        damage: 14,
+        presentationId: 'presentation_lethal',
+      })
+    );
+    await waitFor(() => expect(hoisted.getViewFn).toHaveBeenCalledTimes(2));
+    expect(skeleton()?.standing).toBe(Standing.UP);
+    expect(screen.queryByRole('button', { name: /loot skeleton/i })).toBeNull();
+  });
+
   it('ingests an actor Attack response immediately while Story stays concealed pending explicit dice release', async () => {
     readyTurn();
     hoisted.attackFn.mockResolvedValue({
