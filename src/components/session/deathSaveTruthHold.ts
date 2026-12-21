@@ -23,7 +23,7 @@ interface DeathSaveTruthHoldState {
   held: DeathSaveTruthSource;
 }
 
-function withHeldCharacterTruth(
+export function withHeldCharacterTruth(
   current: CharacterData | undefined,
   held: CharacterData | undefined
 ): CharacterData | undefined {

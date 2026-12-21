@@ -264,6 +264,12 @@ interface CombatExperienceBaseProps {
   clock: ClockKind;
   round: number;
   participants: readonly Participant[];
+  /** Display-only; never used for the dock or command availability. */
+  initiative?: {
+    clock: ClockKind;
+    round: number;
+    participants: readonly Participant[];
+  };
   /** Which side of the table each participant stands on for this viewer,
    *  read off the sightings' believed stance (rpg-project#733). A member
    *  absent here is drawn exactly as before. */

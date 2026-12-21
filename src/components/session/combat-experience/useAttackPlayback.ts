@@ -141,6 +141,7 @@ export function useAttackPlayback(
   const last = state.otherStory.at(-1)?.fact;
   return {
     active,
+    pendingCauses: causes,
     verdicts,
     story: view.story.filter((row) => !held.has(row.id) && !hidden.has(row.id)),
     result:

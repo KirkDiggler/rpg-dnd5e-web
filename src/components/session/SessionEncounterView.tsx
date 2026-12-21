@@ -73,6 +73,7 @@ import {
   type ComponentType,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -199,6 +200,7 @@ import {
 import { useAutoShowNotice } from './tables/useAutoShowNotice';
 import { type RollAck } from './tables/useCupShow';
 import { useTurnNotice } from './tables/useTurnNotice';
+import { useAttackTruth } from './useAttackTruth';
 import {
   type SessionRefreshKey,
   useCoalescedSessionRefreshes,
@@ -452,6 +454,7 @@ function SessionEncounterScope({
   const [equipmentOpen, setEquipmentOpen] = useState(false);
   const [focusRequest, setFocusRequest] = useState(0);
   const [runEnded, setRunEnded] = useState<string | null>(null);
+  const [endingCause, setEndingCause] = useState('');
   // The result the ending declares, beside its name (rpg-project#733).
   // Unspecified for an ending that states none, so the toast shows none.
   const [runResult, setRunResult] = useState<EndingResult>(
@@ -1053,7 +1056,7 @@ function SessionEncounterScope({
   );
   const {
     participants: visibleParticipants,
-    characterData: visibleCharacterData,
+    characterData: saveCharacterData,
   } = useDeathSaveTruthHold({
     scopeKey: `${sessionId}\u0000${member}`,
     presentationKey: combat.concealedDeathSavePresentationKey,
@@ -1065,6 +1068,16 @@ function SessionEncounterScope({
   const turnOrderParticipants = useMemo(
     () => turnOrder.project(visibleParticipants),
     [turnOrder, visibleParticipants]
+  );
+  const { characterData: visibleCharacterData, ...initiative } = useAttackTruth(
+    {
+      clock: experienceClock,
+      round: turnOrder.round,
+      participants: turnOrderParticipants,
+      characterData: saveCharacterData,
+    },
+    member,
+    combat.unresolvedAttackTargets
   );
   // Which side of the table each participant stands on for this viewer
   // (rpg-project#733): its kind and the believed stance on its sighting. A
@@ -1142,14 +1155,23 @@ function SessionEncounterScope({
   // while the player's own d20 is still tumbling. Hold the felled subject on
   // its feet until that roll has actually been revealed; nothing else about
   // the sighting is touched. See downedReveal.ts.
+  const lastSceneMembers = useRef<readonly (typeof otherMembers)[number][]>([]);
   const revealedMembers = useMemo(
-    () => holdDownedReveal(otherMembers, combat.unresolvedAttackTargets),
+    () =>
+      holdDownedReveal(
+        otherMembers,
+        combat.unresolvedAttackTargets,
+        lastSceneMembers.current
+      ),
     [otherMembers, combat.unresolvedAttackTargets]
   );
   const sceneMembers = useMemo(
     () => membersDuringWalk(revealedMembers, departure),
     [revealedMembers, departure]
   );
+  useLayoutEffect(() => {
+    lastSceneMembers.current = sceneMembers;
+  }, [sceneMembers]);
   // WHERE A SPEAK TARGET STANDS, as this viewer knows it: a creature's live
   // sighting (never a remembered one), a prop's atlas cell. The walk toward
   // it is the ordinary Move composition, stopping within reach.
@@ -1685,6 +1707,7 @@ function SessionEncounterScope({
           // Equipment must disappear in the same authoritative update, before
           // the modal receives focus or can be layered over the panel.
           setEquipmentOpen(false);
+          setEndingCause(act.act);
           setRunEnded(act.body.value.ending);
           setRunResult(act.body.value.outcome);
         }
@@ -2153,7 +2176,7 @@ function SessionEncounterScope({
   const classRefId = ownRoster?.classRef || undefined;
   const raceRefId = ownRoster?.raceRef || undefined;
   const localIsDowned =
-    visibleParticipants.find((participant) => participant.member === member)
+    initiative.participants.find((participant) => participant.member === member)
       ?.standing === Standing.DOWNED;
   const mainHandResolution = useMemo(
     () => resolveMainHandPresentation(visibleCharacterData?.equipped ?? {}),
@@ -2437,6 +2460,7 @@ function SessionEncounterScope({
             clock={experienceClock}
             round={turnOrder.round}
             participants={turnOrderParticipants}
+            initiative={initiative}
             participantSides={participantSides}
             declarations={coherentDeclarations}
             characterData={visibleCharacterData}
@@ -2848,7 +2872,7 @@ function SessionEncounterScope({
           </div>
         </div>
 
-        {runEnded !== null && (
+        {runEnded !== null && !combat.pendingAttackCauses.has(endingCause) && (
           <RunEndedToast
             ending={runEnded}
             result={runResult}

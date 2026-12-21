@@ -82,15 +82,22 @@ function member(
 }
 
 describe('holdDownedReveal', () => {
-  it('re-stands a downed subject whose roll has not been revealed', () => {
+  const prior = [member('skeleton-guard')];
+  it('does not invent a previous standing for an already down or newly seen body', () => {
     const entities = [member('skeleton-guard', Standing.DOWNED)];
-    const held = holdDownedReveal(entities, new Set(['skeleton-guard']));
+    const pending = new Set(['skeleton-guard']);
+    expect(holdDownedReveal(entities, pending, entities)).toBe(entities);
+    expect(holdDownedReveal(entities, pending, [])).toBe(entities);
+  });
+  it('holds a previously upright subject whose roll has not been revealed', () => {
+    const entities = [member('skeleton-guard', Standing.DOWNED)];
+    const held = holdDownedReveal(entities, new Set(['skeleton-guard']), prior);
     expect(held[0]?.standing).toBe(Standing.UP);
   });
 
   it('leaves a downed subject alone once nothing is unresolved', () => {
     const entities = [member('skeleton-guard', Standing.DOWNED)];
-    expect(holdDownedReveal(entities, new Set())).toBe(entities);
+    expect(holdDownedReveal(entities, new Set(), prior)).toBe(entities);
   });
 
   it('holds only the unresolved subject, not every downed monster on the map', () => {
@@ -98,7 +105,10 @@ describe('holdDownedReveal', () => {
       member('skeleton-guard', Standing.DOWNED),
       member('skeleton-archer', Standing.DOWNED),
     ];
-    const held = holdDownedReveal(entities, new Set(['skeleton-guard']));
+    const held = holdDownedReveal(entities, new Set(['skeleton-guard']), [
+      ...prior,
+      member('skeleton-archer'),
+    ]);
     expect(held[0]?.standing).toBe(Standing.UP);
     expect(held[1]?.standing).toBe(Standing.DOWNED);
   });
@@ -107,7 +117,7 @@ describe('holdDownedReveal', () => {
     // An UP subject that happens to be the target of an unresolved attack
     // must not be pre-emptively felled by the client.
     const entities = [member('skeleton-guard', Standing.UP)];
-    const held = holdDownedReveal(entities, new Set(['skeleton-guard']));
+    const held = holdDownedReveal(entities, new Set(['skeleton-guard']), prior);
     expect(held[0]?.standing).toBe(Standing.UP);
     expect(held).toBe(entities);
   });
@@ -115,7 +125,7 @@ describe('holdDownedReveal', () => {
   it('returns the same array when no entity actually changed', () => {
     // Referential stability matters: this feeds a memo that drives the canvas.
     const entities = [member('skeleton-guard', Standing.UP)];
-    expect(holdDownedReveal(entities, new Set(['someone-else']))).toBe(
+    expect(holdDownedReveal(entities, new Set(['someone-else']), prior)).toBe(
       entities
     );
   });
@@ -153,7 +163,8 @@ describe('selectUnresolvedAttackTargets', () => {
     expect(selectVisibleResult(state)).toMatchObject({ hit: true, total: 16 });
     const shown = holdDownedReveal(
       [member('skeleton-guard', Standing.DOWNED)],
-      selectUnresolvedAttackTargets(state)
+      selectUnresolvedAttackTargets(state),
+      [member('skeleton-guard')]
     );
     expect(shown[0]?.standing).toBe(Standing.DOWNED);
     expect(selectUnresolvedAttackTargets(state).size).toBe(0);

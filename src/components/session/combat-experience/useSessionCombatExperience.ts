@@ -203,6 +203,7 @@ export interface UseSessionCombatExperienceArgs {
 
 export interface UseSessionCombatExperienceResult {
   activeThrows: readonly LiveThrow[];
+  pendingAttackCauses: ReadonlySet<string>;
   verdicts: readonly string[];
   presentationState: CombatExperiencePresentationState;
   phase: CombatExperiencePhase;
@@ -3293,6 +3294,7 @@ export function useSessionCombatExperience({
       showTurnNotice,
       logMode,
       activeThrows: playback.active,
+      pendingAttackCauses: playback.pendingCauses,
       verdicts: playback.verdicts,
       story: hasAttackRenderer ? playback.story : pacing.story,
       result: hasAttackRenderer ? playback.result : pacing.result,
