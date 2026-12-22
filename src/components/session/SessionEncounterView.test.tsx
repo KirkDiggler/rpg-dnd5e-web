@@ -309,6 +309,7 @@ vi.mock('@/api/client', () => ({
   },
 }));
 
+import { GameView } from '../game/GameView';
 import { SessionEncounterView } from './SessionEncounterView';
 
 function pointyAtlas(overrides: Record<string, unknown> = {}) {
@@ -3511,6 +3512,52 @@ describe('SessionEncounterView production combat integration', () => {
     });
     expect(hoisted.attackFn).toHaveBeenCalledTimes(1);
   });
+
+  it('mounts the live drawer on game resume and releases a delivered miss without a second click', async () => {
+    readyTurn();
+    const stream = liveActs();
+    render(
+      <GameView
+        initialEncounterId="enc-1"
+        characterId="char-1"
+        playerId="player-1"
+        onBack={() => {}}
+      />
+    );
+    await screen.findByTestId('session-canvas');
+    const miss = makeAct(
+      Family.ACT,
+      {
+        case: 'attack',
+        value: {
+          by: memberParty('char-1'),
+          to: memberParty('skeleton-1'),
+          attack: { name: 'Longsword' },
+          outcome: AttackOutcome.MISS,
+          presentationId: 'live-miss',
+          roll: {
+            dice: [3],
+            total: 8,
+            against: 13,
+            beaten: false,
+            terms: [{ count: 1, dieSize: 20, faces: [3] }],
+          },
+        },
+      } as Act['body'],
+      actId(),
+      'attack'
+    );
+    stream.push(miss);
+    const drawer = await screen.findByRole('group', { name: 'Table rolls' });
+    expect(screen.queryByText('Preparing shared d20')).toBeNull();
+    await waitFor(() => expect(drawer.textContent).toContain('8'), {
+      timeout: 10000,
+    });
+    expect(screen.getByTestId('session-combat-log').textContent).toMatch(
+      /miss/i
+    );
+    expect(hoisted.attackFn).not.toHaveBeenCalled();
+  }, 15000);
 
   it.each(['char-1', 'char-2'])(
     'settles the released attack and damage before revealing a fall (roller %s)',

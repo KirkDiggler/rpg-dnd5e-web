@@ -26,7 +26,7 @@ describe('the whole Kingdom rig uses the existing activity vocabulary', () => {
       )
     );
     expect(profile!.library.sha256).toBe(
-      'd06eb99087eb5c344d6befdd0632a92c4b42b6976e4ab6e863ba4e2ac52b37fc'
+      '227c953a737d53ab7339890db5973b3db07d6a42d7711b3e5cc42f553ae1f692'
     );
     expect(profile!.activities).toEqual(old.activities);
     for (const body of profile!.appearances) {

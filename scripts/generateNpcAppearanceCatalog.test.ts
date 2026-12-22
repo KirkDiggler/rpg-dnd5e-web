@@ -86,6 +86,27 @@ it('publishes selected hash-bound activity metadata and refuses stale synchroniz
   );
 });
 
+it('rejects stale installed Village recipe bytes before admitting any parts', () => {
+  const f = makeFixture();
+  const rel = 'npcs/looks/village-v1/recipe.json';
+  const recipe = JSON.stringify({ family: 'dnd5e:npcs:village:male-01' });
+  put(join(f.provider, 'harness/models/synty', rel), recipe);
+  put(join(f.runtime, rel), 'stale');
+  commit(f.provider);
+  put(
+    f.selectionPath,
+    JSON.stringify({ ...f.selection, villageRecipeSha256: digest(recipe) })
+  );
+  expect(() =>
+    generateNpcAppearanceCatalog({
+      providerRoot: f.provider,
+      selectionPath: f.selectionPath,
+      outputPath: f.output,
+      runtimeRoot: f.runtime,
+    })
+  ).toThrow(/synchronized.*SHA-256/);
+});
+
 const temporary: string[] = [];
 const digest = (bytes: string | Buffer) =>
   createHash('sha256').update(bytes).digest('hex');

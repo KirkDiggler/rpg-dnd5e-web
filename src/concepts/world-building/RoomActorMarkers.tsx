@@ -188,7 +188,11 @@ function MonsterMarker({
       ) : modelUrl ? (
         <Suspense fallback={<ActorChip tone="loading" text={`${label}…`} />}>
           <ErrorBoundary
-            key={modelUrl}
+            key={
+              appearance.kind === 'resolved'
+                ? `${modelUrl}|${appearance.appearanceRef}`
+                : modelUrl
+            }
             fallback={
               <ActorChip
                 tone="error"

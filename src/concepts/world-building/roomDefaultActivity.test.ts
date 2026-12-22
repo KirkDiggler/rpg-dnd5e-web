@@ -60,6 +60,12 @@ describe('authored default activity', () => {
       'dnd5e:activities:drunken-sway',
       'dnd5e:activities:arms-folded-grumpy',
       'dnd5e:activities:hands-on-hips-grumpy',
+      'dnd5e:activities:aggressive',
+      'dnd5e:activities:drink',
+      'dnd5e:activities:eat',
+      'dnd5e:activities:kneel',
+      'dnd5e:activities:large-wave',
+      'dnd5e:activities:wave',
     ]);
     const intent = arrangeIntent(selection, {
       defaultActivityRef: THOUGHTFUL,

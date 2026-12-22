@@ -27,6 +27,105 @@ saving does not change the original destination. Use a disposable context and
 only test-owned world files for writes. Cast and selected-NPC controls are not
 part of this change.
 
+## Site-wide cast look lists
+
+Open Build → Asset Library → Cast, create **Nobles**, then select Village Man 01,
+style 03, skin B. Orbit and zoom, preview Walk, and add that exact look. Add a
+Kingdom Merchant with **Look idle → Arms folded**. Preview Walk and return to
+Idle; expect folded arms again. Pick either collected portrait to inspect it.
+Change a saved idle and use **Update look**; merely previewing is not a save. Opening a
+list or previewing a motion must not change the room. Switch to Props and back:
+the region's furnishing collection stays separate. Cast also works without a
+region. Save the site and reopen to check both exact looks are still listed.
+
+In Build → 3D → Monsters & NPCs, pick a cast member, choose **Nobles** under
+**Cast look list**, and leave **Shuffle** selected. Place twice with **Place on
+map** and two different hexes. Expect two different looks and the same rules.
+The merchant carries the chosen resting activity; the villager uses its own
+idle. Override the merchant’s activity in the inspector and verify the list
+still has its saved choice. Pick a specific thumbnail for the next placement.
+Cancel an armed placement,
+undo and redo a successful one, then reopen the saved site. Previously placed
+actors retain their exact looks even if a look leaves the list. Compare names,
+factions and behaviours with ordinary placement. Use only disposable test sites.
+
+### Full roster review
+
+With search cleared, expect 209 bodies, not a card per outfit. Search for
+Dwarf King, Barmaid and Hunter Female. Choose a dwarf mohawk and beard, an
+independent Barmaid outfit and complexion, and a blond hunter with Wave.
+Collect all three. Shuffle three placements with the same creature rules;
+reopen and check that only the hunter carries Wave. Try Dungeons Realms
+Hero Female 01 with pointed ears, then restore natural ears. Walk should
+keep the selected head. Record minor clipping or sliding by body and slot.
+A missing model, missing motion, broken binding or changed saved look fails.
+
+### Shared Cast motion
+
+Select Hero Female 01 from Dungeons Realms, Fairy 01 and a customized Village
+Woman 04. Choose Kneeling prayer, Large wave and Drink respectively under
+Look idle. Check that Walk interrupts the resting sequence and Idle returns
+to it. Save to one list and shuffle three placements. Reopen and check that
+each appearance carries its own exact activity. Eating and drinking are
+currently gestures without props. A goblin warrior or ghost retains its own
+gait and must not offer unsupported activity choices.
+
+### Native fantasy palettes
+
+Search **Dark Fantasy**, **Fantasy Characters** and **Fantasy Rivals** in
+Asset Library → Cast. Expect 15, 12 and 20 bodies. Try the skeleton ranger,
+druid and Medusa. Change their outfits and native palettes, including D for
+Rivals. Hair controls should be absent. Collect and shuffle the three looks;
+check the placements after reopening. Walk should keep the chosen outfit.
+
+### Viking, Elven and Pirate guests
+
+Search **Viking Realm**, **Elven** and **Pirate Realm** separately. Expect 10, 11 and 18
+characters. Collect a Viking leader with a different beard, an Elven queen
+with Long ears and a Pirate captain with a different outfit. Change style
+and skin palette after the head choices. Each portrait should retain the
+chosen head. Reset restores the selected character's own head, not the
+previous character's. Captain 02 has no beard options. The two wide-headed
+male creatures use their own heads. The large Pirate has a dedicated hairpiece.
+
+Place three times from that shuffled list. Reopen and check the same three
+looks with the original creature rules. Check the matching downed bodies.
+
+### Village hair, beard and colors
+
+Under **Asset Library → Cast**, select Village Man 01. Choose outfit 03, then
+**Hair & beard → Bald → Full beard → Gray**. Collect that look. Choose Hair 16,
+Clean-shaven and Auburn, and collect again without changing outfits. Switch to
+Walk and back to **Outfit & skin**. All four outfit portraits should show the
+selected hairstyle; changing skin should preserve the outfit and hair color.
+Check that the eyebrows follow the hair and that ties, ribbons and clothing
+keep their own colors. Reset hair and beard without resetting the outfit.
+
+Place both looks using the same creature. Save and reopen, then check the
+same choices in play, the roster portrait and the downed representation.
+A previously saved Village look still uses its original model. A body with
+no published parts does not offer these controls.
+
+Search **Village**. Expect four men, four women, Barmaid and Butcher, each once rather than
+one tile per hairstyle. Collect a mix of bodies. On Village Woman 04 select
+Bald and Full beard, then reset hair and beard. Hair 05 returns without
+changing the body, outfit or complexion. Switch bodies while walking and check
+that only one body shows, then place from the mixed list and reopen. Existing
+Village Man 01 refs must still select the same head and clothing.
+
+### Update a list idle without changing personal choices
+
+In Asset Library → Cast, give Nobles a **List default idle** of Arms folded
+and click **Apply list idle**. Add a supported Merchant with no look override.
+Place it twice. In one actor's **Default activity**, choose Arms folded explicitly,
+even though it matches the current list default. Choose Thoughtful for Nobles.
+The update checkbox starts off and offers only the one list-managed placement.
+Applying without checking it leaves both actors unchanged. Check it and apply
+again: only the eligible merchant changes. Undo and redo. Use the inspector's
+**Use Nobles default** to return the second merchant to list control. Check
+that a personal idle, a saved look idle, an incompatible body and an older
+unlinked placement are never changed by the update.
+
 ## Cast appearances
 
 Encounter → Cast offers a member list and one focused appearance editor. **Add

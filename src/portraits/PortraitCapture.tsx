@@ -93,6 +93,8 @@ function PortraitCaptureRequest({
     >
       <ClassCharacterModel
         url={source.url}
+        npcAppearanceRef={source.npcAppearanceRef}
+        thumbnailPose={!!source.npcAppearanceRef}
         // A three-quarter portrait: toward the viewer, slightly screen-right.
         // Preserve the source asset's forward correction and map facing.
         facingRotation={source.facingRotation + Math.PI / 3}

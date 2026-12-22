@@ -8,7 +8,10 @@ import {
 } from 'three';
 import { shapeOf, type Sides } from './shapes';
 
-export function numberedDie(sides: Sides) {
+export function numberedDie(
+  sides: Sides,
+  appearance?: import('./presentation').DiceAppearance
+) {
   const { vertices, faces, points } = shapeOf(sides);
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(points, 3));
@@ -27,7 +30,7 @@ export function numberedDie(sides: Sides) {
   faces.forEach(({ value, outward, indices }, i) => {
     const x = (i % 5) * 256,
       y = Math.floor(i / 5) * 256;
-    ctx.fillStyle = '#137873';
+    ctx.fillStyle = appearance?.body ?? '#137873';
     ctx.fillRect(x, y, 256, 256);
     // Project all triangles of a face together, so quads and pentagons share one label.
     const up = vertices[indices[0]].clone().projectOnPlane(outward).normalize();
@@ -60,10 +63,10 @@ export function numberedDie(sides: Sides) {
     ctx.beginPath();
     for (const c of corners) ctx.lineTo(x + c.u, y + c.v);
     ctx.closePath();
-    ctx.strokeStyle = '#97e4c9';
+    ctx.strokeStyle = appearance?.edge ?? '#97e4c9';
     ctx.lineWidth = 5;
     ctx.stroke();
-    ctx.fillStyle = '#fff2c8';
+    ctx.fillStyle = appearance?.ink ?? '#fff2c8';
     const center = corners.reduce((sum, p) => sum + p.v, 0) / corners.length;
     if (sides === 4) {
       // Repeat the vertex number on each of the three adjoining faces.

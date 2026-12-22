@@ -564,6 +564,114 @@ it('saves a reusable creature without a position, then places independent looks 
   expect(storage.document()).toEqual(final);
 });
 
+it('opts in to updating collection idles and undoes the list and placement together', () => {
+  const doc = seed();
+  const ref = 'dnd5e:npcs:kingdom:merchant-01';
+  const actor = doc.draft.room.monsterDeclarations[0]!;
+  actor.appearanceRef = ref;
+  doc.draft.scene.castRoles = [
+    { id: 'nobles', name: 'Nobles', lookRefs: [ref] },
+  ];
+  doc.draft.scene.castIdleSources = {
+    [actor.id]: { roleId: 'nobles', source: 'list' },
+  };
+  const storage = new MemoryStorage(doc);
+  const before = storage.document();
+  mount(storage);
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
+  fireEvent.click(button('Asset Library'));
+  const panel = within(screen.getByRole('dialog', { name: 'Asset Library' }));
+  fireEvent.click(panel.getByRole('button', { name: 'Cast' }));
+  fireEvent.change(panel.getByLabelText('List default idle'), {
+    target: { value: 'dnd5e:activities:thoughtful' },
+  });
+  const opt = panel.getByRole('checkbox', {
+    name: 'Update 1 existing placement',
+  }) as HTMLInputElement;
+  expect(opt.checked).toBe(false);
+  expect(storage.document()).toEqual(before);
+  fireEvent.click(opt);
+  fireEvent.click(panel.getByRole('button', { name: 'Apply list idle' }));
+  expect(
+    storage.document().draft.room.monsterDeclarations[0]?.defaultActivityRef
+  ).toBe('dnd5e:activities:thoughtful');
+  expect(
+    storage.document().draft.scene.castRoles?.[0]?.defaultActivityRef
+  ).toBe('dnd5e:activities:thoughtful');
+  fireEvent.click(panel.getByRole('button', { name: '3D' }));
+  fireEvent.click(button('Undo'));
+  expect(storage.document()).toEqual(before);
+});
+
+it('deals a site list across families to the same cast member without changing bindings', () => {
+  const original = seed();
+  const looks = [
+    'dnd5e:npcs:village:male-01-style-03-b',
+    'dnd5e:npcs:kingdom:merchant-01',
+  ];
+  original.draft.scene.castRoles = [
+    {
+      id: 'court',
+      name: 'Nobles',
+      lookRefs: looks,
+      defaultActivityRef: 'dnd5e:activities:thoughtful',
+      lookIdles: { [looks[1]!]: 'dnd5e:activities:arms-folded' },
+    },
+    { id: 'staff', name: 'Staff', lookRefs: [looks[1]!] },
+  ];
+  const storage = new MemoryStorage(original);
+  mount(storage);
+  switchTo('3D');
+  fireEvent.click(button('Monsters & NPCs'));
+  const panel = within(
+    screen.getByRole('region', { name: 'Monsters and NPCs palette' })
+  );
+  const list = panel.getByLabelText('Cast look list');
+  fireEvent.change(list, { target: { value: 'court' } });
+  const arm = () =>
+    fireEvent.click(panel.getByRole('button', { name: 'Place on map' }));
+  arm();
+  fireEvent.change(list, { target: { value: 'staff' } });
+  expect(storage.document().draft.room.monsterDeclarations).toEqual(
+    original.draft.room.monsterDeclarations
+  );
+  fireEvent.change(list, { target: { value: 'court' } });
+  for (const q of [0, 1]) {
+    arm();
+    act(() => viewport().roomAuthoring!.onPlaceMonster!({ q, r: 0 }));
+  }
+  const placed = storage.document();
+  const pair = placed.draft.room.monsterDeclarations.slice(-2);
+  expect(new Set(pair.map((p) => p.appearanceRef))).toEqual(new Set(looks));
+  for (const actor of pair)
+    expect(placed.draft.scene.castIdleSources?.[actor.id]).toEqual({
+      roleId: 'court',
+      source: actor.appearanceRef === looks[1] ? 'look' : 'list',
+    });
+  expect(
+    pair.find((p) => p.appearanceRef === looks[1])?.defaultActivityRef
+  ).toBe('dnd5e:activities:arms-folded');
+  expect(
+    pair.find((p) => p.appearanceRef === looks[0])?.defaultActivityRef
+  ).toBe('dnd5e:activities:thoughtful');
+  expect(pair.map((p) => p.ref)).toEqual([
+    'dnd5e:monsters:goblin',
+    'dnd5e:monsters:goblin',
+  ]);
+  expect(placed.draft.room.monsterBindings).toEqual(
+    original.draft.room.monsterBindings
+  );
+  expect(placed.draft.scene.castRoles).toEqual(original.draft.scene.castRoles);
+  fireEvent.click(button('Undo'));
+  fireEvent.click(button('Redo'));
+  expect(storage.document()).toEqual(placed);
+});
+
 it('the palette lists every cast member, including a rulebook member, and opens the cast', () => {
   const storage = new MemoryStorage(seed());
   const before = storage.document();

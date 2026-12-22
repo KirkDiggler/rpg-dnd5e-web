@@ -1,4 +1,7 @@
-import { NPC_ACTIVITY_PROFILES } from '@/generated/npcAppearanceCatalog';
+import {
+  NPC_ACTIVITY_PROFILES,
+  resolveNpcAppearance,
+} from '@/generated/npcAppearanceCatalog';
 import type { NpcActivityProfile } from './activityTypes';
 
 /** Empty retains provider/legacy default semantics; explicit unsupported values do not. */
@@ -19,7 +22,19 @@ export function unsupportedNpcDefault(input: {
 export function npcActivityProfile(input: {
   readonly appearanceRef?: string;
 }): NpcActivityProfile | undefined {
-  return NPC_ACTIVITY_PROFILES.find((profile) =>
-    profile.appearances.some((body) => body.assetRef === input.appearanceRef)
+  const ref = input.appearanceRef;
+  if (!ref) return undefined;
+  const legacy = NPC_ACTIVITY_PROFILES.find((profile) =>
+    profile.appearances.some((body) => body.assetRef === ref)
+  );
+  if (legacy) return legacy;
+  const look = resolveNpcAppearance(ref);
+  return (
+    look &&
+    NPC_ACTIVITY_PROFILES.find(
+      (profile) =>
+        profile.jointCount === look.jointCount &&
+        profile.standingHashes?.includes(look.standingSha256)
+    )
   );
 }

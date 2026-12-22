@@ -16,10 +16,11 @@ import {
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha1/types_pb';
 
 /** Bump when capture lighting, framing or pose changes. Images are mount-local. */
-export const PORTRAIT_RECIPE = 'three-quarter-right-portrait-v3';
+export const PORTRAIT_RECIPE = 'three-quarter-right-portrait-v4';
 
 export interface PortraitSource {
   readonly status: 'model';
+  readonly npcAppearanceRef?: string;
   readonly key: string;
   readonly url: string;
   readonly facingRotation: number;
@@ -90,11 +91,14 @@ export function resolvePortraitSource(
         'This exact appearance has no compatible customization profile.'
       );
     }
-    return model(
-      resolved.url,
-      [appearance.assetRef, appearance.standingSha256],
-      resolved.forwardOffset
-    );
+    return {
+      ...model(
+        resolved.url,
+        [appearance.assetRef, appearance.standingSha256],
+        resolved.forwardOffset
+      ),
+      npcAppearanceRef: appearance.assetRef,
+    };
   }
   if (member.kind === MemberKind.PLAYER) {
     const body = resolvePlayerCharacterModel(

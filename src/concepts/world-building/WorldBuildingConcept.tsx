@@ -56,6 +56,8 @@ import {
   shuffleCastLooks,
   type CastEdit,
 } from './cast';
+import { changeCastIdle, idleForLook, setCastIdleSource } from './castIdle';
+import { availableRoleLook, dealLook, setCastRoles } from './castRoles';
 import {
   WORLD_BUILDING_CATALOG,
   WORLD_BUILDING_CATALOG_BY_REF,
@@ -476,6 +478,8 @@ export function WorldBuildingConcept({
   // Synchronous owner truth lets several intents in one event compose in order,
   // rather than each rebuilding the render's old snapshot.
   const roomHistoryRef = useRef(roomHistory);
+  // A draw is transient. Only the placed actor's exact look belongs in the site.
+  const castDecks = useRef(new Map<string, string[]>());
   const setRoomHistory = useCallback(
     (
       next:
@@ -484,6 +488,12 @@ export function WorldBuildingConcept({
     ) => {
       const resolved =
         typeof next === 'function' ? next(roomHistoryRef.current) : next;
+      if (
+        typeof next !== 'function' ||
+        JSON.stringify(resolved.present.draft.scene.castRoles) !==
+          JSON.stringify(roomHistoryRef.current.present.draft.scene.castRoles)
+      )
+        castDecks.current.clear();
       roomHistoryRef.current = resolved;
       storeRoomHistory(resolved);
     },
@@ -564,6 +574,8 @@ export function WorldBuildingConcept({
   const [armedCreature, setArmedCreature] = useState<{
     ref: string;
     appearanceRef: string;
+    roleId?: string;
+    remaining?: string[];
   } | null>(null);
   const [selectedActorId, setSelectedActorId] = useState<string | null>(null);
   const [activeDrag, setActiveDrag] = useState<WorldBuildingDragPayload | null>(
@@ -1326,10 +1338,16 @@ export function WorldBuildingConcept({
       if (
         armedCreature &&
         (!member ||
-          !castPlacementAppearanceAvailable(
-            member,
-            armedCreature.appearanceRef
-          ))
+          !(armedCreature.roleId
+            ? availableRoleLook(
+                current.draft.scene.castRoles,
+                armedCreature.roleId,
+                armedCreature.appearanceRef
+              )
+            : castPlacementAppearanceAvailable(
+                member,
+                armedCreature.appearanceRef
+              )))
       )
         throw new Error('This cast member or look is no longer available.');
       const faction = member?.defaults?.faction;
@@ -1341,7 +1359,27 @@ export function WorldBuildingConcept({
           `${member!.name}'s default faction ${faction} no longer exists. Choose another in the cast.`
         );
       const id = idFactory();
+      const role = armedCreature?.roleId
+        ? current.draft.scene.castRoles?.find(
+            (row) => row.id === armedCreature.roleId
+          )
+        : undefined;
+      const defaultActivityRef =
+        role && armedCreature
+          ? idleForLook(role, armedCreature.appearanceRef)
+          : undefined;
+      const named = member ? setActorName(scene, id, member.name) : scene;
+      const placedScene =
+        role && armedCreature
+          ? setCastIdleSource(named, id, {
+              roleId: role.id,
+              source: role.lookIdles?.[armedCreature.appearanceRef]
+                ? 'look'
+                : 'list',
+            })
+          : named;
       const next = placeRoomMonster(roomDraft, {
+        ...(defaultActivityRef ? { defaultActivityRef } : {}),
         id,
         ref: member?.ref ?? armedMonsterRef,
         ...(armedCreature?.appearanceRef
@@ -1362,15 +1400,10 @@ export function WorldBuildingConcept({
                 changeMonsterFaction(next.room.monsterBindings?.[id], faction)
               ),
             };
-      if (
-        !commit(
-          member ? setActorName(scene, id, member.name) : scene,
-          selectedIds,
-          room
-        )
-      )
-        return;
+      if (!commit(placedScene, selectedIds, room)) return;
       if (armedCreature) {
+        if (armedCreature.roleId && armedCreature.remaining)
+          castDecks.current.set(armedCreature.roleId, armedCreature.remaining);
         setArmedCreature(null);
         setRoomTool('select');
       }
@@ -5370,7 +5403,11 @@ export function WorldBuildingConcept({
                       }
                     : null,
                 armPlacement: guardSnapshotIntent(
-                  (ref: string, appearanceRef: string): boolean => {
+                  (
+                    ref: string,
+                    appearanceRef: string,
+                    roleId?: string
+                  ): boolean => {
                     if (refuseWhilePublishing()) return false;
                     const member = castMemberOf(
                       roomHistoryRef.current.present,
@@ -5380,7 +5417,47 @@ export function WorldBuildingConcept({
                       return rejectEdit(
                         new Error(`${ref} is not in the cast.`)
                       );
-                    if (
+                    const roles =
+                      roomHistoryRef.current.present.draft.scene.castRoles;
+                    let draw: ReturnType<typeof dealLook> | undefined;
+                    if (roleId !== undefined) {
+                      const role = roles?.find((row) => row.id === roleId);
+                      if (!role)
+                        return rejectEdit(
+                          new Error('Cast list no longer exists.')
+                        );
+                      if (!appearanceRef) {
+                        if (
+                          role.lookRefs.some(
+                            (key) => !availableRoleLook(roles, roleId, key)
+                          )
+                        )
+                          return rejectEdit(
+                            new Error(
+                              'Repair unavailable looks or idles before shuffling.'
+                            )
+                          );
+                        try {
+                          draw = dealLook(
+                            role.lookRefs,
+                            castDecks.current.get(roleId) ?? [],
+                            Math.random
+                          );
+                        } catch (error) {
+                          return rejectEdit(error);
+                        }
+                      }
+                      if (
+                        !availableRoleLook(
+                          roles,
+                          roleId,
+                          draw?.appearanceRef ?? appearanceRef
+                        )
+                      )
+                        return rejectEdit(
+                          new Error('That look is unavailable in this list.')
+                        );
+                    } else if (
                       !castPlacementAppearanceAvailable(member, appearanceRef)
                     )
                       return rejectEdit(
@@ -5392,7 +5469,12 @@ export function WorldBuildingConcept({
                       );
                     cancelTransients();
                     setArmedMonsterRef(member.ref);
-                    setArmedCreature({ ref: member.ref, appearanceRef });
+                    setArmedCreature({
+                      ref: member.ref,
+                      appearanceRef: draw?.appearanceRef ?? appearanceRef,
+                      roleId,
+                      remaining: draw?.remaining,
+                    });
                     setRoomTool('monster');
                     setTool('select');
                     setSelectedActorId(null);
@@ -6313,10 +6395,9 @@ export function WorldBuildingConcept({
                   ) : null,
               },
               propControls: {
-                openLibrary: paletteTarget ? () => browseLooks() : undefined,
+                openLibrary: () => browseLooks(),
                 renderLibrary: (switchView) =>
-                  libraryView &&
-                  paletteTarget && (
+                  libraryView && (
                     <PaletteDiscovery
                       key={roomDraft.id}
                       open={libraryView.open}
@@ -6325,13 +6406,30 @@ export function WorldBuildingConcept({
                       close={() => showLibrary({ open: false })}
                       regions={roomDraft.room.regions}
                       target={paletteTarget}
+                      roles={roomDraft.scene.castRoles}
+                      idleControls={{
+                        draft: roomDraft,
+                        apply: (roleId, idle, existing) =>
+                          editRegionById((draft) =>
+                            changeCastIdle(draft, roleId, idle, existing)
+                          ),
+                      }}
+                      changeRoles={(roles) =>
+                        editRegionById((draft) => ({
+                          ...draft,
+                          scene: setCastRoles(draft.scene, roles),
+                        }))
+                      }
                       choose={setPaletteRegion}
                       looks={
-                        roomDraft.scene.regionPresentation?.[paletteTarget.id]
-                          ?.propPalette ?? []
+                        (paletteTarget &&
+                          roomDraft.scene.regionPresentation?.[paletteTarget.id]
+                            ?.propPalette) ??
+                        []
                       }
                       atlas={materialCatalog.catalog?.atlas}
                       change={(looks) =>
+                        paletteTarget &&
                         editRegionById((draft) =>
                           setPalette(draft, paletteTarget.id, looks)
                         )

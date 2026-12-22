@@ -1,5 +1,12 @@
 import type { RegionPresentation, RegionResolution } from './authoringRegions';
 import { castMemberOf, type CastMember } from './cast';
+import {
+  castIdleSource,
+  setCastIdleSource,
+  supportsIdle,
+  type CastIdleSource,
+} from './castIdle';
+import type { CastRole } from './castRoles';
 import { authoredActorName, setActorName } from './creaturePalette';
 import { validateMaterialChannels } from './materialChannels';
 import { validateMaterialOverrides } from './materialOverrides';
@@ -135,6 +142,10 @@ export type StudioArrangeSelection = ArrangeSelectionIdentity &
         readonly target: Extract<StudioArrangeTarget, { kind: 'actor' }>;
         readonly monster: Readonly<RoomMonsterPlacement>;
         readonly mapName?: string;
+        readonly idleLink?: {
+          role: CastRole;
+          source: CastIdleSource['source'];
+        };
         readonly startingCell: Readonly<RoomMonsterPlacement['startingCell']>;
       }
     | {
@@ -200,6 +211,7 @@ export interface StudioActorArrangeEdit {
   readonly appearanceRef?: string | null;
   /** Omitted leaves it unchanged; null removes the authored override. */
   readonly defaultActivityRef?: string | null;
+  readonly idleSource?: 'list' | 'look';
   readonly target: Extract<StudioArrangeTarget, { kind: 'actor' }>;
   readonly location?: RoomHexCell;
   /** Omitted means unchanged; default deletes only the facing key. */
@@ -462,9 +474,15 @@ export function projectStudioArrange(
       const monster = draft.room.monsterDeclarations.find(
         (candidate) => candidate.id === target.id
       );
+      const link = castIdleSource(draft.scene, target.id);
+      const role =
+        link && draft.scene.castRoles?.find((r) => r.id === link.roleId);
       return monster
         ? {
             ...identity,
+            ...(role && link
+              ? { idleLink: { role, source: link.source } }
+              : {}),
             kind: 'actor',
             target,
             monster,
@@ -693,12 +711,31 @@ export function applyStudioActorArrange(
       monster.id,
       intent.materialChannels
     );
-  if (intent.defaultActivityRef !== undefined) {
-    next = setRoomMonsterDefaultActivity(
-      next,
-      monster.id,
-      intent.defaultActivityRef ?? undefined
-    );
+  if (intent.idleSource || intent.defaultActivityRef !== undefined) {
+    const link = castIdleSource(next.scene, monster.id);
+    let idle = intent.defaultActivityRef ?? undefined;
+    if (intent.idleSource) {
+      const role = next.scene.castRoles?.find((r) => r.id === link?.roleId);
+      if (!role || !monster.appearanceRef)
+        throw new Error('The cast list is unavailable.');
+      idle =
+        intent.idleSource === 'look'
+          ? role.lookIdles?.[monster.appearanceRef]
+          : role.defaultActivityRef;
+      if (
+        (intent.idleSource === 'look' && !idle) ||
+        !supportsIdle(monster.appearanceRef, idle)
+      )
+        throw new Error('The selected idle is unavailable for this look.');
+    }
+    next = setRoomMonsterDefaultActivity(next, monster.id, idle);
+    if (link) {
+      const scene = setCastIdleSource(next.scene, monster.id, {
+        ...link,
+        source: intent.idleSource ?? 'individual',
+      });
+      if (scene !== next.scene) next = { ...next, scene };
+    }
   }
   return next;
 }

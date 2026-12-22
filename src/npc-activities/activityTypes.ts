@@ -30,6 +30,8 @@ export interface NpcActivityProfile {
   readonly walkActivityRef: string;
   readonly activities: Readonly<Record<string, NpcActivity>>;
   readonly poseBridges: readonly string[];
+  /** Exact additional standing resources proven against this library. */
+  readonly standingHashes?: readonly string[];
   readonly appearances: readonly {
     readonly assetRef: string;
     readonly standingSha256: string;

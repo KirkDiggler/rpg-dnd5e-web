@@ -1,5 +1,6 @@
 import { Dices, X } from 'lucide-react';
 import { useState } from 'react';
+import { CompactRoll } from './CompactRoll';
 import { RollReadout } from './RollReadout';
 import styles from './TableDiceDrawer.module.css';
 import { TossTray, type Playback } from './TossTray';
@@ -11,6 +12,8 @@ interface Props {
   onRoll: () => void;
   label?: string;
 }
+/** Single-roll test harness for switching between the real compact and expanded
+ * readouts without the live session or the Concepts multi-roller fixture. */
 export function TableDiceDrawer({
   playback,
   busy,
@@ -64,7 +67,15 @@ export function TableDiceDrawer({
         <div className={styles.closed}>
           {result && (
             <output aria-live="polite" title={label}>
-              {result}
+              {playback && !error ? (
+                <CompactRoll
+                  key={playback.start}
+                  playback={playback}
+                  label={label}
+                />
+              ) : (
+                result
+              )}
             </output>
           )}
           <button

@@ -1,4 +1,7 @@
-import { chooseNpcAppearance } from '@/npc-appearances/npcAppearanceChoices';
+import {
+  appearanceFamiliesFor,
+  chooseNpcAppearance,
+} from '@/npc-appearances/npcAppearanceChoices';
 import type {
   WorldAtlasAppearanceGroup,
   WorldAtlasMaterial,
@@ -49,10 +52,11 @@ function npcFields(input: AppearanceSheetInput): AppearanceField[] {
   if (input.selection.kind !== 'actor') return [];
   const ref =
     input.draft.appearanceRef ?? input.selection.monster.appearanceRef ?? '';
-  const current = input.npcFamilies
+  const families = appearanceFamiliesFor(ref, input.npcFamilies);
+  const current = families
     .flatMap((family) => family.looks)
     .find((look) => look.assetRef === ref);
-  const family = input.npcFamilies.find(
+  const family = families.find(
     (row) => row.ref === (current?.look?.familyRef ?? current?.assetRef)
   );
   const fields: AppearanceField[] = [

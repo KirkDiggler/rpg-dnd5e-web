@@ -28,11 +28,43 @@ it('shows closed results and retains the same throw across toggles', () => {
   expect(screen.getByText('14')).toBeTruthy();
   expect(onRoll).not.toHaveBeenCalled();
 });
+it('identifies contributed dice in the closed and expanded results', () => {
+  const [first, second, bonus] = hudRolls[0].plan.dice;
+  expect(first.presentation?.appearance).toEqual(
+    second.presentation?.appearance
+  );
+  expect(bonus.presentation?.appearance).not.toEqual(
+    first.presentation?.appearance
+  );
+  expect(hudRolls[4].plan.dice[0].presentation?.appearance).not.toEqual(
+    first.presentation?.appearance
+  );
+  render(
+    <TableDiceDrawer
+      playback={{
+        start: 0,
+        duration: 0,
+        rolls: [
+          { sides: 4, value: 4, frames: [], presentation: bonus.presentation },
+        ],
+      }}
+      busy={false}
+      error={false}
+      onRoll={vi.fn()}
+    />
+  );
+  expect(screen.getByTitle(/Bless · Mira/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Open dice tray' }));
+  expect(screen.getByTitle(/Bless · Mira/)).toBeTruthy();
+});
+
 it('reads attack, damage, save and reroll terms from generated session acts', () => {
   expect(hudRolls.map((r) => r.act.body.case)).toEqual([
     'attack',
     'attack',
     'save',
+    'attack',
+    'attack',
     'attack',
   ]);
   expect(hudRolls.map((r) => r.plan.dice.map((d) => d.sides))).toEqual([
@@ -40,6 +72,8 @@ it('reads attack, damage, save and reroll terms from generated session acts', ()
     [8],
     [20],
     [6, 6, 4],
+    [20],
+    [20, 4],
   ]);
   expect(hudRolls[3].plan.rerolls[0]).toMatchObject({
     before: 2,
