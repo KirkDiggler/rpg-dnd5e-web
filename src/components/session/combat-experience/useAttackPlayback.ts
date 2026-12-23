@@ -114,6 +114,7 @@ export function useAttackPlayback(
       onDiceReleaseRequest(createNeutralRelease(managed.request));
     else if (managed.semanticFallback) onSemanticReleaseRequest();
   }, [done, managed, onDiceReleaseRequest, onSemanticReleaseRequest]);
+  const openExperienceIds = new Set<string>();
   const active: LiveThrow[] = [];
   const verdicts: string[] = [];
   const targets = new Set(view.unresolvedAttackTargets);
@@ -122,6 +123,7 @@ export function useAttackPlayback(
   for (const r of records) {
     const play = plays.get(r.key);
     if (play?.resolved) continue;
+    if (play) openExperienceIds.add(play.experienceId);
     if (play?.active) {
       active.push(play.active);
       if (play.verdict)
@@ -141,6 +143,7 @@ export function useAttackPlayback(
   const last = state.otherStory.at(-1)?.fact;
   return {
     active,
+    openExperienceIds,
     pendingCauses: causes,
     verdicts,
     story: view.story.filter((row) => !held.has(row.id) && !hidden.has(row.id)),

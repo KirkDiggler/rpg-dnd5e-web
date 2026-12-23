@@ -24,7 +24,12 @@ export class AttackPlayback {
   resolved = false;
   readonly trace: { id: string; exit: ThrowExit }[] = [];
 
-  constructor(id: string, attack: AttackAct, name: string, notify: () => void) {
+  constructor(
+    readonly experienceId: string,
+    attack: AttackAct,
+    name: string,
+    notify: () => void
+  ) {
     this.notify = notify;
     const roller = { id: attack.by?.id ?? '', name };
     const label = attack.attack?.name || 'Attack';
@@ -32,9 +37,9 @@ export class AttackPlayback {
     const first =
       roll &&
       this.timeline.add({
-        experienceId: id,
+        experienceId,
         rollId: 'attack',
-        id: `${id}/attack`,
+        id: `${experienceId}/attack`,
         roller,
         kind: 'attack',
         label,
@@ -56,9 +61,9 @@ export class AttackPlayback {
       if (rolls.some((r) => r.terms.length || r.dice.length)) {
         const damage = this.timeline.add(
           {
-            experienceId: id,
+            experienceId,
             rollId: 'damage',
-            id: `${id}/damage`,
+            id: `${experienceId}/damage`,
             roller,
             kind: 'damage',
             label,

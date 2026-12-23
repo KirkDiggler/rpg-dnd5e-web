@@ -27,6 +27,10 @@ export interface LiveThrow extends ThrowCue {
 }
 
 export interface LiveDiceDrawerProps {
+  /** Started experiences, not queued swings. Keep their rows even when no
+   * throw is active (e.g. a choice). Removal allows history expiry; it is
+   * not a verdict or a request to finish a cancelled throw. */
+  readonly openExperienceIds: ReadonlySet<string>;
   /** At most one per roller. Removal cancels work. Key by id, not array position. */
   readonly active: readonly LiveThrow[];
 }
