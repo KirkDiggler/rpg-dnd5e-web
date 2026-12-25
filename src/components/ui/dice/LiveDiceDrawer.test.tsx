@@ -29,6 +29,8 @@ vi.mock('./playground/TossTray', () => ({
 function cue(id = 'a', name = 'Mira'): LiveThrow {
   return {
     id,
+    experienceId: `entry-${id}`,
+    rollId: 'damage',
     roller: { id: name, name },
     kind: 'damage',
     label: 'Damage',
@@ -82,7 +84,10 @@ const click = (name: RegExp) =>
   fireEvent.click(screen.getByRole('button', { name }));
 const view = (...active: LiveThrow[]) => (
   <StrictMode>
-    <LiveDiceDrawer active={active} />
+    <LiveDiceDrawer
+      active={active}
+      openExperienceIds={new Set(active.map((t) => t.experienceId))}
+    />
   </StrictMode>
 );
 beforeEach(() => {

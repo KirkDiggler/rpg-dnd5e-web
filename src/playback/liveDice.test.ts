@@ -3,6 +3,8 @@ import { releaseThrow, type ThrowCue } from './liveDice';
 import { Timeline } from './timeline';
 
 const cue: ThrowCue = {
+  experienceId: 'swing-1',
+  rollId: 'attack',
   id: 'throw-1',
   roller: { id: 'alice', name: 'Alice' },
   kind: 'attack',
@@ -17,9 +19,10 @@ describe('released drawer throws', () => {
     (exit) => {
       const timeline = new Timeline<ThrowCue>();
       const first = timeline.add(cue);
-      timeline.add({ ...cue, id: 'throw-2', kind: 'damage' }, [
-        first.completed,
-      ]);
+      timeline.add(
+        { ...cue, rollId: 'damage', id: 'throw-2', kind: 'damage' },
+        [first.completed]
+      );
       const notify = vi.fn();
       const live = releaseThrow(timeline.takeReady()[0]!, notify);
       expect(timeline.takeReady()).toEqual([]);

@@ -3,14 +3,20 @@ import type { Playback } from './timeline';
 
 /** A single released pool. No target, verdict, future rolls or game commands. */
 export interface ThrowCue {
-  /** Unique playback instance, not the provider's presentation token. */
+  /** Opaque, seat-local history entry. A second swing starts a new entry. */
+  readonly experienceId: string;
+  /** Within this experience, contributions share the original roll's key.
+   * Damage starts a new roll. Compare keys; never parse them or group by kind. */
+  readonly rollId: string;
+  /** Unique throw instance, not the provider's presentation token. */
   readonly id: string;
   readonly roller: { readonly id: string; readonly name: string };
   readonly kind: 'attack' | 'damage' | 'save' | 'contribution';
   readonly label: string;
   /** Ordered recorded components, including flat modifiers. Never roll new dice. */
   readonly rolls: readonly Roll[];
-  /** Supplied result for this pool only. Do not reconstruct it from faces. */
+  /** Supplied roll total to reveal after this throw. For a contribution this
+   * is the updated total, not the sum of the new dice. Never add it again. */
   readonly total: number;
 }
 
@@ -22,6 +28,10 @@ export interface LiveThrow extends ThrowCue {
 }
 
 export interface LiveDiceDrawerProps {
+  /** Started experiences, not queued swings. Keep their rows even when no
+   * throw is active (e.g. a choice). Removal allows history expiry; it is
+   * not a verdict or a request to finish a cancelled throw. */
+  readonly openExperienceIds: ReadonlySet<string>;
   /** At most one per roller. Removal cancels work. Key by id, not array position. */
   readonly active: readonly LiveThrow[];
 }

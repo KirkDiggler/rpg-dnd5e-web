@@ -28,9 +28,13 @@ export function useReleasedFixtures() {
   function deliver(beats: readonly Beat[]) {
     for (const beat of beats) {
       const after = scope.tails.get(beat.roller);
+      // Fixture beats are standalone; adjacent beats need not be related.
+      const id = `fixture-${scope.next++}`;
       const task = scope.timeline.add(
         {
-          id: `fixture-${scope.next++}`,
+          experienceId: id,
+          rollId: 'standalone',
+          id,
           roller: { id: beat.roller, name: beat.name },
           kind: beat.kind,
           label: beat.label,

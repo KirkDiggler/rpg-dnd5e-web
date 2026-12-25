@@ -1,0 +1,95 @@
+{
+  "opening": {
+    "presentationId": "presentation_1",
+    "audience": {
+      "kind": "PARTY_KIND_MEMBER",
+      "id": "alice"
+    },
+    "offer": {
+      "ref": "dnd5e:conditions:inspired",
+      "name": "Bardic Inspiration"
+    },
+    "roll": {
+      "expression": "1d20+5",
+      "dice": [15],
+      "modifiers": [
+        {
+          "source": "Longsword",
+          "value": 5,
+          "sourceRef": "dnd5e:weapons:longsword"
+        }
+      ],
+      "total": 20,
+      "terms": [
+        {
+          "count": 1,
+          "dieSize": 20,
+          "faces": [15],
+          "sourceRef": "dnd5e:weapons:longsword",
+          "sourceName": "Longsword",
+          "sourceId": "alice",
+          "rolled": [15]
+        }
+      ]
+    }
+  },
+  "keep": {
+    "expression": "1d20+5",
+    "dice": [15],
+    "modifiers": [
+      {
+        "source": "Longsword",
+        "value": 5,
+        "sourceRef": "dnd5e:weapons:longsword"
+      }
+    ],
+    "total": 20,
+    "against": 13,
+    "beaten": true,
+    "terms": [
+      {
+        "count": 1,
+        "dieSize": 20,
+        "faces": [15],
+        "sourceRef": "dnd5e:weapons:longsword",
+        "sourceName": "Longsword",
+        "sourceId": "alice",
+        "rolled": [15]
+      }
+    ]
+  },
+  "spend": {
+    "expression": "1d20+1d6+5",
+    "dice": [15, 6],
+    "modifiers": [
+      {
+        "source": "Longsword",
+        "value": 5,
+        "sourceRef": "dnd5e:weapons:longsword"
+      }
+    ],
+    "total": 26,
+    "against": 13,
+    "beaten": true,
+    "terms": [
+      {
+        "count": 1,
+        "dieSize": 20,
+        "faces": [15],
+        "sourceRef": "dnd5e:weapons:longsword",
+        "sourceName": "Longsword",
+        "sourceId": "alice",
+        "rolled": [15]
+      },
+      {
+        "count": 1,
+        "dieSize": 6,
+        "faces": [6],
+        "sourceRef": "dnd5e:conditions:inspired",
+        "sourceName": "Bardic Inspiration",
+        "sourceId": "bella",
+        "rolled": [6]
+      }
+    ]
+  }
+}

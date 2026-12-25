@@ -60,12 +60,12 @@ function setup(viewer: string) {
 }
 
 describe('attack release after combat pacing', () => {
-  it('leaves a paused response with the existing choice flow', () => {
+  it('does not start a competing map throw before the opening trace arrives', () => {
     const { result, fixture } = setup('aldric');
     fixture.response.paused = true;
     act(() => result.current.raw.acceptAttackResponse(fixture.responseFact));
     expect(result.current.shown.active).toEqual([]);
-    expect(result.current.shown.diceEvents).toHaveLength(1);
+    expect(result.current.shown.diceEvents).toHaveLength(0);
   });
   it.each(['aldric', 'witness'])(
     'protects Story, result and the map on %s while the feed advances',
@@ -83,6 +83,7 @@ describe('attack release after combat pacing', () => {
       );
       expect(result.current.raw.state.otherStory).toHaveLength(2);
       expect(result.current.shown.active).toHaveLength(0);
+      expect(result.current.shown.openExperienceIds).toEqual(new Set());
       expect(result.current.shown.story).toEqual([]);
       expect(
         result.current.shown.unresolvedAttackTargets.has('skeleton-guard')
@@ -90,6 +91,8 @@ describe('attack release after combat pacing', () => {
       rerender({ paused: false, member: viewer });
       const d20 = result.current.shown.active[0]!;
       expect(d20.kind).toBe('attack');
+      const open = new Set([d20.experienceId]);
+      expect(result.current.shown.openExperienceIds).toEqual(open);
       expect(result.current.shown.diceEvents).toEqual([]);
       act(() => d20.finish('settled'));
       expect(result.current.shown.verdicts).toEqual(['Aldric · Hit']);
@@ -101,8 +104,16 @@ describe('attack release after combat pacing', () => {
       ).toBe(true);
       const damage = result.current.shown.active[0]!;
       expect(damage.kind).toBe('damage');
+      expect(result.current.shown.openExperienceIds).toEqual(open);
+      expect(d20.experienceId).toBeTruthy();
+      expect(damage.experienceId).toBe(d20.experienceId);
+      expect(d20.rollId).toBeTruthy();
+      expect(damage.rollId).toBeTruthy();
+      expect(damage.rollId).not.toBe(d20.rollId);
+      expect(damage.id).not.toBe(d20.id);
       act(() => damage.finish('settled'));
       expect(result.current.shown.active).toHaveLength(0);
+      expect(result.current.shown.openExperienceIds).toEqual(new Set());
       expect(result.current.shown.story).toHaveLength(2);
       expect(result.current.shown.result?.damage).toBe(8);
       expect(result.current.shown.unresolvedAttackTargets.size).toBe(0);
@@ -129,13 +140,23 @@ describe('attack release after combat pacing', () => {
       'aldric',
       'guard',
     ]);
+    expect(other!.experienceId).not.toBe(first!.experienceId);
+    expect(result.current.shown.openExperienceIds).toEqual(
+      new Set([first!.experienceId, other!.experienceId])
+    );
     act(() => other!.finish('settled'));
     expect(result.current.shown.active).toEqual([first]);
+    expect(result.current.shown.openExperienceIds).toEqual(
+      new Set([first!.experienceId])
+    );
     act(() => first!.finish('settled'));
     expect(result.current.shown.active[0]?.kind).toBe('damage');
     act(() => result.current.shown.active[0]!.finish('settled'));
     expect(result.current.shown.active[0]?.kind).toBe('attack');
     expect(result.current.shown.active[0]?.id).not.toBe(first!.id);
+    expect(result.current.shown.active[0]?.experienceId).not.toBe(
+      first!.experienceId
+    );
   });
   it('bypasses a silent renderer for each released throw, not a walk still playing', () => {
     vi.useFakeTimers();

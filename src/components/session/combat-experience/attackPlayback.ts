@@ -4,10 +4,15 @@ import {
   type ThrowCue,
   type ThrowExit,
 } from '@/playback/liveDice';
-import { Timeline } from '@/playback/timeline';
+import { Timeline, type Marker } from '@/playback/timeline';
+import { create, equals } from '@bufbuild/protobuf';
 import {
   AttackOutcome,
+  RollDiceTermSchema,
+  RollSchema,
   type AttackAct,
+  type Roll,
+  type RollWindowOpened,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 
 type Verdict = 'Hit' | 'Critical hit' | 'Miss';
@@ -24,22 +29,87 @@ export class AttackPlayback {
   resolved = false;
   readonly trace: { id: string; exit: ThrowExit }[] = [];
 
-  constructor(id: string, attack: AttackAct, name: string, notify: () => void) {
+  private readonly roller: ThrowCue['roller'];
+  private readonly opening?: Roll;
+  private readonly afterOpening: Marker[];
+  private appended = false;
+
+  constructor(
+    readonly experienceId: string,
+    initial: AttackAct | RollWindowOpened,
+    name: string,
+    notify: () => void
+  ) {
     this.notify = notify;
-    const roller = { id: attack.by?.id ?? '', name };
-    const label = attack.attack?.name || 'Attack';
-    const roll = attack.roll;
+    const window = !('outcome' in initial);
+    this.roller = {
+      id: (window ? initial.audience : initial.by)?.id ?? '',
+      name,
+    };
+    const label = (!window && initial.attack?.name) || 'Attack';
+    const roll = initial.roll;
+    if (window) this.opening = roll;
     const first =
       roll &&
       this.timeline.add({
-        id: `${id}/attack`,
-        roller,
+        experienceId,
+        rollId: 'attack',
+        id: `${experienceId}/attack`,
+        roller: this.roller,
         kind: 'attack',
         label,
         rolls: [{ ...roll, against: undefined, beaten: undefined }],
         total: roll.total,
       });
-    let after = first ? [first.completed] : [];
+    this.afterOpening = first ? [first.completed] : [];
+    if (!window) this.appendOutcome(initial);
+  }
+
+  get openingSettled() {
+    return this.started && this.active?.kind !== 'attack';
+  }
+
+  /** The outcome may arrive before the first throw finishes or long after.
+   * No job (and therefore no throw timer) is running during the decision. */
+  appendOutcome(attack: AttackAct) {
+    if (this.appended) return;
+    this.appended = true;
+    const { experienceId, roller, opening } = this;
+    const label = attack.attack?.name || 'Attack';
+    let after = this.afterOpening;
+    const final = attack.roll;
+    // Toolkit #3118: a matching opening is an unchanged prefix of TERMS,
+    // not faces. Never replay the prefix or guess when it differs.
+    if (
+      opening &&
+      final &&
+      opening.terms.length &&
+      final.terms.length > opening.terms.length &&
+      opening.terms.every((term, i) =>
+        equals(RollDiceTermSchema, term, final.terms[i])
+      )
+    ) {
+      const terms = final.terms.slice(opening.terms.length);
+      const contribution = this.timeline.add(
+        {
+          experienceId,
+          rollId: 'attack',
+          id: `${experienceId}/contribution`,
+          roller,
+          kind: 'contribution',
+          label,
+          rolls: [
+            create(RollSchema, {
+              terms,
+              dice: terms.flatMap((term) => term.faces),
+            }),
+          ],
+          total: final.total,
+        },
+        after
+      );
+      after = [contribution.completed];
+    }
     if (attack.outcome === AttackOutcome.MISS) {
       after = [this.timeline.add('Miss', after).completed];
     } else if (attack.outcome === AttackOutcome.HIT) {
@@ -54,7 +124,9 @@ export class AttackPlayback {
       if (rolls.some((r) => r.terms.length || r.dice.length)) {
         const damage = this.timeline.add(
           {
-            id: `${id}/damage`,
+            experienceId,
+            rollId: 'damage',
+            id: `${experienceId}/damage`,
             roller,
             kind: 'damage',
             label,
@@ -67,6 +139,10 @@ export class AttackPlayback {
       }
     }
     this.timeline.add('resolved', after);
+    if (this.started) {
+      this.advance();
+      this.notify();
+    }
   }
   start() {
     if (this.started) return;

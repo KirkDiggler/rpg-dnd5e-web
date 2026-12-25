@@ -40,20 +40,45 @@ export function useAttackPlayback(
   );
   const records = useMemo(() => {
     if (!enabled) return [];
-    // A post-roll choice already has a d20. Leave that flow with its owner.
     const outcomes = new Set<string>();
     const windows = new Set<string>();
+    const finals = new Map<string, CombatPresentationRecord>();
     for (const prior of state.presentations) {
       if (prior.supersededByOutcome) outcomes.add(prior.supersededByOutcome);
+      if (prior.act?.body.case === 'attack' && prior.presentationId)
+        finals.set(prior.presentationId, prior);
       if (prior.act?.body.case === 'clock' && prior.presentationId)
         windows.add(prior.presentationId);
     }
-    return state.presentations.filter(
-      (record) =>
-        ordinary(record) &&
-        !outcomes.has(record.key) &&
-        !windows.has(record.presentationId ?? '')
-    );
+    return state.presentations.flatMap<{
+      start: CombatPresentationRecord;
+      final?: CombatPresentationRecord;
+    }>((start) => {
+      const token = start.presentationId;
+      if (
+        start.act?.body.case === 'clock' &&
+        token &&
+        start.act.body.value.rollWindow?.roll?.terms?.length &&
+        start.eventSource === 'live' &&
+        !start.conflicted &&
+        start.authority.roller
+      ) {
+        const final = finals.get(token);
+        if (
+          final &&
+          (final.conflicted ||
+            final.eventSource !== 'live' ||
+            final.authority.roller !== start.authority.roller)
+        )
+          return [];
+        return [{ start, final }];
+      }
+      return ordinary(start) &&
+        !outcomes.has(start.key) &&
+        !windows.has(token ?? '')
+        ? [{ start }]
+        : [];
+    });
   }, [enabled, state.presentations]);
   useLayoutEffect(
     () => () => {
@@ -64,48 +89,68 @@ export function useAttackPlayback(
   );
   useLayoutEffect(() => {
     const lanes = new Set<string>();
-    const keys = new Set(records.map((r) => r.key));
+    const keys = new Set(records.map(({ start }) => start.key));
     for (const [key, play] of plays)
       if (!keys.has(key)) {
         play.cancel();
         plays.delete(key);
       }
-    for (const r of records) {
+    for (const { start: r, final } of records) {
       const event = r.act;
-      if (event?.body.case !== 'attack') continue;
+      if (!event) continue;
+      const initial =
+        event.body.case === 'attack'
+          ? event.body.value
+          : event.body.case === 'clock'
+            ? event.body.value.rollWindow
+            : undefined;
+      if (!initial) continue;
       const roller = r.authority.roller;
       const row = actStoryId(event, r.actIndex ?? 0);
       let play = plays.get(r.key);
       if (play?.resolved) continue;
       if (lanes.has(roller)) continue;
       lanes.add(roller);
-      if (play || hidden.has(row)) continue;
-      play = new AttackPlayback(
-        `${seat}/${row}`,
-        event.body.value,
-        state.memberNames[roller] ?? roller,
-        refresh
-      );
-      plays.set(r.key, play);
-      play.start();
-      refresh();
+      if (hidden.has(row)) continue;
+      if (!play) {
+        play = new AttackPlayback(
+          `${seat}/${row}`,
+          initial,
+          state.memberNames[roller] ?? roller,
+          refresh
+        );
+        plays.set(r.key, play);
+        play.start();
+        refresh();
+      }
+      if (
+        final?.act?.body.case === 'attack' &&
+        !hidden.has(actStoryId(final.act, final.actIndex ?? 0))
+      )
+        play.appendOutcome(final.act.body.value);
     }
   });
   const current = selectCurrentPresentation(state);
-  const managed = records.find((r) => r.key === current?.key);
-  // A normal response can arrive before its trace. Do not start a competing
-  // map throw while waiting for the matching Act. A paused choice still owns
-  // its original d20; it cannot wait for an outcome that requires an answer.
+  const sequence = records.find(
+    ({ start, final }) =>
+      start.key === current?.key || (final && final.key === current?.key)
+  );
+  const managed = sequence && current;
+  // Wait for the opening window, NOT the outcome that needs the answer.
+  // A legacy window without terms still gets the existing map throw.
   const awaitingTrace =
     enabled &&
     current?.authority.kind === 'attack' &&
     current.responseAccepted &&
     !current.eventAccepted &&
-    !current.authority.paused &&
     Boolean(current.presentationId) &&
     !current.conflicted;
   const ownsDice = Boolean(managed) || awaitingTrace;
-  const done = managed && plays.get(managed.key)?.resolved;
+  const currentPlay = sequence && plays.get(sequence.start.key);
+  const done =
+    managed?.act?.body.case === 'clock'
+      ? currentPlay?.openingSettled
+      : currentPlay?.resolved;
   const { onDiceReleaseRequest, onSemanticReleaseRequest } = view;
   useLayoutEffect(() => {
     if (!done || managed?.settlement !== 'armed' || !managed.localPlayerOwned)
@@ -114,21 +159,32 @@ export function useAttackPlayback(
       onDiceReleaseRequest(createNeutralRelease(managed.request));
     else if (managed.semanticFallback) onSemanticReleaseRequest();
   }, [done, managed, onDiceReleaseRequest, onSemanticReleaseRequest]);
+  const openExperienceIds = new Set<string>();
   const active: LiveThrow[] = [];
   const verdicts: string[] = [];
   const targets = new Set(view.unresolvedAttackTargets);
   const held = new Set<string>();
   const causes = new Set<string>();
-  for (const r of records) {
+  const settledWindows = new Set<string>();
+  for (const { start: r, final } of records) {
     const play = plays.get(r.key);
+    if (r.act?.body.case === 'clock' && play?.openingSettled)
+      settledWindows.add(actStoryId(r.act, r.actIndex ?? 0));
     if (play?.resolved) continue;
+    if (play) openExperienceIds.add(play.experienceId);
     if (play?.active) {
       active.push(play.active);
       if (play.verdict)
         verdicts.push(`${play.active.roller.name} · ${play.verdict}`);
     }
     if (r.authority.target) targets.add(r.authority.target);
-    if (r.act) held.add(actStoryId(r.act, r.actIndex ?? 0));
+    if (r.act && (r.act.body.case === 'attack' || !play?.openingSettled))
+      held.add(actStoryId(r.act, r.actIndex ?? 0));
+    if (final?.authority.target) targets.add(final.authority.target);
+    if (final?.act) {
+      held.add(actStoryId(final.act, final.actIndex ?? 0));
+      if (final.act.act) causes.add(final.act.act);
+    }
     if (r.act?.act) causes.add(r.act.act);
   }
   for (const { fact } of state.otherStory) {
@@ -138,9 +194,12 @@ export function useAttackPlayback(
     )
       held.add(actStoryId(fact.act, fact.index));
   }
+  for (const row of settledWindows) held.delete(row);
   const last = state.otherStory.at(-1)?.fact;
   return {
     active,
+    openExperienceIds,
+    settledWindows,
     pendingCauses: causes,
     verdicts,
     story: view.story.filter((row) => !held.has(row.id) && !hidden.has(row.id)),
