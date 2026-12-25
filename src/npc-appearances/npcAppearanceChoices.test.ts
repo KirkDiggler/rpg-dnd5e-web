@@ -26,7 +26,22 @@ describe('published NPC look choices', () => {
     }
   });
   it('offers families, not hundreds of variants in the appearance selector', () => {
-    expect(NPC_APPEARANCE_FAMILIES).toHaveLength(30);
+    expect(NPC_APPEARANCE_FAMILIES).toHaveLength(209);
+    const villagers = NPC_APPEARANCE_FAMILIES.filter(
+      (f) => f.defaultLook.sourcePack === 'polygon-fantasy-village'
+    );
+    expect(villagers.map((f) => f.defaultLook.displayName)).toEqual([
+      'Village Man 01',
+      'Village Man 02',
+      'Village Man 03',
+      'Village Man 04',
+      'Village Woman 01',
+      'Village Woman 02',
+      'Village Woman 03',
+      'Village Woman 04',
+      'Barmaid 01',
+      'Butcher 01',
+    ]);
     const kingdom = NPC_APPEARANCE_FAMILIES.filter((family) =>
       family.ref.startsWith('dnd5e:npcs:kingdom:')
     );
@@ -39,6 +54,19 @@ describe('published NPC look choices', () => {
       expect(
         new Set(family.looks.map((look) => look.look!.skinPalette))
       ).toEqual(new Set(['A', 'B', 'C']));
+    }
+  });
+
+  it('offers one Village family with four outfits and three independent complexion choices', () => {
+    const ref = 'dnd5e:npcs:village:male-01';
+    const options = npcAppearanceOptions(ref);
+    expect(options.family?.looks).toHaveLength(12);
+    expect(options.styles).toEqual(['01', '02', '03', '04']);
+    expect(options.skinPalettes).toEqual(['A', 'B', 'C']);
+    for (const look of options.family!.looks) {
+      expect(look.animationClips).toEqual(['Idle_Relaxed', 'Walk_Forward']);
+      expect(look.rulesRef).toBeNull();
+      expect(look.sourcePack).toBe('polygon-fantasy-village');
     }
   });
 

@@ -280,6 +280,28 @@ describe('creature weapon documents (#1847)', () => {
 });
 
 describe('StudioCast', () => {
+  it('creates a Village cast member with a family default and unchanged rules', () => {
+    const { latest } = harness(createEmptyCastDocument(), false);
+    fireEvent.click(button('Add monster'));
+    change('Monster', 'dnd5e:monsters:zombie');
+    change('Cast name', 'Stablehand');
+    fireEvent.click(button('Change appearance'));
+    const pick = (name: string) =>
+      fireEvent.click(screen.getByRole('radio', { name }));
+    pick('Village Man 01');
+    expect(screen.queryByRole('radio', { name: 'Style 03' })).toBeNull();
+    fireEvent.click(button('Add to cast'));
+    expect(latest().draft.scene.creaturePalette).toEqual([
+      {
+        id: 'recipe-1',
+        name: 'Stablehand',
+        ref: 'dnd5e:monsters:zombie',
+        modelRef: 'dnd5e:npcs:village:male-01',
+      },
+    ]);
+    expect(latest().scope.templates).toBeUndefined();
+  });
+
   it('adds a named zombie to the cast and changes only its appearance to human', () => {
     const { latest } = harness(createEmptyCastDocument(), false);
     fireEvent.click(button('Add monster'));

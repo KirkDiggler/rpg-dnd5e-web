@@ -15,6 +15,7 @@ import {
   type AnswerTableShape,
   type OptionEntry,
 } from './answerTableShape';
+import { setCastIdleSource } from './castIdle';
 import { setActorName } from './creaturePalette';
 import {
   documentStatePicks,
@@ -795,6 +796,7 @@ export function setRoomMonsterAppearance(
   else next.appearanceRef = appearanceRef;
   return {
     ...draft,
+    scene: setCastIdleSource(draft.scene, id),
     room: {
       ...draft.room,
       monsterDeclarations: draft.room.monsterDeclarations.map((item) =>
@@ -900,7 +902,11 @@ export function removeRoomMonster(draft: RoomDraft, id: string): RoomDraft {
     if (Object.keys(bindings).length === 0) delete room.monsterBindings;
     else room.monsterBindings = bindings;
   }
-  return { ...draft, room, scene: setActorName(draft.scene, id, null) };
+  return {
+    ...draft,
+    room,
+    scene: setCastIdleSource(setActorName(draft.scene, id, null), id),
+  };
 }
 
 export function setRoomPartyStart(

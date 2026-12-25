@@ -15,6 +15,7 @@
 import { PALETTE_MONSTERS, paletteNameForRef } from '@/author/paletteData';
 import {
   NPC_APPEARANCE_FAMILIES,
+  npcAppearanceOptions,
   type NpcAppearanceFamily,
 } from '@/npc-appearances/npcAppearanceChoices';
 import { parseRef } from '@/utils/refs';
@@ -67,10 +68,9 @@ export function castPlacementAppearanceAvailable(
 ): boolean {
   const modelRef = member.defaults?.modelRef;
   if (!modelRef && appearanceRef === '') return hasStandardCastLook(member);
-  return NPC_APPEARANCE_FAMILIES.some(
-    (family) =>
-      (modelRef === undefined || family.ref === modelRef) &&
-      family.looks.some((look) => look.assetRef === appearanceRef)
+  const { current, family } = npcAppearanceOptions(appearanceRef);
+  return (
+    !!current && !!family && (modelRef === undefined || family.ref === modelRef)
   );
 }
 

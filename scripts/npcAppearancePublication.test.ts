@@ -160,20 +160,21 @@ describe('approved NPC appearance publication', () => {
       exit: 'Idle_Thoughtful_Exit',
     });
     expect(profile.library.sha256).toBe(
-      '86a68a5c78aefd7422d050589a29f977669c46035b61bd22d6f6d48caeee4d69'
+      'f063cab4d4071d3248963ce3dcecc4487c5802a2a13f076d98dc671f570f9843'
     );
   });
-  it('exports 13 pack defaults, 66 human palettes and 204 Kingdom looks without provider extras', () => {
+  it('exports 13 pack defaults, 66 human palettes, 204 Kingdom and 12 Village looks without provider extras', () => {
     expect(GENERATED_NPC_APPEARANCE_PROVIDER).toMatchObject({
-      commit: 'fe6b5ee22c43f4ab01d2c295c3fd09cb5e587241',
+      commit: 'c86aacc4b558d9c1d7c66689e37b777e72f34162',
       releases: [
         'goblin-human-palettes-v2',
         'goblin-war-camp-v1',
         'kingdom-npcs-v1',
         'kingdom-palettes-v1',
+        'village-npcs-v1',
       ],
     });
-    expect(NPC_APPEARANCE_CATALOG).toHaveLength(283);
+    expect(NPC_APPEARANCE_CATALOG).toHaveLength(295);
     expect(new Set(NPC_APPEARANCE_CATALOG)).toEqual(
       new Set(Object.values(GENERATED_NPC_APPEARANCES))
     );
@@ -186,7 +187,7 @@ describe('approved NPC appearance publication', () => {
         )
       )
     );
-    expect(Object.keys(GENERATED_NPC_APPEARANCES)).toHaveLength(283);
+    expect(Object.keys(GENERATED_NPC_APPEARANCES)).toHaveLength(295);
   });
 
   it('retains exact standing/downed hashes, URLs, null rules, and provider-declared rig/pose metadata', () => {

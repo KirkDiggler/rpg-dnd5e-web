@@ -844,66 +844,69 @@ describe('Arrange staged fields joined to the actual document owner', () => {
     expect(screen.getByRole('group', { name: 'Appearance' })).toBeTruthy();
   });
 
-  it('saves appearance through the real owner once, with undo/redo and no rules or faction changes', () => {
-    const joined = owner();
-    joined.selectActor();
-    const before = joined.session.document;
-    const original = before.draft.room.monsterDeclarations.find(
-      (actor) => actor.id === 'goblin-1'
-    )!;
-    const writes = joined.writes();
-    const family = 'dnd5e:npcs:kingdom:merchant-01';
-    const look = 'dnd5e:npcs:kingdom:merchant-01-style-03-b';
-    change('NPC appearance', family);
-    change('Style', `${family}-style-03-a`);
-    change('Skin palette', look);
-    expect(joined.calls).toHaveLength(0);
-    expect(joined.writes()).toBe(writes);
-    apply();
-    expect(joined.calls).toHaveLength(1);
-    expect(joined.calls.at(-1)).toEqual({
-      kind: 'actor-start',
-      target: { kind: 'actor', id: 'goblin-1' },
-      appearanceRef: look,
-    });
-    expect(
-      joined.calls.every(
-        (call) =>
-          call.kind === 'actor-start' &&
-          Object.keys(call).sort().join() === 'appearanceRef,kind,target'
-      )
-    ).toBe(true);
-    expect(joined.writes()).toBe(writes + 1);
-    const chosen = joined.session.document.draft.room.monsterDeclarations.find(
-      (actor) => actor.id === 'goblin-1'
-    )!;
-    expect(chosen).toEqual({ ...original, appearanceRef: look });
-    expect(joined.session.document.draft.room.monsterBindings).toEqual(
-      before.draft.room.monsterBindings
-    );
-    const persisted = parseRoomDocumentJson(
-      joined.bytes.get(ROOM_DRAFT_STORAGE_KEY)!
-    );
-    expect(
-      persisted.draft.room.monsterDeclarations.find(
+  it.each(['dnd5e:npcs:kingdom:merchant-01', 'dnd5e:npcs:village:male-01'])(
+    'saves %s through the real owner once, with undo/redo and no rules or faction changes',
+    (family) => {
+      const joined = owner();
+      joined.selectActor();
+      const before = joined.session.document;
+      const original = before.draft.room.monsterDeclarations.find(
         (actor) => actor.id === 'goblin-1'
-      )?.appearanceRef
-    ).toBe(look);
-    act(() => joined.session.undo());
-    expect(joined.session.document).toEqual(before);
-    act(() => joined.session.redo());
-    expect(token('NPC appearance')).toBe(look);
-    expect(token('Style')).toBe(look);
-    expect(token('Skin palette')).toBe(look);
-    change('NPC appearance', '');
-    expect(screen.queryByLabelText('Style')).toBeNull();
-    apply();
-    expect(
-      joined.session.document.draft.room.monsterDeclarations.find(
-        (actor) => actor.id === 'goblin-1'
-      )
-    ).not.toHaveProperty('appearanceRef');
-  });
+      )!;
+      const writes = joined.writes();
+      const look = `${family}-style-03-b`;
+      change('NPC appearance', family);
+      change('Style', `${family}-style-03-a`);
+      change('Skin palette', look);
+      expect(joined.calls).toHaveLength(0);
+      expect(joined.writes()).toBe(writes);
+      apply();
+      expect(joined.calls).toHaveLength(1);
+      expect(joined.calls.at(-1)).toEqual({
+        kind: 'actor-start',
+        target: { kind: 'actor', id: 'goblin-1' },
+        appearanceRef: look,
+      });
+      expect(
+        joined.calls.every(
+          (call) =>
+            call.kind === 'actor-start' &&
+            Object.keys(call).sort().join() === 'appearanceRef,kind,target'
+        )
+      ).toBe(true);
+      expect(joined.writes()).toBe(writes + 1);
+      const chosen =
+        joined.session.document.draft.room.monsterDeclarations.find(
+          (actor) => actor.id === 'goblin-1'
+        )!;
+      expect(chosen).toEqual({ ...original, appearanceRef: look });
+      expect(joined.session.document.draft.room.monsterBindings).toEqual(
+        before.draft.room.monsterBindings
+      );
+      const persisted = parseRoomDocumentJson(
+        joined.bytes.get(ROOM_DRAFT_STORAGE_KEY)!
+      );
+      expect(
+        persisted.draft.room.monsterDeclarations.find(
+          (actor) => actor.id === 'goblin-1'
+        )?.appearanceRef
+      ).toBe(look);
+      act(() => joined.session.undo());
+      expect(joined.session.document).toEqual(before);
+      act(() => joined.session.redo());
+      expect(token('NPC appearance')).toBe(look);
+      expect(token('Style')).toBe(look);
+      expect(token('Skin palette')).toBe(look);
+      change('NPC appearance', '');
+      expect(screen.queryByLabelText('Style')).toBeNull();
+      apply();
+      expect(
+        joined.session.document.draft.room.monsterDeclarations.find(
+          (actor) => actor.id === 'goblin-1'
+        )
+      ).not.toHaveProperty('appearanceRef');
+    }
+  );
 
   it.each([
     'thoughtful',
@@ -916,6 +919,12 @@ describe('Arrange staged fields joined to the actual document owner', () => {
     'drunken-sway',
     'arms-folded-grumpy',
     'hands-on-hips-grumpy',
+    'kneel',
+    'wave',
+    'large-wave',
+    'eat',
+    'drink',
+    'aggressive',
   ])(
     'saves provider default %s with undo/redo and preserves it across an unsupported look change',
     (name) => {
@@ -998,7 +1007,7 @@ describe('Arrange staged fields joined to the actual document owner', () => {
       'Default activity'
     ) as HTMLSelectElement;
     expect(select.disabled).toBe(false);
-    expect(Array.from(select.options).filter((o) => o.value)).toHaveLength(11);
+    expect(Array.from(select.options).filter((o) => o.value)).toHaveLength(17);
     change('Default activity', 'dnd5e:activities:arms-folded');
     const saved = parseRoomDocumentJson(
       joined.bytes.get(ROOM_DRAFT_STORAGE_KEY)!
@@ -1013,6 +1022,46 @@ describe('Arrange staged fields joined to the actual document owner', () => {
     expect(token('Default activity')).toBe('');
     act(() => joined.session.redo());
     expect(token('Default activity')).toBe('dnd5e:activities:arms-folded');
+  });
+
+  it('distinguishes a retained list idle from an equal personal choice through Undo', () => {
+    const doc = createPopulatedStudioDocument();
+    const merchant = 'dnd5e:npcs:kingdom:merchant-01';
+    const folded = 'dnd5e:activities:arms-folded';
+    const actor = doc.draft.room.monsterDeclarations.find(
+      (a) => a.id === 'goblin-1'
+    )!;
+    actor.appearanceRef = merchant;
+    actor.defaultActivityRef = folded;
+    doc.draft.scene.castRoles = [
+      {
+        id: 'court',
+        name: 'Nobles',
+        lookRefs: [merchant],
+        defaultActivityRef: 'dnd5e:activities:thoughtful',
+      },
+    ];
+    const imported = {
+      roleId: 'court',
+      source: 'list',
+      marker: 'keep',
+    } as const;
+    doc.draft.scene.castIdleSources = { [actor.id]: imported };
+    expect(
+      parseRoomDocumentJson(stringifyRoomDraft(doc.draft, doc.scope)).draft
+        .scene.castIdleSources?.[actor.id]
+    ).toEqual(imported);
+    const joined = owner(doc);
+    joined.selectActor();
+    expect(token('Default activity')).toBe('@retained');
+    change('Default activity', folded);
+    expect(token('Default activity')).toBe(folded);
+    expect(
+      parseRoomDocumentJson(joined.bytes.get(ROOM_DRAFT_STORAGE_KEY)!).draft
+        .scene.castIdleSources?.[actor.id]
+    ).toEqual({ roleId: 'court', source: 'individual', marker: 'keep' });
+    act(() => joined.session.undo());
+    expect(token('Default activity')).toBe('@retained');
   });
 
   it('each apply-on-change picker edit is its own history entry', () => {

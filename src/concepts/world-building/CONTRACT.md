@@ -1082,6 +1082,80 @@ instantiate actors. The toolkit carries `room.scene` through unread.
 They round-trip with the editor's scene metadata without adding gameplay grammar;
 runtime knowledge never resolves actor appearance or names from this palette.
 
+The Asset Library's Cast tab stores optional `scene.castRoles` as site-wide
+editor metadata, independent of `regionPresentation` and `creaturePalette`.
+Each entry has a unique `id`, a `name` and ordered distinct `lookRefs` (exact
+NPC appearance references). Optional `lookIdles` maps a listed exact ref to
+its resting `defaultActivityRef` in that list. It is not a separate shuffle
+pool. Only non-moving activities in the appearance’s published profile are
+selectable. Unsupported explicit idles remain visible for repair and prevent
+placement of that look and shuffle of the list. Walk is a preview control.
+Lists carry no monster ref, behaviour or faction.
+
+Shared activity eligibility requires a provider-approved exact appearance or
+an exact standing digest verified against the library binding. A matching
+joint count alone grants nothing. The supported set contains 17 non-moving
+choices and one walk. The 18 embedded-only bodies keep native locomotion.
+The remaining 70 have target-specific idle/walk pairs. Their different
+bindings never become eligible for a shared library by joint count.
+Rules-bound source files can supply looks under distinct presentation IDs;
+that never adds a rules default or grants a weapon socket.
+
+Dark Fantasy, Fantasy Characters and Fantasy Rivals use native palette maps.
+Selected Dark Fantasy and Dungeons Realms heads use verified, extended
+model pairs only when an attachment is selected. Previously published native
+palette IDs keep the original pairs. Palette letters select complete native
+textures, not independent skin colors. Rivals also supports D. Their exact
+look refs and model pairs belong to the separately pinned fantasy release.
+
+Viking, Elven and Pirate looks use separate same-pack slots, models and
+outfit maps. Each body's approved options define its exact versioned IDs;
+changing their order requires a new version. Human ears, bald and shaved
+are deliberate empty slots. Only supported controls appear. Pirate skin
+uses measured cells, not a whole-material tint. Viking and Elven complexions
+are native palette variants. The head reset preserves the chosen palette.
+
+The eight standard Fantasy Village bodies share a pinned modular recipe.
+The original Village Man 01 keeps its published model pair. A separately
+pinned roster supplies the other seven bodies and names each starting hair
+style. The renderer selects a single body mesh and its parts, using that
+model pair's ground shifts. Only requested combinations need complete
+presentation records; portraits and placements resolve the same IDs. An exact lookup
+selects a complete outfit, skin, hair, facial hair and shared hair color. The
+original appearances keep their refs and bytes. The recipe's immutable axis
+order defines its versioned identifiers. Incoming refs are never parsed to
+construct a path or infer an option. The family roster and ordinary shuffle
+are not expanded into a list of permutations. A collection can contain two
+versions of one outfit. Selected parts use per-instance geometry and materials;
+only the visible parts contribute to the static ground offset. Portraits and
+placements use the same look selection as the Cast preview. The document
+stores `appearanceRef`, not cosmetic fields or model URLs.
+
+Optional `castRoles[].defaultActivityRef` applies to compatible new placements
+without a saved look idle. The library identifies incompatible looks; they use
+their own idle. `scene.castIdleSources` maps linked actor IDs to a list ID and
+`list`, `look` or `individual`. The actor's resolved `defaultActivityRef`
+remains the runtime value. The source, not equality of activity values, decides
+who qualifies for a counted, opt-in list update. Applying to existing placements
+changes only compatible `list` actors in that collection and commits with the
+list as one undoable edit. Without opt-in, existing actors do not change.
+An explicit inspector choice is personal even if it matches the list. The
+inspector can reselect the list or a supported saved look idle. Removing an
+actor or replacing its appearance retires the link. No link is inferred for
+legacy actors.
+Membership never rewrites actors. A missing published look remains visible for
+removal and prevents shuffling until repaired. Direct selection of other
+published entries remains available.
+
+A cast list is an explicit alternative to the default family for a new
+placement. The owner checks membership and publication both on arming and at
+the map click. One successful shuffled placement consumes one look without
+replacement until exhausted. Draw progress is transient, not saved site data;
+editing lists restarts the draw. The resolved appearance and any saved idle
+are stamped together onto the new actor. The placement inspector can change
+that actor’s idle independently. This does not change the existing family shuffle for actors
+already on the map.
+
 Encounter creates/configures recipes; it does not place them. Build/3D exposes
 Monsters & NPCs beside Props, reading the same cast. Use the standard monster
 look or choose a published look/skin ref and arm the existing monster placement

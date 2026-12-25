@@ -83,6 +83,25 @@ interface MutableSceneEnvelope {
 }
 
 describe('world-building serialization validation', () => {
+  it('rejects duplicate cast roles, repeated looks and malformed refs without discarding missing models', () => {
+    const role = {
+      id: 'a',
+      name: 'Nobles',
+      lookRefs: ['dnd5e:npcs:village:retired'],
+    };
+    const scene = { ...validScene(), version: 7 as const, castRoles: [role] };
+    expect(parseSceneJson(stringifyScene(scene)).castRoles).toEqual([role]);
+    for (const castRoles of [
+      [role, role],
+      [{ ...role, lookRefs: [...role.lookRefs, ...role.lookRefs] }],
+      [{ ...role, lookRefs: ['not a ref'] }],
+      [{ ...role, name: ' ' }],
+    ]) {
+      expect(() => stringifyScene({ ...scene, castRoles })).toThrow(
+        /castRoles/
+      );
+    }
+  });
   it('round-trips authored visual height and defaults legacy props to normal at render time', () => {
     const scene = validScene();
     scene.items[0]!.heightScale = 1.75;
