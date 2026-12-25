@@ -60,12 +60,12 @@ function setup(viewer: string) {
 }
 
 describe('attack release after combat pacing', () => {
-  it('leaves a paused response with the existing choice flow', () => {
+  it('does not start a competing map throw before the opening trace arrives', () => {
     const { result, fixture } = setup('aldric');
     fixture.response.paused = true;
     act(() => result.current.raw.acceptAttackResponse(fixture.responseFact));
     expect(result.current.shown.active).toEqual([]);
-    expect(result.current.shown.diceEvents).toHaveLength(1);
+    expect(result.current.shown.diceEvents).toHaveLength(0);
   });
   it.each(['aldric', 'witness'])(
     'protects Story, result and the map on %s while the feed advances',

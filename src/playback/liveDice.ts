@@ -15,7 +15,8 @@ export interface ThrowCue {
   readonly label: string;
   /** Ordered recorded components, including flat modifiers. Never roll new dice. */
   readonly rolls: readonly Roll[];
-  /** Supplied result for this pool only. Do not reconstruct it from faces. */
+  /** Supplied roll total to reveal after this throw. For a contribution this
+   * is the updated total, not the sum of the new dice. Never add it again. */
   readonly total: number;
 }
 

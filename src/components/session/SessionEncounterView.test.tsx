@@ -48,6 +48,7 @@ import {
   Passage,
   PositionSchema,
   PropSightingSchema,
+  ReactChoice,
   ReactionRefSchema,
   ShortfallReason,
   ShortfallSchema,
@@ -96,7 +97,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { buildLocalWorldDieColliders } from './local-world-die/localWorldDieColliders';
 import type { LocalWorldDieCommand } from './local-world-die/localWorldDieCommand';
 import {
@@ -197,6 +198,7 @@ const hoisted = vi.hoisted(() => ({
   affordFn: vi.fn(),
   turnFn: vi.fn(),
   attackFn: vi.fn(),
+  reactFn: vi.fn(),
   activateFn: vi.fn(),
   castFn: vi.fn(),
   deathSaveFn: vi.fn(),
@@ -297,6 +299,7 @@ vi.mock('@/api/client', () => ({
     afford: hoisted.affordFn,
     turn: hoisted.turnFn,
     attack: hoisted.attackFn,
+    react: hoisted.reactFn,
     activate: hoisted.activateFn,
     cast: hoisted.castFn,
     deathSave: hoisted.deathSaveFn,
@@ -309,7 +312,10 @@ vi.mock('@/api/client', () => ({
   },
 }));
 
+import type { LiveThrow } from '@/playback/liveDice';
 import { GameView } from '../game/GameView';
+import { LiveDiceDrawer } from '../ui/dice/LiveDiceDrawer';
+import windowWire from './combat-experience/attackWindow.recorded.json';
 import { SessionEncounterView } from './SessionEncounterView';
 
 function pointyAtlas(overrides: Record<string, unknown> = {}) {
@@ -4100,6 +4106,164 @@ describe('SessionEncounterView production combat integration', () => {
       expect(screen.queryByTestId('local-world-die-tile')).toBeNull()
     );
   });
+
+  it.each(['spend', 'keep'] as const)(
+    'settles the drawer d20 and waits for an explicit %s before resuming',
+    async (answer) => {
+      // jsdom has no motion preference API. Without it the tray exits as
+      // unavailable, which must not pass for a settled animation here.
+      vi.stubGlobal('matchMedia', () => ({
+        matches: false,
+        addEventListener() {},
+        removeEventListener() {},
+      }));
+      onTestFinished(() => {
+        vi.unstubAllGlobals();
+      });
+      hoisted.reactFn.mockReset().mockResolvedValue({});
+      const declarations = [
+        attackDeclaration(),
+        moveDeclaration(),
+        endTurnDeclaration(),
+      ];
+      readyTurn(declarations);
+      hoisted.affordFn
+        .mockResolvedValueOnce({ clock: ClockKind.TURN, declarations })
+        .mockResolvedValue({
+          clock: ClockKind.TURN,
+          declarations: [postRollWindowDeclaration()],
+        });
+      const acts = liveActs();
+      const presentationId = 'presentation_paused';
+      hoisted.attackFn.mockResolvedValue({
+        roll: 15,
+        total: 20,
+        against: 0,
+        hit: false,
+        damage: 0,
+        critical: false,
+        attack: attackDeclaration().attack,
+        presentationId,
+        paused: true,
+      });
+      const releases = new Map<string, LiveThrow>();
+      const exits: string[] = [];
+      renderView({
+        DiceRenderer: (props) => {
+          const active = props.active.map((t) => {
+            if (!releases.has(t.id))
+              releases.set(t.id, {
+                ...t,
+                finish(exit) {
+                  exits.push(exit);
+                  t.finish(exit);
+                },
+              });
+            return releases.get(t.id)!;
+          });
+          return <LiveDiceDrawer {...props} active={active} />;
+        },
+      });
+      fireEvent.click(
+        await screen.findByRole('button', { name: /longsword/i })
+      );
+      await waitFor(() =>
+        expect(hoisted.lastCanvasProps.current?.attackableTargets).toEqual([
+          'skeleton-1',
+        ])
+      );
+      await act(async () => {
+        hoisted.lastCanvasProps.current?.onEntityClick?.('skeleton-1');
+      });
+      expect(screen.queryByText('Preparing shared d20')).toBeNull();
+      acts.push(
+        clockAct(ClockMark.ROLL_WINDOW_OPENED, {
+          rollWindow: {
+            presentationId,
+            audience: memberParty('char-1'),
+            offer: {
+              ref: 'dnd5e:conditions:inspired',
+              name: 'Bardic Inspiration',
+            },
+            roll: windowWire.opening.roll,
+          },
+        })
+      );
+      await screen.findByTestId('roll-window-settling');
+      expect(screen.queryByTestId('reaction-strike')).toBeNull();
+      expect(screen.queryByTestId('reaction-hold')).toBeNull();
+      await screen.findByTestId('reaction-window', {}, { timeout: 8000 });
+      expect(hoisted.reactFn).not.toHaveBeenCalled();
+      expect(exits).toEqual(['settled']);
+      expect(screen.getByTestId('reaction-strike').textContent).toContain(
+        'Spend'
+      );
+      expect(screen.getByTestId('reaction-hold').textContent).toContain('Keep');
+      hoisted.affordFn.mockResolvedValue({
+        clock: ClockKind.TURN,
+        declarations,
+      });
+      fireEvent.click(
+        screen.getByTestId(
+          answer === 'spend' ? 'reaction-strike' : 'reaction-hold'
+        )
+      );
+      await waitFor(() =>
+        expect(hoisted.reactFn).toHaveBeenCalledWith(
+          expect.objectContaining({
+            member: 'char-1',
+            declarationId: 'selector.postroll.1',
+            choice: answer === 'spend' ? ReactChoice.STRIKE : ReactChoice.HOLD,
+          })
+        )
+      );
+      acts.push(
+        makeAct(
+          Family.ACT,
+          {
+            case: 'attack',
+            value: {
+              by: memberParty('char-1'),
+              to: memberParty('skeleton-1'),
+              attack: attackDeclaration().attack,
+              presentationId,
+              outcome: AttackOutcome.HIT,
+              roll: windowWire[answer],
+              damage: 11,
+              damageComponents: [
+                {
+                  roll: {
+                    dice: [8],
+                    terms: [{ count: 1, dieSize: 8, faces: [8], rolled: [8] }],
+                    total: 8,
+                  },
+                },
+              ],
+            },
+          } as Act['body'],
+          actId(),
+          'attack'
+        )
+      );
+      await waitFor(
+        () =>
+          expect(
+            screen.getByTestId('session-combat-log').textContent
+          ).toContain('11'),
+        { timeout: 13000 }
+      );
+      expect(exits).toEqual(Array(releases.size).fill('settled'));
+      expect(Array.from(releases.values(), (t) => t.kind)).toEqual(
+        answer === 'spend'
+          ? ['attack', 'contribution', 'damage']
+          : ['attack', 'damage']
+      );
+      expect(hoisted.reactFn).toHaveBeenCalledTimes(1);
+      expect(hoisted.publishDiceThrowFn).not.toHaveBeenCalled();
+      expect(hoisted.attackFn).toHaveBeenCalledTimes(1);
+    },
+    25000
+  );
 
   it('reveals a post-roll choice only after the matching actor d20 settles', async () => {
     const initialDeclarations = [

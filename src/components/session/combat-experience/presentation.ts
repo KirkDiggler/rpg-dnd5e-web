@@ -1063,8 +1063,10 @@ function addAttackRecord(
   // paused response's seq names its window; the eventual Struck/Missed has a
   // later seq and may include an inspiration bonus. Its provider token still
   // names the d20 the actor already settled, not a second throw to enqueue.
-  const settledResponse =
-    options.act &&
+  // Another tab can answer before this seat finishes its opening throw.
+  // The outcome then shares the still-armed release, not a second FIFO slot.
+  const originalThrow =
+    options.act?.body.case === 'attack' &&
     authority.kind === 'attack' &&
     isDicePresentationIdentifier(authority.presentationId)
       ? state.presentations.find(
@@ -1072,7 +1074,9 @@ function addAttackRecord(
             !prior.conflicted &&
             (prior.responseAccepted || isRollWindowAct(prior.act)) &&
             (!prior.eventAccepted || isRollWindowAct(prior.act)) &&
-            (prior.settlement === 'released' || prior.settlement === 'auto') &&
+            (prior.settlement === 'released' ||
+              prior.settlement === 'auto' ||
+              isRollWindowAct(prior.act)) &&
             prior.authority.kind === 'attack' &&
             prior.session === authority.session &&
             prior.presentationId === authority.presentationId &&
@@ -1084,24 +1088,24 @@ function addAttackRecord(
               prior.authority.attack.ref === authority.attack?.ref)
         )
       : undefined;
-  const record = settledResponse
+  const record = originalThrow
     ? Object.freeze({
         ...initial.record,
-        request: settledResponse.request,
-        release: settledResponse.release,
-        settlement: settledResponse.settlement,
-        semanticFallback: settledResponse.semanticFallback,
+        request: originalThrow.request,
+        release: originalThrow.release,
+        settlement: originalThrow.settlement,
+        semanticFallback: originalThrow.semanticFallback,
         locallyArmedResponse: false,
       })
     : initial.record;
-  const pending = initial.pending && !settledResponse;
+  const pending = initial.pending && !originalThrow;
   // Retain the original response for duplicate/conflict checks, but retire its
   // provisional presentation duties. It will never get an event at its own
   // seq: without this transition it hides the target as "unresolved" forever,
   // even after the final outcome and the monster's downed state have arrived.
   const presentations = Object.freeze([
     ...state.presentations.map((prior) =>
-      prior === settledResponse
+      prior === originalThrow
         ? Object.freeze({ ...prior, supersededByOutcome: key })
         : prior
     ),
@@ -1127,6 +1131,19 @@ function replacePresentation(
 ): CombatPresentationState {
   const presentations = [...state.presentations];
   presentations[index] = Object.freeze(record);
+  if (record.supersededByOutcome && record.settlement === 'released') {
+    const linked = presentations.findIndex(
+      (r) => r.key === record.supersededByOutcome
+    );
+    const outcome = presentations[linked];
+    if (outcome?.settlement === 'armed' && !outcome.conflicted) {
+      presentations[linked] = Object.freeze({
+        ...outcome,
+        settlement: 'released',
+        release: record.release,
+      });
+    }
+  }
   return Object.freeze({
     ...state,
     presentations: Object.freeze(presentations),
@@ -1598,6 +1615,10 @@ function configurePresentation(
     rollerRoles: Object.freeze({ ...fact.rollerRoles }),
   };
   const pendingLocalKeys: string[] = [];
+  // Rebuilding the roster cannot give a linked outcome its own release.
+  const linkedOutcomes = new Set(
+    state.presentations.map((r) => r.supersededByOutcome)
+  );
   const presentations = state.presentations.map((record) => {
     if (record.conflicted) return record;
 
@@ -1623,7 +1644,8 @@ function configurePresentation(
           },
           record.authority
         );
-      if (record.settlement === 'armed') pendingLocalKeys.push(record.key);
+      if (record.settlement === 'armed' && !linkedOutcomes.has(record.key))
+        pendingLocalKeys.push(record.key);
       return Object.freeze({
         ...record,
         request,
@@ -1642,7 +1664,7 @@ function configurePresentation(
       if (!roleKnown) return record;
       const request = createRequest(configured, record.authority);
       if (newlyLocal && !isStreamDeliveredRoll(record.authority)) {
-        pendingLocalKeys.push(record.key);
+        if (!linkedOutcomes.has(record.key)) pendingLocalKeys.push(record.key);
         return Object.freeze({
           ...record,
           request,

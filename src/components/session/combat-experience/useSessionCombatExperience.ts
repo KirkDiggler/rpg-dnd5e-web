@@ -3300,7 +3300,10 @@ export function useSessionCombatExperience({
       verdicts: playback.verdicts,
       story: hasAttackRenderer ? playback.story : pacing.story,
       result: hasAttackRenderer ? playback.result : pacing.result,
-      rollWindow,
+      rollWindow:
+        rollWindow?.storyId && playback.settledWindows.has(rollWindow.storyId)
+          ? { ...rollWindow, awaitsDiceSettlement: false }
+          : rollWindow,
       pendingDeathSaveResponse,
       concealsDeathSaveTruth: presentation.concealsDeathSaveTruth,
       concealedDeathSavePresentationKey:
