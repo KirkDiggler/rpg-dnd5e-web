@@ -16,7 +16,7 @@
  * The describer reads only the act. It decides no rule and adds nothing up:
  * every number comes from the act's own body and `Roll`.
  */
-import { refId } from '@/utils/refs';
+import { refId, refLabel } from '@/utils/refs';
 import { withOrigin } from '@/utils/statusOrigin';
 import {
   AttackOutcome,
@@ -30,6 +30,7 @@ import {
   ShowKind,
   StateKind,
   type Act,
+  type Dimmed,
   type InteractAct,
   type Party,
   type Roll,
@@ -673,7 +674,7 @@ function describeWith(
       return {
         eyebrow: 'Sneak',
         headline: `${name(s.by)} sneaks${s.watcher ? ` past ${name(s.watcher)}` : ''}`,
-        detail: rw.withRoll(verdict, s.roll),
+        detail: withDimmed(rw.withRoll(verdict, s.roll), s.dimmed),
         tone: 'neutral',
         roll: s.roll,
       };
@@ -832,7 +833,10 @@ function describeWith(
           return {
             eyebrow: 'Search',
             headline: says('search'),
-            detail: rw.withRoll(`${verdict} ${check}`.trim(), roll),
+            detail: withDimmed(
+              rw.withRoll(`${verdict} ${check}`.trim(), roll),
+              p.discovery?.dimmed
+            ),
             tone: roll?.beaten ? 'success' : 'neutral',
             roll,
           };
@@ -1033,6 +1037,28 @@ function describeWith(
 
 /** What a formula line's roll was against: an attack meets an AC, the rest a DC. */
 type Against = 'AC' | 'DC' | '';
+
+/**
+ * What dimmed a noticing (rpg-project#1859), from its fields as given: the
+ * status that dimmed it read the one way a ref reads, whether the roll was at
+ * disadvantage, and the passive shift with its sign. `dimmed by thin smoke:
+ * disadvantage, passive -5`. "" when nothing dimmed it.
+ */
+export function dimmedWords(dimmed: Dimmed | undefined): string {
+  if (!dimmed) return '';
+  const effects = [
+    dimmed.disadvantage ? 'disadvantage' : '',
+    dimmed.passiveShift
+      ? `passive ${dimmed.passiveShift > 0 ? '+' : ''}${dimmed.passiveShift}`
+      : '',
+  ].filter(Boolean);
+  const by = dimmed.source ? `dimmed by ${refLabel(dimmed.source)}` : 'dimmed';
+  return effects.length ? `${by}: ${effects.join(', ')}` : by;
+}
+
+function withDimmed(detail: string, dimmed: Dimmed | undefined): string {
+  return [detail, dimmedWords(dimmed)].filter(Boolean).join(' · ');
+}
 
 /** A roll's influences after its formula: `advantage: Bless`. */
 export function influenceWords(roll: Roll): string {

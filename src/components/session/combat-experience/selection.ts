@@ -7,6 +7,7 @@ import {
   type TargetCandidate,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha1/types_pb';
 import { isDeathSaveExecutableShape } from './deathSaveDeclaration';
+import { shortfallText } from './shortfallText';
 import type { CombatExperiencePresentationState } from './types';
 
 /** Safe copy for an offer rejected because the authoritative offer changed. */
@@ -72,8 +73,9 @@ export function isMovedOnRefusal(error: unknown): boolean {
  * synthesizes a reason from a selector, verb, slot, or candidate.
  */
 export function staleDeclarationMessage(why?: Shortfall): string {
-  return why?.text
-    ? `${STALE_DECLARATION_MESSAGE} ${why.text}`
+  const text = shortfallText(why);
+  return text
+    ? `${STALE_DECLARATION_MESSAGE} ${text}`
     : STALE_DECLARATION_MESSAGE;
 }
 
@@ -173,7 +175,7 @@ export function selectCombatExperience(
     return {
       declaration: null,
       candidate: null,
-      whyText: declaration.why?.text ?? null,
+      whyText: shortfallText(declaration.why) || null,
     };
   }
 
@@ -181,7 +183,7 @@ export function selectCombatExperience(
     return {
       declaration,
       candidate: null,
-      whyText: candidate.why?.text ?? null,
+      whyText: shortfallText(candidate.why) || null,
     };
   }
   const unavailableSelected = selectedCandidates.find(
@@ -191,7 +193,7 @@ export function selectCombatExperience(
     return {
       declaration,
       candidate: null,
-      whyText: unavailableSelected.why?.text ?? null,
+      whyText: shortfallText(unavailableSelected.why) || null,
     };
   }
 

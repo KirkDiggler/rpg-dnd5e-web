@@ -129,3 +129,49 @@ describe('useSessionView', () => {
     expect(result.current.sightings).toEqual([{ subject: 'skeleton-1' }]);
   });
 });
+
+describe('useSessionView sight areas (rpg-project#1859)', () => {
+  async function areasOf(areas: unknown[]) {
+    hoisted.getViewFn.mockResolvedValue({
+      sightings: [],
+      areas,
+    } as unknown as GetViewResponse);
+    const { result } = renderHook(() => useSessionView('enc-1', 'char-1'));
+    await act(async () => {
+      await result.current.refetch();
+    });
+    return result.current.areas;
+  }
+
+  it('keeps an area sent with cells and no centre or radius', async () => {
+    const cells = [
+      { x: 1, y: 1 },
+      { x: 2, y: 1 },
+    ];
+    const areas = await areasOf([
+      { id: 'fog-1', name: 'Fog Cloud', radiusFeet: 0, cells },
+    ]);
+    expect(areas).toHaveLength(1);
+    expect(areas[0]!.cells).toEqual(cells);
+  });
+
+  it('keeps a radius-only area exactly as before', async () => {
+    const areas = await areasOf([
+      {
+        id: 'smoke-1',
+        name: 'Smoke',
+        center: { x: 3, y: 3 },
+        radiusFeet: 10,
+        cells: [],
+      },
+    ]);
+    expect(areas).toHaveLength(1);
+    expect(areas[0]!.radiusFeet).toBe(10);
+  });
+
+  it('drops an area with neither cells nor a radius', async () => {
+    expect(
+      await areasOf([{ id: 'none', name: 'Nothing', radiusFeet: 0, cells: [] }])
+    ).toHaveLength(0);
+  });
+});
