@@ -28,7 +28,7 @@ export interface ConditionBadgeProps {
  * Styling is determined by parsing the source ref:
  * - dnd5e:classes:* -> class feature (blue)
  * - dnd5e:fighting-styles:* -> fighting style (green)
- * - dnd5e:conditions:* -> debuff (red)
+ * - dnd5e:statuses:* -> debuff (red)
  * - dnd5e:races:* -> racial trait (purple)
  */
 export function ConditionBadge({ condition }: ConditionBadgeProps) {

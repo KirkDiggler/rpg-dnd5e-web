@@ -76,7 +76,7 @@ describe('useSetReactionReady', () => {
         characterId: 'char-fighter',
         reactionRef: {
           module: 'dnd5e',
-          type: 'conditions',
+          type: 'statuses',
           id: 'opportunity_attack',
         },
         ready: false,

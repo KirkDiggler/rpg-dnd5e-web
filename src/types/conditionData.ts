@@ -21,7 +21,7 @@ interface BaseConditionData {
  * Bindings stay opaque: this reader never derives a bonus or class level.
  */
 export interface RagingData {
-  ref: 'dnd5e:conditions:raging';
+  ref: 'dnd5e:statuses:raging';
   member_id: string;
   origin: { ref: string; entity_id: string };
   bindings: Record<string, unknown>;
@@ -41,7 +41,7 @@ export interface RagingData {
 export interface LinkedConditionData {
   ref: {
     module: 'dnd5e';
-    type: 'conditions';
+    type: 'statuses';
     id: 'linked-effects' | 'blessed' | 'baned';
   };
   member_id: string;
@@ -177,7 +177,7 @@ export function isLinkedConditionData(
     !isRecord(data) ||
     !isRecord(data.ref) ||
     data.ref.module !== 'dnd5e' ||
-    data.ref.type !== 'conditions'
+    data.ref.type !== 'statuses'
   )
     return false;
   if (
@@ -246,7 +246,7 @@ export function isLinkedConditionData(
 }
 
 export function isRagingData(data: unknown): data is RagingData {
-  if (!isRecord(data) || data.ref !== 'dnd5e:conditions:raging') return false;
+  if (!isRecord(data) || data.ref !== 'dnd5e:statuses:raging') return false;
   const { origin, runtime } = data;
   if (
     !nonemptyString(data.member_id) ||
@@ -324,17 +324,17 @@ export function parseConditionData(
     const data: unknown = JSON.parse(jsonStr);
     if (!isRecord(data)) return undefined;
     const ref = conditionRefName(data.ref);
-    if (ref === 'dnd5e:conditions:concentrating') return undefined;
+    if (ref === 'dnd5e:statuses:concentrating') return undefined;
     if (
       [
-        'dnd5e:conditions:linked-effects',
-        'dnd5e:conditions:blessed',
-        'dnd5e:conditions:baned',
+        'dnd5e:statuses:linked-effects',
+        'dnd5e:statuses:blessed',
+        'dnd5e:statuses:baned',
       ].includes(ref ?? '') &&
       !isLinkedConditionData(data)
     )
       return undefined;
-    if (ref === 'dnd5e:conditions:raging' && !isRagingData(data))
+    if (ref === 'dnd5e:statuses:raging' && !isRagingData(data))
       return undefined;
     return data as unknown as ConditionData;
   } catch {

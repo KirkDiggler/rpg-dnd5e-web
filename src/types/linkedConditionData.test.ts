@@ -20,7 +20,7 @@ describe('current linked condition data', () => {
     (id) => {
       expect(
         parse({
-          ref: `dnd5e:conditions:${id}`,
+          ref: `dnd5e:statuses:${id}`,
           member_id: 'recipient',
           source_id: 'caster',
           turn_ends_left: 10,

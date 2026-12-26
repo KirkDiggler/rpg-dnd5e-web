@@ -682,7 +682,7 @@ describe('PlaytestHarness', () => {
         makeEvent('statusApplied', {
           entityId: 'goblin-1',
           status: {
-            source: { module: 'dnd5e', type: 'condition', id: 'frightened' },
+            source: { module: 'dnd5e', type: 'statuses', id: 'frightened' },
             displayName: 'Frightened',
           },
         })
@@ -1446,7 +1446,7 @@ describe('PlaytestHarness', () => {
               value: {
                 reactionRef: {
                   module: 'dnd5e',
-                  type: 'conditions',
+                  type: 'statuses',
                   id: 'opportunity_attack',
                 },
                 triggerKind: 'leaving_threatened_hex',
@@ -1489,7 +1489,7 @@ describe('PlaytestHarness', () => {
   // useEncounterState (reducer-level tests) but missing harness-integration
   // coverage. Also encodes the tri-state behavior from #410.
   describe('ready-reactions panel toggle (#411)', () => {
-    const OA_REF_STR = 'dnd5e:conditions:opportunity_attack';
+    const OA_REF_STR = 'dnd5e:statuses:opportunity_attack';
 
     it('renders OA and Shield rows with "unknown" state on initial mount (per #410)', () => {
       render(<PlaytestHarness />);
@@ -1555,7 +1555,7 @@ describe('PlaytestHarness', () => {
       expect(call.encounterId).toBe('enc-1');
       expect(call.characterId).toBe('char-alice');
       expect(call.reactionRef?.module).toBe('dnd5e');
-      expect(call.reactionRef?.type).toBe('conditions');
+      expect(call.reactionRef?.type).toBe('statuses');
       expect(call.reactionRef?.id).toBe('opportunity_attack');
       expect(call.ready).toBe(true);
     });
@@ -2145,7 +2145,7 @@ describe('PlaytestHarness', () => {
             targetAc: 16,
             hasDisadvantage: true,
             disadvantageSources: [
-              { module: 'dnd5e', type: 'conditions', id: 'dodging' },
+              { module: 'dnd5e', type: 'statuses', id: 'dodging' },
             ],
           })
         )
@@ -2172,7 +2172,7 @@ describe('PlaytestHarness', () => {
             targetAc: 13,
             hasAdvantage: true,
             advantageSources: [
-              { module: 'dnd5e', type: 'conditions', id: 'hidden' },
+              { module: 'dnd5e', type: 'statuses', id: 'hidden' },
             ],
           })
         )
@@ -2196,7 +2196,7 @@ describe('PlaytestHarness', () => {
           makeEvent('statusApplied', {
             entityId: 'char-alice',
             status: {
-              source: { module: 'dnd5e', type: 'conditions', id: 'hidden' },
+              source: { module: 'dnd5e', type: 'statuses', id: 'hidden' },
               displayName: '',
             },
           })
@@ -2228,7 +2228,7 @@ describe('PlaytestHarness', () => {
             entityId: 'char-fighter',
             sourceEntityId: 'char-monk',
             status: {
-              source: { module: 'dnd5e', type: 'conditions', id: 'helped' },
+              source: { module: 'dnd5e', type: 'statuses', id: 'helped' },
               displayName: '',
             },
           })
@@ -2258,7 +2258,7 @@ describe('PlaytestHarness', () => {
           makeEvent('statusApplied', {
             entityId: 'char-alice',
             status: {
-              source: { module: 'dnd5e', type: 'conditions', id: 'hidden' },
+              source: { module: 'dnd5e', type: 'statuses', id: 'hidden' },
               displayName: '',
             },
           })
@@ -2276,7 +2276,7 @@ describe('PlaytestHarness', () => {
             entityId: 'char-alice',
             statusSource: {
               module: 'dnd5e',
-              type: 'conditions',
+              type: 'statuses',
               id: 'hidden',
             },
           })

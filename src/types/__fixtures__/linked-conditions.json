@@ -2,7 +2,7 @@
   "pendingCoordinator": {
     "ref": {
       "module": "dnd5e",
-      "type": "conditions",
+      "type": "statuses",
       "id": "linked-effects"
     },
     "member_id": "caster",
@@ -36,7 +36,7 @@
           "key": "0:\"recipient\"",
           "address": {
             "member_id": "recipient",
-            "condition_ref": "dnd5e:conditions:blessed",
+            "condition_ref": "dnd5e:statuses:blessed",
             "source_id": "caster"
           },
           "mode": "composed"
@@ -68,7 +68,7 @@
   "recipient": {
     "ref": {
       "module": "dnd5e",
-      "type": "conditions",
+      "type": "statuses",
       "id": "blessed"
     },
     "member_id": "recipient",
@@ -105,7 +105,7 @@
       ],
       "owner": {
         "member_id": "caster",
-        "condition_ref": "dnd5e:conditions:linked-effects",
+        "condition_ref": "dnd5e:statuses:linked-effects",
         "source_id": "fixture-cast"
       },
       "member_key": "0:\"recipient\""

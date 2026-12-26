@@ -61,11 +61,11 @@ const mockActions: AvailableAction[] = [
 
 const mockStatuses: EntityStatus[] = [
   {
-    source: { module: 'dnd5e', type: 'conditions', id: 'raging' },
+    source: { module: 'dnd5e', type: 'statuses', id: 'raging' },
     displayName: 'Raging',
   },
   {
-    source: { module: 'dnd5e', type: 'conditions', id: 'prone' },
+    source: { module: 'dnd5e', type: 'statuses', id: 'prone' },
     displayName: 'Prone',
   },
 ];

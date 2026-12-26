@@ -874,7 +874,7 @@ describe('influences named', () => {
             { kind: InfluenceKind.ADVANTAGE, name: 'Bless' },
             {
               kind: InfluenceKind.DISADVANTAGE,
-              sourceRef: 'dnd5e:conditions:prone',
+              sourceRef: 'dnd5e:statuses:prone',
             },
           ],
         },
@@ -1392,9 +1392,9 @@ describe('a status that is given reads as a condition (rpg-project#1604)', () =>
         ability: {},
         results: [
           {
-            kind: 'condition-applied',
+            kind: 'status-given',
             target,
-            ref: 'dnd5e:conditions:linked-effects',
+            ref: 'dnd5e:statuses:linked-effects',
             name,
             sourceId: `status:${name}:${target.id}`,
             detail,
@@ -1460,7 +1460,7 @@ describe('a status that is given reads as a condition (rpg-project#1604)', () =>
           ability: { name: 'Bull’s strength · Quick tonic' },
           results: [
             {
-              kind: 'condition-applied',
+              kind: 'status-given',
               target: carol,
               name: 'Bull’s strength',
               sourceId: 'status:bulls-strength:carol',
@@ -1497,9 +1497,9 @@ describe('a status that is given reads as a condition (rpg-project#1604)', () =>
           by: alice,
           ability: {},
           results: [
-            { kind: 'condition-applied', target: alice, name: 'Drunk' },
+            { kind: 'status-given', target: alice, name: 'Drunk' },
             {
-              kind: 'condition-applied',
+              kind: 'status-given',
               target: alice,
               name: 'Dizzy',
               detail: 'starts over',
@@ -1544,9 +1544,7 @@ describe('a status that is given reads as a condition (rpg-project#1604)', () =>
         value: {
           by: alice,
           ability: { name: 'Second Wind' },
-          results: [
-            { kind: 'condition-applied', target: alice, name: 'Inspired' },
-          ],
+          results: [{ kind: 'status-given', target: alice, name: 'Inspired' }],
         },
       },
     });
@@ -1568,7 +1566,7 @@ describe('a status that is given reads as a condition (rpg-project#1604)', () =>
           ability: {},
           results: [
             { kind: 'healed', target: alice, name: 'Cure', amount: 4 },
-            { kind: 'condition-applied', target: alice, name: 'Drunk' },
+            { kind: 'status-given', target: alice, name: 'Drunk' },
           ],
         },
       },

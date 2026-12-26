@@ -89,7 +89,7 @@ const memberRoles = new Map<string, 'player' | 'monster'>([
   ['skeleton-1', 'monster'],
 ]);
 
-const INSPIRATION_REF = 'dnd5e:conditions:inspired';
+const INSPIRATION_REF = 'dnd5e:statuses:inspired';
 
 function attackDeclaration(): Declaration {
   return create(DeclarationSchema, {
@@ -154,7 +154,7 @@ function movementWindowDeclaration(): Declaration {
       create(TargetCandidateSchema, { member: 'skeleton-1', available: true }),
     ],
     reaction: create(ReactionRefSchema, {
-      ref: 'dnd5e:conditions:opportunity_attack',
+      ref: 'dnd5e:statuses:opportunity_attack',
       name: 'Opportunity Attack',
     }),
   });
@@ -605,7 +605,7 @@ describe('answering a post-roll window on your own d20', () => {
     const other = rollWindowDeclaration();
     other.id = 'selector.postroll.2';
     other.reaction = create(ReactionRefSchema, {
-      ref: 'dnd5e:conditions:cutting_words',
+      ref: 'dnd5e:statuses:cutting_words',
       name: 'Cutting Words',
     });
     rerender(<Harness declarations={[other]} beat={beat} />);
@@ -630,7 +630,7 @@ describe('answering a post-roll window on your own d20', () => {
   });
 });
 
-const GUIDANCE_REF = 'dnd5e:conditions:guidance';
+const GUIDANCE_REF = 'dnd5e:statuses:guidance';
 
 function questionDeclaration(
   id: string,

@@ -94,7 +94,7 @@ export interface RenderableEntity {
 
 /** Checks for a status whose source ref id is "unconscious" — the only
  * field this needs is `source.id` (see EntityStatus's own doc comment for
- * the full `{module, type: "condition", id}` ref shape). */
+ * the full `{module, type: "statuses", id}` ref shape). */
 function hasUnconsciousStatus(statuses: EntityStatus[] | undefined): boolean {
   return statuses?.some((s) => s.source.id === 'unconscious') ?? false;
 }

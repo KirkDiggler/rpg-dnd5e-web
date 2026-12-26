@@ -86,16 +86,16 @@ describe('recent result summary', () => {
       screen.getByRole('group', { name: 'Damage roll · weapon' })
     ).toHaveAttribute('data-kind', 'damage');
   });
-  it('names condition bonuses from the sourced modifier instead of the generic component kind', () => {
+  it('names status bonuses from the sourced modifier instead of the generic component kind', () => {
     const value = entry();
     if (value.act?.body.case !== 'attack') throw Error('fixture');
     const bonus = value.act.body.value.damageComponents[0]!;
-    bonus.source = 'condition';
+    bonus.source = 'status';
     bonus.roll = create(RollSchema, {
       expression: '2',
       total: 2,
       modifiers: [
-        { source: 'Condition', value: 2, sourceRef: 'dnd5e:conditions:raging' },
+        { source: 'status', value: 2, sourceRef: 'dnd5e:statuses:raging' },
       ],
     });
     render(<RecentEventSummary entry={value} />);

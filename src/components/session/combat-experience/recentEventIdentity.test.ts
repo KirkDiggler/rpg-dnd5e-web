@@ -230,7 +230,7 @@ describe('a status that is given (rpg-project#1604)', () => {
         },
       });
     const applied = {
-      kind: 'condition-applied',
+      kind: 'status-given',
       target: member('player'),
       name: 'Drunk',
     };

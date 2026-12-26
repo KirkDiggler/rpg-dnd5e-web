@@ -40,20 +40,20 @@ const byRef: Readonly<Record<string, ActionIconPresentation>> = {
   'dnd5e:features:action_surge': art('Stat_Speed_02', 'gold'),
   'dnd5e:features:bardic_inspiration': art('Status_Fortified_01', 'gold'),
   'dnd5e:features:rage': art('Stat_Strength_02', 'gold'),
-  'dnd5e:conditions:raging': art('Stat_Strength_02', 'gold'),
-  'dnd5e:conditions:fighting_style_dueling': art('Inventory_Swords_01', 'blue'),
-  'dnd5e:conditions:fighting_style_great_weapon_fighting': art(
+  'dnd5e:statuses:raging': art('Stat_Strength_02', 'gold'),
+  'dnd5e:statuses:fighting_style_dueling': art('Inventory_Swords_01', 'blue'),
+  'dnd5e:statuses:fighting_style_great_weapon_fighting': art(
     'Stat_Strength_02',
     'blue'
   ),
-  'dnd5e:conditions:opportunity_attack': art('Inventory_Swords_01', 'gold'),
-  'dnd5e:conditions:martial_arts': art('Stat_Strength_02', 'blue'),
-  'dnd5e:conditions:unarmored_defense': art('Status_DefenseUp_03', 'blue'),
-  'dnd5e:conditions:inspired': art('Status_Fortified_01', 'gold'),
-  'dnd5e:conditions:blessed': art('Status_Fortified_01', 'green'),
-  'dnd5e:conditions:concentrating': art('Stat_Mind_01', 'violet'),
-  'dnd5e:conditions:true_strike': art('Stat_Mind_01', 'blue'),
-  'dnd5e:conditions:vicious_mockery': art('Status_Cursed_03', 'violet'),
+  'dnd5e:statuses:opportunity_attack': art('Inventory_Swords_01', 'gold'),
+  'dnd5e:statuses:martial_arts': art('Stat_Strength_02', 'blue'),
+  'dnd5e:statuses:unarmored_defense': art('Status_DefenseUp_03', 'blue'),
+  'dnd5e:statuses:inspired': art('Status_Fortified_01', 'gold'),
+  'dnd5e:statuses:blessed': art('Status_Fortified_01', 'green'),
+  'dnd5e:statuses:concentrating': art('Stat_Mind_01', 'violet'),
+  'dnd5e:statuses:true_strike': art('Stat_Mind_01', 'blue'),
+  'dnd5e:statuses:vicious_mockery': art('Status_Cursed_03', 'violet'),
 };
 const byResource: Readonly<Record<string, ActionIconPresentation>> = {
   hit_dice: art('Status_Health_02', 'green'),

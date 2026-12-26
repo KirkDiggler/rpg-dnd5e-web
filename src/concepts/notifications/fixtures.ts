@@ -66,7 +66,7 @@ if (attack.act?.body.case === 'attack') {
             {
               source: 'Raging',
               value: 2,
-              sourceRef: 'dnd5e:conditions:raging',
+              sourceRef: 'dnd5e:statuses:raging',
             },
           ],
         },

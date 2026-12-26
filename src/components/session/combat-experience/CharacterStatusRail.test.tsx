@@ -42,7 +42,7 @@ function character(current = 3) {
         {
           ref: {
             module: 'dnd5e',
-            type: 'conditions',
+            type: 'statuses',
             id: 'opportunity_attack',
           },
           name: 'Opportunity Attack',
@@ -62,19 +62,19 @@ describe('character status icon rail', () => {
       create(CharacterDataSchema, {
         conditions: [
           {
-            ref: { module: 'dnd5e', type: 'conditions', id: 'linked-effects' },
+            ref: { module: 'dnd5e', type: 'statuses', id: 'linked-effects' },
             name: 'Concentrating on Bless',
             detail: 'Requires concentration. 7 maintainer turn ends remaining.',
             sourceMember: 'caster-a',
           },
           {
-            ref: { module: 'dnd5e', type: 'conditions', id: 'blessed' },
+            ref: { module: 'dnd5e', type: 'statuses', id: 'blessed' },
             name: 'Blessed',
             detail: 'First source, described by the server.',
             sourceMember: 'caster-a',
           },
           {
-            ref: { module: 'dnd5e', type: 'conditions', id: 'blessed' },
+            ref: { module: 'dnd5e', type: 'statuses', id: 'blessed' },
             name: 'Blessed',
             detail: 'Second source, described by the server.',
             sourceMember: 'caster-b',

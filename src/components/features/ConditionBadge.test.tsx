@@ -13,7 +13,7 @@ describe('ConditionBadge current Raging', () => {
     'shows owned progress and server text without inventing a bonus from %j',
     (damageBonus) => {
       const data = {
-        ref: 'dnd5e:conditions:raging',
+        ref: 'dnd5e:statuses:raging',
         member_id: 'hero',
         origin: { ref: 'example:items:ring', entity_id: 'ring-17' },
         bindings: { damage_bonus: damageBonus },

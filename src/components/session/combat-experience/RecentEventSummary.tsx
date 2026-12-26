@@ -36,12 +36,12 @@ function damageBonusSource(roll: Roll | undefined): string | undefined {
     };
     if (ability && short[ability]) return short[ability];
   }
-  if (parsed?.module === 'dnd5e' && refType === 'conditions') {
+  if (parsed?.module === 'dnd5e' && refType === 'statuses') {
     const condition = refId;
     if (condition) return getConditionDisplay(condition).label;
   }
   const name = modifier.source.trim();
-  if (/^(ability|condition)$/i.test(name)) return undefined;
+  if (/^(ability|status)$/i.test(name)) return undefined;
   return name || undefined;
 }
 

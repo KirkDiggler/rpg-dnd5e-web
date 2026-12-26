@@ -358,7 +358,7 @@ function describedLine(d: Omit<DescribedAct, 'text' | 'outcome'>): string {
 /**
  * An activation that is a status given (rpg-project#1604): no ability named
  * (the server sends an empty ability message, not none) and at least one
- * result, every one an applied condition. Anything else (an ability, any
+ * result, every one a status given. Anything else (an ability, any
  * other kind of result, no results) is not a giving and reads as an
  * activation.
  */
@@ -370,7 +370,7 @@ export function isGivenStatus(a: {
     !a.ability?.name &&
     !a.ability?.ref &&
     a.results.length > 0 &&
-    a.results.every((r) => r.kind === 'condition-applied')
+    a.results.every((r) => r.kind === 'status-given')
   );
 }
 

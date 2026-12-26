@@ -32,7 +32,7 @@ describe('character presentation', () => {
         create(ConditionViewSchema, {
           ref: create(RefSchema, {
             module: 'dnd5e',
-            type: 'conditions',
+            type: 'statuses',
             id: 'fighting_style_dueling',
           }),
           name: 'Provider Dueling',
@@ -123,7 +123,7 @@ describe('character presentation', () => {
 describe('the cast door’s two conditions (design rpg-project#405)', () => {
   function conditionRow(id: string, name: string) {
     return create(ConditionViewSchema, {
-      ref: create(RefSchema, { module: 'dnd5e', type: 'conditions', id }),
+      ref: create(RefSchema, { module: 'dnd5e', type: 'statuses', id }),
       name,
       detail: 'Provider-authored detail.',
     });
@@ -188,7 +188,7 @@ describe('the owning condition (design rpg-project#407)', () => {
         create(ConditionViewSchema, {
           ref: create(RefSchema, {
             module: 'dnd5e',
-            type: 'conditions',
+            type: 'statuses',
             id: 'concentrating',
           }),
           name: 'Concentrating',

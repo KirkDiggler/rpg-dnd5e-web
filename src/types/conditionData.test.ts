@@ -16,7 +16,7 @@ import {
 } from './conditionData';
 
 const composedRaging = {
-  ref: 'dnd5e:conditions:raging',
+  ref: 'dnd5e:statuses:raging',
   member_id: 'char-123',
   origin: { ref: 'dnd5e:features:rage', entity_id: 'char-123' },
   bindings: { damage_bonus: { barbarian_level: true } },
@@ -109,7 +109,7 @@ describe('conditionData', () => {
     });
 
     it.each([
-      { ...composedRaging, ref: 'example:conditions:raging' },
+      { ...composedRaging, ref: 'example:statuses:raging' },
       { ...composedRaging, runtime: null },
       { ...composedRaging, runtime: { state: 'raging', bag: {} } },
       {
