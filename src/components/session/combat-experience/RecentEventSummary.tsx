@@ -1,5 +1,6 @@
 import { getConditionDisplay } from '@/utils/conditionIcons';
 import { parseRef } from '@/utils/refs';
+import { withOrigin, type StatusOrigin } from '@/utils/statusOrigin';
 import {
   AttackOutcome,
   type Roll,
@@ -16,6 +17,14 @@ function isFlatContribution(roll: Roll | undefined): boolean {
   return (
     /^[+-]?\d+$/.test(expression) || (!expression && roll.modifiers.length > 0)
   );
+}
+
+/** A damage part's source with what gave its status; undefined stays undefined when nothing did. */
+function withOriginOrUndefined(
+  source: string | undefined,
+  origin: StatusOrigin
+): string | undefined {
+  return withOrigin(source ?? '', origin) || undefined;
 }
 
 function damageBonusSource(roll: Roll | undefined): string | undefined {
@@ -163,11 +172,14 @@ export function RecentEventSummary({
                 kind={flat ? 'bonus' : 'damage'}
                 tone={entry.tone}
                 source={
-                  flat
-                    ? damageBonusSource(part.roll)
+                  (flat
+                    ? withOriginOrUndefined(damageBonusSource(part.roll), part)
                     : attack.damageComponents.length > 1
-                      ? part.source || `Component ${index + 1}`
-                      : undefined
+                      ? withOrigin(
+                          part.source || `Component ${index + 1}`,
+                          part
+                        )
+                      : withOriginOrUndefined(undefined, part)) || undefined
                 }
                 multiplier={part.multiplier}
               />

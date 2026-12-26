@@ -104,6 +104,26 @@ describe('recent result summary', () => {
     ).toHaveTextContent('+2');
   });
 
+  it('names what gave a status damage part after its name', () => {
+    const value = entry();
+    if (value.act?.body.case !== 'attack') throw Error('fixture');
+    const bonus = value.act.body.value.damageComponents[0]!;
+    bonus.source = 'status';
+    bonus.originKind = 'ref';
+    bonus.originId = 'dnd5e:features:rage';
+    bonus.roll = create(RollSchema, {
+      expression: '2',
+      total: 2,
+      modifiers: [
+        { source: 'status', value: 2, sourceRef: 'dnd5e:statuses:raging' },
+      ],
+    });
+    render(<RecentEventSummary entry={value} />);
+    expect(
+      screen.getByRole('group', { name: 'Damage bonus · Raging from rage' })
+    ).toHaveTextContent('+2');
+  });
+
   it('does not classify by the source name or guess from missing dice detail', () => {
     const value = entry();
     if (value.act?.body.case !== 'attack') throw Error('fixture');

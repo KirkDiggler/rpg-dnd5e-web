@@ -25,6 +25,7 @@ import {
   formatRollFormula,
   formatRollNamed,
   formatRollShort,
+  influenceWords,
   initiativeLines,
 } from './describeAct';
 
@@ -1589,5 +1590,60 @@ describe('a status that is given reads as a condition (rpg-project#1604)', () =>
       headline: 'Alice uses an ability',
       detail: '',
     });
+  });
+});
+
+describe('what gave a status, on the roll it touched (rpg-project#1859)', () => {
+  const bane = { originKind: 'ref', originId: 'dnd5e:spells:bane' };
+  it('names the origin after a status-brought die and modifier', () => {
+    const roll = create(RollSchema, {
+      total: 14,
+      terms: [
+        {
+          count: 1,
+          dieSize: 20,
+          faces: [12],
+          rolled: [12],
+          sourceName: 'Mace',
+        },
+        {
+          count: 1,
+          dieSize: 4,
+          faces: [2],
+          rolled: [2],
+          subtract: true,
+          sourceName: 'Baned',
+          ...bane,
+        },
+      ],
+      modifiers: [
+        {
+          source: 'Two-Weapon Fighting',
+          value: 4,
+          originKind: 'ref',
+          originId: 'dnd5e:classes:fighter',
+        },
+      ],
+    });
+    expect(formatRollNamed(roll)).toBe(
+      '1d20 [12] (Mace) - 1d4 [2] (Baned from bane) + 4 (Two-Weapon Fighting from fighter) = 14'
+    );
+  });
+
+  it('names the origin after an influence, and nothing when it has none', () => {
+    const roll = create(RollSchema, {
+      influences: [
+        {
+          kind: InfluenceKind.DISADVANTAGE,
+          name: 'Warding Flare',
+          originKind: 'ref',
+          originId: 'dnd5e:features:warding_flare',
+        },
+        { kind: InfluenceKind.ADVANTAGE, sourceRef: 'dnd5e:statuses:helped' },
+      ],
+    });
+    expect(influenceWords(roll)).toBe(
+      'advantage: helped · disadvantage: Warding Flare from warding flare'
+    );
   });
 });

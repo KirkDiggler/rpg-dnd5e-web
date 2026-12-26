@@ -1,15 +1,4 @@
-import {
-  getMartialArtsDie,
-  getUnarmoredMovementBonus,
-  isBrutalCriticalData,
-  isLinkedConditionData,
-  isMartialArtsData,
-  isRagingData,
-  isSneakAttackData,
-  isUnarmoredMovementData,
-  parseConditionData,
-  type ConditionData,
-} from '@/types/conditionData';
+import { heldCountsText } from '@/utils/heldCounts';
 import type { Condition } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/v1alpha1/common_pb';
 import {
   getConditionCategory,
@@ -35,13 +24,12 @@ export function ConditionBadge({ condition }: ConditionBadgeProps) {
   const icon = getConditionIcon(condition.name);
   const category = getConditionCategory(condition.source);
   const categoryClass = getCategoryClass(category);
-  const data = parseConditionData(condition.conditionData);
-  const subtitle = getSubtitle(data);
+  const subtitle = heldCountsText(condition.have) || null;
 
   return (
     <div
       className={`${styles.conditionBadge} ${categoryClass}`}
-      title={getTooltip(condition, data)}
+      title={getTooltip(condition)}
     >
       <span className={styles.conditionIcon}>{icon}</span>
       <span className={styles.conditionName}>{condition.name}</span>
@@ -69,62 +57,14 @@ function getCategoryClass(category: ConditionCategory): string {
 }
 
 /**
- * Get a compact subtitle for displaying key stats on the badge
+ * Generate tooltip for the condition from the server's own fields
  */
-function getSubtitle(data: ConditionData | undefined): string | null {
-  if (!data) return null;
-
-  if (isRagingData(data) || isLinkedConditionData(data)) {
-    // A binding is not an assessed benefit. The server's effect rows own that answer.
-    return null;
-  }
-
-  if (isSneakAttackData(data)) {
-    return `${data.damage_dice}d6`;
-  }
-
-  if (isBrutalCriticalData(data)) {
-    return `+${data.extra_dice}d`;
-  }
-
-  if (isMartialArtsData(data)) {
-    return getMartialArtsDie(data.monk_level);
-  }
-
-  if (isUnarmoredMovementData(data)) {
-    return `+${getUnarmoredMovementBonus(data.monk_level)}ft`;
-  }
-
-  return null;
-}
-
-/**
- * Generate tooltip for the condition with rich data
- */
-function getTooltip(
-  condition: Condition,
-  data: ConditionData | undefined
-): string {
+function getTooltip(condition: Condition): string {
   const parts: string[] = [condition.name];
 
-  // Add rich data details to tooltip
-  if (data && !isLinkedConditionData(data)) {
-    if (isRagingData(data)) {
-      const turns = data.runtime.bag.turns_active;
-      parts.push(`Active for ${turns} turn${turns === 1 ? '' : 's'}`);
-      // Description comes from condition.notes; no client-authored Rage rules.
-    } else if (isSneakAttackData(data)) {
-      parts.push(`+${data.damage_dice}d6 damage`);
-      parts.push('Requires advantage or adjacent ally');
-    } else if (isBrutalCriticalData(data)) {
-      parts.push(`+${data.extra_dice} weapon die on critical`);
-    } else if (isMartialArtsData(data)) {
-      parts.push(`Unarmed: ${getMartialArtsDie(data.monk_level)}`);
-      parts.push('Use DEX for monk weapons');
-    } else if (isUnarmoredMovementData(data)) {
-      parts.push(`+${getUnarmoredMovementBonus(data.monk_level)} ft speed`);
-    }
-  }
+  // What the status has left, as the server counts it.
+  const counts = heldCountsText(condition.have);
+  if (counts) parts.push(counts);
 
   if (condition.notes) {
     parts.push(condition.notes);

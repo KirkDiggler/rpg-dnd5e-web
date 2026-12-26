@@ -17,6 +17,7 @@
  * every number comes from the act's own body and `Roll`.
  */
 import { refId } from '@/utils/refs';
+import { withOrigin } from '@/utils/statusOrigin';
 import {
   AttackOutcome,
   CastOutcome,
@@ -167,7 +168,7 @@ function rollParts(roll: Roll): string[] {
       all.push({
         negative: t.subtract,
         text: `${t.count}d${t.dieSize} [${termDiceText(t)}]`,
-        source: t.sourceName,
+        source: withOrigin(t.sourceName, t),
       });
     }
   } else if (roll.dice.length > 0) {
@@ -181,7 +182,7 @@ function rollParts(roll: Roll): string[] {
     all.push({
       negative: m.value < 0,
       text: `${Math.abs(m.value)}`,
-      source: m.source,
+      source: withOrigin(m.source, m),
     });
   }
   const groups = new Map<string, RollPart[]>();
@@ -417,7 +418,7 @@ function describeWith(
       const weapon = a.attack?.name || a.attack?.ref || 'Attack';
       const eyebrow =
         act.family === Family.REACTION || a.reaction
-          ? `Reaction · ${a.reaction?.name || weapon}`
+          ? `Reaction · ${a.reaction ? withOrigin(a.reaction.name, a.reaction) || weapon : weapon}`
           : a.sequence?.name
             ? `${a.sequence.name} · ${weapon}`
             : `Attack · ${weapon}`;
@@ -941,7 +942,9 @@ function describeWith(
             eyebrow: 'Window',
             headline: `${(c.window?.windows ?? []).map((w) => name(w.audience)).join(', ')} may react to ${name(c.window?.member)}`,
             detail: (c.window?.windows ?? [])
-              .map((w) => w.reaction?.name ?? '')
+              .map((w) =>
+                w.reaction ? withOrigin(w.reaction.name, w.reaction) : ''
+              )
               .filter(Boolean)
               .join(', '),
             tone: 'neutral',
@@ -949,7 +952,7 @@ function describeWith(
         case ClockMark.ROLL_WINDOW_OPENED:
           return {
             eyebrow: 'Window',
-            headline: `${name(c.rollWindow?.audience)} may use ${c.rollWindow?.offer?.name || 'a reaction'}`,
+            headline: `${name(c.rollWindow?.audience)} may use ${(c.rollWindow?.offer && withOrigin(c.rollWindow.offer.name, c.rollWindow.offer)) || 'a reaction'}`,
             detail:
               rw.named(c.rollWindow?.roll) || rw.short(c.rollWindow?.roll),
             tone: 'neutral',
@@ -1039,7 +1042,10 @@ export function influenceWords(roll: Roll): string {
       .map((i) =>
         // The name the rulebook recorded, or the ref's id when it recorded
         // none, read as words: `protection_fighting_style` is not a label.
-        authoredWords(i.name || (refId(i.sourceRef) ?? i.sourceRef))
+        withOrigin(
+          authoredWords(i.name || (refId(i.sourceRef) ?? i.sourceRef)),
+          i
+        )
       )
       .filter(Boolean);
   const advantage = named(InfluenceKind.ADVANTAGE);

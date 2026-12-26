@@ -98,13 +98,12 @@ and is now moot. The live path has no equivalent transform layer:
 
 These TypeScript interfaces exist alongside proto types for legitimate reasons:
 
-| File                     | Why it exists                                                                                        |
-| ------------------------ | ---------------------------------------------------------------------------------------------------- |
-| `types/featureData.ts`   | Decodes `feature.featureData bytes` from proto — JSON embedded in a bytes field, not a proto message |
-| `types/conditionData.ts` | Same — decodes `condition.conditionData bytes`                                                       |
-| `types/combat.ts`        | `DamageNumber` for animation/display state, no proto equivalent                                      |
-| `types/character.ts`     | UI state types (form validation state, selection state)                                              |
-| `types/choices.ts`       | Character creation form state — mirrors draft flow, not proto shape                                  |
+| File                   | Why it exists                                                                                        |
+| ---------------------- | ---------------------------------------------------------------------------------------------------- |
+| `types/featureData.ts` | Decodes `feature.featureData bytes` from proto — JSON embedded in a bytes field, not a proto message |
+| `types/combat.ts`      | `DamageNumber` for animation/display state, no proto equivalent                                      |
+| `types/character.ts`   | UI state types (form validation state, selection state)                                              |
+| `types/choices.ts`     | Character creation form state — mirrors draft flow, not proto shape                                  |
 
 These are justified. They are UI concerns not representable in proto. They should not drift from the proto shapes they display — each needs manual review when proto bumps.
 

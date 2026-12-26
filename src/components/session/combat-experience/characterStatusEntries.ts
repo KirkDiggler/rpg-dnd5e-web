@@ -1,3 +1,4 @@
+import { heldCounts, type HeldCount } from '@/utils/heldCounts';
 import type { Ref } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/v1alpha2/encounter/types_pb';
 import type {
   CharacterPresentationTone,
@@ -23,6 +24,8 @@ export interface CharacterStatusEntry {
   resource?: PresentedResource;
   resourceMissing: boolean;
   sourceMember?: string;
+  /** What a held status has left, as the server counts it; empty when it keeps none. */
+  counts: HeldCount[];
 }
 function art(
   name: string,
@@ -102,6 +105,7 @@ export function characterStatusEntries(
         tone: feature.tone,
         resource,
         resourceMissing: feature.resourceKey !== undefined && !resource,
+        counts: [],
       };
     }
   );
@@ -124,6 +128,7 @@ export function characterStatusEntries(
         tone: condition.tone,
         sourceMember: condition.sourceMember,
         resourceMissing: false,
+        counts: heldCounts(condition.have),
       })
     )
   );
@@ -141,6 +146,7 @@ export function characterStatusEntries(
               tone: resource.tone,
               resource,
               resourceMissing: false,
+              counts: [],
             },
           ]
     )
@@ -155,6 +161,7 @@ export function characterStatusEntries(
         art: { src: '', fallback: note.icon, tone: 'blue' },
         tone: note.tone,
         resourceMissing: false,
+        counts: [],
       })
     )
   );

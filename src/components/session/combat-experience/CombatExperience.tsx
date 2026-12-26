@@ -1,6 +1,7 @@
 import type { DicePresentationRequestedEvent } from '@/components/ui/dice/dicePresentationEvent';
 import { useDiceDials } from '@/feel/useFeelDials';
 import { PortraitProvider } from '@/portraits';
+import { heldCountsText } from '@/utils/heldCounts';
 import {
   ClockKind,
   LifeState,
@@ -485,7 +486,9 @@ function CombatExperienceContent({
         })),
         ...presentedCharacter.conditions.map((condition, index) => ({
           key: `condition:${condition.ref?.module}:${condition.ref?.type}:${condition.ref?.id}:${index}`,
-          label: condition.name,
+          label: [condition.name, heldCountsText(condition.have)]
+            .filter(Boolean)
+            .join(' '),
           detail: condition.detail,
           icon: condition.icon,
           tone: condition.tone,

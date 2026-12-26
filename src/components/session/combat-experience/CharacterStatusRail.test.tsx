@@ -177,3 +177,48 @@ describe('character status icon rail', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
+
+describe('a held status’s counts on the rail (rpg-project#1859)', () => {
+  function warding(have: Record<string, number>) {
+    return presentCharacterData(
+      create(CharacterDataSchema, {
+        conditions: [
+          {
+            ref: { module: 'dnd5e', type: 'statuses', id: 'warding_flare' },
+            name: 'Warding Flare',
+            detail: 'Provider-authored detail.',
+            have,
+          },
+        ],
+      })
+    );
+  }
+
+  it('shows uses on the chip and beside the status name in its details', () => {
+    const { container } = render(
+      <CharacterStatusRail character={warding({ uses: 1 })} />
+    );
+    expect(container.querySelector('[data-count="uses"]')?.textContent).toBe(
+      '1'
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Warding Flare/ }));
+    const counts = screen.getAllByRole('definition');
+    expect(counts.map((dd) => dd.textContent)).toContain('1');
+  });
+
+  it('shows a spent count as 0 on the chip', () => {
+    const { container } = render(
+      <CharacterStatusRail character={warding({ uses: 0 })} />
+    );
+    expect(container.querySelector('[data-count="uses"]')?.textContent).toBe(
+      '0'
+    );
+  });
+
+  it('puts no count on the chip for a key other than uses', () => {
+    const { container } = render(
+      <CharacterStatusRail character={warding({ charges: 2 })} />
+    );
+    expect(container.querySelector('[data-count="uses"]')).toBeNull();
+  });
+});

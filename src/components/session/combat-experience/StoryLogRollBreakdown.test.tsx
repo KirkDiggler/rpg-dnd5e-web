@@ -38,6 +38,8 @@ describe('roll breakdown from Roll', () => {
           sourceRef: '',
           sourceId: '',
           sourceLabel: '',
+          originKind: '',
+          originId: '',
         },
         {
           $typeName: 'dnd5e.api.session.v1alpha2.RollModifier',
@@ -46,6 +48,8 @@ describe('roll breakdown from Roll', () => {
           sourceRef: '',
           sourceId: '',
           sourceLabel: '',
+          originKind: '',
+          originId: '',
         },
       ];
       const fact = {
@@ -178,6 +182,8 @@ describe('attack influences from Roll', () => {
         sourceId: 'mira',
         name: 'Help from Mira',
         sourceLabel: '',
+        originKind: '',
+        originId: '',
       },
       {
         $typeName: 'dnd5e.api.session.v1alpha2.RollInfluence',
@@ -186,6 +192,8 @@ describe('attack influences from Roll', () => {
         sourceId: '',
         name: '',
         sourceLabel: '',
+        originKind: '',
+        originId: '',
       },
     ];
     const result = buildActAttackOutcome(

@@ -6,13 +6,15 @@ import type {
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha1/events_pb';
 import { KeepRule } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha1/events_pb';
 
+import { withOrigin } from '@/utils/statusOrigin';
+
 type ResolveSourceName = (sourceId: string) => string | undefined;
 
 function providerText(
   source: RollSource | undefined,
   resolveSourceName?: ResolveSourceName
 ): string {
-  const value = source?.label || source?.name || '';
+  const value = withOrigin(source?.label || source?.name || '', source);
   const requiresJsonQuoting =
     value.includes('"') ||
     value.includes('\\') ||
@@ -69,7 +71,7 @@ function keepSourceText(
   resolveSourceName?: ResolveSourceName,
   rollerId?: string
 ): string {
-  const name = source.name || source.ref || '';
+  const name = withOrigin(source.name || source.ref || '', source);
   const entity =
     source.sourceId && source.sourceId !== rollerId
       ? resolveSourceName?.(source.sourceId)
