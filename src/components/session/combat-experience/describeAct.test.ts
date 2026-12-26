@@ -5,6 +5,7 @@ import {
   CastOutcome,
   ClockMark,
   DamageType,
+  DimmedSchema,
   EndingResult,
   Family,
   InfluenceKind,
@@ -21,10 +22,12 @@ import {
 import { describe, expect, it } from 'vitest';
 import {
   describeAct,
+  dimmedWords,
   formatRollBreakdown,
   formatRollFormula,
   formatRollNamed,
   formatRollShort,
+  influenceWords,
   initiativeLines,
 } from './describeAct';
 
@@ -582,6 +585,38 @@ describe('the verdict is the server’s, never derived from total and against', 
     expect(search?.detail).toBe('failed perception check, 15 vs 14');
     expect(search?.tone).toBe('neutral');
   });
+
+  it('a search a status dimmed, and a sneak it dimmed', () => {
+    const dimmed = {
+      source: 'dnd5e:statuses:thin_smoke',
+      disadvantage: true,
+      passiveShift: 0,
+    };
+    const search = describeAct(
+      act(Family.PERCEPTION, {
+        case: 'perception',
+        value: {
+          observer: alice,
+          sense: Sense.DISCOVERY,
+          discovery: { ability: 'perception', roll: lost, dimmed },
+        },
+      }),
+      context
+    );
+    expect(search?.detail).toBe(
+      'failed perception check, 15 vs 14 · dimmed by thin smoke: disadvantage'
+    );
+    const sneak = describeAct(
+      act(Family.ACT, {
+        case: 'sneak',
+        value: { by: alice, watcher: gate, roll: lost, dimmed },
+      }),
+      context
+    );
+    expect(sneak?.detail).toBe(
+      'spotted, 15 vs 14 · dimmed by thin smoke: disadvantage'
+    );
+  });
 });
 
 describe('roll breakdown from Roll', () => {
@@ -874,7 +909,7 @@ describe('influences named', () => {
             { kind: InfluenceKind.ADVANTAGE, name: 'Bless' },
             {
               kind: InfluenceKind.DISADVANTAGE,
-              sourceRef: 'dnd5e:conditions:prone',
+              sourceRef: 'dnd5e:statuses:prone',
             },
           ],
         },
@@ -1392,9 +1427,9 @@ describe('a status that is given reads as a condition (rpg-project#1604)', () =>
         ability: {},
         results: [
           {
-            kind: 'condition-applied',
+            kind: 'status-given',
             target,
-            ref: 'dnd5e:conditions:linked-effects',
+            ref: 'dnd5e:statuses:linked-effects',
             name,
             sourceId: `status:${name}:${target.id}`,
             detail,
@@ -1460,7 +1495,7 @@ describe('a status that is given reads as a condition (rpg-project#1604)', () =>
           ability: { name: 'Bull’s strength · Quick tonic' },
           results: [
             {
-              kind: 'condition-applied',
+              kind: 'status-given',
               target: carol,
               name: 'Bull’s strength',
               sourceId: 'status:bulls-strength:carol',
@@ -1497,9 +1532,9 @@ describe('a status that is given reads as a condition (rpg-project#1604)', () =>
           by: alice,
           ability: {},
           results: [
-            { kind: 'condition-applied', target: alice, name: 'Drunk' },
+            { kind: 'status-given', target: alice, name: 'Drunk' },
             {
-              kind: 'condition-applied',
+              kind: 'status-given',
               target: alice,
               name: 'Dizzy',
               detail: 'starts over',
@@ -1544,9 +1579,7 @@ describe('a status that is given reads as a condition (rpg-project#1604)', () =>
         value: {
           by: alice,
           ability: { name: 'Second Wind' },
-          results: [
-            { kind: 'condition-applied', target: alice, name: 'Inspired' },
-          ],
+          results: [{ kind: 'status-given', target: alice, name: 'Inspired' }],
         },
       },
     });
@@ -1568,7 +1601,7 @@ describe('a status that is given reads as a condition (rpg-project#1604)', () =>
           ability: {},
           results: [
             { kind: 'healed', target: alice, name: 'Cure', amount: 4 },
-            { kind: 'condition-applied', target: alice, name: 'Drunk' },
+            { kind: 'status-given', target: alice, name: 'Drunk' },
           ],
         },
       },
@@ -1591,5 +1624,83 @@ describe('a status that is given reads as a condition (rpg-project#1604)', () =>
       headline: 'Alice uses an ability',
       detail: '',
     });
+  });
+});
+
+describe('what gave a status, on the roll it touched (rpg-project#1859)', () => {
+  const bane = { originKind: 'ref', originId: 'dnd5e:spells:bane' };
+  it('names the origin after a status-brought die and modifier', () => {
+    const roll = create(RollSchema, {
+      total: 14,
+      terms: [
+        {
+          count: 1,
+          dieSize: 20,
+          faces: [12],
+          rolled: [12],
+          sourceName: 'Mace',
+        },
+        {
+          count: 1,
+          dieSize: 4,
+          faces: [2],
+          rolled: [2],
+          subtract: true,
+          sourceName: 'Baned',
+          ...bane,
+        },
+      ],
+      modifiers: [
+        {
+          source: 'Two-Weapon Fighting',
+          value: 4,
+          originKind: 'ref',
+          originId: 'dnd5e:classes:fighter',
+        },
+      ],
+    });
+    expect(formatRollNamed(roll)).toBe(
+      '1d20 [12] (Mace) - 1d4 [2] (Baned from bane) + 4 (Two-Weapon Fighting from fighter) = 14'
+    );
+  });
+
+  it('names the origin after an influence, and nothing when it has none', () => {
+    const roll = create(RollSchema, {
+      influences: [
+        {
+          kind: InfluenceKind.DISADVANTAGE,
+          name: 'Warding Flare',
+          originKind: 'ref',
+          originId: 'dnd5e:features:warding_flare',
+        },
+        { kind: InfluenceKind.ADVANTAGE, sourceRef: 'dnd5e:statuses:helped' },
+      ],
+    });
+    expect(influenceWords(roll)).toBe(
+      'advantage: helped · disadvantage: Warding Flare from warding flare'
+    );
+  });
+});
+
+describe('what dimmed a noticing (rpg-project#1859)', () => {
+  const thinSmoke = {
+    source: 'dnd5e:statuses:thin_smoke',
+    disadvantage: true,
+    passiveShift: -5,
+  };
+
+  it('reads the fields as given', () => {
+    expect(dimmedWords(create(DimmedSchema, thinSmoke))).toBe(
+      'dimmed by thin smoke: disadvantage, passive -5'
+    );
+    expect(
+      dimmedWords(
+        create(DimmedSchema, {
+          source: 'dnd5e:statuses:thin_smoke',
+          passiveShift: 2,
+        })
+      )
+    ).toBe('dimmed by thin smoke: passive +2');
+    expect(dimmedWords(undefined)).toBe('');
   });
 });

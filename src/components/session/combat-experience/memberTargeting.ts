@@ -4,6 +4,7 @@ import {
   type Declaration,
   type TargetCandidate,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha1/types_pb';
+import { shortfallText } from './shortfallText';
 import { promptsForMember } from './verbRegistry';
 
 export interface MemberTargetingInput {
@@ -78,7 +79,7 @@ export function memberTargetingView(
         : !turnAllowed
           ? 'Wait for your turn'
           : !declaration.available
-            ? declaration.why?.text || 'Action unavailable'
+            ? shortfallText(declaration.why) || 'Action unavailable'
             : !memberTargeted
               ? 'This action does not choose creatures'
               : !validBounds
@@ -104,7 +105,7 @@ export function memberTargetingView(
           ? 'Target information is ambiguous'
           : !candidate
             ? 'No longer offered'
-            : candidate.why?.text || 'Unavailable',
+            : shortfallText(candidate.why) || 'Unavailable',
     };
   });
   const selectionProblem =

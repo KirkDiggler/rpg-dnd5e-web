@@ -23,6 +23,7 @@ import {
   memberTargetingView,
   type MemberTargetingInput,
 } from './memberTargeting';
+import { shortfallText } from './shortfallText';
 
 interface LocalView {
   scope: string;
@@ -128,7 +129,8 @@ export function MapFirstTargeting({
         : selected.reason || 'Unavailable';
     const candidate = uniqueCandidate(member);
     if (!candidate) return 'Target information unavailable';
-    if (!candidate.available) return candidate.why?.text || 'Unavailable';
+    if (!candidate.available)
+      return shortfallText(candidate.why) || 'Unavailable';
     if (view.reason) return view.reason;
     if (view.selectionProblem) return view.selectionProblem;
     return atLimit ? 'Target limit reached' : 'Available';

@@ -851,7 +851,7 @@ describe('EncounterView renders condition badges hydrated from the snapshot (#46
                     {
                       source: {
                         module: 'dnd5e',
-                        type: 'conditions',
+                        type: 'statuses',
                         id: 'raging',
                       },
                       displayName: 'Raging',
@@ -948,7 +948,7 @@ describe('EncounterView reaction-readiness HUD (rpg-dnd5e-web#432 harness-parity
     // not in the bar. Open it first.
     fireEvent.click(screen.getByLabelText('Combat settings'));
     const oaToggle = screen.getByTestId(
-      'reaction-toggle-dnd5e:conditions:opportunity_attack'
+      'reaction-toggle-dnd5e:statuses:opportunity_attack'
     );
     // rpg-dnd5e-web#519: compact mode abbreviates the visible label ("OA"/
     // "?") — aria-label still carries the full state for assistive tech and
@@ -971,14 +971,14 @@ describe('EncounterView reaction-readiness HUD (rpg-dnd5e-web#432 harness-parity
     expect(request.characterId).toBe('char-alice');
     expect(request.reactionRef).toMatchObject({
       module: 'dnd5e',
-      type: 'conditions',
+      type: 'statuses',
       id: 'opportunity_attack',
     });
     expect(request.ready).toBe(true);
 
     expect(
       screen
-        .getByTestId('reaction-toggle-dnd5e:conditions:opportunity_attack')
+        .getByTestId('reaction-toggle-dnd5e:statuses:opportunity_attack')
         .getAttribute('aria-label')
     ).toContain('READY');
   });
@@ -1021,7 +1021,7 @@ describe('EncounterView reaction-readiness HUD (rpg-dnd5e-web#432 harness-parity
 
     fireEvent.click(screen.getByLabelText('Combat settings'));
     const oa = screen.getByTestId(
-      'reaction-toggle-dnd5e:conditions:opportunity_attack'
+      'reaction-toggle-dnd5e:statuses:opportunity_attack'
     ) as HTMLButtonElement;
     const shield = screen.getByTestId(
       'reaction-toggle-dnd5e:spells:shield'
@@ -2053,7 +2053,7 @@ describe('EncounterView combat pacing', () => {
       entityId: 'char-alice',
       sourceEntityId: 'goblin-1',
       status: {
-        source: { module: 'dnd5e', type: 'conditions', id: 'unconscious' },
+        source: { module: 'dnd5e', type: 'statuses', id: 'unconscious' },
         displayName: 'Unconscious',
       },
     } as never;
@@ -2174,7 +2174,7 @@ describe('EncounterView combat pacing', () => {
     const attackButton = screen.getByRole('button', { name: 'Attack' });
     fireEvent.click(screen.getByLabelText('Combat settings'));
     const reactionToggle = screen.getByTestId(
-      'reaction-toggle-dnd5e:conditions:opportunity_attack'
+      'reaction-toggle-dnd5e:statuses:opportunity_attack'
     );
     expect((endTurnButton as HTMLButtonElement).disabled).toBe(true);
     expect((attackButton as HTMLButtonElement).disabled).toBe(true);
@@ -2244,7 +2244,7 @@ describe('EncounterView combat pacing', () => {
           entityId: 'char-alice',
           sourceEntityId: 'goblin-1',
           status: {
-            source: { module: 'dnd5e', type: 'conditions', id: 'prone' },
+            source: { module: 'dnd5e', type: 'statuses', id: 'prone' },
             displayName: 'Prone',
           },
         } as never,
@@ -2305,7 +2305,7 @@ describe('EncounterView combat pacing', () => {
           entityId: 'char-alice',
           sourceEntityId: 'goblin-1',
           status: {
-            source: { module: 'dnd5e', type: 'conditions', id: 'prone' },
+            source: { module: 'dnd5e', type: 'statuses', id: 'prone' },
             displayName: 'Prone',
           },
         } as never,
@@ -2364,7 +2364,7 @@ describe('EncounterView combat pacing', () => {
           entityId: 'char-alice',
           sourceEntityId: 'goblin-1',
           status: {
-            source: { module: 'dnd5e', type: 'conditions', id: 'prone' },
+            source: { module: 'dnd5e', type: 'statuses', id: 'prone' },
             displayName: 'Prone',
           },
         } as never,
@@ -2374,7 +2374,7 @@ describe('EncounterView combat pacing', () => {
         {
           entityId: 'char-alice',
           status: {
-            source: { module: 'dnd5e', type: 'conditions', id: 'blessed' },
+            source: { module: 'dnd5e', type: 'statuses', id: 'blessed' },
             displayName: 'Blessed',
           },
         } as never,
@@ -2383,7 +2383,7 @@ describe('EncounterView combat pacing', () => {
       callbacks.onStatusRemoved?.(
         {
           entityId: 'char-alice',
-          statusSource: { module: 'dnd5e', type: 'conditions', id: 'prone' },
+          statusSource: { module: 'dnd5e', type: 'statuses', id: 'prone' },
         } as never,
         { correlationId: '' } as never
       );
@@ -2423,7 +2423,7 @@ describe('EncounterView combat pacing', () => {
         type: EntityType.CHARACTER,
         statusEffects: [
           {
-            source: { module: 'dnd5e', type: 'conditions', id: 'raging' },
+            source: { module: 'dnd5e', type: 'statuses', id: 'raging' },
             displayName: 'Raging',
           },
         ],
@@ -2472,7 +2472,7 @@ describe('EncounterView combat pacing', () => {
             entityId: 'char-alice',
             sourceEntityId: 'goblin-1',
             status: {
-              source: { module: 'dnd5e', type: 'conditions', id: 'prone' },
+              source: { module: 'dnd5e', type: 'statuses', id: 'prone' },
               displayName: 'Prone',
             },
           } as never,
@@ -2523,7 +2523,7 @@ describe('EncounterView combat pacing', () => {
         {
           entityId: 'char-alice',
           status: {
-            source: { module: 'dnd5e', type: 'conditions', id: 'blessed' },
+            source: { module: 'dnd5e', type: 'statuses', id: 'blessed' },
             displayName: 'Blessed',
           },
         } as never,
@@ -2538,7 +2538,7 @@ describe('EncounterView combat pacing', () => {
       callbacks.onStatusRemoved?.(
         {
           entityId: 'char-alice',
-          statusSource: { module: 'dnd5e', type: 'conditions', id: 'blessed' },
+          statusSource: { module: 'dnd5e', type: 'statuses', id: 'blessed' },
         } as never,
         { correlationId: '' } as never
       );

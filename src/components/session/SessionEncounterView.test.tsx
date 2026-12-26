@@ -798,7 +798,7 @@ function postRollWindowDeclaration(): Declaration {
     available: true,
     targetKind: TargetKind.NONE,
     reaction: create(ReactionRefSchema, {
-      ref: 'dnd5e:conditions:inspired',
+      ref: 'dnd5e:statuses:inspired',
       name: 'Bardic Inspiration',
     }),
   });
@@ -4167,7 +4167,7 @@ describe('SessionEncounterView production combat integration', () => {
             presentationId: 'presentation_postroll-choice',
             audience: memberParty('char-1'),
             offer: {
-              ref: 'dnd5e:conditions:inspired',
+              ref: 'dnd5e:statuses:inspired',
               name: 'Bardic Inspiration',
             },
             roll: { dice: [9], total: 13 },

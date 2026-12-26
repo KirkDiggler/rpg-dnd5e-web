@@ -23,6 +23,7 @@ import {
   type MemberTargetingInput,
 } from './memberTargeting';
 import type { SelectedCombatExperience } from './selection';
+import { shortfallText } from './shortfallText';
 import { speakTargetsOf } from './speakOptions';
 import type {
   CombatExperienceMapRenderProps,
@@ -441,7 +442,7 @@ export function TargetSurface({
                       ? 'Target limit reached'
                       : candidate.available
                         ? 'Available'
-                        : `Unavailable: ${candidate.why?.text || 'Unavailable'}`;
+                        : `Unavailable: ${shortfallText(candidate.why) || 'Unavailable'}`;
                 return (
                   <li
                     key={`${candidate.member}:${index}`}

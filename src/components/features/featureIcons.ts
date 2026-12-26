@@ -99,7 +99,7 @@ export function getConditionIcon(conditionId: string): string {
  * A source ref's category is its TYPE — the middle field of
  * `module:type:id`.
  * e.g., "dnd5e:classes:barbarian" -> "classes"
- *       "dnd5e:conditions:frightened" -> "conditions"
+ *       "dnd5e:statuses:frightened" -> "statuses"
  * A string that is not a ref has no category, and reads as `null`.
  */
 export function parseSourceCategory(sourceRef: string): string | null {
@@ -128,7 +128,7 @@ export function getConditionCategory(sourceRef: string): ConditionCategory {
       return 'fighting-style';
     case 'races':
       return 'racial';
-    case 'conditions':
+    case 'statuses':
       return 'debuff';
     default:
       return 'unknown';

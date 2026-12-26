@@ -368,7 +368,7 @@ describe('useEncounterStream + useEncounterState — integration', () => {
         makeEvent('statusApplied', {
           entityId: 'goblin-1',
           status: {
-            source: { module: 'dnd5e', type: 'condition', id: 'frightened' },
+            source: { module: 'dnd5e', type: 'statuses', id: 'frightened' },
             displayName: 'Frightened',
           },
           sourceEntityId: 'alice',

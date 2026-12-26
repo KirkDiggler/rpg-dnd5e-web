@@ -229,7 +229,7 @@ describe('session combat generated-shape review fixtures', () => {
           typeName: 'dnd5e.api.v1alpha2.encounter.ConditionView',
           ref: {
             module: 'dnd5e',
-            type: 'conditions',
+            type: 'statuses',
             id: 'fighting_style_dueling',
           },
           name: 'Dueling',

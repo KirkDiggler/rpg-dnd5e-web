@@ -13,7 +13,7 @@ describe('ReactionReadyPanel', () => {
       />
     );
     const oa = screen.getByTestId(
-      'reaction-toggle-dnd5e:conditions:opportunity_attack'
+      'reaction-toggle-dnd5e:statuses:opportunity_attack'
     );
     const shield = screen.getByTestId('reaction-toggle-dnd5e:spells:shield');
     expect(oa.textContent).toContain('unknown');
@@ -22,7 +22,7 @@ describe('ReactionReadyPanel', () => {
 
   it('renders READY/unready per the readiness map verbatim', () => {
     const readiness = new Map<string, boolean>([
-      ['dnd5e:conditions:opportunity_attack', true],
+      ['dnd5e:statuses:opportunity_attack', true],
       ['dnd5e:spells:shield', false],
     ]);
     render(
@@ -34,7 +34,7 @@ describe('ReactionReadyPanel', () => {
       />
     );
     expect(
-      screen.getByTestId('reaction-toggle-dnd5e:conditions:opportunity_attack')
+      screen.getByTestId('reaction-toggle-dnd5e:statuses:opportunity_attack')
         .textContent
     ).toContain('READY');
     expect(
@@ -53,10 +53,10 @@ describe('ReactionReadyPanel', () => {
       />
     );
     fireEvent.click(
-      screen.getByTestId('reaction-toggle-dnd5e:conditions:opportunity_attack')
+      screen.getByTestId('reaction-toggle-dnd5e:statuses:opportunity_attack')
     );
     expect(onToggle).toHaveBeenCalledWith(
-      { module: 'dnd5e', type: 'conditions', id: 'opportunity_attack' },
+      { module: 'dnd5e', type: 'statuses', id: 'opportunity_attack' },
       true
     );
   });
@@ -89,7 +89,7 @@ describe('ReactionReadyPanel', () => {
       />
     );
     const oa = screen.getByTestId(
-      'reaction-toggle-dnd5e:conditions:opportunity_attack'
+      'reaction-toggle-dnd5e:statuses:opportunity_attack'
     ) as HTMLButtonElement;
     const shield = screen.getByTestId(
       'reaction-toggle-dnd5e:spells:shield'
@@ -108,7 +108,7 @@ describe('ReactionReadyPanel', () => {
       />
     );
     const oa = screen.getByTestId(
-      'reaction-toggle-dnd5e:conditions:opportunity_attack'
+      'reaction-toggle-dnd5e:statuses:opportunity_attack'
     ) as HTMLButtonElement;
     expect(oa.disabled).toBe(true);
   });
@@ -129,7 +129,7 @@ describe('ReactionReadyPanel', () => {
 
     it('abbreviates visible text but keeps the full state in aria-label', () => {
       const readiness = new Map<string, boolean>([
-        ['dnd5e:conditions:opportunity_attack', true],
+        ['dnd5e:statuses:opportunity_attack', true],
       ]);
       render(
         <ReactionReadyPanel
@@ -141,7 +141,7 @@ describe('ReactionReadyPanel', () => {
         />
       );
       const oa = screen.getByTestId(
-        'reaction-toggle-dnd5e:conditions:opportunity_attack'
+        'reaction-toggle-dnd5e:statuses:opportunity_attack'
       );
       // Visible text is abbreviated ("OA" / "✓"), not the full words.
       expect(oa.textContent).not.toContain('READY');

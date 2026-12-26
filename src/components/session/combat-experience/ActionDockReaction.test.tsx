@@ -54,7 +54,7 @@ function windowDeclaration(
       create(TargetCandidateSchema, { member: 'skeleton-1', available: true }),
     ],
     reaction: create(ReactionRefSchema, {
-      ref: 'dnd5e:conditions:opportunity_attack',
+      ref: 'dnd5e:statuses:opportunity_attack',
       name: 'Opportunity Attack',
     }),
     ...overrides,

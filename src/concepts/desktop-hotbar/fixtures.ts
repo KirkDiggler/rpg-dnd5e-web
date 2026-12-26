@@ -74,7 +74,7 @@ const declarations = [
     effects: [
       create(EffectRowSchema, {
         id: 'fixture:blessed',
-        ref: 'dnd5e:conditions:blessed',
+        ref: 'dnd5e:statuses:blessed',
         name: 'Bless',
         description: 'Add 1d4 to attack rolls and saving throws.',
         state: EffectState.APPLIES,
@@ -218,16 +218,16 @@ export const CLERIC_ICONS: Readonly<Record<string, ActionIconPresentation>> = {
 const EFFECT_ICONS: Readonly<Record<string, ActionIconPresentation>> = {
   'fixture:blessed': art('Status', 'Fortified_01', 'Bl', 'gold'),
   'dnd5e:features:sneak_attack': art('Inventory', 'Daggers_01', 'Sa', 'violet'),
-  'dnd5e:conditions:raging': art('Stat', 'Strength_02', 'Ra', 'gold'),
-  'dnd5e:conditions:blessed@mira': art('Status', 'Fortified_01', 'Bl', 'gold'),
-  'dnd5e:conditions:blessed@brother-ansel': art(
+  'dnd5e:statuses:raging': art('Stat', 'Strength_02', 'Ra', 'gold'),
+  'dnd5e:statuses:blessed@mira': art('Status', 'Fortified_01', 'Bl', 'gold'),
+  'dnd5e:statuses:blessed@brother-ansel': art(
     'Status',
     'Fortified_01',
     'Bl',
     'gold'
   ),
-  'dnd5e:conditions:inspired@lyra': art('Stat', 'Spirit_01', 'Bi', 'blue'),
-  'dnd5e:conditions:fighting_style_dueling': art(
+  'dnd5e:statuses:inspired@lyra': art('Stat', 'Spirit_01', 'Bi', 'blue'),
+  'dnd5e:statuses:fighting_style_dueling': art(
     'Inventory',
     'Swords_01',
     'Du',
@@ -452,7 +452,7 @@ export const DESKTOP_HOTBAR_PROFILES: readonly HudConceptProfile[] = [
             {
               ref: {
                 module: 'dnd5e',
-                type: 'conditions',
+                type: 'statuses',
                 id: 'fighting_style_great_weapon_fighting',
               },
               name: 'Great Weapon Fighting',
@@ -461,7 +461,7 @@ export const DESKTOP_HOTBAR_PROFILES: readonly HudConceptProfile[] = [
             {
               ref: {
                 module: 'dnd5e',
-                type: 'conditions',
+                type: 'statuses',
                 id: 'opportunity_attack',
               },
               name: 'Opportunity Attack',
@@ -554,7 +554,7 @@ export const DESKTOP_HOTBAR_PROFILES: readonly HudConceptProfile[] = [
             {
               ref: {
                 module: 'dnd5e',
-                type: 'conditions',
+                type: 'statuses',
                 id: 'opportunity_attack',
               },
               name: 'Opportunity Attack',

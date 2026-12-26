@@ -171,7 +171,7 @@ const characterData = create(CharacterDataSchema, {
     create(ConditionViewSchema, {
       ref: create(RefSchema, {
         module: 'dnd5e',
-        type: 'conditions',
+        type: 'statuses',
         id: 'fighting_style_dueling',
       }),
       name: 'Dueling',

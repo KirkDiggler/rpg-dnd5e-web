@@ -88,11 +88,11 @@ describe('useCombatLog', () => {
     const { result } = renderHook(() => useCombatLog());
     const statusApplied = {
       entityId: 'goblin-1',
-      status: { source: { module: 'dnd5e', type: 'condition', id: 'prone' } },
+      status: { source: { module: 'dnd5e', type: 'statuses', id: 'prone' } },
     } as unknown as StatusApplied;
     const statusRemoved = {
       entityId: 'goblin-1',
-      statusSource: { module: 'dnd5e', type: 'condition', id: 'prone' },
+      statusSource: { module: 'dnd5e', type: 'statuses', id: 'prone' },
     } as unknown as StatusRemoved;
     const turnEnded = { entityId: 'char-alice' } as unknown as TurnEnded;
     const died = {
