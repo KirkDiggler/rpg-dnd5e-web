@@ -74,6 +74,7 @@ export function OrganizedHudConcept({
   conceptId = 'organized-hud',
   iconExperiment = false,
   turnAccessory,
+  recentStory,
   previewWait = false,
 }: {
   profiles?: readonly HudConceptProfile[];
@@ -81,6 +82,7 @@ export function OrganizedHudConcept({
   conceptId?: string;
   iconExperiment?: boolean;
   turnAccessory?: React.ReactNode;
+  recentStory?: readonly CombatExperienceStoryExchange[];
   previewWait?: boolean;
 } = {}) {
   const [scenarioId, setScenarioId] = useState(profiles[0]!.fixtures[0]!.id);
@@ -638,7 +640,9 @@ export function OrganizedHudConcept({
           diagnosticsEnabled={iconExperiment}
           streamState={fixture.streamState}
           story={
-            iconExperiment ? [...fixture.story, ...demoEntries] : fixture.story
+            iconExperiment
+              ? [...fixture.story, ...demoEntries, ...(recentStory ?? [])]
+              : fixture.story
           }
           storyFeedback={iconExperiment ? { scopeKey: storyScope } : undefined}
           relocateCut={
