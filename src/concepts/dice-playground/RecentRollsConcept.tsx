@@ -1,5 +1,6 @@
 import { buildActStory } from '@/components/session/combat-experience/actStory';
 import { AttackPlayback } from '@/components/session/combat-experience/attackPlayback';
+import { recentEventIdentity } from '@/components/session/combat-experience/recentEventIdentity';
 import { LiveDiceDrawer } from '@/components/ui/dice/LiveDiceDrawer';
 import { RollHistoryContext } from '@/components/ui/dice/RollHistoryContext';
 import { create } from '@bufbuild/protobuf';
@@ -137,11 +138,31 @@ export function RecentRollsConcept() {
     };
   }, [start]);
   const links = new Map<string, () => void>();
-  for (const { entry, experienceId } of shown)
-    if (experienceId) links.set(entry.id, () => select({ experienceId }));
+  const actions = new Map<
+    string,
+    { order: number; icon: React.ReactNode; detail: string }
+  >();
+  for (const { entry, experienceId } of shown) {
+    if (!experienceId || !entry.act || !entry.describeContext) continue;
+    links.set(entry.id, () => select({ experienceId }));
+    const Icon = recentEventIdentity(entry.act, entry.describeContext).icon;
+    const color =
+      entry.tone === 'danger'
+        ? '#e8a29a'
+        : entry.tone === 'success'
+          ? '#9bd0b6'
+          : '#b1c6d4';
+    actions.set(experienceId, {
+      order: actions.size,
+      icon: <Icon size={16} color={color} aria-hidden />,
+      detail: [entry.headline, entry.detail, entry.rollBreakdown]
+        .filter(Boolean)
+        .join('\n'),
+    });
+  }
   const running = [...plays.current.values()];
   return (
-    <RollHistoryContext.Provider value={{ links, selection }}>
+    <RollHistoryContext.Provider value={{ links, selection, actions }}>
       <div
         className={styles.controls}
         data-preview="true"

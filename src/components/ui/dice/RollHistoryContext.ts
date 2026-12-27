@@ -4,5 +4,9 @@ import { createContext } from 'react';
 // an experience. Neither reader has to interpret the other's opaque keys.
 export const RollHistoryContext = createContext<{
   links: ReadonlyMap<string, () => void>;
+  actions?: ReadonlyMap<
+    string,
+    { order: number; icon: React.ReactNode; detail: string }
+  >;
   selection?: { experienceId: string };
 } | null>(null);

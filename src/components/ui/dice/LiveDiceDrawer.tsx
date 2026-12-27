@@ -117,7 +117,16 @@ export function LiveDiceDrawer({
     []
   );
   if (!entries.length) return null;
-  const newest = entries.slice(-3);
+  const rank = (entry: Entry, index: number) =>
+    recent?.actions?.get(entry.id)?.order ??
+    (recent?.actions?.size ?? 0) + index;
+  const newest = recent
+    ? entries
+        .map((entry, index) => ({ entry, rank: rank(entry, index) }))
+        .sort((a, b) => b.rank - a.rank)
+        .slice(0, 3)
+        .map((item) => item.entry)
+    : [];
   return (
     <div
       role="group"
@@ -167,7 +176,7 @@ export function LiveDiceDrawer({
             key={entry.id}
             entry={entry}
             live={pending}
-            order={recent ? -index : undefined}
+            order={recent ? -rank(entry, index) : undefined}
             retained={!recent && !live && !openExperienceIds.has(entry.id)}
             expanded={open === entry.id}
             toggle={() => setOpen(open === entry.id ? undefined : entry.id)}
@@ -204,6 +213,7 @@ function Experience({
   const [inspecting, setInspecting] = useState(false);
   const lane = useRef<HTMLElement>(null);
   const { history, id } = entry;
+  const action = useContext(RollHistoryContext)?.actions?.get(id);
   const root = history[0]?.cue ?? live!;
   const name = root.roller.name || 'Unknown roller';
   const colour = accent(root.roller.id).edge;
@@ -346,11 +356,13 @@ function Experience({
         type="button"
         className={styles.entry}
         aria-expanded={expanded}
-        aria-label={`${expanded ? 'Collapse' : 'Watch'} ${name} · ${root.label}`}
+        title={action?.detail}
+        aria-label={`${expanded ? 'Collapse' : 'Watch'} ${name} · ${root.label}${action && !playing ? ' · ' + action.detail : ''}`}
         onClick={toggle}
       >
         <span className={styles.heading}>
-          {order !== undefined && <Icon size={16} color={colour} aria-hidden />}
+          {order !== undefined &&
+            (action?.icon ?? <Icon size={16} color={colour} aria-hidden />)}
           <b
             style={{ color: order === undefined ? colour : undefined }}
             title={name}
@@ -373,8 +385,10 @@ function Experience({
           <span className={styles.breakdown}>
             {settled.map(({ cue, playback }) => (
               <span key={cue.id}>
-                {labels[cue.kind]} · {cue.label}{' '}
-                {playback && <RollReadout playback={playback} />}{' '}
+                {cue.kind === 'contribution'
+                  ? cue.rolls[0]?.terms[0]?.sourceName || 'Contribution'
+                  : labels[cue.kind]}{' '}
+                · {playback && <RollReadout playback={playback} />}{' '}
                 {cue.rolls
                   .flatMap((r) =>
                     r.modifiers.map(
