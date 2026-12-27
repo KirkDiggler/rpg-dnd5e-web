@@ -126,7 +126,7 @@ export interface CharacterEquipment {
 
 /** v1alpha2 condition tag, populated from StatusApplied.status. */
 export interface EntityStatus {
-  /** {module, type:"condition", id:"poisoned"} — the condition's source ref. */
+  /** {module, type:"statuses", id:"poisoned"} — the status's source ref. */
   source: { module: string; type: string; id: string };
   /** Display label from the proto's StatusEffect.display_name (may be empty). */
   displayName: string;
@@ -319,7 +319,7 @@ export interface LocalEncounterState {
    * send `ready=true` to a server that already considered it ready.
    *
    * The reaction ref key matches the canonical core.Ref string format:
-   * "dnd5e:conditions:opportunity_attack", "dnd5e:spells:shield", etc.
+   * "dnd5e:statuses:opportunity_attack", "dnd5e:spells:shield", etc.
    *
    * UI consumes via reactionReadiness.get(entityId)?.get(refStr) — DO NOT
    * fall back to `false` for `undefined`; that is the unknown signal.

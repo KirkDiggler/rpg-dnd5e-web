@@ -110,7 +110,7 @@ function rollWindowExperienceProps(
     targetKind: TargetKind.NONE,
     available: true,
     reaction: create(ReactionRefSchema, {
-      ref: 'dnd5e:conditions:inspired',
+      ref: 'dnd5e:statuses:inspired',
       name: 'Bardic Inspiration',
     }),
   });
@@ -122,7 +122,7 @@ function rollWindowExperienceProps(
     onDiceReleaseRequest: vi.fn(),
     onDiceSemanticReleaseRequest: vi.fn(),
     rollWindow: {
-      offerRef: 'dnd5e:conditions:inspired',
+      offerRef: 'dnd5e:statuses:inspired',
       roll: 9,
       total: 13,
       presentationId: ROLL_WINDOW_PRESENTATION_ID,
@@ -643,7 +643,7 @@ describe('CombatExperience shared production shell', () => {
       <CombatExperience
         {...rollWindowExperienceProps({
           rollWindow: {
-            offerRef: 'dnd5e:conditions:inspired',
+            offerRef: 'dnd5e:statuses:inspired',
             roll: 9,
             total: 13,
             awaitsDiceSettlement: false,
@@ -1071,7 +1071,7 @@ describe('damage toasts', () => {
             modifierSources: [
               {
                 kind: 'advantage',
-                sourceRef: 'dnd5e:conditions:true_strike',
+                sourceRef: 'dnd5e:statuses:true_strike',
                 label: 'True Strike',
                 sourceMemberId: fresh.viewerMember,
                 sourceMemberName: 'Aldric Vale',
@@ -1091,7 +1091,7 @@ describe('damage toasts', () => {
     expect(
       screen.getByText('Your True Strike → Skeleton Guard').closest('li')
         ?.dataset.sourceRef
-    ).toBe('dnd5e:conditions:true_strike');
+    ).toBe('dnd5e:statuses:true_strike');
   });
 
   it('says nothing on a miss', () => {
