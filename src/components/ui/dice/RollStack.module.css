@@ -66,6 +66,53 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.entry {
+  display: grid;
+  width: 100%;
+  gap: 2px;
+  padding: 7px 10px;
+  text-align: left;
+}
+.heading,
+.rollLine {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  color: #c0cbd2;
+  font-size: 12px;
+}
+.heading b {
+  font-size: 13px;
+}
+.heading span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rollLine {
+  grid-template-columns: 63px minmax(0, 1fr) 36px;
+  border-top: 1px solid #ffffff15;
+}
+.rollLine[data-active='true'] {
+  color: #ffe4a8;
+}
+.pools {
+  display: flex;
+  align-items: center;
+  justify-content: safe flex-end;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.pools > * {
+  flex-shrink: 0;
+}
+.trayTitle {
+  margin-bottom: 5px;
+  color: #edd9ab;
+}
+.entry strong,
 .bar strong {
   color: #ffe4a8;
   font:
