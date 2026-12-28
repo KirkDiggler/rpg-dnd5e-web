@@ -8,9 +8,9 @@ import type {
 } from '../rendering/worldMaterialTypes';
 
 export const GENERATED_WORLD_MATERIAL_PROVIDER = Object.freeze({
-  commit: '52fb1a7c1453594403b43e4374f5940b5b46cef9',
+  commit: 'c0b37854247987c9af081d2fe565434957c86648',
   catalogSha256:
-    '386ec7f33c00e21e65dcea0ddf953946783035c6a2ec683b9ddbf22ebd97427a' as
+    'ced204c45877d0bc12dbf94dcd85af4feea8b09e1b93d089c8a945741dca5705' as
       | string
       | null,
 });
@@ -60749,7 +60749,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
     {
       assetRef: 'dnd5e:env:keep-details:village_clock_01',
       glbSha256:
-        '70d3c8095365061e476f951428f507c7e4e2aaf4d868a298e4bfaa69d3c10713',
+        'dfef25c1683675e9f9f956f2811bda1e86d06440559d934ed86a9f4247268ef5',
       surfaces: [
         {
           id: 'texture_c1da70e59841951d',
