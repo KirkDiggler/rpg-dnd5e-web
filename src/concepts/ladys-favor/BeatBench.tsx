@@ -79,7 +79,7 @@ export function BeatBench({ initial }: { initial: number }) {
       faces: [],
       kind: TableStepKind.TURNED,
       table: { ...table, cheats: [palm] },
-      move: 'Palm',
+      // TURNED discloses the check, not the name sent in the command.
       roll: palmRoll,
       total: palmRoll.total,
       fromFace: check.from,

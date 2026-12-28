@@ -70,7 +70,41 @@ it('uses the ordered table seats, not turn order, and keeps another cup private'
   expect(board.getAllByRole('group')[1].textContent).toContain(NAMES.get(BO));
   expect(board.getAllByLabelText('Open seat')).toHaveLength(1);
   expect(history().queryAllByRole('button')).toHaveLength(0);
-  expect(screen.queryByRole('button', { name: 'Die showing 6' })).toBeNull();
+  expect(screen.queryAllByLabelText('Die showing 6')).toHaveLength(0);
+});
+it('does not record a SHOWN step while the supplied seat still has its cup down', () => {
+  const inconsistent = {
+    ...step('hidden', K.SHOWN, [6, 6, 6]),
+    seatMemberId: BO,
+    table: BO_UNDER_CUP,
+  };
+  render(
+    <TablePanel
+      {...props}
+      table={BO_UNDER_CUP}
+      playing={null}
+      caughtUp={[inconsistent]}
+    />
+  );
+  expect(history().queryAllByRole('button')).toHaveLength(0);
+});
+it('pairs a keep with its own seat when two cups are shown before either keep', () => {
+  const first = step('shown-a', K.SHOWN, [5, 1, 6, 2]);
+  const second = {
+    ...step('shown-b', K.SHOWN, [4, 3, 6, 1, 5]),
+    seatMemberId: BO,
+  };
+  const kept = step('kept-a', K.KEPT, [2], [3, 2]);
+  render(<TablePanel {...props} caughtUp={[first, second, kept]} />);
+  const [bob, ana] = history().getAllByRole('button');
+  expect(within(ana).getByText('37')).toBeTruthy();
+  expect(
+    within(ana)
+      .getByLabelText('Kept this cup')
+      .querySelector('[role=img]')
+      ?.getAttribute('aria-label')
+  ).toBe('Die showing 2');
+  expect(within(bob).getByText('…')).toBeTruthy();
 });
 it('groups supplied public faces, not private ROLLED, once through catch-up, compact and settlement', () => {
   const shown = step('a', K.SHOWN, [5, 1, 5, 2]);

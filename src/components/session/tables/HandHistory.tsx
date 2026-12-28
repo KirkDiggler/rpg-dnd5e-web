@@ -33,15 +33,12 @@ function release(rows: Cup[], step: TableStepAct) {
       },
     ];
   }
-  const last = rows.at(-1);
-  if (
-    step.kind !== K.KEPT ||
-    !last ||
-    last.id !== id ||
-    last.total !== undefined ||
-    !step.faces.length
-  )
-    return rows;
+  if (step.kind !== K.KEPT || !step.faces.length) return rows;
+  // Other seats can be interleaved. Only this seat's latest cup can settle.
+  let slot = rows.length - 1;
+  while (slot >= 0 && rows[slot].id !== id) slot--;
+  const last = rows[slot];
+  if (!last || last.total !== undefined) return rows;
   // KEPT reports faces, not positions. Remove counts from the public cup
   // without claiming which matching mesh was picked. Skip incomplete pairs.
   const remaining = [...last.shown];
@@ -52,8 +49,9 @@ function release(rows: Cup[], step: TableStepAct) {
   }
   if (last.prior.length + step.faces.length !== step.kept.length) return rows;
   return [
-    ...rows.slice(0, -1),
+    ...rows.slice(0, slot),
     { ...last, chosen: step.faces, remaining, total: step.total },
+    ...rows.slice(slot + 1),
   ];
 }
 interface Props {

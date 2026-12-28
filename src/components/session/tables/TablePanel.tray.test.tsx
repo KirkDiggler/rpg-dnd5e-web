@@ -152,6 +152,21 @@ it('uses the configured d8 and the offered move, not a six-face Palm preset', as
   );
   expect(p.onMove).not.toHaveBeenCalled();
 });
+it('never falls back to picking keeps when a private turn offer covers only one mesh', async () => {
+  const p = panel(clone(ANA_UNDER_CUP));
+  p.answer.offers = offers(
+    offer(S.SHOW),
+    offer(S.TURN, { move: 'tilt', pieces: [0], faces: [2, 5] })
+  );
+  render(<TablePanel {...p} onShow={vi.fn()} onTurn={vi.fn()} />);
+  await screen.findByText('mesh 0 d6:5');
+  const dice = screen.getAllByRole('button', { name: /^mesh / });
+  expect(dice).toHaveLength(4);
+  for (const die of dice) expect(die.hasAttribute('disabled')).toBe(true);
+  fireEvent.click(button('Die showing 5'));
+  expect(button('Turn to 2').disabled).toBe(false);
+  expect(screen.queryByRole('button', { name: 'Keep' })).toBeNull();
+});
 it('puts timed dice at rest immediately for Palm and keeps the changed die visible without rerolling', async () => {
   const p = {
     ...panel(clone(ANA_UNDER_CUP)),
