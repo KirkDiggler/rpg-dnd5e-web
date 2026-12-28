@@ -2,6 +2,7 @@ import {
   TossTray,
   type Playback,
 } from '@/components/ui/dice/playground/TossTray';
+import { cupLayout } from '@/components/ui/dice/playground/cupLayout';
 import { kinds } from '@/components/ui/dice/playground/shapes';
 import { handfulLimit } from '@/components/ui/dice/playground/toss';
 import { useTrayPlayback } from '@/components/ui/dice/playground/useTrayPlayback';
@@ -14,6 +15,7 @@ interface Props {
   rolled: number[];
   kept: number[];
   compact: boolean;
+  atRest: boolean;
   onCompact: (value: boolean) => void;
   selection?: ComponentProps<typeof TossTray>['selection'];
 }
@@ -26,6 +28,7 @@ export default function LiveTableTray({
   rolled,
   kept,
   compact,
+  atRest,
   onCompact,
   selection,
 }: Props) {
@@ -55,14 +58,21 @@ export default function LiveTableTray({
         : [],
     [sides, parked]
   );
+  const displayed = useMemo(
+    () =>
+      atRest && supported && sides && targets.length
+        ? cupLayout(sides, targets)
+        : playback,
+    [atRest, supported, sides, targets, playback]
+  );
   useEffect(() => {
-    if (!supported || !sides || !targets.length) return;
+    if (atRest || !supported || !sides || !targets.length) return;
     const timer = window.setTimeout(
       () => void play({ sides, count: targets.length, targets }),
       0
     );
     return () => window.clearTimeout(timer);
-  }, [play, sides, supported, targets]);
+  }, [atRest, play, sides, supported, targets]);
   if (!supported || !sides || error) return null;
   return (
     <>
@@ -81,9 +91,9 @@ export default function LiveTableTray({
           <TossTray
             sides={sides}
             previous={previous}
-            empty={!playback}
-            playback={playback}
-            selection={playback && !busy ? selection : undefined}
+            empty={!displayed}
+            playback={displayed}
+            selection={displayed && !busy ? selection : undefined}
           />
         </div>
       )}

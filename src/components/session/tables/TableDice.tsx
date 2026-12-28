@@ -2,6 +2,7 @@ import { ErrorBoundary } from '@/components/ui/Feedback/ErrorBoundary';
 import type { GameTable } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
 import { lazy, Suspense } from 'react';
 import { resolveName } from '../participantNames';
+import { TurnPicker } from './CupControls';
 import { DieFace } from './DieFace';
 import { gameListsDice } from './gameListsDice';
 import styles from './TablePanel.module.css';
@@ -10,6 +11,7 @@ import type { TurnOfferView } from './tableState';
 const LiveTableTray = lazy(() => import('./LiveTableTray'));
 
 export interface TableDiceProps {
+  manualCup?: boolean;
   tray?: {
     compact: boolean;
     onCompact: (compact: boolean) => void;
@@ -52,6 +54,7 @@ export function TableDice({
   viewerMember,
   memberNames,
   selected,
+  manualCup = false,
   tray,
   onToggle,
   canTurn = false,
@@ -105,17 +108,36 @@ export function TableDice({
         ? null
         : `Waiting for ${name} to roll`;
   const sides = table.game?.sides ?? 0;
+  const atRest = (table.game?.rollBeatSeconds ?? 0) > 0 || !!seat?.turned;
   // The offer the open picker belongs to, by its move's name.
   const activeOffer = turnOffers.find((o) => (o.move ?? '') === turningMove);
+  const direct =
+    manualCup &&
+    mine &&
+    underCup &&
+    canTurn &&
+    !readOnly &&
+    !turnBusy &&
+    sides === 6 &&
+    turnOffers.length === 1
+      ? turnOffers[0]
+      : undefined;
+  const openTurn = (i: number) => {
+    if (direct?.pieces?.includes(i)) onTurnStart?.(i, direct.move);
+  };
+  function clickDie(i: number) {
+    if (!mine || readOnly) return undefined;
+    if (manualCup)
+      return direct?.pieces?.includes(i) ? () => openTurn(i) : undefined;
+    return () => onToggle(i);
+  }
   return (
     <div className={styles.dice} data-testid="table-dice">
       {heading && <div className={styles.diceHeading}>{heading}</div>}
-      {/* Never give private faces to the renderer. A turn changes a face in
-          place, not a fresh throw: keep the existing face picker for it. */}
+      {/* Only pass visible faces. A cup reveal or a turn is not a new roll. */}
       {tray &&
         !readOnly &&
         seat &&
-        !seat.turned &&
         (showing || (!underCup && seat.kept.length > 0)) &&
         typeof WebGL2RenderingContext !== 'undefined' && (
           <ErrorBoundary
@@ -126,14 +148,17 @@ export function TableDice({
                 key={`${sides}:${rolled.join(',')}`}
                 sides={sides}
                 count={table.game?.dice ?? 0}
+                atRest={atRest}
                 rolled={rolled}
                 kept={seat.kept}
                 compact={tray.compact}
                 onCompact={tray.onCompact}
                 selection={
-                  mine && tray.canPick
-                    ? { picked: selected, toggle: onToggle }
-                    : undefined
+                  direct && rolled.every((_, i) => direct.pieces?.includes(i))
+                    ? { picked: [], toggle: openTurn }
+                    : mine && tray.canPick
+                      ? { picked: selected, toggle: onToggle }
+                      : undefined
                 }
               />
             </Suspense>
@@ -147,8 +172,12 @@ export function TableDice({
                 face={face}
                 sides={sides}
                 size="large"
-                selected={mine && !readOnly ? selected.includes(i) : undefined}
-                onToggle={mine && !readOnly ? () => onToggle(i) : undefined}
+                selected={
+                  mine && !readOnly && !manualCup
+                    ? selected.includes(i)
+                    : undefined
+                }
+                onToggle={clickDie(i)}
               />
               {mine &&
                 underCup &&
@@ -192,7 +221,17 @@ export function TableDice({
         activeOffer !== undefined &&
         (activeOffer.pieces === undefined ||
           activeOffer.pieces.includes(turning)) &&
-        rolled[turning] !== undefined && (
+        rolled[turning] !== undefined &&
+        (manualCup && sides === 6 && activeOffer.faces ? (
+          <TurnPicker
+            inline
+            faces={activeOffer.faces}
+            current={rolled[turning]}
+            disabled={turnBusy}
+            choose={(face) => onTurnChoose?.(face)}
+            close={() => onTurnCancel?.()}
+          />
+        ) : (
           <div className={styles.hint} data-testid="turn-picker">
             <div>
               Turn die {turning + 1} (a {rolled[turning]}) to:
@@ -223,8 +262,8 @@ export function TableDice({
               Cancel
             </button>
           </div>
-        )}
-      {mine && !readOnly && showing && (
+        ))}
+      {mine && !readOnly && showing && !manualCup && (
         <div className={styles.hint}>
           {keepAtLeast
             ? `Pick the dice you keep (at least ${keepAtLeast})`

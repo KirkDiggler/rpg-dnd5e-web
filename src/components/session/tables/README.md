@@ -124,7 +124,7 @@ game's own word for it) and optional detail. `controlsFromOffers` in
 | Deal                  | Always drawn. Enabled when the offers list `DEAL`                                                                      | `deal`                         |
 | Roll                  | Drawn when the game lists dice. Enabled when the offers list `ROLL`                                                    | `roll`                         |
 | Keep                  | Drawn when the game lists dice. Enabled when the offers list `KEEP` and dice are picked, or by `keepQueue` (see below) | `keep` with the picked dice    |
-| Show                  | No button. `useCupShow` sends it                                                                                       | `show`                         |
+| Show                  | Timed viewer offers: press Show after the beat. Otherwise automatic via `useCupShow`.                                  | `show`                         |
 | Watch                 | Drawn when the offers list `WATCH` and the viewer is not marked to watch the next hand                                 | `watch`                        |
 | Sit out or Deal me in | Drawn when the offers list `SIT_OUT` or `SIT_IN`                                                                       | `sitOut` with `out`            |
 | A play                | One button per `PLAY` offer, labelled by the offer's `move`, in order                                                  | `play` with that `move`        |
@@ -171,7 +171,11 @@ Rules for each:
   player presses the button. `SessionEncounterView` sends through
   `handleTableMove`, which clears the notice, sends, and shows the server's
   sentence on refusal.
-- **Show.** `useCupShow` sends it when the viewer's roll is under the cup.
+- **Show.** For a positive authored beat with viewer offers, the player
+  presses Show after its gold ring turns green. The ring is a minimum wait,
+  not a deadline. Expiry and closing the face picker do not send anything.
+  `useCupShow` still owns delivery, retries and cancellation. Untimed and
+  older tables without viewer offers keep automatic Show.
   - With offers that list `SHOW`, it waits `not_before - as_of`, counted from
     when the answer arrived, so the server's time is never compared with the
     client's clock. A `SHOW` with no `not_before` is due on arrival.
@@ -183,11 +187,13 @@ Rules for each:
     ms). Two failures are exceptions: "no such table" is reported once and not
     tried again, and "no cup" (another tab showed it) ends the attempt. A
     refusal for being early draws no notice.
-- **Keep under the cup.** A keep pressed under the cup is queued and sent when
-  the cup lifts, and only if the server lists `KEEP` then.
+- **Keep under the cup.** During voluntary Show there are no private picks.
+  A single d6 turn offer lets the player click an eligible die for a fixed
+  six-position picker. Public Keep starts with nothing selected. In the
+  automatic path only, a Keep can be queued until the cup lifts.
 - **Turn.** `useTurnPicker` holds the open picker, sends the turn with a
   deadline of the beat (at least 5 s), and closes on any result. A turn that
-  lands starts a grace of one beat before the auto-Show.
+  lands starts a grace of one beat in the automatic path only.
 - **Play on.** `usePlayOn` sends `play_on` when the server lists it and its
   wait has ended, so a table moves on after a guard's wait. One nudge per
   offer. A refusal is tried again a beat later, up to `PLAY_ON_MAX_REFUSALS`

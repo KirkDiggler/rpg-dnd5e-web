@@ -18,6 +18,7 @@ import { TablePanel } from './TablePanel';
 import {
   ANA,
   ANA_ACTIVE,
+  ANA_UNDER_CUP,
   BO,
   NAMES,
   offer,
@@ -126,6 +127,38 @@ it('plays 3d8, shares duplicate-face picks with the keyboard, and submits only t
   expect(props.onMove.mock.calls).toEqual([
     [{ case: 'keep', value: { picks: [0, 2] } }],
   ]);
+});
+it('puts timed dice at rest immediately for Palm and keeps the changed die visible without rerolling', async () => {
+  const p = {
+    ...panel(clone(ANA_UNDER_CUP)),
+    onShow: vi.fn(),
+    onTurn: vi.fn(),
+    answer: {
+      seq: 1,
+      arrivedAt: 0,
+      offers: offers(
+        offer(S.SHOW),
+        offer(S.TURN, {
+          move: 'palm',
+          pieces: [0, 1, 2, 3],
+          faces: [1, 2, 3, 4, 5, 6],
+        })
+      ),
+    },
+  };
+  const view = render(<TablePanel {...p} />);
+  const mesh = await screen.findByText('mesh 0 d6:5');
+  expect(screen.queryByText('Replay')).toBeNull();
+  fireEvent.click(mesh);
+  expect(button('Turn to 5').disabled).toBe(true);
+  fireEvent.click(button('Cancel turn'));
+  const table = clone(p.table);
+  const seat = table.hand!.seats.find((x) => x.memberId === ANA)!;
+  seat.turned = true;
+  seat.rolled[0] = 3;
+  view.rerender(<TablePanel {...p} table={table} />);
+  expect(await screen.findByText('mesh 0 d6:3')).toBeTruthy();
+  expect(screen.queryByText('Replay')).toBeNull();
 });
 it('draws only confirmed keeps and never mounts another seat’s private roll', async () => {
   const props = panel(clone(ANA_ACTIVE));

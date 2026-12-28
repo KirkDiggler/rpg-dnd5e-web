@@ -45,7 +45,7 @@ export interface UseCupShowArgs {
    * to the beat from the roll's answer, and without offers it is as it was.
    */
   answer?: ViewerAnswer;
-  /** A face picker is open: no Show is sent, even past the beat, until it closes. */
+  /** Wait for the picker, or for explicit Show on a timed, offered cup. */
   hold?: boolean;
   /**
    * When a turn landed (or the picker was cancelled after one) while I may turn
@@ -71,9 +71,9 @@ export class ShowTimeout extends Error {
 }
 
 /**
- * An honest roll is Roll, then Show. There is no Show button: the client
- * sends it by itself once the game's beat has passed since my roll was
- * answered. The server judges the beat; this only waits, and sends no time
+ * Roll, then Show. TablePanel holds timed, offered cups until the player
+ * presses Show. In the automatic path it releases the hold when the picker
+ * closes. The server judges the beat; this only waits, and sends no time
  * and no faces.
  *
  * Every exit from a send, and what happens next. An attempt only runs while

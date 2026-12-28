@@ -1,5 +1,6 @@
+import { ShowRing, TurnPicker } from '@/components/session/tables/CupControls';
 import { DieFace } from '@/components/session/tables/DieFace';
-import { uprightFace } from '@/components/ui/dice/playground/numberedDie';
+import { cupLayout } from '@/components/ui/dice/playground/cupLayout';
 import {
   TossTray,
   type Playback,
@@ -9,8 +10,8 @@ import { ErrorBoundary } from '@/components/ui/Feedback/ErrorBoundary';
 import { formatMoney } from '@/utils/money';
 import { Crown, Dices, Eye, History, RotateCcw } from 'lucide-react';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { Vector3 } from 'three';
-import { CupRow, ShowRing, TurnPicker } from './CupControls';
+import { BeatBench } from './BeatBench';
+import { CupRow } from './CupRow';
 import { keep, opening, snapshot, turn, type Hand } from './tavernHand';
 import s from './TavernTable.module.css';
 
@@ -74,34 +75,11 @@ function CenterDice({
     return () => clearTimeout(timer);
   }, [play, open, values]);
   const resting = useMemo<Playback>(
-    () => ({
-      start: 0,
-      duration: 0,
-      rolls: values.map((value, i) => {
-        const { upright, height } = uprightFace(6, value);
-        const row = values.length > 3 && i >= 3;
-        const n = row ? values.length - 3 : Math.min(values.length, 3);
-        const x = ((row ? i - 3 : i) - (n - 1) / 2) * 1.56;
-        return {
-          sides: 6,
-          value,
-          presentation: {
-            owner: people[id],
-            appearance: { body: colors[id], edge: '#dfc395', ink: '#fff5d8' },
-          },
-          frames: [
-            {
-              position: new Vector3(
-                x,
-                height,
-                values.length > 3 ? (row ? 0.77 : -0.77) : 0
-              ),
-              rotation: upright,
-            },
-          ],
-        };
+    () =>
+      cupLayout(6, values, {
+        owner: people[id],
+        appearance: { body: colors[id], edge: '#dfc395', ink: '#fff5d8' },
       }),
-    }),
     [values, id]
   );
   const result = open && !error ? playback : resting;
@@ -136,6 +114,14 @@ function outline(n: number) {
 }
 
 export function TavernTable() {
+  const query = new URLSearchParams(location.search);
+  return query.get('panel') === '1' ? (
+    <BeatBench initial={query.get('beat') === '3' ? 3 : 2} />
+  ) : (
+    <TavernScene />
+  );
+}
+function TavernScene() {
   const [count, setCount] = useState(4);
   const [hand, setHand] = useState<Hand>(opening);
   const [viewer, setViewer] = useState('ana');

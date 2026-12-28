@@ -1,17 +1,18 @@
 import { DieFace } from '@/components/session/tables/DieFace';
 import { useEffect, useState } from 'react';
-import type { Entry } from './tavernHand';
-import s from './TavernTable.module.css';
+import s from './CupControls.module.css';
 
 export function ShowRing({
   readyAt,
   beat,
-  witness,
+  witness = false,
+  disabled = false,
   onShow,
 }: {
   readyAt: number;
   beat: number;
-  witness: boolean;
+  witness?: boolean;
+  disabled?: boolean;
   onShow: () => void;
 }) {
   const [remaining] = useState(() => Math.max(0, readyAt - Date.now()));
@@ -25,8 +26,9 @@ export function ShowRing({
   }, [readyAt]);
   return (
     <button
+      type="button"
       className={s.show}
-      disabled={!ready}
+      disabled={disabled || !ready}
       onClick={() => {
         if (Date.now() >= readyAt) onShow();
       }}
@@ -51,11 +53,15 @@ export function ShowRing({
 export function TurnPicker({
   faces,
   current,
+  inline = false,
+  disabled = false,
   choose,
   close,
 }: {
   faces: readonly number[];
   current: number;
+  inline?: boolean;
+  disabled?: boolean;
   choose: (face: number) => void;
   close: () => void;
 }) {
@@ -64,6 +70,7 @@ export function TurnPicker({
   return (
     <div
       className={s.radial}
+      data-inline={inline}
       role="group"
       aria-label="Turn die"
       onKeyDown={(e) => {
@@ -74,9 +81,10 @@ export function TurnPicker({
         const angle = (i * 2 * Math.PI) / options.length;
         return (
           <button
+            type="button"
             key={face}
             aria-label={`Turn to ${face}`}
-            disabled={face === current || !faces.includes(face)}
+            disabled={disabled || face === current || !faces.includes(face)}
             style={{
               left: `${50 + 35 * Math.sin(angle)}%`,
               top: `${50 - 35 * Math.cos(angle)}%`,
@@ -87,39 +95,14 @@ export function TurnPicker({
           </button>
         );
       })}
-      <button aria-label="Cancel turn" onClick={close}>
+      <button
+        type="button"
+        disabled={disabled}
+        aria-label="Cancel turn"
+        onClick={close}
+      >
         ×
       </button>
     </div>
-  );
-}
-export function CupRow({ entry }: { entry: Entry }) {
-  // Group by original position, never by value: matching dice are independent.
-  const cup = entry.faces.map((face, i) => ({
-    face,
-    i,
-    picked: entry.selected.includes(i),
-  }));
-  cup.sort((a, b) => Number(b.picked) - Number(a.picked));
-  return (
-    <span className={s.cupRow}>
-      {entry.prior.map((face, i) => (
-        <span key={i} aria-label="Held before this cup" className={s.prior}>
-          <DieFace face={face} size="small" sides={6} />
-        </span>
-      ))}
-      {entry.prior.length > 0 && <i aria-hidden="true" />}
-      {cup.map(({ face, i, picked }) => {
-        return (
-          <span
-            key={i}
-            aria-label={picked ? 'Kept this cup' : undefined}
-            className={picked ? s.chosen : undefined}
-          >
-            <DieFace face={face} size="small" sides={6} />
-          </span>
-        );
-      })}
-    </span>
   );
 }

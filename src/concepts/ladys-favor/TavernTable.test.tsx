@@ -79,6 +79,42 @@ it('keeps seat order relative to the viewer and reveals the same dice without a 
   const dov = history.getAllByText('Dov')[1].closest('button')!;
   expect(order(dov)).toEqual([2, 3, 1, 5, 6].map((n) => `Die showing ${n}`));
 });
+it('plays the three-second comparison through the actual panel, including the turned score', async () => {
+  vi.useFakeTimers();
+  const url = location.href;
+  try {
+    window.history.replaceState(
+      {},
+      '',
+      '?concept=tavern-table&preview=1&panel=1&beat=3'
+    );
+    render(<TavernTable />);
+    click('Roll');
+    click('Die showing 5');
+    click('Turn to 3');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2999);
+    });
+    expect(
+      (screen.getByRole('button', { name: 'Show' }) as HTMLButtonElement)
+        .disabled
+    ).toBe(true);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    click('Show');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    const threes = screen.getAllByRole('button', { name: 'Die showing 3' });
+    expect(threes).toHaveLength(3);
+    fireEvent.click(threes[1]);
+    click('Keep');
+    expect(screen.getByText('Total 0')).toBeTruthy();
+  } finally {
+    window.history.replaceState({}, '', url);
+  }
+});
 it('keeps every turn face in the same slot and disables the current face', () => {
   vi.useFakeTimers();
   render(<TavernTable />);
