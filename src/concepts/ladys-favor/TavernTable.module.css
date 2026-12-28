@@ -186,6 +186,10 @@
   position: absolute;
   inset: 0;
 }
+/* An open throw uses the full physics bounds. Leave the seat edges clear. */
+.throw[data-open='true'] {
+  inset: 15%;
+}
 .pot {
   top: 23%;
   left: 50%;

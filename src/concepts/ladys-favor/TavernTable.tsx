@@ -105,7 +105,7 @@ function CenterDice({
   );
   const result = open && !error ? playback : resting;
   return (
-    <div className={s.throw}>
+    <div className={s.throw} data-open={open}>
       <ErrorBoundary fallback={<Faces values={values} />}>
         <TossTray
           tabletop
