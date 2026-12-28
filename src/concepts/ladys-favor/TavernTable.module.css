@@ -463,6 +463,11 @@
   background: #eadabe;
   font-size: 22px;
 }
+.radial button:disabled {
+  background: #827f77;
+  color: #363533;
+  opacity: 0.65;
+}
 .radial button:last-child {
   color: #fce7b4;
   background: #443321;

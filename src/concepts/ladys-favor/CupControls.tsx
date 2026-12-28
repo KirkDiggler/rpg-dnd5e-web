@@ -59,7 +59,8 @@ export function TurnPicker({
   choose: (face: number) => void;
   close: () => void;
 }) {
-  const options = faces.filter((f) => f !== current);
+  // Keep the d6 compass fixed even when an offer excludes a face.
+  const options = [1, 2, 3, 4, 5, 6];
   return (
     <div
       className={s.radial}
@@ -75,6 +76,7 @@ export function TurnPicker({
           <button
             key={face}
             aria-label={`Turn to ${face}`}
+            disabled={face === current || !faces.includes(face)}
             style={{
               left: `${50 + 35 * Math.sin(angle)}%`,
               top: `${50 - 35 * Math.cos(angle)}%`,
@@ -92,6 +94,13 @@ export function TurnPicker({
   );
 }
 export function CupRow({ entry }: { entry: Entry }) {
+  // Group by original position, never by value: matching dice are independent.
+  const cup = entry.faces.map((face, i) => ({
+    face,
+    i,
+    picked: entry.selected.includes(i),
+  }));
+  cup.sort((a, b) => Number(b.picked) - Number(a.picked));
   return (
     <span className={s.cupRow}>
       {entry.prior.map((face, i) => (
@@ -100,8 +109,7 @@ export function CupRow({ entry }: { entry: Entry }) {
         </span>
       ))}
       {entry.prior.length > 0 && <i aria-hidden="true" />}
-      {entry.faces.map((face, i) => {
-        const picked = entry.selected.includes(i);
+      {cup.map(({ face, i, picked }) => {
         return (
           <span
             key={i}

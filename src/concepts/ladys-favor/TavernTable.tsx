@@ -471,7 +471,7 @@ function TableScene({
             Hand history
           </h2>
           <div className={s.legend}>
-            Held <i /> Cup <span>▢ Kept</span>
+            Held <i /> <span>▢ Kept</span> Reroll
           </div>
           <div className={s.entries}>
             {history

@@ -69,6 +69,39 @@ it('keeps seat order relative to the viewer and reveals the same dice without a 
     within(rows[0]).getAllByLabelText('Held before this cup')
   ).toHaveLength(2);
   expect(within(rows[1]).getAllByLabelText('Kept this cup')).toHaveLength(2);
+  const order = (row: HTMLElement) =>
+    within(row)
+      .getAllByRole('img')
+      .map((d) => d.getAttribute('aria-label'));
+  expect(order(rows[1])).toEqual(
+    [3, 3, 1, 5, 2].map((n) => `Die showing ${n}`)
+  );
+  const dov = history.getAllByText('Dov')[1].closest('button')!;
+  expect(order(dov)).toEqual([2, 3, 1, 5, 6].map((n) => `Die showing ${n}`));
+});
+it('keeps every turn face in the same slot and disables the current face', () => {
+  vi.useFakeTimers();
+  render(<TavernTable />);
+  click('Roll');
+  const slots = (n: number) => {
+    click(`Die showing ${n}`);
+    const faces = within(
+      screen.getByRole('group', { name: 'Turn die' })
+    ).getAllByRole('button', { name: /Turn to/ });
+    expect(faces).toHaveLength(6);
+    expect(
+      faces
+        .filter((f) => f.hasAttribute('disabled'))
+        .map((f) => f.getAttribute('aria-label'))
+    ).toEqual([`Turn to ${n}`]);
+    click('Cancel turn');
+    return faces.map((f) => [
+      f.getAttribute('aria-label'),
+      f.style.left,
+      f.style.top,
+    ]);
+  };
+  expect(slots(5)).toEqual(slots(1));
 });
 it('keeps the turn picker open through readiness, shows all dice and records only the selected duplicate', () => {
   vi.useFakeTimers();
@@ -97,6 +130,6 @@ it('keeps the turn picker open through readiness, shows all dice and records onl
     within(row)
       .getAllByRole('img')
       .map((d) => d.parentElement?.getAttribute('aria-label'))
-  ).toEqual([null, null, 'Kept this cup', null, null]);
+  ).toEqual(['Kept this cup', null, null, null, null]);
   expect(row.textContent).toContain('0');
 });
