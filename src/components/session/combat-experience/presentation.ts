@@ -1185,7 +1185,12 @@ function acceptResponse(
       `conflicting authority for ${key}; response rejected`
     );
   }
-  if (current.responseAccepted) return state;
+  // A late reply cannot own a continuation after the server ended that turn.
+  if (
+    current.responseAccepted ||
+    (current.authority.kind === 'death-save' && current.settlement === 'auto')
+  )
+    return state;
   const upgradedAuthority =
     authority.kind === 'death-save'
       ? Object.freeze({
@@ -1395,6 +1400,16 @@ function acceptStoryAct(
     }
     return state;
   }
+  // Only a newly accepted clock fact can retire a save. A duplicate from
+  // an earlier turn may have a newer local delivery number on reconnect.
+  if (
+    !fact.act.refused &&
+    fact.act.body.case === 'clock' &&
+    fact.act.body.value.mark === ClockMark.TURN_ENDED &&
+    fact.act.body.value.turn?.member?.id === state.viewerMember
+  ) {
+    state = settleOtherTabDeathSave(state, fact.seq);
+  }
   const act = snapshotAct(fact.act);
   // THE BEARING IS FIXED WHEN THE SOUND IS HEARD (rpg-project#569).
   const heard =
@@ -1424,6 +1439,37 @@ function acceptStoryAct(
     otherStory: Object.freeze([...state.otherStory, record]),
     nextOrder: state.nextOrder + 1,
   });
+}
+
+/** A second tab sees the same member's save but never receives the roller's
+ * response. Its next turn-ended act proves the roll is past. Preserve real
+ * local rolls and witnesses, and never issue a continuation from this tab. */
+function settleOtherTabDeathSave(
+  state: CombatPresentationState,
+  seq: bigint
+): CombatPresentationState {
+  const index = state.presentations.findIndex(
+    (record) =>
+      record.authority.kind === 'death-save' &&
+      record.authority.attacker === state.viewerMember &&
+      record.eventSource === 'live' &&
+      record.seq < seq &&
+      !record.responseAccepted &&
+      !record.conflicted &&
+      (record.settlement === 'armed' || record.settlement === 'unresolved')
+  );
+  const save = state.presentations[index];
+  if (!save) return state;
+  return replacePresentation(
+    state,
+    index,
+    {
+      ...save,
+      settlement: 'auto',
+      release: save.request ? createNeutralRelease(save.request) : undefined,
+    },
+    state.pendingLocalKeys.filter((key) => key !== save.key)
+  );
 }
 
 function acceptStreamAct(
