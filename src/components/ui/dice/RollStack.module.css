@@ -147,6 +147,17 @@
   width: 27px;
   font-size: 12px;
 }
+.verdict {
+  color: #ffaba2;
+  font-weight: 600;
+}
+.verdict[data-passed='true'] {
+  color: #95ebbb;
+}
+.rollLine > .verdict {
+  font-size: 15px;
+  line-height: 1;
+}
 .breakdown {
   display: grid;
   flex-basis: 100%;

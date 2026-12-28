@@ -3560,10 +3560,12 @@ describe('SessionEncounterView production combat integration', () => {
       { timeout: 10000 }
     );
     expect(within(drawer).getByText('19')).toBeTruthy();
+    expect(within(drawer).getByRole('img', { name: 'Success' })).toBeTruthy();
     fireEvent.click(link);
     expect(
       await within(drawer).findByRole('region', { name: /dice tray/ })
     ).toBeTruthy();
+    expect(drawer.textContent).toContain('19 vs DC 16 · Success');
     expect(
       within(drawer).getByRole('button', { name: /Collapse .*Dexterity/ })
     ).toBeTruthy();
@@ -3621,6 +3623,8 @@ describe('SessionEncounterView production combat integration', () => {
     expect(
       await within(drawer).findByRole('region', { name: /dice tray/ })
     ).toBeTruthy();
+    expect(drawer.textContent).toContain('8 vs AC 13 · Miss');
+    expect(within(drawer).getByRole('img', { name: 'Miss' })).toBeTruthy();
     expect(
       within(drawer).getByRole('button', { name: 'Recent rolls' })
     ).toBeTruthy();
@@ -4257,6 +4261,12 @@ describe('SessionEncounterView production combat integration', () => {
       await screen.findByTestId('reaction-window', {}, { timeout: 8000 });
       expect(hoisted.reactFn).not.toHaveBeenCalled();
       expect(exits).toEqual(['settled']);
+      expect(
+        within(screen.getByRole('group', { name: 'Table rolls' })).queryByRole(
+          'img',
+          { name: 'Hit' }
+        )
+      ).toBeNull();
       expect(screen.getByTestId('reaction-strike').textContent).toContain(
         'Spend'
       );
@@ -4325,6 +4335,12 @@ describe('SessionEncounterView production combat integration', () => {
       expect(
         within(drawer).getByRole('button', { name: /Collapse/ }).textContent
       ).toContain(answer === 'spend' ? '26' : '20');
+      expect(drawer.textContent).toContain(
+        `${answer === 'spend' ? 26 : 20} vs AC 13 · Hit`
+      );
+      expect(within(drawer).getAllByRole('img', { name: 'Hit' })).toHaveLength(
+        1
+      );
       expect(exits).toEqual(Array(releases.size).fill('settled'));
       expect(Array.from(releases.values(), (t) => t.kind)).toEqual(
         answer === 'spend'

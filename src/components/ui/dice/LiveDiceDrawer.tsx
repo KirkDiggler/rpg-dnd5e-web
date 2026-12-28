@@ -26,7 +26,7 @@ import { CompactRoll } from './playground/CompactRoll';
 import { RollReadout } from './playground/RollReadout';
 import { TossTray, type Playback } from './playground/TossTray';
 import { useTrayPlayback } from './playground/useTrayPlayback';
-import { RollHistoryContext } from './RollHistoryContext';
+import { RollHistoryContext, type RollVerdict } from './RollHistoryContext';
 import styles from './RollStack.module.css';
 
 interface Snapshot {
@@ -277,6 +277,17 @@ function Experience({
       lane.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [expanded, liveId, visible?.start]);
   const replayable = history.some((s) => s.playback);
+  // During replay, wait through every contribution to the original roll.
+  // Damage is a separate roll and never inherits the attack verdict.
+  const lastPart = history
+    .filter((part) => part.cue.rollId === root.rollId)
+    .at(-1);
+  const verdict =
+    lastPart &&
+    settled.includes(lastPart) &&
+    current?.cue.rollId !== root.rollId
+      ? action?.verdict
+      : undefined;
   return (
     <section
       ref={lane}
@@ -368,13 +379,15 @@ function Experience({
         type="button"
         className={styles.entry}
         aria-expanded={expanded}
-        title={action?.detail}
+        title={playing ? undefined : action?.detail}
         aria-label={`${expanded ? 'Collapse' : 'Watch'} ${name} · ${root.label}${action && !playing ? ' · ' + action.detail : ''}`}
         onClick={toggle}
       >
         <span className={styles.heading}>
           {order !== undefined &&
-            (action?.icon ?? <Icon size={16} color={colour} aria-hidden />)}
+            ((!playing && action?.icon) || (
+              <Icon size={16} color={colour} aria-hidden />
+            ))}
           <b
             style={{ color: order === undefined ? colour : undefined }}
             title={name}
@@ -394,7 +407,7 @@ function Experience({
           </span>
           {expanded ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
         </span>
-        <RollLines settled={settled} current={current} />
+        <RollLines settled={settled} current={current} verdict={verdict} />
         {order !== undefined && expanded && (
           <span className={styles.breakdown}>
             {settled.map(({ cue, playback }) => (
@@ -411,6 +424,12 @@ function Experience({
                   )
                   .join(' ')}{' '}
                 → {cue.total}
+                {verdict && cue.id === lastPart?.cue.id && (
+                  <span className={styles.verdict} data-passed={verdict.passed}>
+                    {verdict.target ? ` vs ${verdict.target}` : ''} ·{' '}
+                    {verdict.label}
+                  </span>
+                )}
               </span>
             ))}
           </span>
@@ -429,7 +448,9 @@ const labels = {
 function RollLines({
   settled,
   current,
+  verdict,
 }: {
+  verdict?: RollVerdict;
   settled: Snapshot[];
   current?: Snapshot;
 }) {
@@ -463,6 +484,17 @@ function RollLines({
               )}
             </span>
             <strong aria-live="polite">{total ?? '…'}</strong>
+            {verdict && id === settled[0]?.cue.rollId && (
+              <span
+                className={styles.verdict}
+                data-passed={verdict.passed}
+                role="img"
+                aria-label={verdict.label}
+                title={verdict.label}
+              >
+                {verdict.passed ? '✓' : '✕'}
+              </span>
+            )}
           </span>
         );
       })}
