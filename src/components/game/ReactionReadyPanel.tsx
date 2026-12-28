@@ -23,10 +23,10 @@ const REACTION_ROWS: Array<{
   hint: string;
 }> = [
   {
-    refStr: 'dnd5e:conditions:opportunity_attack',
+    refStr: 'dnd5e:statuses:opportunity_attack',
     refTriple: {
       module: 'dnd5e',
-      type: 'conditions',
+      type: 'statuses',
       id: 'opportunity_attack',
     },
     label: 'Opportunity Attack',

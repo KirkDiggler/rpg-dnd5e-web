@@ -72,7 +72,7 @@ describe('compact character status projection', () => {
         create(CharacterDataSchema, {
           conditions: [
             {
-              ref: { module: 'other', type: 'conditions', id: 'inspired' },
+              ref: { module: 'other', type: 'statuses', id: 'inspired' },
               name: 'Unknown effect',
               detail: 'Supplied explanation',
               sourceMember: 'mira',
@@ -123,7 +123,7 @@ describe('compact character status projection', () => {
             {
               ref: {
                 module: 'dnd5e',
-                type: 'conditions',
+                type: 'statuses',
                 id: 'vicious_mockery',
               },
               name: 'Vicious Mockery',
