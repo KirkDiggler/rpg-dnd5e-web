@@ -127,13 +127,14 @@ export function TableDice({
   const atRest = (table.game?.rollBeatSeconds ?? 0) > 0 || !!seat?.turned;
   // The offer the open picker belongs to, by its move's name.
   const activeOffer = turnOffers.find((o) => (o.move ?? '') === turningMove);
+  // Beyond eight positions the 44px touch targets overlap. Keep the list.
+  const radial = manualCup && sides > 0 && sides <= 8;
   const direct =
-    manualCup &&
+    radial &&
     mine &&
     underCup &&
     canTurn &&
     !readOnly &&
-    sides === 6 &&
     turnOffers.length === 1
       ? turnOffers[0]
       : undefined;
@@ -263,8 +264,9 @@ export function TableDice({
         (activeOffer.pieces === undefined ||
           activeOffer.pieces.includes(turning)) &&
         rolled[turning] !== undefined &&
-        (manualCup && sides === 6 && activeOffer.faces ? (
+        (radial && activeOffer.faces ? (
           <TurnPicker
+            sides={sides}
             inline={
               tray?.compact || typeof WebGL2RenderingContext === 'undefined'
             }

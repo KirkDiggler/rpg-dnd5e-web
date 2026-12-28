@@ -6,7 +6,7 @@ import { cupLayout } from '@/components/ui/dice/playground/cupLayout';
 import { supportedPool } from '@/components/ui/dice/playground/poolLimits';
 import { useTrayPlayback } from '@/components/ui/dice/playground/useTrayPlayback';
 import { useEffect, useMemo, useState, type ComponentProps } from 'react';
-import styles from './TableThrow.module.css';
+import styles from './TableTray.module.css';
 import skin from './TavernTable.module.css';
 
 interface Props {

@@ -337,6 +337,7 @@ function TableScene({
               />
               {turning !== undefined && palm?.faces && (
                 <TurnPicker
+                  sides={table.game!.sides}
                   faces={palm.faces}
                   current={values[turning]}
                   choose={onTurn}

@@ -1,11 +1,11 @@
 import type { TableMove } from '@/api/useTableMove';
 import { DieFace } from '@/components/session/tables/DieFace';
 import { TablePanel } from '@/components/session/tables/TablePanel';
-import { TableThrow } from '@/components/session/tables/TableThrow';
 import { Crown, RotateCcw } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import styles from './LadysFavor.module.css';
 import { guards, names, recording } from './recording';
+import { TableThrow } from './TableThrow';
 
 const opening = { index: 0, showing: false, picked: [] as number[] };
 export function LadysFavor() {

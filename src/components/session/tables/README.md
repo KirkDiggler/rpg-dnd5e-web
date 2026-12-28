@@ -105,6 +105,18 @@ identities. Inspecting the row reads the original public order without
 sending a move. No matching SHOWN means no manufactured row. Final seat
 dice and payments wait for the panel's existing result gate.
 
+`useTableChecks` feeds the personal `LiveDiceDrawer` beside the board from
+already released WATCHED and TURNED steps with recorded terms. It does
+not animate catch-up, read comparison records or turn a passive score into
+a die. The check's written total waits for its own animation. The cup and
+hand moves do not. The game supplies scoring and results; the drawer
+never decides whether someone cheated or noticed an attempt.
+
+For a new look, start at `TavernBoard.tsx` and `TavernTable.module.css`.
+Keep seat placement, disclosure and move permissions outside the artwork.
+The recorded hand, sample house rules and original d6 bench are under
+`src/concepts/ladys-favor/`; the live panel does not import them.
+
 `?concept=tavern-table&preview=1&panel=1&felt=1` runs the production panel
 against a recorded hand. The query controls only the bench, not live rules.
 
@@ -207,8 +219,9 @@ Rules for each:
     tried again, and "no cup" (another tab showed it) ends the attempt. A
     refusal for being early draws no notice.
 - **Keep under the cup.** During voluntary Show there are no private picks.
-  A single d6 turn offer lets the player click an eligible die for a fixed
-  six-position picker. Public Keep starts with nothing selected. In the
+  With one turn offer and up to eight faces, click an eligible die to open
+  a fixed position per face. Unoffered faces and the current face are disabled.
+  Larger dice use the face list. Public Keep starts with nothing selected. In the
   automatic path only, a Keep can be queued until the cup lifts.
 - **Turn.** `useTurnPicker` holds the open picker, sends the turn with a
   deadline of the beat (at least 5 s), and closes on any result. A turn that

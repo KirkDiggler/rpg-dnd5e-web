@@ -128,6 +128,30 @@ it('plays 3d8, shares duplicate-face picks with the keyboard, and submits only t
     [{ case: 'keep', value: { picks: [0, 2] } }],
   ]);
 });
+it('uses the configured d8 and the offered move, not a six-face Palm preset', async () => {
+  const p = panel();
+  p.table.game!.rollBeatSeconds = 3;
+  p.table.hand!.seats[0].underCup = true;
+  p.answer.offers = offers(
+    offer(S.SHOW),
+    offer(S.TURN, { move: 'tilt', pieces: [0, 1, 2], faces: [2, 7, 8] })
+  );
+  const onTurn = vi.fn().mockResolvedValue(undefined);
+  render(<TablePanel {...p} tavern onShow={vi.fn()} onTurn={onTurn} />);
+  fireEvent.click(await screen.findByText('mesh 2 d8:8'));
+  expect(screen.getAllByRole('button', { name: /^Turn to / })).toHaveLength(8);
+  expect(button('Turn to 8').disabled).toBe(true);
+  expect(button('Turn to 3').disabled).toBe(true);
+  fireEvent.click(button('Turn to 7'));
+  await waitFor(() =>
+    expect(onTurn).toHaveBeenCalledWith(
+      2,
+      7,
+      expect.objectContaining({ move: 'tilt' })
+    )
+  );
+  expect(p.onMove).not.toHaveBeenCalled();
+});
 it('puts timed dice at rest immediately for Palm and keeps the changed die visible without rerolling', async () => {
   const p = {
     ...panel(clone(ANA_UNDER_CUP)),

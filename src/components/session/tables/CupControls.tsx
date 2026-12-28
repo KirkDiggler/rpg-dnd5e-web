@@ -51,6 +51,7 @@ export function ShowRing({
   );
 }
 export function TurnPicker({
+  sides,
   faces,
   current,
   inline = false,
@@ -59,6 +60,7 @@ export function TurnPicker({
   choose,
   close,
 }: {
+  sides: number;
   faces: readonly number[];
   current: number;
   inline?: boolean;
@@ -67,8 +69,8 @@ export function TurnPicker({
   choose: (face: number) => void;
   close: () => void;
 }) {
-  // Keep the d6 compass fixed even when an offer excludes a face.
-  const options = [1, 2, 3, 4, 5, 6];
+  // Keep every slot fixed even when the current offer excludes a face.
+  const options = Array.from({ length: sides }, (_, i) => i + 1);
   return (
     <div
       className={s.radial}
@@ -94,7 +96,7 @@ export function TurnPicker({
             }}
             onClick={() => choose(face)}
           >
-            <DieFace size="small" face={face} sides={6} />
+            <DieFace size="small" face={face} sides={sides} />
           </button>
         );
       })}

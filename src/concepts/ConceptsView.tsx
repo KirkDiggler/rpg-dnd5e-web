@@ -25,7 +25,9 @@ import { WeaponAttachmentConcept } from './weapon-attachment/WeaponAttachmentCon
 import { WorldBuildingConcept } from './world-building/WorldBuildingConcept';
 
 import DiceHud from './dice-playground/DiceHud';
-import { LadysFavor } from './ladys-favor/LadysFavor';
+const LadysFavor = lazy(async () => ({
+  default: (await import('./ladys-favor/LadysFavor')).LadysFavor,
+}));
 const TavernTable = lazy(async () => ({
   default: (await import('./ladys-favor/TavernTable')).TavernTable,
 }));
@@ -197,7 +199,11 @@ export function ConceptsView({ onBack, compositionSource }: ConceptsViewProps) {
             <TavernTable />
           </Suspense>
         )}
-        {activePage === 'ladys-favor' && <LadysFavor />}
+        {activePage === 'ladys-favor' && (
+          <Suspense fallback={null}>
+            <LadysFavor />
+          </Suspense>
+        )}
         {activePage === 'dice-playground' && (
           <Suspense fallback="Loading dice…">
             <DicePlayground />

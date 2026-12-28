@@ -1,4 +1,11 @@
 import type { TableMove } from '@/api/useTableMove';
+import { DieFace } from '@/components/session/tables/DieFace';
+import {
+  controlsFromOffers,
+  isOffered,
+  type ViewerAnswer,
+} from '@/components/session/tables/tableOffers';
+import styles from '@/components/session/tables/TableTray.module.css';
 import { CompactRoll } from '@/components/ui/dice/playground/CompactRoll';
 import {
   TossTray,
@@ -12,13 +19,6 @@ import {
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import { TableMoveSend } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
 import { useEffect, useMemo, useState } from 'react';
-import { DieFace } from './DieFace';
-import {
-  controlsFromOffers,
-  isOffered,
-  type ViewerAnswer,
-} from './tableOffers';
-import styles from './TableThrow.module.css';
 
 interface Props {
   compact?: boolean;

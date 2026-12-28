@@ -13,9 +13,9 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { TableThrow } from '../../components/session/tables/TableThrow';
 import { LadysFavor } from './LadysFavor';
 import { recording } from './recording';
+import { TableThrow } from './TableThrow';
 it('runs the recorded 5d6 hand through the production panel with panel=1', () => {
   const url = window.location.href;
   try {
