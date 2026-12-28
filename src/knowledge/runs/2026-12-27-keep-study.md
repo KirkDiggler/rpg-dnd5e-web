@@ -14,4 +14,4 @@
 
 ## Mistaken
 
-- A bookcase looked normal in the auto-framed preview at only 1.1 cm tall. The test now checks a rendered height of about 1.117 m after unit conversion — [correction](https://github.com/KirkDiggler/rpg-project/issues/1936#issuecomment-8138069310).
+- A bookcase looked normal in the auto-framed preview at only 1.1 cm tall. The test now checks a catalog height of about 1.117 m after unit conversion — [correction](https://github.com/KirkDiggler/rpg-project/issues/1936#issuecomment-8138069310).

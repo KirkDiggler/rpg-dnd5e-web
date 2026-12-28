@@ -136,11 +136,11 @@ it('matches the approved library and office furnishings, thumbnails and placemen
     ]);
   });
   expect(createHash('sha256').update(tuples.join('\n')).digest('hex')).toBe(
-    'f0467b943945cf28038dfb0a74adf62787900b73f0941f26a0f56a82d46ca2fd'
+    'ec5f9f0fc6ba21c223b1b922ae886434a65fa347bad4e15cfe1454e4f9dbaf1f'
   );
 });
 
-it('applies the Dungeon centimeter correction exactly once at placement scale', () => {
+it('records the Dungeon bookcase height in meters after one unit correction', () => {
   const bookcase =
     GENERATED_WORLD_ASSETS['dnd5e:env:keep-details:dungeon_bookcase_01'];
   expect(bookcase.boundsMeters[1]).toBeCloseTo(1.1168, 4);
