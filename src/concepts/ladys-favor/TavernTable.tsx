@@ -300,7 +300,7 @@ function TableScene({
                   key={i}
                   aria-label="Open seat"
                   className={s.empty}
-                  style={position(i, count, 45)}
+                  style={position(i, count, 41)}
                 >
                   ◇
                 </span>
@@ -312,7 +312,7 @@ function TableScene({
                 className={s.seat}
                 style={
                   {
-                    ...(compact ? {} : position(i, count, 42)),
+                    ...(compact ? {} : position(i, count, 37)),
                     '--seat': colors[id],
                   } as CSSProperties
                 }
@@ -339,16 +339,21 @@ function TableScene({
                   toggle={toggle}
                 />
               )}
+              {!past && !paid && cup && (
+                <div
+                  className={s.cup}
+                  data-phase={
+                    canShow ? 'peek' : values.length ? 'lifted' : 'closed'
+                  }
+                  role="img"
+                  aria-hidden={!!values.length && !canShow}
+                  aria-label={canShow ? 'Private peek' : 'Closed cup'}
+                >
+                  <span>✦</span>
+                </div>
+              )}
               {!values.length &&
-                (paid ? (
-                  <Crown size={66} />
-                ) : cup ? (
-                  <div className={s.cup} role="img" aria-label="Closed cup">
-                    <span>✦</span>
-                  </div>
-                ) : (
-                  <Dices size={56} />
-                ))}
+                (paid ? <Crown size={66} /> : !cup && <Dices size={56} />)}
             </div>
           )}
         </div>
@@ -362,7 +367,14 @@ function TableScene({
             />
           )}
           {past ? (
-            <button onClick={() => onInspect()}>Back to hand</button>
+            <>
+              {past.total !== undefined && (
+                <span>
+                  Kept so far <Faces values={past.kept} /> · {past.total}
+                </span>
+              )}
+              <button onClick={() => onInspect()}>Back to hand</button>
+            </>
           ) : (
             <>
               {controls.roll && <button onClick={onRoll}>Roll</button>}

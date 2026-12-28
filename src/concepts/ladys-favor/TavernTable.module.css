@@ -173,6 +173,8 @@
   color: #f8d49870;
 }
 .middle {
+  grid-template-columns: 100%;
+  grid-template-rows: 100%;
   width: 66%;
   aspect-ratio: 5/3;
   left: 50%;
@@ -217,9 +219,25 @@
     0 7px #ded3b8,
     0 10px #766958;
 }
+.cup[data-phase='peek'] {
+  transform: translate(-129%, -42%) rotate(-26deg) scale(0.74);
+  opacity: 0.8;
+}
+.cup[data-phase='lifted'] {
+  transform: translate(-125%, -95%) rotate(-34deg);
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cup {
+    transition:
+      transform 0.42s ease,
+      opacity 0.35s ease;
+  }
+}
 .cup {
+  pointer-events: none;
   position: relative;
-  width: clamp(66px, 9vw, 118px);
+  width: min(22%, 118px);
   aspect-ratio: 1/1.07;
   background: linear-gradient(
     100deg,
@@ -373,7 +391,7 @@
     aspect-ratio: 1;
   }
   .board .seat {
-    scale: 0.74;
+    scale: 0.68;
     transform-origin: 0 0;
   }
   .board .seat strong {
