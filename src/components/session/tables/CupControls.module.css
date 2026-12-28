@@ -61,6 +61,9 @@ button.show.show:disabled {
   border: 1px solid #a27b41;
   border-radius: 50%;
 }
+.radial[data-tray='true'] {
+  bottom: 104px;
+}
 .radial[data-inline='true'] {
   position: relative;
   bottom: auto;

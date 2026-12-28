@@ -5,7 +5,7 @@ import {
   TableMoveSend,
   type GameTable,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ShowRing } from './CupControls';
 import { gameListsDice } from './gameListsDice';
 import { wordFor } from './gameWords';
@@ -103,6 +103,7 @@ function Picker({
   turnAllowed,
   onKeepQueued,
   manualCup,
+  showControl,
   compact,
   onCompact,
   answer,
@@ -119,6 +120,7 @@ function Picker({
   /** Told whether a keep is queued under my cup (it ends the grace). */
   onKeepQueued: (queued: boolean) => void;
   manualCup: boolean;
+  showControl: ReactNode;
   compact: boolean;
   onCompact: (compact: boolean) => void;
   turning: number | null;
@@ -184,6 +186,7 @@ function Picker({
         selected={selected}
         onToggle={toggle}
         manualCup={manualCup}
+        showControl={showControl}
         tray={{
           compact,
           onCompact,
@@ -449,22 +452,29 @@ export function TablePanel({
                 : `Turns left this ${handWord}: ${turnsLeft}`}
             </div>
           )}
-      {manualCup && plan.kind !== 'none' && (
-        <ShowRing
-          key={`${requestKey}|${readyAt}`}
-          readyAt={readyAt}
-          beat={beat}
-          disabled={
-            behind || busy || showing || picker.busy || rollAck === 'pending'
-          }
-          onShow={() => {
-            picker.cancel();
-            setRequested(requestKey);
-          }}
-        />
-      )}
       <Picker
         key={pickerKey}
+        showControl={
+          manualCup &&
+          plan.kind !== 'none' && (
+            <ShowRing
+              key={`${requestKey}|${readyAt}`}
+              readyAt={readyAt}
+              beat={beat}
+              disabled={
+                behind ||
+                busy ||
+                showing ||
+                picker.busy ||
+                rollAck === 'pending'
+              }
+              onShow={() => {
+                picker.cancel();
+                setRequested(requestKey);
+              }}
+            />
+          )
+        }
         manualCup={manualCup}
         table={table}
         viewerMember={viewerMember}

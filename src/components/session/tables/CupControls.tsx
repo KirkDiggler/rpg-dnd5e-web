@@ -54,6 +54,7 @@ export function TurnPicker({
   faces,
   current,
   inline = false,
+  overTray = false,
   disabled = false,
   choose,
   close,
@@ -61,6 +62,7 @@ export function TurnPicker({
   faces: readonly number[];
   current: number;
   inline?: boolean;
+  overTray?: boolean;
   disabled?: boolean;
   choose: (face: number) => void;
   close: () => void;
@@ -71,6 +73,7 @@ export function TurnPicker({
     <div
       className={s.radial}
       data-inline={inline}
+      data-tray={overTray && !inline}
       role="group"
       aria-label="Turn die"
       onKeyDown={(e) => {

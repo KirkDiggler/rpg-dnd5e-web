@@ -101,6 +101,8 @@ it.each([2, 3])(
 it('turns only offered faces, preserves a picker past the beat, and does not restart the wait after Palm', async () => {
   const p = cup(3);
   const view = render(<TablePanel {...p} />);
+  expect(screen.queryByRole('button', { name: 'Turn die 1' })).toBeNull();
+  expect(screen.getByText(/Tap a die to turn/)).toBeTruthy();
   click('Die showing 5');
   expect(button('Turn to 5').disabled).toBe(true);
   expect(button('Turn to 2').disabled).toBe(true);

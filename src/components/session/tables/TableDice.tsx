@@ -12,6 +12,7 @@ const LiveTableTray = lazy(() => import('./LiveTableTray'));
 
 export interface TableDiceProps {
   manualCup?: boolean;
+  showControl?: React.ReactNode;
   tray?: {
     compact: boolean;
     onCompact: (compact: boolean) => void;
@@ -55,6 +56,7 @@ export function TableDice({
   memberNames,
   selected,
   manualCup = false,
+  showControl,
   tray,
   onToggle,
   canTurn = false,
@@ -117,13 +119,12 @@ export function TableDice({
     underCup &&
     canTurn &&
     !readOnly &&
-    !turnBusy &&
     sides === 6 &&
     turnOffers.length === 1
       ? turnOffers[0]
       : undefined;
   const openTurn = (i: number) => {
-    if (direct?.pieces?.includes(i)) onTurnStart?.(i, direct.move);
+    if (!turnBusy && direct?.pieces?.includes(i)) onTurnStart?.(i, direct.move);
   };
   function clickDie(i: number) {
     if (!mine || readOnly) return undefined;
@@ -164,6 +165,11 @@ export function TableDice({
             </Suspense>
           </ErrorBoundary>
         )}
+      {direct && (
+        <div className={styles.hint}>
+          Tap a die to turn{direct.move ? ` · ${direct.move}` : ''}
+        </div>
+      )}
       {showing && (
         <div className={styles.diceRow}>
           {rolled.map((face, i) => (
@@ -182,6 +188,7 @@ export function TableDice({
               {mine &&
                 underCup &&
                 canTurn &&
+                !direct &&
                 !readOnly &&
                 turnOffers
                   .filter((o) => o.pieces === undefined || o.pieces.includes(i))
@@ -211,6 +218,7 @@ export function TableDice({
                   })}
             </span>
           ))}
+          {showControl}
         </div>
       )}
       {mine &&
@@ -224,7 +232,10 @@ export function TableDice({
         rolled[turning] !== undefined &&
         (manualCup && sides === 6 && activeOffer.faces ? (
           <TurnPicker
-            inline
+            inline={
+              tray?.compact || typeof WebGL2RenderingContext === 'undefined'
+            }
+            overTray
             faces={activeOffer.faces}
             current={rolled[turning]}
             disabled={turnBusy}
