@@ -28,7 +28,13 @@
   background: #19332e;
   cursor: pointer;
 }
+.liveSurface {
+  width: min(100%, 48vh);
+  align-self: center;
+}
 .surface {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   position: relative;
   display: grid;
   place-items: center;

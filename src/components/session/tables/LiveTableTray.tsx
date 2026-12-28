@@ -77,7 +77,7 @@ export default function LiveTableTray({
         </button>
       </div>
       {!compact && (
-        <div className={styles.surface}>
+        <div className={`${styles.surface} ${styles.liveSurface}`}>
           <TossTray
             sides={sides}
             previous={previous}
