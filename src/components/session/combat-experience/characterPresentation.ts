@@ -35,7 +35,7 @@ const PRESENTATION_BY_REF: Readonly<
     icon: '◇',
     tone: 'warm',
   }),
-  'dnd5e:conditions:fighting_style_dueling': Object.freeze({
+  'dnd5e:statuses:fighting_style_dueling': Object.freeze({
     icon: '◈',
     tone: 'cool',
   }),
@@ -43,7 +43,7 @@ const PRESENTATION_BY_REF: Readonly<
   // TABLE, not a component of its own: the recipient's name and detail come
   // from the provider like every other condition's, and this only says which
   // glyph the generic list draws it with.
-  'dnd5e:conditions:inspired': Object.freeze({
+  'dnd5e:statuses:inspired': Object.freeze({
     icon: '🎵',
     tone: 'warm',
   }),
@@ -56,11 +56,11 @@ const PRESENTATION_BY_REF: Readonly<
   // helps their next swing, so it is warm like the inspiration die; Vicious
   // Mockery's rider sits on the target and hurts its next attack, so it is
   // the danger tone — the same distinction a player would make at the table.
-  'dnd5e:conditions:true_strike': Object.freeze({
+  'dnd5e:statuses:true_strike': Object.freeze({
     icon: '🎯',
     tone: 'warm',
   }),
-  'dnd5e:conditions:vicious_mockery': Object.freeze({
+  'dnd5e:statuses:vicious_mockery': Object.freeze({
     icon: '🃏',
     tone: 'danger',
   }),
@@ -70,7 +70,7 @@ const PRESENTATION_BY_REF: Readonly<
   // which spell it names. Cool rather than warm — it is a thing being held,
   // not a bonus in hand, and it is what the player watches to know the spell
   // is still up.
-  'dnd5e:conditions:concentrating': Object.freeze({
+  'dnd5e:statuses:concentrating': Object.freeze({
     icon: '🌀',
     tone: 'cool',
   }),

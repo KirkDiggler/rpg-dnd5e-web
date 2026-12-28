@@ -265,7 +265,7 @@ export const REAL_SAVE_WORKING_ROLL_JSON = {
   influences: [
     {
       kind: 'INFLUENCE_KIND_DISADVANTAGE',
-      sourceRef: 'dnd5e:conditions:linked-effects',
+      sourceRef: 'dnd5e:statuses:linked-effects',
       sourceId: 'mess-hall-table',
       name: 'Tipsy (placeholder)',
       sourceLabel: 'condition',

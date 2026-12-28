@@ -85,7 +85,7 @@ describe('CombatLog', () => {
           damageBreakdown: [
             { source: 'weapon', amount: 6, isCritical: false },
             {
-              source: 'dnd5e:conditions:sneak_attack',
+              source: 'dnd5e:statuses:sneak_attack',
               amount: 2,
               isCritical: false,
             },
@@ -100,7 +100,7 @@ describe('CombatLog', () => {
     expect(line.textContent).toContain('slashing');
     expect(line.textContent).toContain('hp 2/7');
     expect(line.textContent).toContain('weapon:6');
-    expect(line.textContent).toContain('dnd5e:conditions:sneak_attack:2');
+    expect(line.textContent).toContain('dnd5e:statuses:sneak_attack:2');
   });
 
   it('renders StatusApplied and StatusRemoved via the shared condition display lookup', () => {
@@ -112,7 +112,7 @@ describe('CombatLog', () => {
         event: {
           entityId: 'goblin-1',
           status: {
-            source: { module: 'dnd5e', type: 'condition', id: 'prone' },
+            source: { module: 'dnd5e', type: 'statuses', id: 'prone' },
             displayName: '',
           },
           sourceEntityId: 'char-alice',
@@ -124,7 +124,7 @@ describe('CombatLog', () => {
         kind: 'statusRemoved',
         event: {
           entityId: 'goblin-1',
-          statusSource: { module: 'dnd5e', type: 'condition', id: 'prone' },
+          statusSource: { module: 'dnd5e', type: 'statuses', id: 'prone' },
         } as never,
       },
     ];

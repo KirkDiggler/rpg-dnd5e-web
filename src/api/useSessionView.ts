@@ -61,7 +61,12 @@ export function useSessionView(
         (response.areas ?? [])
           .map((area) => ({ ...area, radiusFeet: Number(area.radiusFeet) }))
           .filter(
-            (area) => Number.isFinite(area.radiusFeet) && area.radiusFeet > 0
+            // An area is drawn from its cells when the server lists them (a
+            // Fog Cloud: cells, no centre, no radius), else from a centre and
+            // a radius. One with neither has nothing to draw.
+            (area) =>
+              (area.cells?.length ?? 0) > 0 ||
+              (Number.isFinite(area.radiusFeet) && area.radiusFeet > 0)
           )
       );
     } catch (err) {
