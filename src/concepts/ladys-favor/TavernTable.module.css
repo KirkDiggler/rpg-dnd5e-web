@@ -342,6 +342,11 @@
 }
 .cupRow {
   margin-right: auto;
+  gap: 10px;
+}
+/* Keep the same five columns regardless of where this cup starts. */
+.cupRow i {
+  margin-inline: -5.5px;
 }
 .cupRow > span {
   display: flex;
@@ -464,7 +469,10 @@
 }
 @media (max-width: 380px) {
   .cupRow {
-    gap: 4px;
+    gap: 6px;
+  }
+  .cupRow i {
+    margin-inline: -3.5px;
   }
   .cupRow > span > span {
     width: 18px;
