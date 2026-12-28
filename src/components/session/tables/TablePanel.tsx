@@ -193,6 +193,7 @@ function Picker({
         manualCup={manualCup}
         showControl={showControl}
         tavern={tavern}
+        showResult={!behind}
         tray={{
           compact,
           onCompact,

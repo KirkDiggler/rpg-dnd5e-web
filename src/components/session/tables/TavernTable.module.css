@@ -34,7 +34,7 @@
   align-self: start;
 }
 .live .board {
-  width: min(100%, max(470px, calc((100dvh - 390px) * 1.48)));
+  width: min(100%, max(420px, calc((100dvh - 465px) * 1.48)));
   margin: 6px auto 26px;
 }
 .live .seat strong span,
@@ -43,6 +43,19 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+.live .side {
+  padding: 16px;
+}
+.live .entries strong {
+  width: 80px;
+  flex-shrink: 0;
+}
+.live .entries button {
+  gap: 5px;
+}
+.live .legend {
+  margin-left: 88px;
 }
 .live .seat strong {
   font-size: 13px;
@@ -529,6 +542,28 @@
   }
   .entries {
     max-height: none;
+  }
+}
+@media (max-width: 420px) {
+  .live .side {
+    padding: 10px;
+  }
+  .live .entries strong {
+    width: 60px;
+    font-size: 12px;
+  }
+  .live .legend {
+    margin-left: 68px;
+  }
+  .live .entries .cupRow {
+    gap: 6px;
+  }
+  .live .entries .cupRow i {
+    margin-inline: -3.5px;
+  }
+  .live .entries .cupRow > span > span {
+    width: 18px;
+    height: 18px;
   }
 }
 @media (max-width: 600px) {

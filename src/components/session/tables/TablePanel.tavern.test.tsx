@@ -107,6 +107,18 @@ it('groups supplied public faces, not private ROLLED, once through catch-up, com
   );
   expect(history().queryAllByRole('button')).toHaveLength(0);
 });
+it('keeps final dice and winner on the felt only after settlement is released', () => {
+  const view = render(
+    <TablePanel {...props} table={BETWEEN_HANDS_WITH_RESULT} behind />
+  );
+  const board = () =>
+    within(screen.getByRole('region', { name: 'Felt table' }));
+  expect(board().queryByLabelText('Winner')).toBeNull();
+  expect(board().queryAllByRole('img')).toHaveLength(0);
+  view.rerender(<TablePanel {...props} table={BETWEEN_HANDS_WITH_RESULT} />);
+  expect(board().getByLabelText('Winner')).toBeTruthy();
+  expect(board().getAllByRole('img', { name: /Die showing/ })).toHaveLength(15);
+});
 it('keeps unsupported pools in the original panel', () => {
   const table = {
     ...ANA_ACTIVE,

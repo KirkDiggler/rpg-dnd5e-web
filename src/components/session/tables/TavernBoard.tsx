@@ -34,6 +34,7 @@ export function TavernBoard({
   names,
   edges,
   compact = false,
+  result,
   children,
 }: {
   table: GameTable;
@@ -41,6 +42,7 @@ export function TavernBoard({
   names: ReadonlyMap<string, string>;
   edges?: number;
   compact?: boolean;
+  result?: GameTable['lastHand'];
   children?: ReactNode;
 }) {
   const { hand, seats, game } = table;
@@ -89,7 +91,8 @@ export function TavernBoard({
           );
         const index = (start + slot) % seats.length;
         const { memberId: id, sittingOut } = seats[index];
-        const player = hand?.seats.find((p) => p.memberId === id);
+        const player = (hand ?? result)?.seats.find((p) => p.memberId === id);
+        const won = result?.winnerMemberIds.includes(id);
         const name = names.get(id) ?? (id === viewer ? 'You' : id);
         return (
           <div
@@ -97,7 +100,7 @@ export function TavernBoard({
             key={id}
             aria-label={name}
             className={s.seat}
-            data-active={id === hand?.activeMemberId && !player?.done}
+            data-active={won || (id === hand?.activeMemberId && !player?.done)}
             style={
               {
                 ...(compact ? {} : position(i, count, 37)),
@@ -106,10 +109,11 @@ export function TavernBoard({
             }
           >
             <strong>
+              {won && <span aria-label="Winner">♛</span>}
               <span title={name}>{name}</span>
               {id === viewer && name !== 'You' ? ' · You' : ''}
               <b>
-                {sittingOut ? 'Out' : player?.kept.length ? player.total : '—'}
+                {player?.kept.length ? player.total : sittingOut ? 'Out' : '—'}
               </b>
             </strong>
             {!!player?.kept.length && (
@@ -127,7 +131,17 @@ export function TavernBoard({
           </div>
         );
       })}
-      {!compact && <div className={s.middle}>{children}</div>}
+      {!compact && (
+        <div className={s.middle}>
+          {result?.paid.map((p, i) => (
+            <strong key={i}>
+              {names.get(p.memberId) ?? p.memberId} ·{' '}
+              {formatMoney(p.amountCopper)}
+            </strong>
+          ))}
+          {children}
+        </div>
+      )}
     </section>
   );
 }

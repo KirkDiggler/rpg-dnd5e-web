@@ -89,6 +89,25 @@ Read these in order. Each line says what the file is for.
     and `useTurnNotice.ts` are the moves the client sends by itself or holds
     open (see "Moves the client sends").
 
+### Live felt and public cups
+
+`SessionEncounterView` enables the tavern presentation for the seated panel.
+`TableView` keeps the turn controls mounted across Compact and Table. The
+board follows `table.seats` in order, rotated to put this viewer nearest;
+only a hand participant has hand dice. The ordinary panel remains available
+for non-dice games, unsupported pools and more than eight seats. A WebGL
+failure leaves the keyboard dice and buttons intact.
+
+`HandHistory` receives the same `playing` and `caughtUp` steps as the panel,
+keyed by viewer and hand. SHOWN opens a public cup; KEPT supplies the new
+keeps and running total. The grouped row subtracts face counts, not die
+identities. Inspecting the row reads the original public order without
+sending a move. No matching SHOWN means no manufactured row. Final seat
+dice and payments wait for the panel's existing result gate.
+
+`?concept=tavern-table&preview=1&panel=1&felt=1` runs the production panel
+against a recorded hand. The query controls only the bench, not live rules.
+
 ### Saying a step
 
 1. `tableStepLine.ts` turns one `TableStepAct` into one line (eyebrow,

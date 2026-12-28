@@ -14,6 +14,7 @@ const LiveTableTray = lazy(() => import('./LiveTableTray'));
 export interface TableDiceProps {
   manualCup?: boolean;
   tavern?: boolean;
+  showResult?: boolean;
   showControl?: React.ReactNode;
   tray?: {
     compact: boolean;
@@ -59,6 +60,7 @@ export function TableDice({
   selected,
   manualCup = false,
   tavern = false,
+  showResult = false,
   showControl,
   tray,
   onToggle,
@@ -79,7 +81,12 @@ export function TableDice({
   const felt = tavern && !tray?.compact;
   if (!hand || !hand.activeMemberId)
     return felt ? (
-      <TavernBoard table={table} viewer={viewerMember} names={memberNames} />
+      <TavernBoard
+        table={table}
+        viewer={viewerMember}
+        names={memberNames}
+        result={showResult && !hand ? table.lastHand : undefined}
+      />
     ) : null;
   // In the author's drawing the eyes are `seenBy`, and nobody is "you": what
   // the eyes see is drawn, and nothing can be pressed.
