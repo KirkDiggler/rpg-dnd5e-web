@@ -41,7 +41,7 @@ export function LadysFavor() {
     step.table
   ) {
     return (
-      <main aria-label="Recorded table hand">
+      <main className={styles.panelBench} aria-label="Recorded table hand">
         <button type="button" onClick={() => setHand(opening)}>
           Reset hand
         </button>
