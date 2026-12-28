@@ -5,7 +5,13 @@ import {
   TableMoveSend as S,
   type GameTable,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { type ComponentProps } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { TablePanel } from './TablePanel';
@@ -91,6 +97,8 @@ it('plays 3d8, shares duplicate-face picks with the keyboard, and submits only t
   const view = render(<TablePanel {...props} />);
   expect(screen.getByText(/Kitty/)).toBeTruthy();
   const last = await screen.findByText('mesh 2 d8:8', {}, { timeout: 4000 });
+  // Even reduced motion settles on the next timer, after the mesh mounts.
+  await waitFor(() => expect(last.hasAttribute('disabled')).toBe(false));
   fireEvent.click(last);
   expect(button('Keep').disabled).toBe(true);
   const twins = screen.getAllByRole('button', { name: 'Die showing 8' });
@@ -101,6 +109,7 @@ it('plays 3d8, shares duplicate-face picks with the keyboard, and submits only t
   fireEvent.click(twins[0]);
   expect(button('mesh 0 d8:8').getAttribute('aria-pressed')).toBe('true');
   fireEvent.click(button('Replay'));
+  await waitFor(() => expect(button('mesh 2 d8:8').disabled).toBe(false));
   expect(props.onMove).not.toHaveBeenCalled();
   view.rerender(
     <TablePanel
