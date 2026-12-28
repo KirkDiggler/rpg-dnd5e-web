@@ -1,5 +1,5 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { type Mesh, MeshStandardMaterial } from 'three';
 import { numberedDie } from './numberedDie';
 import { describeDie, type DiePresentation } from './presentation';
@@ -108,6 +108,16 @@ function Die({
   const presentation =
     parked?.roll.presentation ?? playback?.rolls[i].presentation;
   const canvas = useThree((s) => s.gl.domElement);
+  const [hovered, setHovered] = useState(false);
+  const clickable = hovered && !!selection;
+  useEffect(() => {
+    if (!clickable) return;
+    const previous = canvas.style.cursor;
+    canvas.style.cursor = 'pointer';
+    return () => {
+      canvas.style.cursor = previous;
+    };
+  }, [canvas, clickable]);
   const title = parked
     ? [
         `d${parked.roll.sides}: ${parked.roll.value}`,
@@ -171,9 +181,11 @@ function Die({
       }
       onPointerOver={(e) => {
         e.stopPropagation();
+        setHovered(true);
         canvas.title = title;
       }}
       onPointerOut={() => {
+        setHovered(false);
         canvas.removeAttribute('title');
       }}
       castShadow
