@@ -211,7 +211,12 @@ export function TossTray({
   empty = false,
   previous,
   selection,
-}: TrayProps & { empty?: boolean; previous?: readonly Playback[] }) {
+  tabletop = false,
+}: TrayProps & {
+  empty?: boolean;
+  previous?: readonly Playback[];
+  tabletop?: boolean;
+}) {
   const rail = useMemo(() => settledRail(previous ?? []), [previous]);
   return (
     <Canvas
@@ -234,20 +239,25 @@ export function TossTray({
       />
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[halfWidth * 2, halfDepth * 2]} />
-        <meshStandardMaterial color="#183638" roughness={1} />
+        {tabletop ? (
+          <shadowMaterial transparent opacity={0.52} />
+        ) : (
+          <meshStandardMaterial color="#183638" roughness={1} />
+        )}
       </mesh>
-      {[-1, 1].map((side) => (
-        <group key={side}>
-          <mesh position={[0, 0.15, side * (halfDepth + 0.08)]} receiveShadow>
-            <boxGeometry args={[halfWidth * 2 + 0.32, 0.3, 0.16]} />
-            <meshStandardMaterial color="#886b44" />
-          </mesh>
-          <mesh position={[side * (halfWidth + 0.08), 0.15, 0]} receiveShadow>
-            <boxGeometry args={[0.16, 0.3, halfDepth * 2]} />
-            <meshStandardMaterial color="#886b44" />
-          </mesh>
-        </group>
-      ))}
+      {!tabletop &&
+        [-1, 1].map((side) => (
+          <group key={side}>
+            <mesh position={[0, 0.15, side * (halfDepth + 0.08)]} receiveShadow>
+              <boxGeometry args={[halfWidth * 2 + 0.32, 0.3, 0.16]} />
+              <meshStandardMaterial color="#886b44" />
+            </mesh>
+            <mesh position={[side * (halfWidth + 0.08), 0.15, 0]} receiveShadow>
+              <boxGeometry args={[0.16, 0.3, halfDepth * 2]} />
+              <meshStandardMaterial color="#886b44" />
+            </mesh>
+          </group>
+        ))}
       {rail.length > 0 && (
         <group>
           <mesh

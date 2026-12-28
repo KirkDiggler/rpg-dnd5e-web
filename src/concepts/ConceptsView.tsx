@@ -26,10 +26,12 @@ import { WorldBuildingConcept } from './world-building/WorldBuildingConcept';
 
 import DiceHud from './dice-playground/DiceHud';
 import { LadysFavor } from './ladys-favor/LadysFavor';
+import { TavernTable } from './ladys-favor/TavernTable';
 const DicePlayground = lazy(() => import('./dice-playground/DicePlayground'));
 
 type ConceptPage =
   | 'dice-hud'
+  | 'tavern-table'
   | 'ladys-favor'
   | 'dice-playground'
   | 'action-information'
@@ -68,6 +70,7 @@ const CONCEPT_PAGES: { id: ConceptPage; label: string }[] = [
   { id: 'just-roll', label: 'Just Roll' },
   { id: 'dice-playground', label: 'Dice Playground' },
   { id: 'dice-hud', label: 'Dice HUD' },
+  { id: 'tavern-table', label: 'Tavern table' },
   { id: 'ladys-favor', label: "Lady's Favor" },
   { id: 'fog-of-war', label: 'Fog of War' },
   { id: 'dungeon-intel', label: 'Dungeon Intel' },
@@ -102,6 +105,11 @@ export function ConceptsView({ onBack, compositionSource }: ConceptsViewProps) {
     : 'class-selection';
 
   const [activePage, setActivePage] = useState<ConceptPage>(initialPage);
+  if (
+    activePage === 'tavern-table' &&
+    new URLSearchParams(window.location.search).get('preview') === '1'
+  )
+    return <TavernTable />;
 
   return (
     <div
@@ -178,6 +186,7 @@ export function ConceptsView({ onBack, compositionSource }: ConceptsViewProps) {
         {activePage === 'combat-pacing' && <CombatPacingConcept />}
         {activePage === 'just-roll' && <JustRollConcept />}
         {activePage === 'dice-hud' && <DiceHud />}
+        {activePage === 'tavern-table' && <TavernTable />}
         {activePage === 'ladys-favor' && <LadysFavor />}
         {activePage === 'dice-playground' && (
           <Suspense fallback="Loading dice…">
