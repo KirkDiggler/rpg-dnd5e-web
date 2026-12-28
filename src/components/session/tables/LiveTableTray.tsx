@@ -3,11 +3,11 @@ import {
   type Playback,
 } from '@/components/ui/dice/playground/TossTray';
 import { cupLayout } from '@/components/ui/dice/playground/cupLayout';
-import { kinds } from '@/components/ui/dice/playground/shapes';
-import { handfulLimit } from '@/components/ui/dice/playground/toss';
+import { supportedPool } from '@/components/ui/dice/playground/poolLimits';
 import { useTrayPlayback } from '@/components/ui/dice/playground/useTrayPlayback';
 import { useEffect, useMemo, useState, type ComponentProps } from 'react';
 import styles from './TableThrow.module.css';
+import skin from './TavernTable.module.css';
 
 interface Props {
   sides: number;
@@ -16,6 +16,7 @@ interface Props {
   kept: number[];
   compact: boolean;
   atRest: boolean;
+  tabletop: boolean;
   onCompact: (value: boolean) => void;
   selection?: ComponentProps<typeof TossTray>['selection'];
 }
@@ -29,13 +30,13 @@ export default function LiveTableTray({
   kept,
   compact,
   atRest,
+  tabletop,
   onCompact,
   selection,
 }: Props) {
-  const sides = kinds.find((n) => n === faces);
+  const sides = supportedPool(faces, count);
   const supported =
     sides &&
-    count <= handfulLimit(sides === 6) &&
     rolled.length + kept.length <= count &&
     [...rolled, ...kept].every(
       (n) => Number.isInteger(n) && n >= 1 && n <= sides
@@ -74,6 +75,17 @@ export default function LiveTableTray({
     return () => window.clearTimeout(timer);
   }, [atRest, play, sides, supported, targets]);
   if (!supported || !sides || error) return null;
+  if (tabletop)
+    return !compact && displayed ? (
+      <div className={skin.throw} data-open={!atRest}>
+        <TossTray
+          tabletop
+          sides={sides}
+          playback={displayed}
+          selection={!busy ? selection : undefined}
+        />
+      </div>
+    ) : null;
   return (
     <>
       <div className={styles.toolbar}>

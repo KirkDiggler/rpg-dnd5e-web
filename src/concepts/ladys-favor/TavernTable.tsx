@@ -1,5 +1,8 @@
 import { ShowRing, TurnPicker } from '@/components/session/tables/CupControls';
+import { CupRow } from '@/components/session/tables/CupRow';
 import { DieFace } from '@/components/session/tables/DieFace';
+import { TableCup, TavernBoard } from '@/components/session/tables/TavernBoard';
+import s from '@/components/session/tables/TavernTable.module.css';
 import { cupLayout } from '@/components/ui/dice/playground/cupLayout';
 import {
   TossTray,
@@ -9,11 +12,9 @@ import { useTrayPlayback } from '@/components/ui/dice/playground/useTrayPlayback
 import { ErrorBoundary } from '@/components/ui/Feedback/ErrorBoundary';
 import { formatMoney } from '@/utils/money';
 import { Crown, Dices, Eye, History, RotateCcw } from 'lucide-react';
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { BeatBench } from './BeatBench';
-import { CupRow } from './CupRow';
 import { keep, opening, snapshot, turn, type Hand } from './tavernHand';
-import s from './TavernTable.module.css';
 
 const people: Record<string, string> = {
   ana: 'Ana',
@@ -99,19 +100,7 @@ function CenterDice({
     </div>
   );
 }
-function position(i: number, n: number, r: number) {
-  const angle = (i * 2 * Math.PI) / n;
-  return {
-    left: `${50 + Math.sin(angle) * r}%`,
-    top: `${50 + Math.cos(angle) * r}%`,
-  };
-}
-function outline(n: number) {
-  const points = Array.from({ length: n }, (_, i) =>
-    position(i + 0.5, n, 50 / Math.cos(Math.PI / n))
-  );
-  return `polygon(${points.map((p) => `${p.left} ${p.top}`).join(',')})`;
-}
+const names = new Map(Object.entries(people));
 
 export function TavernTable() {
   const query = new URLSearchParams(location.search);
@@ -278,7 +267,6 @@ function TableScene({
     controls,
     paid,
   } = state;
-  const hand = table.hand!;
   const owner = viewer === seat.memberId;
   const past = inspect === undefined ? undefined : history[inspect];
   const values = past?.faces ?? seat.rolled;
@@ -293,8 +281,6 @@ function TableScene({
               setTurning(turning === i ? undefined : i);
           }
         : undefined;
-  const slots = [0, Math.round(count / 3), Math.round((2 * count) / 3)];
-  const offset = slots[hand.seats.findIndex((a) => a.memberId === viewer)];
   const status = past
     ? `${people[past.id]} · Earlier throw`
     : paid
@@ -312,95 +298,34 @@ function TableScene({
             : values.length
               ? 'Ana shows'
               : 'Waiting for Ana';
-  const pot = (
-    <div className={s.pot}>
-      <span aria-hidden="true" className={s.coins}>
-        <i />
-        <i />
-        <i />
-      </span>
-      Pot · {formatMoney(hand.potCopper)}
-    </div>
-  );
   return (
     <div className={s.layout}>
       <section className={s.stage} aria-label="Table">
-        <div
-          className={compact ? s.summary : s.board}
-          style={{ '--shape': outline(count) } as CSSProperties}
+        <TavernBoard
+          table={table}
+          viewer={viewer}
+          edges={count}
+          compact={compact}
+          names={names}
         >
-          {!compact && (
-            <>
-              <div className={s.wood} />
-              <div className={s.felt} />
-            </>
+          {!!values.length && (
+            <CenterDice
+              key={`${past ? `past-${inspect}` : 'now'}-${values.join('-')}`}
+              faces={values}
+              id={past?.id ?? seat.memberId}
+              open={!cup && !past}
+              picks={past ? [] : picks}
+              toggle={toggle}
+            />
           )}
-          {pot}
-          {Array.from({ length: count }, (_, i) => {
-            const player = hand.seats[slots.indexOf((i + offset) % count)];
-            if (!player)
-              return compact ? null : (
-                <span
-                  key={i}
-                  aria-label="Open seat"
-                  className={s.empty}
-                  style={position(i, count, 41)}
-                >
-                  ◇
-                </span>
-              );
-            const id = player.memberId;
-            return (
-              <div
-                key={i}
-                className={s.seat}
-                style={
-                  {
-                    ...(compact ? {} : position(i, count, 37)),
-                    '--seat': colors[id],
-                  } as CSSProperties
-                }
-                data-active={id === hand.activeMemberId && !paid}
-              >
-                <strong>
-                  {people[id]}
-                  {id === viewer ? ' · You' : ''}{' '}
-                  <b>{player.kept.length ? player.total : '—'}</b>
-                </strong>
-                {player.kept.length > 0 && <Faces values={player.kept} />}
-              </div>
-            );
-          })}
-          {!compact && (
-            <div className={s.middle}>
-              {!!values.length && (
-                <CenterDice
-                  key={`${past ? `past-${inspect}` : 'now'}-${values.join('-')}`}
-                  faces={values}
-                  id={past?.id ?? seat.memberId}
-                  open={!cup && !past}
-                  picks={past ? [] : picks}
-                  toggle={toggle}
-                />
-              )}
-              {!past && !paid && cup && (
-                <div
-                  className={s.cup}
-                  data-phase={
-                    canShow ? 'peek' : values.length ? 'lifted' : 'closed'
-                  }
-                  role="img"
-                  aria-hidden={!!values.length && !canShow}
-                  aria-label={canShow ? 'Private peek' : 'Closed cup'}
-                >
-                  <span>✦</span>
-                </div>
-              )}
-              {!values.length &&
-                (paid ? <Crown size={66} /> : !cup && <Dices size={56} />)}
-            </div>
+          {!past && !paid && cup && (
+            <TableCup
+              phase={canShow ? 'peek' : values.length ? 'lifted' : 'closed'}
+            />
           )}
-        </div>
+          {!values.length &&
+            (paid ? <Crown size={66} /> : !cup && <Dices size={56} />)}
+        </TavernBoard>
         <div className={s.actions}>
           <strong aria-live="polite">{status}</strong>
           {!!values.length && (
@@ -468,7 +393,7 @@ function TableScene({
                   onClick={() => onInspect(i === inspect ? undefined : i)}
                 >
                   <strong>{people[item.id]}</strong>
-                  <CupRow entry={item} />
+                  <CupRow entry={item} sides={6} />
                   <b>{item.total ?? '…'}</b>
                 </button>
               ))

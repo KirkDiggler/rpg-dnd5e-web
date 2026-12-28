@@ -1,7 +1,11 @@
 import { DieFace } from '@/components/session/tables/DieFace';
-import type { Entry } from './tavernHand';
 import s from './TavernTable.module.css';
-export function CupRow({ entry }: { entry: Entry }) {
+interface Entry {
+  prior: number[];
+  faces: number[];
+  selected: number[];
+}
+export function CupRow({ entry, sides }: { entry: Entry; sides: number }) {
   // Group by original position, never by value: matching dice are independent.
   const cup = entry.faces.map((face, i) => ({
     face,
@@ -13,7 +17,7 @@ export function CupRow({ entry }: { entry: Entry }) {
     <span className={s.cupRow}>
       {entry.prior.map((face, i) => (
         <span key={i} aria-label="Held before this cup" className={s.prior}>
-          <DieFace face={face} size="small" sides={6} />
+          <DieFace face={face} size="small" sides={sides} />
         </span>
       ))}
       {entry.prior.length > 0 && <i aria-hidden="true" />}
@@ -24,7 +28,7 @@ export function CupRow({ entry }: { entry: Entry }) {
             aria-label={picked ? 'Kept this cup' : undefined}
             className={picked ? s.chosen : undefined}
           >
-            <DieFace face={face} size="small" sides={6} />
+            <DieFace face={face} size="small" sides={sides} />
           </span>
         );
       })}

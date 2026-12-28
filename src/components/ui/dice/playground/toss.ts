@@ -1,5 +1,6 @@
 import * as RAPIER from '@dimforge/rapier3d-compat';
 import { Matrix4, Quaternion, Vector3 } from 'three';
+import { handfulLimit } from './poolLimits';
 import { shapeOf, type Sides } from './shapes';
 export { radius } from './shapes';
 
@@ -56,8 +57,7 @@ export async function toss(random = Math.random): Promise<Throw> {
 
 // The combat trace adapter still caps mixed groups at four. Five cubes fit
 // the same staggered launch and are used by table hands.
-export const maxDice = 4;
-export const handfulLimit = (cubes: boolean) => (cubes ? 5 : maxDice);
+export { maxDice } from './poolLimits';
 export const dieScale = (count: number) => (count === 1 ? 1 : 0.76);
 export class CockedDieError extends Error {}
 export async function tossHandful(

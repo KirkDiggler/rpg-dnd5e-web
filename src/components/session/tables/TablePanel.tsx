@@ -1,5 +1,6 @@
 import type { UseTableHandsResult } from '@/api/useTableHands';
 import type { TableMove } from '@/api/useTableMove';
+import { supportedPool } from '@/components/ui/dice/playground/poolLimits';
 import type { TableStepAct } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import {
   TableMoveSend,
@@ -9,7 +10,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ShowRing } from './CupControls';
 import { gameListsDice } from './gameListsDice';
 import { wordFor } from './gameWords';
-import { useOwnSeatFlags, usePrivateLines } from './ownSeat';
+import { HandHistory } from './HandHistory';
+import { handKey, useOwnSeatFlags, usePrivateLines } from './ownSeat';
 import { TableControls } from './TableControls';
 import { TableDice } from './TableDice';
 import { TableHands } from './TableHands';
@@ -24,6 +26,7 @@ import { usePlayOn } from './usePlayOn';
 import { turnDeadlineMs, useTurnPicker } from './useTurnPicker';
 
 export interface TablePanelProps {
+  tavern?: boolean;
   table: GameTable;
   viewerMember: string;
   memberNames: ReadonlyMap<string, string>;
@@ -103,6 +106,7 @@ function Picker({
   turnAllowed,
   onKeepQueued,
   manualCup,
+  tavern,
   showControl,
   compact,
   onCompact,
@@ -120,6 +124,7 @@ function Picker({
   /** Told whether a keep is queued under my cup (it ends the grace). */
   onKeepQueued: (queued: boolean) => void;
   manualCup: boolean;
+  tavern: boolean;
   showControl: ReactNode;
   compact: boolean;
   onCompact: (compact: boolean) => void;
@@ -187,6 +192,7 @@ function Picker({
         onToggle={toggle}
         manualCup={manualCup}
         showControl={showControl}
+        tavern={tavern}
         tray={{
           compact,
           onCompact,
@@ -261,6 +267,7 @@ function Picker({
  * and offers the moves it will accept; it computes nothing.
  */
 export function TablePanel({
+  tavern = false,
   table: rawTable,
   viewerMember,
   memberNames,
@@ -416,8 +423,33 @@ export function TablePanel({
   // The game's own word for its hand (`TableGame.words`), or today's.
   const handWord = wordFor(game?.words, 'hand', 'one', 'hand');
 
+  const felt =
+    tavern &&
+    table.seats.length <= 8 &&
+    !!game &&
+    !!supportedPool(game.sides, game.dice);
+  const handId = handKey(table);
   return (
     <TableView
+      tavern={
+        felt
+          ? {
+              compact,
+              toggle: () => setCompact(!compact),
+              history: (
+                <HandHistory
+                  key={JSON.stringify([viewerMember, handId])}
+                  hand={handId}
+                  playing={playing}
+                  caughtUp={caughtUp}
+                  names={memberNames}
+                  sides={game.sides}
+                  label={`${wordFor(game.words, 'hand', 'one', 'Hand', true)} history`}
+                />
+              ),
+            }
+          : undefined
+      }
       table={table}
       viewerMember={viewerMember}
       memberNames={memberNames}
@@ -454,6 +486,7 @@ export function TablePanel({
           )}
       <Picker
         key={pickerKey}
+        tavern={felt}
         showControl={
           manualCup &&
           plan.kind !== 'none' && (

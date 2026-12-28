@@ -82,6 +82,11 @@ export function snapshot(hand: Hand, viewer: string) {
     if (!mine) step.kind = TableStepKind.CUPPED;
   }
   if (hand.phase === 'shown') step.kind = TableStepKind.SHOWN;
+  if (step.kind === TableStepKind.KEPT) {
+    const last = hand.history.at(-1);
+    if (last?.id === 'ana')
+      step.faces = last.selected.map((i) => last.faces[i]);
+  }
   const arrivedAt = hand.rolledAt ?? 0;
   const beat = hand.beat ?? 0;
   const cupOffers = create(TableOffersSchema, {

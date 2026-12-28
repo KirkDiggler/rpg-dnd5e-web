@@ -7,11 +7,13 @@ import { DieFace } from './DieFace';
 import { gameListsDice } from './gameListsDice';
 import styles from './TablePanel.module.css';
 import type { TurnOfferView } from './tableState';
+import { TableCup, TavernBoard } from './TavernBoard';
 
 const LiveTableTray = lazy(() => import('./LiveTableTray'));
 
 export interface TableDiceProps {
   manualCup?: boolean;
+  tavern?: boolean;
   showControl?: React.ReactNode;
   tray?: {
     compact: boolean;
@@ -56,6 +58,7 @@ export function TableDice({
   memberNames,
   selected,
   manualCup = false,
+  tavern = false,
   showControl,
   tray,
   onToggle,
@@ -73,7 +76,11 @@ export function TableDice({
 }: TableDiceProps) {
   const hand = table.hand;
   if (!gameListsDice(table.game)) return null;
-  if (!hand || !hand.activeMemberId) return null;
+  const felt = tavern && !tray?.compact;
+  if (!hand || !hand.activeMemberId)
+    return felt ? (
+      <TavernBoard table={table} viewer={viewerMember} names={memberNames} />
+    ) : null;
   // In the author's drawing the eyes are `seenBy`, and nobody is "you": what
   // the eyes see is drawn, and nothing can be pressed.
   const eyes = readOnly ? (seenBy ?? '') : viewerMember;
@@ -132,39 +139,58 @@ export function TableDice({
       return direct?.pieces?.includes(i) ? () => openTurn(i) : undefined;
     return () => onToggle(i);
   }
+  // Only pass visible faces. No hidden values in a canvas or its tooltips.
+  const surface = tray &&
+    !readOnly &&
+    seat &&
+    (showing || (!underCup && seat.kept.length > 0)) &&
+    typeof WebGL2RenderingContext !== 'undefined' && (
+      <ErrorBoundary
+        fallback={<span>3D unavailable — use the dice below.</span>}
+      >
+        <Suspense fallback={null}>
+          <LiveTableTray
+            key={`${sides}:${rolled.join(',')}`}
+            sides={sides}
+            count={table.game?.dice ?? 0}
+            atRest={atRest}
+            tabletop={tavern}
+            rolled={rolled}
+            kept={seat.kept}
+            compact={tray.compact}
+            onCompact={tray.onCompact}
+            selection={
+              direct && rolled.every((_, i) => direct.pieces?.includes(i))
+                ? { picked: [], toggle: openTurn }
+                : mine && tray.canPick
+                  ? { picked: selected, toggle: onToggle }
+                  : undefined
+            }
+          />
+        </Suspense>
+      </ErrorBoundary>
+    );
   return (
     <div className={styles.dice} data-testid="table-dice">
+      {felt ? (
+        <TavernBoard table={table} viewer={viewerMember} names={memberNames}>
+          {surface}
+          {(underCup || (table.game?.rollBeatSeconds ?? 0) > 0) && (
+            <TableCup
+              phase={
+                underCup && mine && showing
+                  ? 'peek'
+                  : showing
+                    ? 'lifted'
+                    : 'closed'
+              }
+            />
+          )}
+        </TavernBoard>
+      ) : (
+        surface
+      )}
       {heading && <div className={styles.diceHeading}>{heading}</div>}
-      {/* Only pass visible faces. A cup reveal or a turn is not a new roll. */}
-      {tray &&
-        !readOnly &&
-        seat &&
-        (showing || (!underCup && seat.kept.length > 0)) &&
-        typeof WebGL2RenderingContext !== 'undefined' && (
-          <ErrorBoundary
-            fallback={<span>3D unavailable — use the dice below.</span>}
-          >
-            <Suspense fallback={null}>
-              <LiveTableTray
-                key={`${sides}:${rolled.join(',')}`}
-                sides={sides}
-                count={table.game?.dice ?? 0}
-                atRest={atRest}
-                rolled={rolled}
-                kept={seat.kept}
-                compact={tray.compact}
-                onCompact={tray.onCompact}
-                selection={
-                  direct && rolled.every((_, i) => direct.pieces?.includes(i))
-                    ? { picked: [], toggle: openTurn }
-                    : mine && tray.canPick
-                      ? { picked: selected, toggle: onToggle }
-                      : undefined
-                }
-              />
-            </Suspense>
-          </ErrorBoundary>
-        )}
       {direct && (
         <div className={styles.hint}>
           Tap a die to turn{direct.move ? ` · ${direct.move}` : ''}

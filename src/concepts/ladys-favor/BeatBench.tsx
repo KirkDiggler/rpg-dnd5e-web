@@ -1,6 +1,6 @@
 import { TablePanel } from '@/components/session/tables/TablePanel';
 import { timestampFromMs } from '@bufbuild/protobuf/wkt';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import styles from './LadysFavor.module.css';
 import { keep, opening, snapshot, turn } from './tavernHand';
 
@@ -15,7 +15,11 @@ export function BeatBench({ initial }: { initial: number }) {
   const [seconds, setSeconds] = useState(initial);
   const [hand, setHand] = useState(opening);
   const [viewer, setViewer] = useState('ana');
-  const { table, step, offers, paid } = snapshot(hand, viewer);
+  const { table, step, offers, paid } = useMemo(
+    () => snapshot(hand, viewer),
+    [hand, viewer]
+  );
+  const felt = new URLSearchParams(location.search).get('felt') === '1';
   const at = hand.rolledAt ?? 0;
   const reset = (n: number) => {
     setSeconds(n);
@@ -43,6 +47,7 @@ export function BeatBench({ initial }: { initial: number }) {
       </span>
       {paid && <p>Paid: {paid.map((id) => names.get(id)).join(', ')}</p>}
       <TablePanel
+        tavern={felt}
         key={`${seconds}:${viewer}`}
         table={{ ...table, game: { ...table.game!, rollBeatSeconds: seconds } }}
         viewerMember={viewer}

@@ -16,6 +16,75 @@
   min-height: 95vh;
   box-shadow: inset 0 0 130px #080504;
 }
+.live {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px clamp(12px, 3vw, 52px);
+}
+.live .layout {
+  margin-top: 12px;
+  align-items: start;
+}
+.live .stage {
+  text-align: center;
+  align-self: start;
+}
+.live .board {
+  width: min(100%, max(470px, calc((100dvh - 390px) * 1.48)));
+  margin: 6px auto 26px;
+}
+.live .seat strong span,
+.live .entries strong {
+  max-width: 110px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.live .seat strong {
+  font-size: 13px;
+  gap: 5px;
+}
+.live .seat .faces {
+  gap: 2px;
+}
+.live .seat .faces > span {
+  width: 19px;
+  height: 19px;
+}
+.live summary {
+  cursor: pointer;
+  color: #e5c590;
+}
+.live[data-compact='true'] {
+  inset: auto auto 16px 16px;
+  width: min(510px, calc(100vw - 32px));
+  max-height: 85dvh;
+  border-radius: 14px;
+  padding: 15px;
+  border: 1px solid #b99555;
+}
+.live[data-compact='true'] .layout {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.live[data-compact='true'] .layout > * {
+  width: 100%;
+}
+.live[data-compact='true'] h1 {
+  font-size: 18px;
+}
+.live[data-compact='true'] .entries {
+  max-height: 190px;
+}
+.inspect {
+  padding: 8px 0;
+  color: #e8c998;
+}
 .header,
 .options,
 .actions,
