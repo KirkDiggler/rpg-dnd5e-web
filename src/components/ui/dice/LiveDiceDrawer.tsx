@@ -17,6 +17,7 @@ import {
   useContext,
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -271,6 +272,16 @@ function Experience({
       : undefined;
   const focus = current ?? settled.at(-1)!;
   const visible = focus.playback;
+  // Only settled throws before this one belong on the rail. Never show a
+  // future result on replay, or duplicate the focused throw after settlement.
+  const priorCount = current ? settled.length : history.length - 1;
+  const previous = useMemo(
+    () =>
+      history
+        .slice(0, priorCount)
+        .flatMap((part) => (part.playback ? [part.playback] : [])),
+    [history, priorCount]
+  );
   const liveId = live?.id;
   useEffect(() => {
     if (expanded || liveId !== undefined)
@@ -318,14 +329,19 @@ function Experience({
               ? focus.cue.label
               : labels[focus.cue.kind]}
           </div>
-          {visible && (
+          {(visible || previous.length > 0) && (
             <div className={styles.surface}>
               <ErrorBoundary
                 key={focus.cue.id}
                 fallback={<span>3D unavailable</span>}
                 onError={() => reporter.current?.('unavailable')}
               >
-                <TossTray sides={20} playback={visible} />
+                <TossTray
+                  sides={20}
+                  playback={visible}
+                  previous={previous}
+                  empty={!visible}
+                />
               </ErrorBoundary>
             </div>
           )}

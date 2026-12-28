@@ -24,8 +24,8 @@ vi.mock('./playground/recorded', async (original) => ({
 }));
 const surface = vi.hoisted(() => vi.fn());
 vi.mock('./playground/TossTray', () => ({
-  TossTray: () => {
-    surface();
+  TossTray: (props: { previous?: unknown[] }) => {
+    surface(props);
     return <div>3D</div>;
   },
 }));
@@ -279,15 +279,23 @@ it('holds a quiet experience, replaces the subtotal only after contribution, and
   expect(screen.getByText('26')).toBeTruthy();
   expect(screen.queryByText('11')).toBeNull();
   click(/Watch Mira/);
+  const rail = () => surface.mock.lastCall?.[0].previous;
+  expect(rail()).toHaveLength(2);
   await tick(2000);
   ui.rerender(view());
+  click(/Collapse Mira/);
+  click(/Watch Mira/);
+  expect(rail()).toHaveLength(2);
   expect(screen.getByText('11')).toBeTruthy();
   expect(screen.getByText('26')).toBeTruthy();
   click(/Replay/);
+  expect(rail()).toHaveLength(0);
   expect(screen.queryByText('11')).toBeNull();
   await tick(2000);
+  expect(rail()).toHaveLength(1);
   expect(screen.getByText('20')).toBeTruthy();
   await tick(2000);
+  expect(rail()).toHaveLength(2);
   expect(screen.getByText('26')).toBeTruthy();
   await tick(2000);
   expect(screen.getByText('11')).toBeTruthy();
