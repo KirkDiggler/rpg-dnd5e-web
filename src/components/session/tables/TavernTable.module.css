@@ -19,7 +19,8 @@
 .live {
   position: fixed;
   inset: 0;
-  z-index: 80;
+  /* Both portals mount on body. SessionEncounterView occupies layer 100. */
+  z-index: 101;
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
