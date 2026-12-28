@@ -1,8 +1,7 @@
 import { buildActStory } from '@/components/session/combat-experience/actStory';
 import { AttackPlayback } from '@/components/session/combat-experience/attackPlayback';
-import { recentEventIdentity } from '@/components/session/combat-experience/recentEventIdentity';
+import { RollHistoryProvider } from '@/components/session/combat-experience/RollHistoryProvider';
 import { LiveDiceDrawer } from '@/components/ui/dice/LiveDiceDrawer';
-import { RollHistoryContext } from '@/components/ui/dice/RollHistoryContext';
 import { create } from '@bufbuild/protobuf';
 import {
   ActSchema,
@@ -68,7 +67,6 @@ const speech = RECENT_IDENTITY_SAMPLES.find(
 // Both sides of the link are issued together. A completed fixture emits its
 // released Story row only after the director resolves, never from queued dice.
 export function RecentRollsConcept() {
-  const [selection, select] = useState<{ experienceId: string }>();
   const [shown, setShown] = useState<
     { entry: typeof speech; experienceId?: string }[]
   >([]);
@@ -137,32 +135,13 @@ export function RecentRollsConcept() {
       running.clear();
     };
   }, [start]);
-  const links = new Map<string, () => void>();
-  const actions = new Map<
-    string,
-    { order: number; icon: React.ReactNode; detail: string }
-  >();
-  for (const { entry, experienceId } of shown) {
-    if (!experienceId || !entry.act || !entry.describeContext) continue;
-    links.set(entry.id, () => select({ experienceId }));
-    const Icon = recentEventIdentity(entry.act, entry.describeContext).icon;
-    const color =
-      entry.tone === 'danger'
-        ? '#e8a29a'
-        : entry.tone === 'success'
-          ? '#9bd0b6'
-          : '#b1c6d4';
-    actions.set(experienceId, {
-      order: actions.size,
-      icon: <Icon size={16} color={color} aria-hidden />,
-      detail: [entry.headline, entry.detail, entry.rollBreakdown]
-        .filter(Boolean)
-        .join('\n'),
-    });
-  }
+  const story = shown.map((item) => item.entry);
+  const experiences = new Map<string, string>();
+  for (const { entry, experienceId } of shown)
+    if (experienceId) experiences.set(entry.id, experienceId);
   const running = [...plays.current.values()];
   return (
-    <RollHistoryContext.Provider value={{ links, selection, actions }}>
+    <RollHistoryProvider story={story} experiences={experiences}>
       <div
         className={styles.controls}
         data-preview="true"
@@ -195,7 +174,7 @@ export function RecentRollsConcept() {
         conceptId="dice-hud"
         iconExperiment
         previewWait
-        recentStory={shown.map((item) => item.entry)}
+        recentStory={story}
         turnAccessory={
           <LiveDiceDrawer
             active={running.flatMap((play) =>
@@ -207,6 +186,6 @@ export function RecentRollsConcept() {
           />
         }
       />
-    </RollHistoryContext.Provider>
+    </RollHistoryProvider>
   );
 }

@@ -96,6 +96,7 @@ describe('attack release after combat pacing', () => {
       expect(result.current.shown.diceEvents).toEqual([]);
       act(() => d20.finish('settled'));
       expect(result.current.shown.verdicts).toEqual(['Aldric · Hit']);
+      expect(result.current.shown.storyExperiences.size).toBe(0);
       expect(result.current.shown.result).toBeUndefined();
       expect(result.current.shown.story).toEqual([]);
       expect(result.current.shown.liveAnnouncement).toBeNull();
@@ -115,6 +116,9 @@ describe('attack release after combat pacing', () => {
       expect(result.current.shown.active).toHaveLength(0);
       expect(result.current.shown.openExperienceIds).toEqual(new Set());
       expect(result.current.shown.story).toHaveLength(2);
+      expect(result.current.shown.storyExperiences).toEqual(
+        new Map([[actStoryId(attack, 0), d20.experienceId]])
+      );
       expect(result.current.shown.result?.damage).toBe(8);
       expect(result.current.shown.unresolvedAttackTargets.size).toBe(0);
       expect(result.current.shown.diceEvents).toEqual([]);
@@ -191,5 +195,6 @@ describe('attack release after combat pacing', () => {
     );
     expect(result.current.shown.active).toEqual([]);
     expect(result.current.shown.result?.damage).toBe(8);
+    expect(result.current.shown.storyExperiences.size).toBe(0);
   });
 });

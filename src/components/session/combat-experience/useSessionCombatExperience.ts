@@ -204,6 +204,7 @@ export interface UseSessionCombatExperienceArgs {
 export interface UseSessionCombatExperienceResult {
   activeThrows: readonly LiveThrow[];
   openExperienceIds: ReadonlySet<string>;
+  storyExperiences: ReadonlyMap<string, string>;
   pendingAttackCauses: ReadonlySet<string>;
   verdicts: readonly string[];
   presentationState: CombatExperiencePresentationState;
@@ -3296,6 +3297,7 @@ export function useSessionCombatExperience({
       logMode,
       activeThrows: playback.active,
       openExperienceIds: playback.openExperienceIds,
+      storyExperiences: playback.storyExperiences,
       pendingAttackCauses: playback.pendingCauses,
       verdicts: playback.verdicts,
       story: hasAttackRenderer ? playback.story : pacing.story,

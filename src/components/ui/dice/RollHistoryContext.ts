@@ -9,4 +9,5 @@ export const RollHistoryContext = createContext<{
     { order: number; icon: React.ReactNode; detail: string }
   >;
   selection?: { experienceId: string };
+  publish?: (available: ReadonlySet<string>) => void;
 } | null>(null);

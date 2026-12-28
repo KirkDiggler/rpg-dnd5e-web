@@ -85,6 +85,15 @@ export function LiveDiceDrawer({
     }
   }, [selection]);
   const [entries, setEntries] = useState(() => reconcile([], active));
+  const publish = recent?.publish;
+  useEffect(() => {
+    publish?.(
+      new Set(
+        entries.filter((entry) => entry.history.length).map((entry) => entry.id)
+      )
+    );
+  }, [entries, publish]);
+  useEffect(() => () => publish?.(new Set()), [publish]);
   const changed =
     active.some((t) => !entries.some((e) => e.activeId === t.id)) ||
     entries.some(
