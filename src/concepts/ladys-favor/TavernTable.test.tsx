@@ -18,6 +18,30 @@ afterEach(() => {
 });
 const click = (name: string) =>
   fireEvent.click(screen.getByRole('button', { name }));
+it('offers the recorded Perception and Palm checks beside the production felt', () => {
+  const url = location.href;
+  try {
+    window.history.replaceState(
+      {},
+      '',
+      '?concept=tavern-table&preview=1&panel=1&felt=1'
+    );
+    render(<TavernTable />);
+    click('Watch');
+    expect(
+      screen.getByRole('button', { name: 'Watch Ana · Perception' })
+    ).toBeTruthy();
+    click('Roll');
+    click('Die showing 5');
+    click('Turn to 3');
+    click('Watch Ana · Perception');
+    click('Skip animation');
+    expect(screen.getByText('Sleight of Hand')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Show' })).toBeTruthy();
+  } finally {
+    window.history.replaceState({}, '', url);
+  }
+});
 it('projects a closed cup without private faces, picks, offers or the next outcome', () => {
   const hand = { ...opening, phase: 'cupped' as const, picks: [0, 3] };
   const owner = snapshot(hand, 'ana');

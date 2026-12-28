@@ -24,8 +24,11 @@ export interface TableStepLine {
 }
 
 /** The skill the turn is made with, from the cheat the table lists. */
-function turnSkill(step: TableStepAct): string {
-  const cheat = step.table?.cheats.find((c) => c.kind === 'turn');
+export function turnSkill(step: TableStepAct): string {
+  const turns = step.table?.cheats.filter((c) => c.kind === 'turn') ?? [];
+  const cheat =
+    turns.find((c) => step.move && c.name === step.move) ??
+    (turns.length === 1 ? turns[0] : undefined);
   return cheat?.skill ? speakSkillName(cheat.skill) : '';
 }
 

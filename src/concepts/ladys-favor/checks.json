@@ -1,0 +1,48 @@
+{
+  "watch": {
+    "expression": "1d20+1",
+    "dice": [14],
+    "modifiers": [
+      {
+        "source": "Perception",
+        "value": 1,
+        "sourceRef": "dnd5e:skills:perception"
+      }
+    ],
+    "total": 15,
+    "terms": [
+      {
+        "count": 1,
+        "dieSize": 20,
+        "faces": [14],
+        "sourceRef": "dnd5e:skills:perception",
+        "sourceName": "Perception",
+        "sourceId": "ana",
+        "rolled": [14]
+      }
+    ]
+  },
+  "palm": {
+    "expression": "1d20+2",
+    "dice": [10],
+    "modifiers": [
+      {
+        "source": "Sleight of Hand",
+        "value": 2,
+        "sourceRef": "dnd5e:skills:sleight-of-hand"
+      }
+    ],
+    "total": 12,
+    "terms": [
+      {
+        "count": 1,
+        "dieSize": 20,
+        "faces": [10],
+        "sourceRef": "dnd5e:skills:sleight-of-hand",
+        "sourceName": "Sleight of Hand",
+        "sourceId": "ana",
+        "rolled": [10]
+      }
+    ]
+  }
+}

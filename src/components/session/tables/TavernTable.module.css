@@ -45,6 +45,29 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.sidebar {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  align-self: center;
+  width: 100%;
+}
+.sidebar .side {
+  width: 100%;
+  min-width: 0;
+}
+.checks {
+  min-width: 0;
+}
+.checks:empty {
+  display: none;
+}
+.checks:not(:empty) {
+  padding: 6px 8px;
+  background: #131a1ee6;
+  border-radius: 12px;
+  border: 1px solid #bd9a5f70;
+}
 .live .side {
   padding: 16px;
 }
@@ -105,7 +128,7 @@
 .seat strong,
 .room h2,
 .entries button,
-.room button,
+.room button:not(:where(.checks *)),
 .pot {
   display: flex;
   align-items: center;
@@ -139,7 +162,7 @@
   font-size: 22px;
   margin-bottom: 16px;
 }
-.room button {
+.room button:not(:where(.checks *)) {
   border: 1px solid #93755277;
   background: #17110eb0;
   padding: 7px 12px;
@@ -149,13 +172,13 @@
   cursor: pointer;
   justify-content: center;
 }
-.room button:hover:not(:disabled),
-.room button[aria-pressed='true'] {
+.room button:not(:where(.checks *)):hover:not(:disabled),
+.room button:not(:where(.checks *))[aria-pressed='true'] {
   background: #674022;
   color: #ffe2a8;
   border-color: #e6b965;
 }
-.room button:disabled {
+.room button:not(:where(.checks *)):disabled {
   opacity: 0.5;
   cursor: default;
 }

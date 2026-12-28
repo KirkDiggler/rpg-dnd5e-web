@@ -74,7 +74,8 @@ function reconcile(entries: Entry[], active: readonly LiveThrow[]) {
 export function LiveDiceDrawer({
   active,
   openExperienceIds,
-}: LiveDiceDrawerProps) {
+  inline = false,
+}: LiveDiceDrawerProps & { inline?: boolean }) {
   const [open, setOpen] = useState<string>();
   const recent = useContext(RollHistoryContext);
   const [all, setAll] = useState(false);
@@ -142,6 +143,7 @@ export function LiveDiceDrawer({
       role="group"
       aria-label="Table rolls"
       className={styles.stack}
+      data-inline={inline}
       data-recent={!!recent}
       data-history={all}
       onKeyDown={(e) => {
@@ -326,7 +328,7 @@ function Experience({
         <section className={styles.drawer} aria-label={`${name} dice tray`}>
           <div className={styles.trayTitle}>
             {name} ·{' '}
-            {focus.cue.kind === 'save'
+            {focus.cue.kind === 'save' || focus.cue.kind === 'check'
               ? focus.cue.label
               : labels[focus.cue.kind]}
           </div>
@@ -423,7 +425,7 @@ function Experience({
             {order !== undefined
               ? root.kind === 'attack'
                 ? 'Strike'
-                : root.kind === 'save'
+                : root.kind === 'save' || root.kind === 'check'
                   ? root.label
                   : labels[root.kind]
               : root.label !== labels[root.kind]
@@ -469,6 +471,7 @@ const labels = {
   damage: 'Damage',
   save: 'Save',
   contribution: 'Contribution',
+  check: 'Check',
 };
 function RollLines({
   settled,

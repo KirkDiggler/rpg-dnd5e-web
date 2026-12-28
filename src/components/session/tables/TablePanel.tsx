@@ -1,6 +1,8 @@
 import type { UseTableHandsResult } from '@/api/useTableHands';
 import type { TableMove } from '@/api/useTableMove';
+import { LiveDiceDrawer } from '@/components/ui/dice/LiveDiceDrawer';
 import { supportedPool } from '@/components/ui/dice/playground/poolLimits';
+import { RollHistoryContext } from '@/components/ui/dice/RollHistoryContext';
 import type { TableStepAct } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 import {
   TableMoveSend,
@@ -21,8 +23,10 @@ import { TableRollWorking } from './TableRollWorking';
 import { tableControls } from './tableState';
 import { tableStepLine } from './tableStepLine';
 import { TableView } from './TableView';
+import skin from './TavernTable.module.css';
 import { myCupKey, useCupShow, type RollAck } from './useCupShow';
 import { usePlayOn } from './usePlayOn';
+import { useTableChecks } from './useTableChecks';
 import { turnDeadlineMs, useTurnPicker } from './useTurnPicker';
 
 export interface TablePanelProps {
@@ -267,7 +271,17 @@ function Picker({
  * The table the viewer sits at. It renders the latest table the server sent
  * and offers the moves it will accept; it computes nothing.
  */
-export function TablePanel({
+export function TablePanel(props: TablePanelProps) {
+  return (
+    <SeatedPanel
+      key={JSON.stringify([props.table.id, props.viewerMember])}
+      {...props}
+    />
+  );
+}
+const checkHistory = { links: new Map<string, () => void>() };
+const noOpenChecks = new Set<string>();
+function SeatedPanel({
   tavern = false,
   table: rawTable,
   viewerMember,
@@ -295,7 +309,7 @@ export function TablePanel({
   // My own watching and turned flags stay for the hand: a public step's table
   // carries them for no one.
   const table = useOwnSeatFlags(rawTable, viewerMember);
-  const privateLines = usePrivateLines(
+  const allPrivateLines = usePrivateLines(
     playing,
     rawTable,
     viewerMember,
@@ -430,6 +444,16 @@ export function TablePanel({
     !!game &&
     !!supportedPool(game.sides, game.dice);
   const handId = handKey(table);
+  const checks = useTableChecks(
+    felt ? handId : null,
+    viewerMember,
+    memberNames,
+    playing,
+    caughtUp
+  );
+  const privateLines = allPrivateLines.filter(
+    (l) => !l.roll || !checks.pending.has(l.roll)
+  );
   return (
     <TableView
       tavern={
@@ -438,15 +462,27 @@ export function TablePanel({
               compact,
               toggle: () => setCompact(!compact),
               history: (
-                <HandHistory
-                  key={JSON.stringify([viewerMember, handId])}
-                  hand={handId}
-                  playing={playing}
-                  caughtUp={caughtUp}
-                  names={memberNames}
-                  sides={game.sides}
-                  label={`${wordFor(game.words, 'hand', 'one', 'Hand', true)} history`}
-                />
+                <aside className={skin.sidebar}>
+                  <div className={skin.checks}>
+                    <RollHistoryContext.Provider value={checkHistory}>
+                      <LiveDiceDrawer
+                        key={checks.scope}
+                        inline
+                        active={checks.active}
+                        openExperienceIds={noOpenChecks}
+                      />
+                    </RollHistoryContext.Provider>
+                  </div>
+                  <HandHistory
+                    key={JSON.stringify([viewerMember, handId])}
+                    hand={handId}
+                    playing={playing}
+                    caughtUp={caughtUp}
+                    names={memberNames}
+                    sides={game.sides}
+                    label={`${wordFor(game.words, 'hand', 'one', 'Hand', true)} history`}
+                  />
+                </aside>
               ),
             }
           : undefined
@@ -456,7 +492,7 @@ export function TablePanel({
       memberNames={memberNames}
       walletCopper={walletCopper}
       showResult={showResult}
-      line={line}
+      line={line?.roll && checks.pending.has(line.roll) ? null : line}
     >
       {notice && (
         <div className={styles.hint} role="alert" data-testid="table-notice">
