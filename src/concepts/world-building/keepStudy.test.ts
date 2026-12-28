@@ -136,8 +136,14 @@ it('matches the approved library and office furnishings, thumbnails and placemen
     ]);
   });
   expect(createHash('sha256').update(tuples.join('\n')).digest('hex')).toBe(
-    '4a83fa33c74ba9764f581798c00d9bc290660ece471fe95abaa784ff726cfeee'
+    'f0467b943945cf28038dfb0a74adf62787900b73f0941f26a0f56a82d46ca2fd'
   );
+});
+
+it('applies the Dungeon centimeter correction exactly once at placement scale', () => {
+  const bookcase =
+    GENERATED_WORLD_ASSETS['dnd5e:env:keep-details:dungeon_bookcase_01'];
+  expect(bookcase.boundsMeters[1]).toBeCloseTo(1.1168, 4);
 });
 
 it.each(selected)('offers one textured card for %s', (ref) => {

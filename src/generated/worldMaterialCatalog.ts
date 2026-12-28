@@ -8,9 +8,9 @@ import type {
 } from '../rendering/worldMaterialTypes';
 
 export const GENERATED_WORLD_MATERIAL_PROVIDER = Object.freeze({
-  commit: '5e04ab67db1929f5d6c7aebf4cc387f5b73021e4',
+  commit: '52fb1a7c1453594403b43e4374f5940b5b46cef9',
   catalogSha256:
-    '96b4779f5837fad7c3715113ed41ca7926255a3d9ab69222b86875936231006e' as
+    '386ec7f33c00e21e65dcea0ddf953946783035c6a2ec683b9ddbf22ebd97427a' as
       | string
       | null,
 });
@@ -41205,7 +41205,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
     {
       assetRef: 'dnd5e:env:keep-details:dungeon_bookcase_01',
       glbSha256:
-        '6985cdfae9a49bd49efdf1c29064d7171c1d03b703743f91cce72f7aec27134a',
+        'cd35d445630b0ef60200610814b758b8f2346e26056fcbdb33392a24a2c4863d',
       surfaces: [
         {
           id: 'texture_5f0cda1d581cddfa',
@@ -41262,7 +41262,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
     {
       assetRef: 'dnd5e:env:keep-details:dungeon_bookcase_02',
       glbSha256:
-        'e84677067fe13006de883b0ac44090ffbc0e4fcfe97f6f63295875f9d3756fbd',
+        '0ab12b5770801fa24442d9b778234d9bb8c259739b97d5105b82432a76b1449c',
       surfaces: [
         {
           id: 'texture_42d9c04960a7cf08',
@@ -41319,7 +41319,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
     {
       assetRef: 'dnd5e:env:keep-details:dungeon_bookcase_03',
       glbSha256:
-        '8725855a68c8a58624acd252c94fee66fb140cc7e3a1e0a9f60b20147b5744f6',
+        '7925f6c85146033846d13a805db8e5da92e096e0b07053efdfa134d4253b7a83',
       surfaces: [
         {
           id: 'texture_3665ef4c1dd29bcc',
@@ -41433,7 +41433,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
     {
       assetRef: 'dnd5e:env:keep-details:dungeon_item_book_01',
       glbSha256:
-        '319e7361bee8d23cf138a6a47f47da32a927fbb304148e3592d8ee48cfed298e',
+        'a56c0fcf01813c41f829425d068a5b8aaca204ac7a90eccd3c12b1753b1d5afd',
       surfaces: [
         {
           id: 'texture_960bcf5c67cb4b13',
@@ -41490,7 +41490,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
     {
       assetRef: 'dnd5e:env:keep-details:dungeon_item_bookpile_01',
       glbSha256:
-        'c1ce07062d5577c7c7ecff12f507401dfe893b75cb19f81891c2bcce069453dc',
+        'fdba4c7795fc1fda4004d8ce2027aa4eab45a8582a65b8ae9b8efe9dc441a844',
       surfaces: [
         {
           id: 'texture_bfb2ec7565195394',
@@ -41547,7 +41547,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
     {
       assetRef: 'dnd5e:env:keep-details:dungeon_item_inkwell_01',
       glbSha256:
-        'cd2427b5ca556bca35f910ce9cdc9532d3eb7ca37bbde6161d7d1b93134866f3',
+        'ba5cb07113f3ee9bf63085d99a6d160bbb24e1cb856522a18eacfa43545ca4be',
       surfaces: [
         {
           id: 'texture_f32b850bec80f18d',
@@ -41604,7 +41604,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
     {
       assetRef: 'dnd5e:env:keep-details:dungeon_item_potion_01',
       glbSha256:
-        '9401de9e703098836c03d36a06411758291cbc26fa7822e074faf5b1fab7b0e4',
+        '7fffed3ad6699a0567689c647e00a87a68e0d13bdbd14752cd02e3356dcb0271',
       surfaces: [
         {
           id: 'texture_26537b9ead45139c',
@@ -41661,7 +41661,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
     {
       assetRef: 'dnd5e:env:keep-details:dungeon_item_potion_02',
       glbSha256:
-        '1a7c338b3760ffa2c98bbb24c8ac8ec1dd5bbf1c7a46fbc57c57bd070d3e5f45',
+        '3764704401cfcdad656c4f6df2d8d52a6d8e00238f0830445543652f78f7eb2e',
       surfaces: [
         {
           id: 'texture_1a3d9ed39c916e15',
@@ -41718,7 +41718,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
     {
       assetRef: 'dnd5e:env:keep-details:dungeon_item_potion_03',
       glbSha256:
-        '148226893494b4cd676077821f7ff92ab6460583ba4f03d4ca40eec54ce7ef80',
+        '3e76a977217597ec7cbb3dc515f6cdddb60ded683625e1ba395e1573fdba8c0d',
       surfaces: [
         {
           id: 'texture_f48c9ff992a502fd',
@@ -41775,7 +41775,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
     {
       assetRef: 'dnd5e:env:keep-details:dungeon_item_potion_04',
       glbSha256:
-        '1e7605fa1aa53207b3cfdb758127a998b9daa4b9f1224a30eedaf9fc6c05002e',
+        '7445205bc28e4c6f736e24165c09452915eb7f18bd88fd8858748ae1e992c038',
       surfaces: [
         {
           id: 'texture_a85b5a90fd52fa2c',
@@ -41832,7 +41832,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
     {
       assetRef: 'dnd5e:env:keep-details:dungeon_item_potion_05',
       glbSha256:
-        '241724805c5291787d45ca2c1eb877bc8c20079f2d72df3570fed3184c175e64',
+        'e4c6b335af218e073a4e588d9c2e3b204050cfdfa2b399820a59b34aeda20509',
       surfaces: [
         {
           id: 'texture_a8868f1fb25e4142',
@@ -41889,7 +41889,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
     {
       assetRef: 'dnd5e:env:keep-details:dungeon_item_potion_06',
       glbSha256:
-        '7224a82caea2741505f56422cd9b7d8f26adcdabff3b463f2d05e577e5e75b47',
+        '41504c44fe7dc87804e83d53ef23920cd500f5f2d22d72d5672f7db807280f2a',
       surfaces: [
         {
           id: 'texture_bbdc2e6c838bca15',
@@ -41946,7 +41946,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
     {
       assetRef: 'dnd5e:env:keep-details:dungeon_item_potion_07',
       glbSha256:
-        '5e52a79365c6669c381c9f995b854afbe49397c25ca5970b54861f0322394a22',
+        'e1ed1a2231e7bb1a42958fffb0dd8e3ddca674cd998cd85ee71cc338af09c380',
       surfaces: [
         {
           id: 'texture_4b891ed50a333382',
@@ -42003,7 +42003,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
     {
       assetRef: 'dnd5e:env:keep-details:dungeon_item_potion_08',
       glbSha256:
-        'b54ba4991bcf6a6c2949393bfff5bea76c251873bcb361e92bb43ade0442ad39',
+        '6241a7aa2f786e772deff14b8b8214858fe18d632fd3a48c196a43c2d506b366',
       surfaces: [
         {
           id: 'texture_05721ec513df67a1',
@@ -42060,7 +42060,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
     {
       assetRef: 'dnd5e:env:keep-details:dungeon_item_potion_09',
       glbSha256:
-        'be42e44a81367a803fa39414abc448a4c3c9dc7191251b9f0f2bf181d5fa4920',
+        '5a73529fb6828b19b8a8f828a3dc641146b87916ea898054fe3c6a6a04cc73cb',
       surfaces: [
         {
           id: 'texture_882109d73fd25950',
@@ -42117,7 +42117,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
     {
       assetRef: 'dnd5e:env:keep-details:dungeon_item_vial_01',
       glbSha256:
-        'eb6ac5dd06ea3b227a81f27a8afb9c31658c1e52f1f821ee5e49a3058c42746f',
+        '4ad6521bcfa88b987efa0474d8a150b90cac7a7593e0a7dab4c77bc1cb0986a1',
       surfaces: [
         {
           id: 'texture_c8dbb4b5514daff5',
@@ -42174,7 +42174,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
     {
       assetRef: 'dnd5e:env:keep-details:dungeon_item_vial_02',
       glbSha256:
-        '0d66c151aa1e83b839372cda90d354964ea26333fc2c719752442c7252f169a4',
+        'a63fdb782bbdf3cb37c3616fe25a501623bca969083c4136a10660860c919b72',
       surfaces: [
         {
           id: 'texture_94bbbacd80024a36',
@@ -42231,7 +42231,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
     {
       assetRef: 'dnd5e:env:keep-details:dungeon_item_vial_03',
       glbSha256:
-        '557f9a34cd4863cafc4b1180c42d2049f4a8b4f621e082c593f25e0883891865',
+        'a61ec9d31ce936abb972ffd7d224f2244b424c2d331e80cf93267321b04bb179',
       surfaces: [
         {
           id: 'texture_c4b6b98061964555',
@@ -42288,7 +42288,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
     {
       assetRef: 'dnd5e:env:keep-details:dungeon_ladder_01',
       glbSha256:
-        '4c4623f350c812e619a6e0a2940a9648c7de25302ff5fe5c2c6b45dce693ac6f',
+        '941b29268f7cde39e8ad59ce1087948cb2c404a541bb30660ec973a55b4aa87a',
       surfaces: [
         {
           id: 'texture_f2c6a7c886f12bcb',
@@ -60749,7 +60749,7 @@ export const GENERATED_WORLD_ATLAS_BINDINGS: readonly WorldAtlasBinding[] =
     {
       assetRef: 'dnd5e:env:keep-details:village_clock_01',
       glbSha256:
-        '60bde202fd9c53dfdc717482768d8c0da6fcb3c3c2a777ae6f97e8cc0404374a',
+        '70d3c8095365061e476f951428f507c7e4e2aaf4d868a298e4bfaa69d3c10713',
       surfaces: [
         {
           id: 'texture_c1da70e59841951d',
