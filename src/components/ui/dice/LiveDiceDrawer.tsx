@@ -302,7 +302,10 @@ function Experience({
       {expanded && (
         <section className={styles.drawer} aria-label={`${name} dice tray`}>
           <div className={styles.trayTitle}>
-            {name} · {labels[focus.cue.kind]}
+            {name} ·{' '}
+            {focus.cue.kind === 'save'
+              ? focus.cue.label
+              : labels[focus.cue.kind]}
           </div>
           {visible && (
             <div className={styles.surface}>
@@ -382,7 +385,9 @@ function Experience({
             {order !== undefined
               ? root.kind === 'attack'
                 ? 'Strike'
-                : labels[root.kind]
+                : root.kind === 'save'
+                  ? root.label
+                  : labels[root.kind]
               : root.label !== labels[root.kind]
                 ? root.label
                 : ''}
