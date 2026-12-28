@@ -16,6 +16,26 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { TableThrow } from '../../components/session/tables/TableThrow';
 import { LadysFavor } from './LadysFavor';
 import { recording } from './recording';
+it('runs the recorded 5d6 hand through the production panel with panel=1', () => {
+  const url = window.location.href;
+  try {
+    window.history.replaceState({}, '', '?concept=ladys-favor&panel=1');
+    render(<LadysFavor />);
+    fireEvent.click(screen.getByRole('button', { name: 'Roll' }));
+    expect(screen.getAllByRole('button', { name: /Die showing/ })).toHaveLength(
+      5
+    );
+    for (const die of screen.getAllByRole('button', { name: 'Die showing 3' }))
+      fireEvent.click(die);
+    fireEvent.click(screen.getByRole('button', { name: 'Keep' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Roll' }));
+    expect(screen.getAllByRole('button', { name: /Die showing/ })).toHaveLength(
+      3
+    );
+  } finally {
+    window.history.replaceState({}, '', url);
+  }
+});
 const tray = vi.hoisted(() => vi.fn());
 vi.mock('../../components/ui/dice/playground/TossTray', () => ({
   TossTray: (props: unknown) => {

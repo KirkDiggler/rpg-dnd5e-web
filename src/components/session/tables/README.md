@@ -68,7 +68,13 @@ Read these in order. Each line says what the file is for.
    under a line of the viewer's own.
 6. `TableDice.tsx` draws the dice of the seat whose turn it is, the controls
    per die and per face-turning offer, and the face picker. It draws nothing
-   unless the game lists dice.
+   unless the game lists dice. The live picker also passes its selection
+   to `LiveTableTray.tsx` after cup filtering. Only confirmed keeps go on
+   the rail. The tray receives no command callback or offers. Its clock
+   never gates the panel, Show or a queued Keep. A renewed snapshot with
+   unchanged faces does not restart the throw. Turned faces, unsupported
+   pools and browsers without WebGL retain the ordinary dice controls.
+   `?concept=ladys-favor&panel=1` plays a recorded hand in this panel.
 7. `DieFace.tsx` draws one die face.
    `gameWords.ts` holds `wordFor`, the one function that puts a game's own
    word (`TableGame.words`) where the screen's fixed word is.

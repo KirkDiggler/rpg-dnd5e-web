@@ -1,0 +1,92 @@
+import {
+  TossTray,
+  type Playback,
+} from '@/components/ui/dice/playground/TossTray';
+import { kinds } from '@/components/ui/dice/playground/shapes';
+import { handfulLimit } from '@/components/ui/dice/playground/toss';
+import { useTrayPlayback } from '@/components/ui/dice/playground/useTrayPlayback';
+import { useEffect, useMemo, useState, type ComponentProps } from 'react';
+import styles from './TableThrow.module.css';
+
+interface Props {
+  sides: number;
+  count: number;
+  rolled: number[];
+  kept: number[];
+  compact: boolean;
+  onCompact: (value: boolean) => void;
+  selection?: ComponentProps<typeof TossTray>['selection'];
+}
+
+// The panel retains its keyboard controls and cup clock even when physics is
+// slow or unavailable. No offers, commands or undisclosed seat data enter here.
+export default function LiveTableTray({
+  sides: faces,
+  count,
+  rolled,
+  kept,
+  compact,
+  onCompact,
+  selection,
+}: Props) {
+  const sides = kinds.find((n) => n === faces);
+  const supported =
+    sides &&
+    count <= handfulLimit(sides === 6) &&
+    rolled.length + kept.length <= count &&
+    [...rolled, ...kept].every(
+      (n) => Number.isInteger(n) && n >= 1 && n <= sides
+    );
+  const { play, playback, busy, error, replay } = useTrayPlayback();
+  // The picker is keyed by hand, seat and keeps; TableDice adds the faces.
+  // A fresh snapshot (including Show) is not another throw.
+  const [targets] = useState(() => [...rolled]);
+  const [parked] = useState(() => [...kept]);
+  const previous = useMemo<Playback[]>(
+    () =>
+      sides && parked.length
+        ? [
+            {
+              start: 0,
+              duration: 0,
+              rolls: parked.map((value) => ({ sides, value, frames: [] })),
+            },
+          ]
+        : [],
+    [sides, parked]
+  );
+  useEffect(() => {
+    if (!supported || !sides || !targets.length) return;
+    const timer = window.setTimeout(
+      () => void play({ sides, count: targets.length, targets }),
+      0
+    );
+    return () => window.clearTimeout(timer);
+  }, [play, sides, supported, targets]);
+  if (!supported || !sides || error) return null;
+  return (
+    <>
+      <div className={styles.toolbar}>
+        {!compact && playback && (
+          <button type="button" disabled={busy} onClick={replay}>
+            Replay
+          </button>
+        )}
+        <button type="button" onClick={() => onCompact(!compact)}>
+          {compact ? '3D tray' : 'Compact'}
+        </button>
+      </div>
+      {!compact && (
+        <div className={styles.surface}>
+          <TossTray
+            sides={sides}
+            previous={previous}
+            empty={!playback}
+            playback={playback}
+            selection={playback && !busy ? selection : undefined}
+          />
+        </div>
+      )}
+    </>
+  );
+}

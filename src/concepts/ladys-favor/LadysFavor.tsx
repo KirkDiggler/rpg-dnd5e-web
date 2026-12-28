@@ -1,5 +1,6 @@
 import type { TableMove } from '@/api/useTableMove';
 import { DieFace } from '@/components/session/tables/DieFace';
+import { TablePanel } from '@/components/session/tables/TablePanel';
 import { TableThrow } from '@/components/session/tables/TableThrow';
 import { Crown, RotateCcw } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -33,6 +34,33 @@ export function LadysFavor() {
         picked: move.value.picks.map((i) => step.faces[i]),
       });
     }
+  }
+  // Same captured responses, but exercise the live panel's real move path.
+  if (
+    new URLSearchParams(window.location.search).get('panel') === '1' &&
+    step.table
+  ) {
+    return (
+      <main aria-label="Recorded table hand">
+        <button type="button" onClick={() => setHand(opening)}>
+          Reset hand
+        </button>
+        {reply.paid && (
+          <p role="status">
+            Paid: {reply.paid.map((id) => names[id]).join(' & ')}
+          </p>
+        )}
+        <TablePanel
+          table={step.table}
+          answer={answer}
+          viewerMember="ana"
+          memberNames={new Map(Object.entries(names))}
+          playing={step}
+          busy={false}
+          onMove={move}
+        />
+      </main>
+    );
   }
   return (
     <main className={styles.table} aria-label="Lady's Favor">

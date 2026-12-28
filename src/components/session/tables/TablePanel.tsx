@@ -1,7 +1,10 @@
 import type { UseTableHandsResult } from '@/api/useTableHands';
 import type { TableMove } from '@/api/useTableMove';
 import type { TableStepAct } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
-import type { GameTable } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
+import {
+  TableMoveSend,
+  type GameTable,
+} from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
 import { useEffect, useRef, useState } from 'react';
 import { gameListsDice } from './gameListsDice';
 import { wordFor } from './gameWords';
@@ -9,13 +12,13 @@ import { useOwnSeatFlags, usePrivateLines } from './ownSeat';
 import { TableControls } from './TableControls';
 import { TableDice } from './TableDice';
 import { TableHands } from './TableHands';
-import type { ViewerAnswer } from './tableOffers';
+import { isOffered, type ViewerAnswer } from './tableOffers';
 import styles from './TablePanel.module.css';
 import { TableRollWorking } from './TableRollWorking';
 import { tableControls } from './tableState';
 import { tableStepLine } from './tableStepLine';
 import { TableView } from './TableView';
-import { myCupKey, type RollAck, useCupShow } from './useCupShow';
+import { myCupKey, useCupShow, type RollAck } from './useCupShow';
 import { usePlayOn } from './usePlayOn';
 import { turnDeadlineMs, useTurnPicker } from './useTurnPicker';
 
@@ -98,6 +101,8 @@ function Picker({
   onTurnChoose,
   turnAllowed,
   onKeepQueued,
+  compact,
+  onCompact,
   answer,
 }: Pick<
   TablePanelProps,
@@ -111,6 +116,8 @@ function Picker({
 > & {
   /** Told whether a keep is queued under my cup (it ends the grace). */
   onKeepQueued: (queued: boolean) => void;
+  compact: boolean;
+  onCompact: (compact: boolean) => void;
   turning: number | null;
   turningMove: string;
   turnBusy: boolean;
@@ -173,6 +180,16 @@ function Picker({
         memberNames={memberNames}
         selected={selected}
         onToggle={toggle}
+        tray={{
+          compact,
+          onCompact,
+          canPick:
+            !busy &&
+            !turnBusy &&
+            (cupDown ||
+              !answer?.offers ||
+              isOffered(answer.offers, TableMoveSend.KEEP)),
+        }}
         canTurn={turnAllowed && controls.turn !== null}
         turnOffers={controls.turns}
         turningMove={turningMove}
@@ -307,6 +324,7 @@ export function TablePanel({
   // grace (the Show then goes at the original beat end, at once when passed),
   // and so does the last turn allowed: nothing is left to wait for.
   const [keepWaiting, setKeepWaiting] = useState(false);
+  const [compact, setCompact] = useState(false);
   const offeredTurns = tableControls(
     table,
     viewerMember,
@@ -417,6 +435,8 @@ export function TablePanel({
         turnBusy={picker.busy}
         turnAllowed={turnAllowed}
         onKeepQueued={setKeepWaiting}
+        compact={compact}
+        onCompact={setCompact}
         answer={answer}
         onTurnStart={picker.start}
         onTurnCancel={picker.cancel}

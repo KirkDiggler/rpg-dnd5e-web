@@ -1,11 +1,20 @@
+import { ErrorBoundary } from '@/components/ui/Feedback/ErrorBoundary';
 import type { GameTable } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
+import { lazy, Suspense } from 'react';
 import { resolveName } from '../participantNames';
 import { DieFace } from './DieFace';
 import { gameListsDice } from './gameListsDice';
 import styles from './TablePanel.module.css';
 import type { TurnOfferView } from './tableState';
 
+const LiveTableTray = lazy(() => import('./LiveTableTray'));
+
 export interface TableDiceProps {
+  tray?: {
+    compact: boolean;
+    onCompact: (compact: boolean) => void;
+    canPick: boolean;
+  };
   table: GameTable;
   viewerMember: string;
   memberNames: ReadonlyMap<string, string>;
@@ -43,6 +52,7 @@ export function TableDice({
   viewerMember,
   memberNames,
   selected,
+  tray,
   onToggle,
   canTurn = false,
   turnOffers = [],
@@ -68,11 +78,9 @@ export function TableDice({
     hand.activeMemberId,
     readOnly ? '' : viewerMember
   );
-  const rolled =
-    hand.seats.find((s) => s.memberId === hand.activeMemberId)?.rolled ?? [];
-  const underCup =
-    hand.seats.find((s) => s.memberId === hand.activeMemberId)?.underCup ??
-    false;
+  const seat = hand.seats.find((s) => s.memberId === hand.activeMemberId);
+  const rolled = seat?.rolled ?? [];
+  const underCup = seat?.underCup ?? false;
   // Another seat's roll under the cup is never drawn, whatever arrives.
   const showing = rolled.length > 0 && !(underCup && !mine);
   // One line per moment: what another seat did is the step line's to say
@@ -102,6 +110,35 @@ export function TableDice({
   return (
     <div className={styles.dice} data-testid="table-dice">
       {heading && <div className={styles.diceHeading}>{heading}</div>}
+      {/* Never give private faces to the renderer. A turn changes a face in
+          place, not a fresh throw: keep the existing face picker for it. */}
+      {tray &&
+        !readOnly &&
+        seat &&
+        !seat.turned &&
+        (showing || (!underCup && seat.kept.length > 0)) &&
+        typeof WebGL2RenderingContext !== 'undefined' && (
+          <ErrorBoundary
+            fallback={<span>3D unavailable — use the dice below.</span>}
+          >
+            <Suspense fallback={null}>
+              <LiveTableTray
+                key={`${sides}:${rolled.join(',')}`}
+                sides={sides}
+                count={table.game?.dice ?? 0}
+                rolled={rolled}
+                kept={seat.kept}
+                compact={tray.compact}
+                onCompact={tray.onCompact}
+                selection={
+                  mine && tray.canPick
+                    ? { picked: selected, toggle: onToggle }
+                    : undefined
+                }
+              />
+            </Suspense>
+          </ErrorBoundary>
+        )}
       {showing && (
         <div className={styles.diceRow}>
           {rolled.map((face, i) => (
