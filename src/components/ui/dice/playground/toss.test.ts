@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { shapeOf } from './shapes';
 import {
   dieScale,
   faces,
@@ -9,6 +10,29 @@ import {
   toss,
   tossHandful,
 } from './toss';
+
+it('settles five selectable d6s on the supplied faces in table order', async () => {
+  let seed = 19;
+  const rolls = await tossHandful(
+    5,
+    () => (seed = (seed * 16807) % 2147483647) / 2147483647,
+    6
+  );
+  const wanted = [3, 1, 5, 3, 2];
+  expect(
+    rolls.map((roll, i) => {
+      const final = landOn(roll, wanted[i]).frames.at(-1)!;
+      expect(Math.abs(final.position.x)).toBeLessThan(halfWidth);
+      expect(Math.abs(final.position.z)).toBeLessThan(halfDepth);
+      return shapeOf(6).faces.find(
+        (f) => f.normal.clone().applyQuaternion(final.rotation).y > 0.98
+      )?.value;
+    })
+  ).toEqual(wanted);
+  await expect(tossHandful(6, Math.random, 6)).rejects.toThrow(
+    'Invalid handful size'
+  );
+});
 
 it('collides in one tray and preserves separate targets on a common timeline', async () => {
   const rolls = await tossHandful(4, () => 0.45);

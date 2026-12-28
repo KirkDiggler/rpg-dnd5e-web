@@ -54,7 +54,10 @@ export async function toss(random = Math.random): Promise<Throw> {
   return (await tossHandful(1, random))[0];
 }
 
+// The combat trace adapter still caps mixed groups at four. Five cubes fit
+// the same staggered launch and are used by table hands.
 export const maxDice = 4;
+const handfulLimit = (cubes: boolean) => (cubes ? 5 : maxDice);
 export const dieScale = (count: number) => (count === 1 ? 1 : 0.76);
 export class CockedDieError extends Error {}
 export async function tossHandful(
@@ -62,7 +65,11 @@ export async function tossHandful(
   random = Math.random,
   sides: Sides = 20
 ): Promise<Throw[]> {
-  if (!Number.isInteger(count) || count < 1 || count > maxDice)
+  if (
+    !Number.isInteger(count) ||
+    count < 1 ||
+    count > handfulLimit(sides === 6)
+  )
     throw new RangeError('Invalid handful size');
   return tossPool(Array<Sides>(count).fill(sides), random);
 }
@@ -72,7 +79,8 @@ export async function tossPool(
   random = Math.random
 ): Promise<Throw[]> {
   const count = pool.length;
-  if (!count || count > maxDice) throw new RangeError('Invalid pool size');
+  if (!count || count > handfulLimit(pool.every((s) => s === 6)))
+    throw new RangeError('Invalid pool size');
   await (ready ??= RAPIER.init());
   const world = new RAPIER.World({ x: 0, y: -30, z: 0 });
   // Smaller steps keep fast throws from visibly clipping through the rim.

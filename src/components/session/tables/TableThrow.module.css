@@ -1,0 +1,91 @@
+.throw {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  align-content: center;
+  color: #f5ecd5;
+  font:
+    14px system-ui,
+    sans-serif;
+}
+.toolbar,
+.picker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.toolbar span {
+  margin-right: auto;
+  color: #c1d6cb;
+}
+.toolbar button {
+  color: #e6d7b3;
+  border: 1px solid #586759;
+  border-radius: 6px;
+  padding: 5px 10px;
+  background: #19332e;
+  cursor: pointer;
+}
+.surface {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 5/3;
+  overflow: hidden;
+  border: 1px solid #88764d;
+  border-radius: 12px;
+  background: radial-gradient(ellipse, #28524b, #0c201d);
+  box-shadow: inset 0 2px 22px #0008;
+}
+.picker {
+  min-height: 54px;
+  color: #aec7bf;
+}
+.picker > button,
+.picker > span[role='img'] {
+  background: #ece3c9;
+  color: #252e2c;
+  border: 1px solid #baa980;
+  box-shadow: 0 3px 0 #a5926b;
+}
+.picker > button[aria-pressed='true'] {
+  background: #ffd686;
+  color: #382b12;
+  outline: 2px solid #f6c56e;
+  outline-offset: 3px;
+  box-shadow: 0 0 20px #ffcb6445;
+}
+.primary {
+  min-width: 160px;
+  justify-self: center;
+  background: #eeca85;
+  color: #241b0a;
+  cursor: pointer;
+  border: 0;
+  padding: 11px 24px;
+  border-radius: 7px;
+  font-weight: 700;
+}
+.throw button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+.throw button:enabled:hover {
+  filter: brightness(1.12);
+}
+.throw button:focus-visible {
+  outline: 3px solid #86dbff;
+  outline-offset: 4px;
+}
+@media (max-width: 430px) {
+  .picker {
+    gap: 7px;
+  }
+  .picker > button,
+  .picker > span[role='img'] {
+    width: 35px;
+    height: 35px;
+  }
+}

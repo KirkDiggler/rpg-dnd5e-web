@@ -25,10 +25,12 @@ import { WeaponAttachmentConcept } from './weapon-attachment/WeaponAttachmentCon
 import { WorldBuildingConcept } from './world-building/WorldBuildingConcept';
 
 import DiceHud from './dice-playground/DiceHud';
+import { LadysFavor } from './ladys-favor/LadysFavor';
 const DicePlayground = lazy(() => import('./dice-playground/DicePlayground'));
 
 type ConceptPage =
   | 'dice-hud'
+  | 'ladys-favor'
   | 'dice-playground'
   | 'action-information'
   | 'attack-die-3d'
@@ -66,6 +68,7 @@ const CONCEPT_PAGES: { id: ConceptPage; label: string }[] = [
   { id: 'just-roll', label: 'Just Roll' },
   { id: 'dice-playground', label: 'Dice Playground' },
   { id: 'dice-hud', label: 'Dice HUD' },
+  { id: 'ladys-favor', label: "Lady's Favor" },
   { id: 'fog-of-war', label: 'Fog of War' },
   { id: 'dungeon-intel', label: 'Dungeon Intel' },
   { id: 'session-combat', label: 'Session Combat' },
@@ -175,6 +178,7 @@ export function ConceptsView({ onBack, compositionSource }: ConceptsViewProps) {
         {activePage === 'combat-pacing' && <CombatPacingConcept />}
         {activePage === 'just-roll' && <JustRollConcept />}
         {activePage === 'dice-hud' && <DiceHud />}
+        {activePage === 'ladys-favor' && <LadysFavor />}
         {activePage === 'dice-playground' && (
           <Suspense fallback="Loading dice…">
             <DicePlayground />

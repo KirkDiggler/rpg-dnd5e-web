@@ -1,0 +1,119 @@
+.table {
+  margin: 0 auto;
+  max-width: 998px;
+  padding: clamp(14px, 2vw, 28px);
+  color: #ede9da;
+  background: radial-gradient(ellipse at 25% 0%, #243938, #101e21 65%);
+  border: 1px solid #665b45;
+  border-radius: 14px;
+  box-shadow: 0 14px 40px #0004;
+  font:
+    14px/1.45 system-ui,
+    sans-serif;
+}
+.table header,
+.seat > div,
+.navigation,
+.result {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.table header {
+  margin-bottom: 18px;
+}
+.table small {
+  font: 600 10px system-ui;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+  color: #d4b779;
+}
+.table h1,
+.table h2 {
+  font:
+    normal 34px Georgia,
+    serif;
+  color: #fde3aa;
+  margin: 4px 0;
+}
+.table h2 {
+  font-size: 21px;
+  margin-bottom: 8px;
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 268px;
+  gap: 24px;
+}
+.board {
+  min-width: 0;
+}
+.table aside {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.seat,
+.rules {
+  background: #0a171b91;
+  border: 1px solid #405051;
+  padding: 14px;
+  border-radius: 9px;
+}
+.seat strong {
+  font: bold 22px Georgia;
+  color: #ffdb8a;
+}
+.seat > div + div {
+  margin-top: 10px;
+  justify-content: flex-start;
+  color: #b1c6bc;
+  font-size: 12px;
+  min-height: 28px;
+  gap: 6px;
+}
+.seat button,
+.navigation button,
+.table header button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: none;
+  border: 1px solid #6e725e;
+  border-radius: 6px;
+  padding: 6px 10px;
+  color: #f4dcae;
+  cursor: pointer;
+}
+.seat button {
+  margin-left: auto;
+}
+.rules p {
+  color: #becdc5;
+  margin: 6px 0;
+}
+.navigation,
+.result {
+  margin-top: 14px;
+  justify-content: center;
+  color: #fed58a;
+}
+.table button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.table button:focus-visible {
+  outline: 2px solid #85ebf7;
+  outline-offset: 3px;
+}
+@media (max-width: 800px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+  .table aside {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  }
+}

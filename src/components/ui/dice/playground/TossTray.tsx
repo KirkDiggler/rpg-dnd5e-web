@@ -8,7 +8,12 @@ import { railWidth, settledRail } from './settledRail';
 import type { Sides } from './shapes';
 import { dieScale, fps, halfDepth, halfWidth, type Throw } from './toss';
 
+interface Selection {
+  picked: readonly number[];
+  toggle: (index: number) => void;
+}
 interface TrayProps {
+  selection?: Selection;
   playback?: Playback;
   sides: Sides;
 }
@@ -26,6 +31,7 @@ function Dice({
   sides,
   rail,
   empty,
+  selection,
 }: TrayProps & { rail: Rail; empty: boolean }) {
   const rolls = playback?.rolls;
   // The tray owns the GPU resources. Share by finish (not owner or reason),
@@ -65,7 +71,13 @@ function Dice({
     <>
       <group position={[inset, 0, 0]} scale={1 - inset / halfWidth}>
         {assets.slice(0, count).map((asset, index) => (
-          <Die key={index} asset={asset} playback={playback} index={index} />
+          <Die
+            key={index}
+            asset={asset}
+            playback={playback}
+            index={index}
+            selection={selection}
+          />
         ))}
       </group>
       {rail.map((parked, index) => (
@@ -84,7 +96,9 @@ function Die({
   asset,
   index: i,
   parked,
+  selection,
 }: {
+  selection?: Selection;
   parked?: Rail[number];
   playback?: Playback;
   asset: ReturnType<typeof numberedDie>;
@@ -111,7 +125,8 @@ function Die({
   );
   const { geometry, texture, upright, height } = asset;
   const invalidate = useThree((s) => s.invalidate);
-  useEffect(() => invalidate(), [playback, invalidate]);
+  const picked = selection?.picked.includes(i) ?? false;
+  useEffect(() => invalidate(), [playback, invalidate, picked]);
   useFrame(() => {
     if (!playback) return;
     const { rolls, start, duration } = playback;
@@ -127,7 +142,9 @@ function Die({
     const roll = rolls[i];
     const mesh = ref.current;
     if (!mesh || !(mesh.material instanceof MeshStandardMaterial)) return;
-    mesh.material.emissive.setHex(cue?.index === i ? 0x9c570b : 0);
+    mesh.material.emissive.setHex(
+      picked ? 0x99500a : cue?.index === i ? 0x9c570b : 0
+    );
     mesh.material.color.setScalar(
       frame === last && playback.kept?.[i] === false ? 0.25 : 1
     );
@@ -135,6 +152,7 @@ function Die({
       a = roll.frames[index],
       b = roll.frames[Math.min(index + 1, last)];
     mesh.position.lerpVectors(a.position, b.position, frame - index);
+    if (picked) mesh.position.y += 0.22;
     mesh.quaternion.slerpQuaternions(a.rotation, b.rotation, frame - index);
     if (frame < last) invalidate();
   });
@@ -143,6 +161,14 @@ function Die({
     <mesh
       scale={parked?.scale ?? dieScale(count)}
       ref={ref}
+      onClick={
+        selection
+          ? (e) => {
+              e.stopPropagation();
+              selection.toggle(i);
+            }
+          : undefined
+      }
       onPointerOver={(e) => {
         e.stopPropagation();
         canvas.title = title;
@@ -172,6 +198,7 @@ export function TossTray({
   sides,
   empty = false,
   previous,
+  selection,
 }: TrayProps & { empty?: boolean; previous?: readonly Playback[] }) {
   const rail = useMemo(() => settledRail(previous ?? []), [previous]);
   return (
@@ -231,6 +258,7 @@ export function TossTray({
         playback={playback}
         empty={empty}
         rail={rail}
+        selection={selection}
       />
     </Canvas>
   );
