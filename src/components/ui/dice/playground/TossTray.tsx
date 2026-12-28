@@ -155,11 +155,14 @@ function Die({
       position={parked?.position ?? [0, height, 0]}
       quaternion={parked?.rotation ?? upright}
     >
-      <meshStandardMaterial
-        map={texture}
-        roughness={0.43}
-        color={parked?.kept === false ? 0x898989 : 0xffffff}
-      />
+      {parked ? (
+        <meshLambertMaterial
+          map={texture}
+          color={parked.kept ? 0xffffff : 0x898989}
+        />
+      ) : (
+        <meshStandardMaterial map={texture} roughness={0.43} />
+      )}
     </mesh>
   );
 }

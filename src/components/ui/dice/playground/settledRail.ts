@@ -15,7 +15,7 @@ export function settledRail(previous: readonly Playback[]) {
   const rows = Math.max(3, Math.ceil(dice.length / columns));
   const width = railWidth / columns,
     depth = (2 * halfDepth) / rows;
-  const scale = Math.min(1, (Math.min(width, depth) * 0.9) / (2 * radius));
+  const scale = Math.min(0.8, (Math.min(width, depth) * 0.9) / (2 * radius));
   return dice.map(({ roll, kept }, i) => {
     const { upright, height } = uprightFace(roll.sides, roll.value);
     const position = new Vector3(
