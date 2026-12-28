@@ -26,7 +26,9 @@ import { WorldBuildingConcept } from './world-building/WorldBuildingConcept';
 
 import DiceHud from './dice-playground/DiceHud';
 import { LadysFavor } from './ladys-favor/LadysFavor';
-import { TavernTable } from './ladys-favor/TavernTable';
+const TavernTable = lazy(async () => ({
+  default: (await import('./ladys-favor/TavernTable')).TavernTable,
+}));
 const DicePlayground = lazy(() => import('./dice-playground/DicePlayground'));
 
 type ConceptPage =
@@ -109,7 +111,11 @@ export function ConceptsView({ onBack, compositionSource }: ConceptsViewProps) {
     activePage === 'tavern-table' &&
     new URLSearchParams(window.location.search).get('preview') === '1'
   )
-    return <TavernTable />;
+    return (
+      <Suspense fallback={null}>
+        <TavernTable />
+      </Suspense>
+    );
 
   return (
     <div
@@ -186,7 +192,11 @@ export function ConceptsView({ onBack, compositionSource }: ConceptsViewProps) {
         {activePage === 'combat-pacing' && <CombatPacingConcept />}
         {activePage === 'just-roll' && <JustRollConcept />}
         {activePage === 'dice-hud' && <DiceHud />}
-        {activePage === 'tavern-table' && <TavernTable />}
+        {activePage === 'tavern-table' && (
+          <Suspense fallback={null}>
+            <TavernTable />
+          </Suspense>
+        )}
         {activePage === 'ladys-favor' && <LadysFavor />}
         {activePage === 'dice-playground' && (
           <Suspense fallback="Loading dice…">

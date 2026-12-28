@@ -10,7 +10,8 @@ import { formatMoney } from '@/utils/money';
 import { Crown, Dices, Eye, History, RotateCcw } from 'lucide-react';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Vector3 } from 'three';
-import { keep, opening, snapshot, type Hand } from './tavernHand';
+import { CupRow, ShowRing, TurnPicker } from './CupControls';
+import { keep, opening, snapshot, turn, type Hand } from './tavernHand';
 import s from './TavernTable.module.css';
 
 const people: Record<string, string> = {
@@ -140,9 +141,12 @@ export function TavernTable() {
   const [viewer, setViewer] = useState('ana');
   const [compact, setCompact] = useState(false);
   const [cup, setCup] = useState(true);
+  const [beat, setBeat] = useState(2000);
+  const [turning, setTurning] = useState<number>();
   const [inspect, setInspect] = useState<number>();
   const state = snapshot(hand, viewer);
   const reset = () => {
+    setTurning(undefined);
     setHand(opening);
     setInspect(undefined);
     setViewer('ana');
@@ -172,9 +176,27 @@ export function TavernTable() {
           >
             {cup ? 'Cup on' : 'Cup off'}
           </button>
+          {cup && (
+            <label>
+              Beat{' '}
+              <select
+                className={s.beat}
+                value={beat}
+                disabled={hand.phase === 'cupped'}
+                onChange={(e) => setBeat(Number(e.target.value))}
+              >
+                {[1000, 1500, 2000, 3000, 4000].map((ms) => (
+                  <option key={ms} value={ms}>
+                    {ms / 1000}s
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <button
             onClick={() => {
               setInspect(undefined);
+              setTurning(undefined);
               setViewer(viewer === 'ana' ? 'guard-a' : 'ana');
             }}
           >
@@ -195,7 +217,16 @@ export function TavernTable() {
         compact={compact}
         cup={cup}
         inspect={inspect}
-        onInspect={setInspect}
+        onInspect={(i) => {
+          setInspect(i);
+          setTurning(undefined);
+        }}
+        turning={turning}
+        setTurning={setTurning}
+        onTurn={(face) => {
+          if (turning !== undefined) setHand(turn(hand, turning, face));
+          setTurning(undefined);
+        }}
         onToggle={(i) =>
           setHand({
             ...hand,
@@ -204,8 +235,18 @@ export function TavernTable() {
               : [...hand.picks, i],
           })
         }
-        onRoll={() => setHand({ ...hand, phase: cup ? 'cupped' : 'shown' })}
-        onShow={() => setHand({ ...hand, phase: 'shown' })}
+        onRoll={() =>
+          setHand({
+            ...hand,
+            rolledAt: Date.now(),
+            beat,
+            phase: cup ? 'cupped' : 'shown',
+          })
+        }
+        onShow={() => {
+          setTurning(undefined);
+          setHand({ ...hand, phase: 'shown' });
+        }}
         onKeep={() => setHand(keep(hand))}
       />
     </main>
@@ -222,7 +263,13 @@ function TableScene({
   onRoll,
   onShow,
   onKeep,
+  turning,
+  setTurning,
+  onTurn,
 }: {
+  turning?: number;
+  setTurning: (i?: number) => void;
+  onTurn: (face: number) => void;
   state: ReturnType<typeof snapshot>;
   count: number;
   compact: boolean;
@@ -250,7 +297,16 @@ function TableScene({
   const past = inspect === undefined ? undefined : history[inspect];
   const values = past?.faces ?? seat.rolled;
   const closed = seat.underCup && !owner && !past;
-  const toggle = canPick && !past ? onToggle : undefined;
+  const palm = canShow && !past ? controls.turn : null;
+  const toggle =
+    canPick && !past
+      ? onToggle
+      : palm
+        ? (i: number) => {
+            if (palm.pieces?.includes(i))
+              setTurning(turning === i ? undefined : i);
+          }
+        : undefined;
   const slots = [0, Math.round(count / 3), Math.round((2 * count) / 3)];
   const offset = slots[hand.seats.findIndex((a) => a.memberId === viewer)];
   const status = past
@@ -260,7 +316,9 @@ function TableScene({
       : closed
         ? 'Cup down'
         : canShow
-          ? 'Only you can see these dice'
+          ? palm
+            ? 'Private · Tap a die to turn'
+            : 'Only you can see these dice'
           : owner
             ? values.length
               ? 'Choose dice to keep'
@@ -360,11 +418,21 @@ function TableScene({
         <div className={s.actions}>
           <strong aria-live="polite">{status}</strong>
           {!!values.length && (
-            <Faces
-              values={values}
-              picks={past ? undefined : picks}
-              toggle={toggle}
-            />
+            <div className={s.pickArea}>
+              <Faces
+                values={values}
+                picks={canPick && !past ? picks : undefined}
+                toggle={toggle}
+              />
+              {turning !== undefined && palm?.faces && (
+                <TurnPicker
+                  faces={palm.faces}
+                  current={values[turning]}
+                  choose={onTurn}
+                  close={() => setTurning(undefined)}
+                />
+              )}
+            </div>
           )}
           {past ? (
             <>
@@ -378,8 +446,15 @@ function TableScene({
           ) : (
             <>
               {controls.roll && <button onClick={onRoll}>Roll</button>}
-              {canShow && <button onClick={onShow}>Show</button>}
-              {closed && <button onClick={onShow}>Advance to Show</button>}
+              {(canShow || closed) && (
+                <ShowRing
+                  key={state.readyAt}
+                  readyAt={state.readyAt}
+                  beat={state.beat}
+                  witness={closed}
+                  onShow={onShow}
+                />
+              )}
               {canPick && !canShow && (
                 <button disabled={!controls.keep} onClick={onKeep}>
                   Keep
@@ -395,6 +470,9 @@ function TableScene({
             <History size={18} />
             Hand history
           </h2>
+          <div className={s.legend}>
+            Held <i /> Cup <span>▢ Kept</span>
+          </div>
           <div className={s.entries}>
             {history
               .map((item, i) => (
@@ -404,7 +482,7 @@ function TableScene({
                   onClick={() => onInspect(i === inspect ? undefined : i)}
                 >
                   <strong>{people[item.id]}</strong>
-                  <Faces values={item.faces} />
+                  <CupRow entry={item} />
                   <b>{item.total ?? '…'}</b>
                 </button>
               ))

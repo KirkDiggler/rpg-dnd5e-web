@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -11,7 +12,10 @@ import { opening, snapshot } from './tavernHand';
 vi.mock('@/components/ui/dice/playground/TossTray', () => ({
   TossTray: () => <div data-testid="meshes" />,
 }));
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 const click = (name: string) =>
   fireEvent.click(screen.getByRole('button', { name }));
 it('projects a closed cup without private faces, picks, offers or the next outcome', () => {
@@ -28,6 +32,7 @@ it('projects a closed cup without private faces, picks, offers or the next outco
 });
 it('keeps seat order relative to the viewer and reveals the same dice without a fresh throw', () => {
   render(<TavernTable />);
+  vi.useFakeTimers();
   click('8 seats');
   expect(screen.getAllByLabelText('Open seat')).toHaveLength(5);
   click('Roll');
@@ -40,6 +45,7 @@ it('keeps seat order relative to the viewer and reveals the same dice without a 
       { name: /^Die showing/ }
     )
   ).toBeNull();
+  act(() => vi.advanceTimersByTime(5000));
   click('Advance to Show');
   expect(screen.getByTestId('meshes')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Keep' })).toBeNull();
@@ -53,6 +59,44 @@ it('keeps seat order relative to the viewer and reveals the same dice without a 
   expect(history.getAllByLabelText('Die showing 5').length).toBeGreaterThan(0);
   click('Roll');
   expect(history.getByText('Ana')).toBeTruthy();
+  act(() => vi.advanceTimersByTime(5000));
   click('Show');
   expect(history.getAllByText('Ana')).toHaveLength(2);
+  const rows = history.getAllByRole('button');
+  for (const row of rows)
+    expect(within(row).getAllByRole('img')).toHaveLength(5);
+  expect(
+    within(rows[0]).getAllByLabelText('Held before this cup')
+  ).toHaveLength(2);
+  expect(within(rows[1]).getAllByLabelText('Kept this cup')).toHaveLength(2);
+});
+it('keeps the turn picker open through readiness, shows all dice and records only the selected duplicate', () => {
+  vi.useFakeTimers();
+  render(<TavernTable />);
+  click('Roll');
+  const show = screen.getByRole('button', {
+    name: 'Show',
+  }) as HTMLButtonElement;
+  expect(show.disabled).toBe(true);
+  click('Show');
+  expect(screen.queryByRole('button', { name: 'Keep' })).toBeNull();
+  click('Die showing 5');
+  act(() => vi.advanceTimersByTime(5000));
+  expect(show.disabled).toBe(false);
+  click('Turn to 3');
+  expect(screen.queryByRole('button', { name: 'Keep' })).toBeNull();
+  click('Show');
+  const threes = screen.getAllByRole('button', { name: 'Die showing 3' });
+  expect(threes).toHaveLength(3);
+  fireEvent.click(threes[1]);
+  click('Keep');
+  const row = within(
+    screen.getByRole('region', { name: 'Hand history' })
+  ).getAllByRole('button')[0];
+  expect(
+    within(row)
+      .getAllByRole('img')
+      .map((d) => d.parentElement?.getAttribute('aria-label'))
+  ).toEqual([null, null, 'Kept this cup', null, null]);
+  expect(row.textContent).toContain('0');
 });

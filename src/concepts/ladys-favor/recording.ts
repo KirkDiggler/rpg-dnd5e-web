@@ -14,7 +14,7 @@ import capture from './tableplay.json';
 
 // Recorded off-line with tableplay at rulebooks/dnd5e/v0.325.0. Each edge
 // is a reply to an exact set of zero-based picks, not a browser scoring rule.
-interface Reply {
+export interface Reply {
   kept: number[];
   total: number;
   roll?: number[];
@@ -45,9 +45,9 @@ export function recording(
   index: number,
   showing: boolean,
   watch?: { seat: string; turn: number },
-  picked: number[] = []
+  picked: number[] = [],
+  reply: Reply = replies[index]
 ) {
-  const reply = replies[index];
   const seat = watch?.seat ?? 'ana';
   const turns = guards.find((guard) => guard.id === seat)?.steps;
   const turn = watch ? turns?.[watch.turn] : undefined;
