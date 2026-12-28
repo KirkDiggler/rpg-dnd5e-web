@@ -288,6 +288,7 @@ function Experience({
       lane.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [expanded, liveId, visible?.start]);
   const replayable = history.some((s) => s.playback);
+  const [failedSurface, setFailedSurface] = useState<string>();
   // During replay, wait through every contribution to the original roll.
   // Damage is a separate roll and never inherits the attack verdict.
   const lastPart = history
@@ -329,21 +330,29 @@ function Experience({
               ? focus.cue.label
               : labels[focus.cue.kind]}
           </div>
-          {(visible || previous.length > 0) && (
-            <div className={styles.surface}>
-              <ErrorBoundary
-                key={focus.cue.id}
-                fallback={<span>3D unavailable</span>}
-                onError={() => reporter.current?.('unavailable')}
-              >
-                <TossTray
-                  sides={20}
-                  playback={visible}
-                  previous={previous}
-                  empty={!visible}
-                />
-              </ErrorBoundary>
-            </div>
+          {failedSurface === focus.cue.id ? (
+            <span>3D unavailable</span>
+          ) : (
+            (visible || previous.length > 0) && (
+              <div className={styles.surface}>
+                {/* Keep the canvas across throws. Only a failed surface needs
+                  a fresh boundary when the next throw arrives. */}
+                <ErrorBoundary
+                  fallback={<span>3D unavailable</span>}
+                  onError={() => {
+                    setFailedSurface(focus.cue.id);
+                    reporter.current?.('unavailable');
+                  }}
+                >
+                  <TossTray
+                    sides={20}
+                    playback={visible}
+                    previous={previous}
+                    empty={!visible}
+                  />
+                </ErrorBoundary>
+              </div>
+            )
           )}
           <div className={styles.tools}>
             <output>

@@ -288,11 +288,14 @@ it('holds a quiet experience, replaces the subtotal only after contribution, and
   expect(rail()).toHaveLength(2);
   expect(screen.getByText('11')).toBeTruthy();
   expect(screen.getByText('26')).toBeTruthy();
+  const traySurface = screen.getByText('3D');
   click(/Replay/);
+  expect(screen.getByText('3D')).toBe(traySurface);
   expect(rail()).toHaveLength(0);
   expect(screen.queryByText('11')).toBeNull();
   await tick(2000);
   expect(rail()).toHaveLength(1);
+  expect(screen.getByText('3D')).toBe(traySurface);
   expect(screen.getByText('20')).toBeTruthy();
   await tick(2000);
   expect(rail()).toHaveLength(2);
