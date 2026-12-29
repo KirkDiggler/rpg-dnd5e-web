@@ -1,3 +1,4 @@
+import { shortfallText } from './shortfallText';
 /**
  * actionTooltip — what the action bar says about an offer on hover.
  *
@@ -312,7 +313,7 @@ export function buildActionTooltip(declaration: Declaration): ActionTooltip {
     effects: effectLinesFor(declaration),
     refusal: declaration.available
       ? undefined
-      : declaration.why?.text || 'Unavailable',
+      : shortfallText(declaration.why) || 'Unavailable',
   };
 }
 

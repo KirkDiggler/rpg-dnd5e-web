@@ -62,10 +62,8 @@ describe('featureIcons', () => {
       expect(parseSourceCategory('dnd5e:classes:barbarian')).toBe('classes');
     });
 
-    it('parses conditions category', () => {
-      expect(parseSourceCategory('dnd5e:conditions:frightened')).toBe(
-        'conditions'
-      );
+    it('parses statuses category', () => {
+      expect(parseSourceCategory('dnd5e:statuses:frightened')).toBe('statuses');
     });
 
     it('parses features category', () => {
@@ -110,7 +108,7 @@ describe('featureIcons', () => {
     });
 
     it('returns debuff for conditions source', () => {
-      expect(getConditionCategory('dnd5e:conditions:poisoned')).toBe('debuff');
+      expect(getConditionCategory('dnd5e:statuses:poisoned')).toBe('debuff');
     });
 
     it('returns unknown for unrecognized source', () => {

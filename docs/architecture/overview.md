@@ -44,7 +44,6 @@ Consume `@kirkdiggler/rpg-api-protos` generated types directly. Do not re-shape 
 **Permitted:**
 
 - `featureData.ts` — TypeScript interfaces for JSON-encoded toolkit data embedded in proto `bytes` fields. These are not proto messages; they decode opaque bytes, so a local type is necessary.
-- `conditionData.ts` — Same pattern.
 - `AbsoluteFloorTile` in `hooks/dungeonMapGeometry.ts` — Derived tile-key shape (dungeon-absolute coordinates) that has no proto equivalent.
 
 **Violations:**

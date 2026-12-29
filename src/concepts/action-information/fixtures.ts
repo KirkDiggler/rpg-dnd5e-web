@@ -56,7 +56,7 @@ export function actionInformationOffers(
       effects: [
         {
           id: 'rage',
-          ref: 'dnd5e:conditions:raging',
+          ref: 'dnd5e:statuses:raging',
           name: 'Rage',
           description:
             'Rage can add damage to Strength-based melee weapon attacks.',

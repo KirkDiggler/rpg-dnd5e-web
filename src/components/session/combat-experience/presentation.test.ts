@@ -147,7 +147,7 @@ function windowFact(presentationId: string) {
           audience: member('aldric'),
           roll: { dice: [9], total: 13 },
           offer: {
-            ref: 'dnd5e:conditions:inspired',
+            ref: 'dnd5e:statuses:inspired',
             name: 'Bardic Inspiration',
           },
         },

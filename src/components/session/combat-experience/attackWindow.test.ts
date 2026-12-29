@@ -1,4 +1,4 @@
-import { create, fromJson } from '@bufbuild/protobuf';
+import { clone, create, fromJson } from '@bufbuild/protobuf';
 import {
   ActSchema,
   AttackOutcome,
@@ -112,6 +112,41 @@ it('does not replay historical windows', () => {
   expect(shown().openExperienceIds.size).toBe(0);
   expect(shown().result?.total).toBe(26);
 });
+it.each(['conflict', 'catchup'] as const)(
+  'releases the owner opening without playing a %s final',
+  (mode) => {
+    const { opening, outcome, stream, respond, shown, hook } = setup(
+      'alice',
+      'spend'
+    );
+    respond();
+    stream(opening);
+    const [first] = shown().active;
+    expect(first?.kind).toBe('attack');
+    if (mode === 'conflict') {
+      stream(outcome);
+      const other = clone(ActSchema, outcome);
+      if (other.body.case !== 'attack') throw Error();
+      other.body.value.damage++;
+      stream(other);
+      expect(
+        hook.result.current.view.state.presentations.every((r) => r.conflicted)
+      ).toBe(true);
+      expect(shown().active).toEqual([]);
+      expect(hook.result.current.view.state.pendingLocalKeys).toEqual([]);
+      hook.rerender('Bella the Bard');
+    } else {
+      stream(outcome, 'catchup');
+      expect(shown().active).toEqual([first]);
+    }
+    expect(shown().diceEvents).toEqual([]);
+    act(() => first!.finish('settled'));
+    expect(hook.result.current.view.state.pendingLocalKeys).toEqual([]);
+    expect(shown().active).toEqual([]);
+    expect(shown().openExperienceIds.size).toBe(0);
+    expect(shown().verdicts).toEqual([]);
+  }
+);
 it('does not infer an added die when the original terms changed', () => {
   const { opening, attack, outcome, stream, shown } = setup('bella', 'spend');
   attack.roll!.terms[0]!.sourceId = 'other';

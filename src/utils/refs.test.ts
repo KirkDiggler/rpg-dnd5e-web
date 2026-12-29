@@ -40,7 +40,7 @@ describe('parseRef', () => {
       'dnd5e:props:reliquary',
       'dnd5e:props:plushie:skeleton-dog',
       'dnd5e:monsters:skeleton-captain',
-      'homebrew:conditions:some_effect',
+      'homebrew:statuses:some_effect',
       'dnd5e:props:plushie:dog:skeleton',
     ]) {
       const parsed = parseRef(ref);
@@ -90,7 +90,7 @@ describe('refLabel', () => {
   it('reads a one-part id as its own words', () => {
     expect(refLabel('dnd5e:props:reliquary')).toBe('reliquary');
     expect(refLabel('dnd5e:props:tomb-open')).toBe('tomb open');
-    expect(refLabel('dnd5e:conditions:some_effect')).toBe('some effect');
+    expect(refLabel('dnd5e:statuses:some_effect')).toBe('some effect');
   });
 
   it('reads a multi-part id left to right, colons included', () => {
@@ -124,7 +124,7 @@ describe('refSlug', () => {
   });
 
   it('leaves underscores inside a part alone', () => {
-    expect(refSlug('dnd5e:conditions:some_effect')).toBe('some_effect');
+    expect(refSlug('dnd5e:statuses:some_effect')).toBe('some_effect');
   });
 
   it('is null for a string that is not a ref', () => {
