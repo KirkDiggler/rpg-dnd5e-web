@@ -12,7 +12,7 @@ import { createAttackAuthorityFixture } from './presentation.test-fixtures';
 import { useAttackPlayback } from './useAttackPlayback';
 import { useCombatPresentation } from './useCombatPresentation';
 
-function setup(viewer: string) {
+function setup(viewer: string, index = 0) {
   const fixture = createAttackAuthorityFixture();
   const strike = fixture.act;
   if (strike.body.case !== 'attack') throw Error();
@@ -51,7 +51,21 @@ function setup(viewer: string) {
       });
       return {
         raw,
-        shown: useAttackPlayback(raw, paused ? new Set([id]) : new Set()),
+        shown: useAttackPlayback(
+          index
+            ? {
+                ...raw,
+                state: {
+                  ...raw.state,
+                  presentations: raw.state.presentations.map((r) => ({
+                    ...r,
+                    actIndex: index,
+                  })),
+                },
+              }
+            : raw,
+          paused ? new Set([id]) : new Set()
+        ),
       };
     },
     { initialProps: { paused: true, member: viewer } }
@@ -96,6 +110,7 @@ describe('attack release after combat pacing', () => {
       expect(result.current.shown.diceEvents).toEqual([]);
       act(() => d20.finish('settled'));
       expect(result.current.shown.verdicts).toEqual(['Aldric · Hit']);
+      expect(result.current.shown.storyExperiences.size).toBe(0);
       expect(result.current.shown.result).toBeUndefined();
       expect(result.current.shown.story).toEqual([]);
       expect(result.current.shown.liveAnnouncement).toBeNull();
@@ -115,11 +130,27 @@ describe('attack release after combat pacing', () => {
       expect(result.current.shown.active).toHaveLength(0);
       expect(result.current.shown.openExperienceIds).toEqual(new Set());
       expect(result.current.shown.story).toHaveLength(2);
+      expect(result.current.shown.storyExperiences).toEqual(
+        new Map([[actStoryId(attack, 0), d20.experienceId]])
+      );
       expect(result.current.shown.result?.damage).toBe(8);
       expect(result.current.shown.unresolvedAttackTargets.size).toBe(0);
       expect(result.current.shown.diceEvents).toEqual([]);
     }
   );
+  it('links the released attack using its nonzero act index', () => {
+    const { result, rerender, attack } = setup('witness', 1);
+    rerender({ paused: false, member: 'witness' });
+    act(() =>
+      result.current.raw.acceptStreamActs([attack], { source: 'live' })
+    );
+    const experienceId = result.current.shown.active[0]!.experienceId;
+    act(() => result.current.shown.active[0]!.finish('settled'));
+    act(() => result.current.shown.active[0]!.finish('settled'));
+    expect(result.current.shown.storyExperiences).toEqual(
+      new Map([[actStoryId(attack, 1), experienceId]])
+    );
+  });
   it('lets another roller progress while the first roller queues a second attack', () => {
     const { result, rerender, attack } = setup('witness');
     rerender({ paused: false, member: 'witness' });
@@ -191,5 +222,6 @@ describe('attack release after combat pacing', () => {
     );
     expect(result.current.shown.active).toEqual([]);
     expect(result.current.shown.result?.damage).toBe(8);
+    expect(result.current.shown.storyExperiences.size).toBe(0);
   });
 });

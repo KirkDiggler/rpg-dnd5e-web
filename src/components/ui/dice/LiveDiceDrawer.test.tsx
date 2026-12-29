@@ -8,11 +8,15 @@ import {
   render,
   screen,
 } from '@testing-library/react';
-import { StrictMode } from 'react';
+import { StrictMode, useState } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { RECENT_IDENTITY_SAMPLES } from '../../../concepts/desktop-hotbar/recentStoryFixtures';
+import { JustHappenedPreview } from '../../session/combat-experience/JustHappenedPreview';
+import { RollHistoryProvider } from '../../session/combat-experience/RollHistoryProvider';
 import { LiveDiceDrawer } from './LiveDiceDrawer';
 import type { RollPlan } from './playground/recorded';
 import { fps } from './playground/toss';
+import { RollHistoryContext } from './RollHistoryContext';
 
 const prepare = vi.hoisted(() => vi.fn());
 vi.mock('./playground/recorded', async (original) => ({
@@ -329,6 +333,53 @@ it('keeps completed rows for replay and expires them only while collapsed', asyn
   expect(a.finish).toHaveBeenCalledTimes(1);
 });
 
+it('retains older actions behind Recent Rolls and opens the exact linked result without replay', async () => {
+  const cues = Array.from({ length: 4 }, (_, i) => ({
+    ...cue(String(i)),
+    total: 30 + i,
+  }));
+  const story = RECENT_IDENTITY_SAMPLES.slice(0, 2);
+  const fallback = vi.fn();
+  function Bench({ active }: { active: LiveThrow[] }) {
+    const [selection, select] = useState<{ experienceId: string }>();
+    const links = new Map([
+      [story[0].id, () => select({ experienceId: cues[0].experienceId })],
+    ]);
+    return (
+      <RollHistoryContext.Provider value={{ links, selection }}>
+        <JustHappenedPreview story={story} onSelect={fallback} />
+        <LiveDiceDrawer active={active} openExperienceIds={new Set()} />
+      </RollHistoryContext.Provider>
+    );
+  }
+  const ui = render(<Bench active={[]} />);
+  for (const c of cues) {
+    ui.rerender(<Bench active={[c]} />);
+    await tick(2100);
+    ui.rerender(<Bench active={[]} />);
+  }
+  await tick(32000);
+  expect(screen.getAllByRole('button', { name: /Watch Mira/ })).toHaveLength(3);
+  expect(screen.queryByText('30')).toBeNull();
+  click(/Recent rolls/i);
+  expect(screen.getByText('30')).toBeTruthy();
+  click(/Recent rolls/i);
+  fireEvent.click(
+    ui.container.querySelector(`[data-recent-id="${story[1].id}"]`)!
+  );
+  expect(fallback).toHaveBeenCalledWith(story[1].id);
+  fireEvent.click(
+    ui.container.querySelector(`[data-recent-id="${story[0].id}"]`)!
+  );
+  expect(
+    screen.getByRole('button', { name: /Collapse Mira/ }).textContent
+  ).toContain('30');
+  expect(screen.getByText('Replay')).toBeTruthy();
+  expect(prepare).toHaveBeenCalledTimes(4);
+  for (const c of cues)
+    expect(c.finish).toHaveBeenCalledExactlyOnceWith('settled');
+});
+
 it('reports an explicit skip once, never a later settlement', async () => {
   const a = cue();
   render(view(a));
@@ -348,4 +399,105 @@ it('settles reduced motion and never reports again on rerender', async () => {
   await tick(50);
   expect(a.finish).toHaveBeenCalledExactlyOnceWith('settled');
   expect(screen.getByText('47')).toBeTruthy();
+});
+
+it('falls back to Story when a mapped experience is unavailable', () => {
+  const story = RECENT_IDENTITY_SAMPLES.slice(0, 1);
+  const select = vi.fn();
+  const ui = render(
+    <RollHistoryProvider
+      story={story}
+      experiences={new Map([[story[0].id, 'entry-gone']])}
+    >
+      <JustHappenedPreview story={story} onSelect={select} />
+      <LiveDiceDrawer active={[]} openExperienceIds={new Set()} />
+    </RollHistoryProvider>
+  );
+  fireEvent.click(
+    ui.container.querySelector(`[data-recent-id="${story[0].id}"]`)!
+  );
+  expect(select).toHaveBeenCalledWith(story[0].id);
+  expect(screen.queryByRole('button', { name: /Inspect dice/ })).toBeNull();
+});
+
+it('ranks completed unlinked history below linked entries and renders in reading order', async () => {
+  const cues = Array.from({ length: 4 }, (_, i) => ({
+    ...cue(String(i), `Roller${i}`),
+    total: 30 + i,
+  }));
+  const actions = new Map(
+    cues
+      .slice(1)
+      .map((c, i) => [c.experienceId, { order: i, icon: null, detail: '' }])
+  );
+  const show = (active: LiveThrow[]) => (
+    <StrictMode>
+      <RollHistoryContext.Provider value={{ links: new Map(), actions }}>
+        <LiveDiceDrawer
+          active={active}
+          openExperienceIds={new Set(active.map((c) => c.experienceId))}
+        />
+      </RollHistoryContext.Provider>
+    </StrictMode>
+  );
+  const ui = render(show([]));
+  for (const c of cues) {
+    ui.rerender(show([c]));
+    await tick(2100);
+    ui.rerender(show([]));
+  }
+  expect(screen.queryByText('30')).toBeNull();
+  expect(screen.getByText('31')).toBeTruthy();
+  expect(
+    screen
+      .getAllByRole('button', { name: /Watch Roller/ })
+      .map((b) => b.getAttribute('aria-label'))
+  ).toEqual([
+    expect.stringContaining('Roller3'),
+    expect.stringContaining('Roller2'),
+    expect.stringContaining('Roller1'),
+  ]);
+  click(/Recent rolls/i);
+  expect(
+    screen
+      .getAllByRole('button', { name: /Watch Roller/ })
+      .map((b) => b.getAttribute('aria-label'))
+  ).toEqual([
+    expect.stringContaining('Roller3'),
+    expect.stringContaining('Roller2'),
+    expect.stringContaining('Roller1'),
+    expect.stringContaining('Roller0'),
+  ]);
+  expect(prepare).toHaveBeenCalledTimes(4);
+});
+
+it('keeps active simulations keyed when recent ranks reorder in Strict Mode', async () => {
+  const a = cue('a', 'A'),
+    b = cue('b', 'B');
+  const show = (first: number, second: number) => (
+    <StrictMode>
+      <RollHistoryContext.Provider
+        value={{
+          links: new Map(),
+          actions: new Map([
+            [a.experienceId, { order: first, icon: null, detail: '' }],
+            [b.experienceId, { order: second, icon: null, detail: '' }],
+          ]),
+        }}
+      >
+        <LiveDiceDrawer
+          active={[a, b]}
+          openExperienceIds={new Set([a.experienceId, b.experienceId])}
+        />
+      </RollHistoryContext.Provider>
+    </StrictMode>
+  );
+  const ui = render(show(0, 1));
+  await tick(500);
+  ui.rerender(show(1, 0));
+  await tick(2500);
+  await tick(2500);
+  expect(prepare).toHaveBeenCalledTimes(2);
+  expect(a.finish).toHaveBeenCalledExactlyOnceWith('settled');
+  expect(b.finish).toHaveBeenCalledExactlyOnceWith('settled');
 });

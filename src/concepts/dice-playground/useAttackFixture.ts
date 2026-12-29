@@ -36,7 +36,7 @@ const spent = create(RollSchema, {
     },
   ],
 });
-const hit = create(AttackActSchema, {
+export const hit = create(AttackActSchema, {
   by,
   roll: opening,
   outcome: AttackOutcome.HIT,
@@ -52,7 +52,7 @@ const hit = create(AttackActSchema, {
     },
   ],
 });
-const miss = create(AttackActSchema, {
+export const miss = create(AttackActSchema, {
   by,
   outcome: AttackOutcome.MISS,
   roll: {
@@ -62,6 +62,8 @@ const miss = create(AttackActSchema, {
     modifiers: [{ source: 'Attack bonus', value: 5 }],
   },
 });
+
+export const inspiredHit = create(AttackActSchema, { ...hit, roll: spent });
 
 // The bench chooses between recorded outcomes. Only the real session dock can
 // answer a live offer. The same director releases both groups in either case.
@@ -83,9 +85,6 @@ export function useAttackFixture() {
   return {
     play,
     start,
-    answer: (spend: boolean) =>
-      play?.appendOutcome(
-        spend ? create(AttackActSchema, { ...hit, roll: spent }) : hit
-      ),
+    answer: (spend: boolean) => play?.appendOutcome(spend ? inspiredHit : hit),
   };
 }

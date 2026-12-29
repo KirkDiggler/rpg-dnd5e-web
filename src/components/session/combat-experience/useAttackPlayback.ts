@@ -169,11 +169,22 @@ export function useAttackPlayback(
   const held = new Set<string>();
   const causes = new Set<string>();
   const settledWindows = new Set<string>();
+  const storyExperiences = new Map<string, string>();
   for (const { start: r, final } of records) {
     const play = plays.get(r.key);
     if (r.act?.body.case === 'clock' && play?.openingSettled)
       settledWindows.add(actStoryId(r.act, r.actIndex ?? 0));
-    if (play?.resolved) continue;
+    if (play?.resolved) {
+      // A paused attack starts on a window, but Just Happened presents the
+      // final swing. Use the reconciled record, never a roller or parsed ID.
+      const outcome = final ?? r;
+      if (outcome.act?.body.case === 'attack')
+        storyExperiences.set(
+          actStoryId(outcome.act, outcome.actIndex ?? 0),
+          play.experienceId
+        );
+      continue;
+    }
     if (play) openExperienceIds.add(play.experienceId);
     if (play?.active) {
       active.push(play.active);
@@ -202,6 +213,7 @@ export function useAttackPlayback(
   return {
     active,
     openExperienceIds,
+    storyExperiences,
     settledWindows,
     pendingCauses: causes,
     verdicts,

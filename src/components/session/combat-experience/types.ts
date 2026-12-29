@@ -322,6 +322,8 @@ interface CombatExperienceBaseProps {
   actionUtilityControls?: ReactNode;
   /** Optional companion above the organized HUD's Wait / End turn control. */
   turnAccessory?: ReactNode;
+  /** Released attack Story ID → exact drawer experience in this seat. */
+  storyExperiences?: ReadonlyMap<string, string>;
   /** Readable operation feedback; distinct from action/roll pacing authority. */
   sceneNotice?: ReactNode;
   /** Presentation-only readable pacing notice; authority is already ingested. */

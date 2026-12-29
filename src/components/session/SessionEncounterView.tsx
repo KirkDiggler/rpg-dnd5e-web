@@ -2385,6 +2385,9 @@ function SessionEncounterScope({
             />
           )}
           <CombatExperience
+            storyExperiences={
+              DiceRenderer ? combat.storyExperiences : undefined
+            }
             turnAccessory={
               DiceRenderer && (
                 <>

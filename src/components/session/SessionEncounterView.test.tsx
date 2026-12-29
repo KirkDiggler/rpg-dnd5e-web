@@ -3562,6 +3562,16 @@ describe('SessionEncounterView production combat integration', () => {
     expect(screen.getByTestId('session-combat-log').textContent).toMatch(
       /miss/i
     );
+    const inspect = await screen.findByRole('button', {
+      name: /Inspect dice for Miss:/,
+    });
+    fireEvent.click(inspect);
+    expect(
+      await within(drawer).findByRole('region', { name: /dice tray/ })
+    ).toBeTruthy();
+    expect(
+      within(drawer).getByRole('button', { name: 'Recent rolls' })
+    ).toBeTruthy();
     expect(hoisted.attackFn).not.toHaveBeenCalled();
   }, 15000);
 
@@ -4252,6 +4262,17 @@ describe('SessionEncounterView production combat integration', () => {
           ).toContain('11'),
         { timeout: 13000 }
       );
+      const inspect = await screen.findByRole('button', {
+        name: /Inspect dice for Attack:/,
+      });
+      fireEvent.click(inspect);
+      const drawer = screen.getByRole('group', { name: 'Table rolls' });
+      expect(
+        await within(drawer).findByRole('region', { name: /dice tray/ })
+      ).toBeTruthy();
+      expect(
+        within(drawer).getByRole('button', { name: /Collapse/ }).textContent
+      ).toContain(answer === 'spend' ? '26' : '20');
       expect(exits).toEqual(Array(releases.size).fill('settled'));
       expect(Array.from(releases.values(), (t) => t.kind)).toEqual(
         answer === 'spend'
