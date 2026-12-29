@@ -128,14 +128,16 @@ export function LiveDiceDrawer({
   if (!entries.length) return null;
   const rank = (entry: Entry, index: number) =>
     recent?.actions?.get(entry.id)?.order ??
-    (recent?.actions?.size ?? 0) + index;
-  const newest = recent
+    (entry.activeId || openExperienceIds.has(entry.id)
+      ? (recent?.actions?.size ?? 0) + index
+      : index - entries.length);
+  const ordered = recent
     ? entries
         .map((entry, index) => ({ entry, rank: rank(entry, index) }))
         .sort((a, b) => b.rank - a.rank)
-        .slice(0, 3)
-        .map((item) => item.entry)
-    : [];
+        .map(({ entry }) => entry)
+    : entries;
+  const newest = recent ? ordered.slice(0, 3) : [];
   return (
     <div
       role="group"
@@ -165,7 +167,7 @@ export function LiveDiceDrawer({
           {all ? 'Roll history' : 'Recent rolls'} <span>{all ? '×' : '›'}</span>
         </button>
       )}
-      {entries.map((entry, index) => {
+      {ordered.map((entry) => {
         if (
           recent &&
           !all &&
@@ -185,7 +187,7 @@ export function LiveDiceDrawer({
             key={entry.id}
             entry={entry}
             live={pending}
-            order={recent ? -rank(entry, index) : undefined}
+            recent={!!recent}
             retained={!recent && !live && !openExperienceIds.has(entry.id)}
             expanded={open === entry.id}
             toggle={() => setOpen(open === entry.id ? undefined : entry.id)}
@@ -203,7 +205,7 @@ interface EntryProps {
   live?: LiveThrow;
   expanded: boolean;
   retained: boolean;
-  order?: number;
+  recent: boolean;
   toggle: () => void;
   remember: (snapshot: Snapshot) => void;
   forget: (id: string) => void;
@@ -214,7 +216,7 @@ function Experience({
   live,
   expanded,
   retained,
-  order,
+  recent,
   toggle,
   remember,
   forget,
@@ -281,7 +283,7 @@ function Experience({
     <section
       ref={lane}
       className={styles.lane}
-      style={{ borderLeftColor: colour, order }}
+      style={{ borderLeftColor: colour }}
       data-open={expanded}
       onMouseEnter={() => setInspecting(true)}
       onMouseLeave={() => setInspecting(false)}
@@ -370,16 +372,13 @@ function Experience({
         onClick={toggle}
       >
         <span className={styles.heading}>
-          {order !== undefined &&
+          {recent &&
             (action?.icon ?? <Icon size={16} color={colour} aria-hidden />)}
-          <b
-            style={{ color: order === undefined ? colour : undefined }}
-            title={name}
-          >
+          <b style={{ color: !recent ? colour : undefined }} title={name}>
             {name}
           </b>
           <span title={root.label}>
-            {order !== undefined
+            {recent
               ? root.kind === 'attack'
                 ? 'Strike'
                 : labels[root.kind]
@@ -390,7 +389,7 @@ function Experience({
           {expanded ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
         </span>
         <RollLines settled={settled} current={current} />
-        {order !== undefined && expanded && (
+        {recent && expanded && (
           <span className={styles.breakdown}>
             {settled.map(({ cue, playback }) => (
               <span key={cue.id}>

@@ -12,7 +12,7 @@ import { createAttackAuthorityFixture } from './presentation.test-fixtures';
 import { useAttackPlayback } from './useAttackPlayback';
 import { useCombatPresentation } from './useCombatPresentation';
 
-function setup(viewer: string) {
+function setup(viewer: string, index = 0) {
   const fixture = createAttackAuthorityFixture();
   const strike = fixture.act;
   if (strike.body.case !== 'attack') throw Error();
@@ -51,7 +51,21 @@ function setup(viewer: string) {
       });
       return {
         raw,
-        shown: useAttackPlayback(raw, paused ? new Set([id]) : new Set()),
+        shown: useAttackPlayback(
+          index
+            ? {
+                ...raw,
+                state: {
+                  ...raw.state,
+                  presentations: raw.state.presentations.map((r) => ({
+                    ...r,
+                    actIndex: index,
+                  })),
+                },
+              }
+            : raw,
+          paused ? new Set([id]) : new Set()
+        ),
       };
     },
     { initialProps: { paused: true, member: viewer } }
@@ -124,6 +138,19 @@ describe('attack release after combat pacing', () => {
       expect(result.current.shown.diceEvents).toEqual([]);
     }
   );
+  it('links the released attack using its nonzero act index', () => {
+    const { result, rerender, attack } = setup('witness', 1);
+    rerender({ paused: false, member: 'witness' });
+    act(() =>
+      result.current.raw.acceptStreamActs([attack], { source: 'live' })
+    );
+    const experienceId = result.current.shown.active[0]!.experienceId;
+    act(() => result.current.shown.active[0]!.finish('settled'));
+    act(() => result.current.shown.active[0]!.finish('settled'));
+    expect(result.current.shown.storyExperiences).toEqual(
+      new Map([[actStoryId(attack, 1), experienceId]])
+    );
+  });
   it('lets another roller progress while the first roller queues a second attack', () => {
     const { result, rerender, attack } = setup('witness');
     rerender({ paused: false, member: 'witness' });
