@@ -2808,6 +2808,8 @@ function SessionEncounterScope({
             {runEnded === null && <TablesRefused refused={tables.refused} />}
             {runEnded === null && seatedTable && (
               <TablePanel
+                tavern
+                key={JSON.stringify([sessionId, member, seatedTable.id])}
                 table={seatedTable}
                 viewerMember={member}
                 memberNames={publicMemberNames}

@@ -1,5 +1,5 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { type Mesh, MeshStandardMaterial } from 'three';
 import { numberedDie } from './numberedDie';
 import { describeDie, type DiePresentation } from './presentation';
@@ -8,7 +8,12 @@ import { railWidth, settledRail } from './settledRail';
 import type { Sides } from './shapes';
 import { dieScale, fps, halfDepth, halfWidth, type Throw } from './toss';
 
+interface Selection {
+  picked: readonly number[];
+  toggle: (index: number) => void;
+}
 interface TrayProps {
+  selection?: Selection;
   playback?: Playback;
   sides: Sides;
 }
@@ -26,6 +31,7 @@ function Dice({
   sides,
   rail,
   empty,
+  selection,
 }: TrayProps & { rail: Rail; empty: boolean }) {
   const rolls = playback?.rolls;
   // The tray owns the GPU resources. Share by finish (not owner or reason),
@@ -65,7 +71,13 @@ function Dice({
     <>
       <group position={[inset, 0, 0]} scale={1 - inset / halfWidth}>
         {assets.slice(0, count).map((asset, index) => (
-          <Die key={index} asset={asset} playback={playback} index={index} />
+          <Die
+            key={index}
+            asset={asset}
+            playback={playback}
+            index={index}
+            selection={selection}
+          />
         ))}
       </group>
       {rail.map((parked, index) => (
@@ -84,7 +96,9 @@ function Die({
   asset,
   index: i,
   parked,
+  selection,
 }: {
+  selection?: Selection;
   parked?: Rail[number];
   playback?: Playback;
   asset: ReturnType<typeof numberedDie>;
@@ -94,6 +108,16 @@ function Die({
   const presentation =
     parked?.roll.presentation ?? playback?.rolls[i].presentation;
   const canvas = useThree((s) => s.gl.domElement);
+  const [hovered, setHovered] = useState(false);
+  const clickable = hovered && !!selection;
+  useEffect(() => {
+    if (!clickable) return;
+    const previous = canvas.style.cursor;
+    canvas.style.cursor = 'pointer';
+    return () => {
+      canvas.style.cursor = previous;
+    };
+  }, [canvas, clickable]);
   const title = parked
     ? [
         `d${parked.roll.sides}: ${parked.roll.value}`,
@@ -111,7 +135,8 @@ function Die({
   );
   const { geometry, texture, upright, height } = asset;
   const invalidate = useThree((s) => s.invalidate);
-  useEffect(() => invalidate(), [playback, invalidate]);
+  const picked = selection?.picked.includes(i) ?? false;
+  useEffect(() => invalidate(), [playback, invalidate, picked]);
   useFrame(() => {
     if (!playback) return;
     const { rolls, start, duration } = playback;
@@ -127,7 +152,9 @@ function Die({
     const roll = rolls[i];
     const mesh = ref.current;
     if (!mesh || !(mesh.material instanceof MeshStandardMaterial)) return;
-    mesh.material.emissive.setHex(cue?.index === i ? 0x9c570b : 0);
+    mesh.material.emissive.setHex(
+      picked ? 0x99500a : cue?.index === i ? 0x9c570b : 0
+    );
     mesh.material.color.setScalar(
       frame === last && playback.kept?.[i] === false ? 0.25 : 1
     );
@@ -135,6 +162,7 @@ function Die({
       a = roll.frames[index],
       b = roll.frames[Math.min(index + 1, last)];
     mesh.position.lerpVectors(a.position, b.position, frame - index);
+    if (picked) mesh.position.y += 0.22;
     mesh.quaternion.slerpQuaternions(a.rotation, b.rotation, frame - index);
     if (frame < last) invalidate();
   });
@@ -143,11 +171,21 @@ function Die({
     <mesh
       scale={parked?.scale ?? dieScale(count)}
       ref={ref}
+      onClick={
+        selection
+          ? (e) => {
+              e.stopPropagation();
+              selection.toggle(i);
+            }
+          : undefined
+      }
       onPointerOver={(e) => {
         e.stopPropagation();
+        setHovered(true);
         canvas.title = title;
       }}
       onPointerOut={() => {
+        setHovered(false);
         canvas.removeAttribute('title');
       }}
       castShadow
@@ -172,7 +210,13 @@ export function TossTray({
   sides,
   empty = false,
   previous,
-}: TrayProps & { empty?: boolean; previous?: readonly Playback[] }) {
+  selection,
+  tabletop = false,
+}: TrayProps & {
+  empty?: boolean;
+  previous?: readonly Playback[];
+  tabletop?: boolean;
+}) {
   const rail = useMemo(() => settledRail(previous ?? []), [previous]);
   return (
     <Canvas
@@ -195,20 +239,25 @@ export function TossTray({
       />
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[halfWidth * 2, halfDepth * 2]} />
-        <meshStandardMaterial color="#183638" roughness={1} />
+        {tabletop ? (
+          <shadowMaterial transparent opacity={0.52} />
+        ) : (
+          <meshStandardMaterial color="#183638" roughness={1} />
+        )}
       </mesh>
-      {[-1, 1].map((side) => (
-        <group key={side}>
-          <mesh position={[0, 0.15, side * (halfDepth + 0.08)]} receiveShadow>
-            <boxGeometry args={[halfWidth * 2 + 0.32, 0.3, 0.16]} />
-            <meshStandardMaterial color="#886b44" />
-          </mesh>
-          <mesh position={[side * (halfWidth + 0.08), 0.15, 0]} receiveShadow>
-            <boxGeometry args={[0.16, 0.3, halfDepth * 2]} />
-            <meshStandardMaterial color="#886b44" />
-          </mesh>
-        </group>
-      ))}
+      {!tabletop &&
+        [-1, 1].map((side) => (
+          <group key={side}>
+            <mesh position={[0, 0.15, side * (halfDepth + 0.08)]} receiveShadow>
+              <boxGeometry args={[halfWidth * 2 + 0.32, 0.3, 0.16]} />
+              <meshStandardMaterial color="#886b44" />
+            </mesh>
+            <mesh position={[side * (halfWidth + 0.08), 0.15, 0]} receiveShadow>
+              <boxGeometry args={[0.16, 0.3, halfDepth * 2]} />
+              <meshStandardMaterial color="#886b44" />
+            </mesh>
+          </group>
+        ))}
       {rail.length > 0 && (
         <group>
           <mesh
@@ -231,6 +280,7 @@ export function TossTray({
         playback={playback}
         empty={empty}
         rail={rail}
+        selection={selection}
       />
     </Canvas>
   );

@@ -1,25 +1,36 @@
 import type { UseTableHandsResult } from '@/api/useTableHands';
 import type { TableMove } from '@/api/useTableMove';
+import { LiveDiceDrawer } from '@/components/ui/dice/LiveDiceDrawer';
+import { supportedPool } from '@/components/ui/dice/playground/poolLimits';
+import { RollHistoryContext } from '@/components/ui/dice/RollHistoryContext';
 import type { TableStepAct } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
-import type { GameTable } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
-import { useEffect, useRef, useState } from 'react';
+import {
+  TableMoveSend,
+  type GameTable,
+} from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ShowRing } from './CupControls';
 import { gameListsDice } from './gameListsDice';
 import { wordFor } from './gameWords';
-import { useOwnSeatFlags, usePrivateLines } from './ownSeat';
+import { HandHistory } from './HandHistory';
+import { handKey, useOwnSeatFlags, usePrivateLines } from './ownSeat';
 import { TableControls } from './TableControls';
 import { TableDice } from './TableDice';
 import { TableHands } from './TableHands';
-import type { ViewerAnswer } from './tableOffers';
+import { isOffered, showPlan, type ViewerAnswer } from './tableOffers';
 import styles from './TablePanel.module.css';
 import { TableRollWorking } from './TableRollWorking';
 import { tableControls } from './tableState';
 import { tableStepLine } from './tableStepLine';
 import { TableView } from './TableView';
-import { myCupKey, type RollAck, useCupShow } from './useCupShow';
+import skin from './TavernTable.module.css';
+import { myCupKey, useCupShow, type RollAck } from './useCupShow';
 import { usePlayOn } from './usePlayOn';
+import { useTableChecks } from './useTableChecks';
 import { turnDeadlineMs, useTurnPicker } from './useTurnPicker';
 
 export interface TablePanelProps {
+  tavern?: boolean;
   table: GameTable;
   viewerMember: string;
   memberNames: ReadonlyMap<string, string>;
@@ -42,7 +53,7 @@ export interface TablePanelProps {
    * the controls are worked out from the table alone, as before.
    */
   answer?: ViewerAnswer;
-  /** Sends my Show; the panel has no Show button, the client sends it. */
+  /** Sends Show. Timed cups with viewer offers wait for the roller. */
   onShow?: (options: { timeoutMs: number }) => Promise<void>;
   /** A Show that failed for a reason other than being early. */
   onShowFailed?: (error: unknown) => void;
@@ -98,6 +109,11 @@ function Picker({
   onTurnChoose,
   turnAllowed,
   onKeepQueued,
+  manualCup,
+  tavern,
+  showControl,
+  compact,
+  onCompact,
   answer,
 }: Pick<
   TablePanelProps,
@@ -111,6 +127,11 @@ function Picker({
 > & {
   /** Told whether a keep is queued under my cup (it ends the grace). */
   onKeepQueued: (queued: boolean) => void;
+  manualCup: boolean;
+  tavern: boolean;
+  showControl: ReactNode;
+  compact: boolean;
+  onCompact: (compact: boolean) => void;
   turning: number | null;
   turningMove: string;
   turnBusy: boolean;
@@ -138,7 +159,7 @@ function Picker({
   // lifted under does not list it. A queued keep never decides it is legal.
   const liftedAt = useRef<number | null>(null);
   useEffect(() => {
-    if (!keepQueued || cupDown) {
+    if (!keepQueued || cupDown || manualCup) {
       liftedAt.current = null;
       return;
     }
@@ -155,7 +176,7 @@ function Picker({
     if (liftedAt.current === null) liftedAt.current = seq;
     else if (seq > liftedAt.current) setKeepQueued(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [keepQueued, cupDown, controls.keep, answer?.seq]);
+  }, [keepQueued, cupDown, controls.keep, answer?.seq, manualCup]);
   // The panel needs to know a keep is waiting: it ends the grace after a turn.
   useEffect(() => {
     onKeepQueued(keepQueued);
@@ -173,7 +194,22 @@ function Picker({
         memberNames={memberNames}
         selected={selected}
         onToggle={toggle}
-        canTurn={turnAllowed && controls.turn !== null}
+        manualCup={manualCup}
+        showControl={showControl}
+        tavern={tavern}
+        showResult={!behind}
+        tray={{
+          compact,
+          onCompact,
+          canPick:
+            !busy &&
+            !turnBusy &&
+            !manualCup &&
+            (cupDown ||
+              !answer?.offers ||
+              isOffered(answer.offers, TableMoveSend.KEEP)),
+        }}
+        canTurn={turnAllowed && controls.turn !== null && (!manualCup || !busy)}
         turnOffers={controls.turns}
         turningMove={turningMove}
         keepAtLeast={
@@ -193,10 +229,12 @@ function Picker({
         onRoll={() => onMove({ case: 'roll', value: {} })}
         onWatch={() => onMove({ case: 'watch', value: {} })}
         keepQueued={keepQueued}
+        hideKeep={manualCup}
         dice={gameListsDice(table.game)}
         words={table.game?.words}
         watchingNext={answer?.watchingNext}
         onKeep={() => {
+          if (manualCup) return;
           const keep: TableMove = {
             case: 'keep',
             value: { picks: [...selected].sort((a, b) => a - b) },
@@ -233,7 +271,18 @@ function Picker({
  * The table the viewer sits at. It renders the latest table the server sent
  * and offers the moves it will accept; it computes nothing.
  */
-export function TablePanel({
+export function TablePanel(props: TablePanelProps) {
+  return (
+    <SeatedPanel
+      key={JSON.stringify([props.table.id, props.viewerMember])}
+      {...props}
+    />
+  );
+}
+const checkHistory = { links: new Map<string, () => void>() };
+const noOpenChecks = new Set<string>();
+function SeatedPanel({
+  tavern = false,
   table: rawTable,
   viewerMember,
   memberNames,
@@ -260,7 +309,7 @@ export function TablePanel({
   // My own watching and turned flags stay for the hand: a public step's table
   // carries them for no one.
   const table = useOwnSeatFlags(rawTable, viewerMember);
-  const privateLines = usePrivateLines(
+  const allPrivateLines = usePrivateLines(
     playing,
     rawTable,
     viewerMember,
@@ -277,6 +326,23 @@ export function TablePanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [turnedNow]);
   const cupKey = myCupKey(table, viewerMember);
+  const beat = (table.game?.rollBeatSeconds ?? 0) * 1000;
+  const manualCup = !!(cupKey && beat > 0 && onShow && answer?.offers);
+  const [requested, setRequested] = useState<string | null>(null);
+  const requestKey = manualCup
+    ? JSON.stringify([table.id, viewerMember, cupKey])
+    : null;
+  const showing = manualCup && requested === requestKey;
+  const plan = showPlan(answer);
+  useEffect(() => {
+    if (!requestKey || plan.kind === 'none') setRequested(null);
+  }, [requestKey, plan.kind]);
+  const readyAt =
+    plan.kind === 'due'
+      ? plan.at
+      : rollAck && rollAck !== 'pending'
+        ? rollAck.at + beat
+        : 0;
   const picker = useTurnPicker({
     cupKey,
     deadlineMs: turnDeadlineMs(table.game?.rollBeatSeconds ?? 0),
@@ -307,6 +373,7 @@ export function TablePanel({
   // grace (the Show then goes at the original beat end, at once when passed),
   // and so does the last turn allowed: nothing is left to wait for.
   const [keepWaiting, setKeepWaiting] = useState(false);
+  const [compact, setCompact] = useState(false);
   const offeredTurns = tableControls(
     table,
     viewerMember,
@@ -335,8 +402,11 @@ export function TablePanel({
     table,
     viewerMember,
     behind,
-    hold: picker.turning !== null,
-    restartAt: mayTurnMore && !keepWaiting ? picker.restartAt : null,
+    hold:
+      picker.turning !== null ||
+      (manualCup && (!showing || busy || picker.busy)),
+    restartAt:
+      !manualCup && mayTurnMore && !keepWaiting ? picker.restartAt : null,
     rollAck: onShow ? rollAck : 'pending',
     answer,
     send: onShow ?? (async () => {}),
@@ -368,14 +438,61 @@ export function TablePanel({
   // The game's own word for its hand (`TableGame.words`), or today's.
   const handWord = wordFor(game?.words, 'hand', 'one', 'hand');
 
+  const felt =
+    tavern &&
+    table.seats.length <= 8 &&
+    !!game &&
+    !!supportedPool(game.sides, game.dice);
+  const handId = handKey(table);
+  const checks = useTableChecks(
+    felt ? handId : null,
+    viewerMember,
+    memberNames,
+    playing,
+    caughtUp
+  );
+  const privateLines = allPrivateLines.filter(
+    (l) => !l.roll || !checks.pending.has(l.roll)
+  );
   return (
     <TableView
+      tavern={
+        felt
+          ? {
+              compact,
+              toggle: () => setCompact(!compact),
+              history: (
+                <aside className={skin.sidebar}>
+                  <div className={skin.checks}>
+                    <RollHistoryContext.Provider value={checkHistory}>
+                      <LiveDiceDrawer
+                        key={checks.scope}
+                        inline
+                        active={checks.active}
+                        openExperienceIds={noOpenChecks}
+                      />
+                    </RollHistoryContext.Provider>
+                  </div>
+                  <HandHistory
+                    key={JSON.stringify([viewerMember, handId])}
+                    hand={handId}
+                    playing={playing}
+                    caughtUp={caughtUp}
+                    names={memberNames}
+                    sides={game.sides}
+                    label={`${wordFor(game.words, 'hand', 'one', 'Hand', true)} history`}
+                  />
+                </aside>
+              ),
+            }
+          : undefined
+      }
       table={table}
       viewerMember={viewerMember}
       memberNames={memberNames}
       walletCopper={walletCopper}
       showResult={showResult}
-      line={line}
+      line={line?.roll && checks.pending.has(line.roll) ? null : line}
     >
       {notice && (
         <div className={styles.hint} role="alert" data-testid="table-notice">
@@ -406,10 +523,33 @@ export function TablePanel({
           )}
       <Picker
         key={pickerKey}
+        tavern={felt}
+        showControl={
+          manualCup &&
+          plan.kind !== 'none' && (
+            <ShowRing
+              key={`${requestKey}|${readyAt}`}
+              readyAt={readyAt}
+              beat={beat}
+              disabled={
+                behind ||
+                busy ||
+                showing ||
+                picker.busy ||
+                rollAck === 'pending'
+              }
+              onShow={() => {
+                picker.cancel();
+                setRequested(requestKey);
+              }}
+            />
+          )
+        }
+        manualCup={manualCup}
         table={table}
         viewerMember={viewerMember}
         memberNames={memberNames}
-        busy={busy || behind}
+        busy={busy || behind || showing}
         behind={behind}
         onMove={onMove}
         turning={turning}
@@ -417,6 +557,8 @@ export function TablePanel({
         turnBusy={picker.busy}
         turnAllowed={turnAllowed}
         onKeepQueued={setKeepWaiting}
+        compact={compact}
+        onCompact={setCompact}
         answer={answer}
         onTurnStart={picker.start}
         onTurnCancel={picker.cancel}

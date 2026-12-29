@@ -30,6 +30,12 @@
   color: #edf3f7;
   pointer-events: none;
 }
+.stack[data-inline='true'] {
+  position: static;
+  width: 100%;
+  max-height: none;
+  overflow: visible;
+}
 .historyToggle {
   position: sticky;
   top: 0;

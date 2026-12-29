@@ -25,10 +25,18 @@ import { WeaponAttachmentConcept } from './weapon-attachment/WeaponAttachmentCon
 import { WorldBuildingConcept } from './world-building/WorldBuildingConcept';
 
 import DiceHud from './dice-playground/DiceHud';
+const LadysFavor = lazy(async () => ({
+  default: (await import('./ladys-favor/LadysFavor')).LadysFavor,
+}));
+const TavernTable = lazy(async () => ({
+  default: (await import('./ladys-favor/TavernTable')).TavernTable,
+}));
 const DicePlayground = lazy(() => import('./dice-playground/DicePlayground'));
 
 type ConceptPage =
   | 'dice-hud'
+  | 'tavern-table'
+  | 'ladys-favor'
   | 'dice-playground'
   | 'action-information'
   | 'attack-die-3d'
@@ -66,6 +74,8 @@ const CONCEPT_PAGES: { id: ConceptPage; label: string }[] = [
   { id: 'just-roll', label: 'Just Roll' },
   { id: 'dice-playground', label: 'Dice Playground' },
   { id: 'dice-hud', label: 'Dice HUD' },
+  { id: 'tavern-table', label: 'Tavern table' },
+  { id: 'ladys-favor', label: "Lady's Favor" },
   { id: 'fog-of-war', label: 'Fog of War' },
   { id: 'dungeon-intel', label: 'Dungeon Intel' },
   { id: 'session-combat', label: 'Session Combat' },
@@ -99,6 +109,15 @@ export function ConceptsView({ onBack, compositionSource }: ConceptsViewProps) {
     : 'class-selection';
 
   const [activePage, setActivePage] = useState<ConceptPage>(initialPage);
+  if (
+    activePage === 'tavern-table' &&
+    new URLSearchParams(window.location.search).get('preview') === '1'
+  )
+    return (
+      <Suspense fallback={null}>
+        <TavernTable />
+      </Suspense>
+    );
 
   return (
     <div
@@ -175,6 +194,16 @@ export function ConceptsView({ onBack, compositionSource }: ConceptsViewProps) {
         {activePage === 'combat-pacing' && <CombatPacingConcept />}
         {activePage === 'just-roll' && <JustRollConcept />}
         {activePage === 'dice-hud' && <DiceHud />}
+        {activePage === 'tavern-table' && (
+          <Suspense fallback={null}>
+            <TavernTable />
+          </Suspense>
+        )}
+        {activePage === 'ladys-favor' && (
+          <Suspense fallback={null}>
+            <LadysFavor />
+          </Suspense>
+        )}
         {activePage === 'dice-playground' && (
           <Suspense fallback="Loading dice…">
             <DicePlayground />
