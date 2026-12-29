@@ -45,7 +45,7 @@ export function getDamageSourceDisplay(source: string): DamageSourceDisplay {
     };
   }
 
-  // Fighting styles (dnd5e:conditions:fighting_style_*)
+  // Fighting styles (dnd5e:statuses:fighting_style_*)
   if (source.includes('fighting_style_dueling')) {
     return {
       icon: '🤺',
@@ -99,7 +99,7 @@ export function getDamageSourceDisplay(source: string): DamageSourceDisplay {
 
 /**
  * Format a source string into a readable label.
- * Handles patterns like "dnd5e:conditions:some_effect" -> "Some Effect"
+ * Handles patterns like "dnd5e:statuses:some_effect" -> "Some Effect"
  *
  * Title Case over the shared reading rule: `refLabel` turns the ref's
  * whole id into words (and reads a bare legacy source like

@@ -34,6 +34,16 @@ it('uses the disclosed verdict, never a comparison, and does not invent missing 
     passed: true,
     target: 'AC 15',
   });
+  for (const roll of [undefined, { total: 9 }]) {
+    const undisclosed = create(ActSchema, {
+      body: { case: 'attack', value: { outcome: AttackOutcome.HIT, roll } },
+    });
+    expect(releasedVerdict(undisclosed)).toEqual({
+      label: 'Hit',
+      passed: true,
+      target: undefined,
+    });
+  }
   expect(releasedVerdict(attack(AttackOutcome.UNSPECIFIED))).toBeUndefined();
   expect(releasedVerdict(attack(AttackOutcome.WARDED))).toBeUndefined();
 });

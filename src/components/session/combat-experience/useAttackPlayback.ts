@@ -78,7 +78,10 @@ export function useAttackPlayback(
             final.eventSource !== 'live' ||
             final.authority.roller !== start.authority.roller)
         )
-          return [];
+          // A catch-up outcome cannot take over a live opening's release.
+          return final.eventSource !== 'live' && start.settlement === 'armed'
+            ? [{ start }]
+            : [];
         return [{ start, final }];
       }
       return ordinary(start) &&

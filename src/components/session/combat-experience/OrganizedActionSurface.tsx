@@ -29,6 +29,7 @@ import {
   type OrganizedActionSection,
 } from './organizedActionPresentation';
 import type { QuickOverflowGroup } from './quickOverflow';
+import { shortfallText } from './shortfallText';
 import { useQuickOverflow } from './useQuickOverflow';
 
 function declarationLabel(declaration: Declaration): string {
@@ -516,7 +517,7 @@ function CollectionActionSurface({
             !authorityFresh
               ? 'Actions may be out of date'
               : !inspectedDeclaration.available
-                ? inspectedDeclaration.why?.text || 'Unavailable'
+                ? shortfallText(inspectedDeclaration.why) || 'Unavailable'
                 : null
           }
         />
