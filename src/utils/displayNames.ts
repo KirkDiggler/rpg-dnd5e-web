@@ -2,7 +2,9 @@ import {
   Class,
   MonsterType,
   Race,
+  Subclass,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/v1alpha1/enums_pb';
+import type { EnumDisplayInfo } from '../components/choices/EnumChoice';
 
 // Race display names
 export function getRaceDisplayName(raceEnum: Race): string {
@@ -39,6 +41,41 @@ export function getClassDisplayName(classEnum: Class): string {
     [Class.WIZARD]: 'Wizard',
   };
   return classNames[classEnum] || 'Unknown Class';
+}
+
+/**
+ * How a subclass reads on screen.
+ *
+ * NAMES, NOT A MENU. This says what a Subclass value is called; it never says
+ * which subclasses may be picked. The options a level offers come from the
+ * server's SubclassOptions, and a value this table does not know still reads
+ * as a readable form of its enum name, so a subclass the server adds shows up
+ * without a client change.
+ */
+const subclassInfo: Partial<Record<Subclass, EnumDisplayInfo>> = {
+  [Subclass.CHAMPION]: {
+    name: 'Champion',
+    description:
+      'Improved Critical: your weapon attacks score a critical hit on a roll of 19 or 20.',
+  },
+};
+
+function readableEnumName(subclass: Subclass): string {
+  const key = Subclass[subclass];
+  if (!key) return 'Unknown';
+  return key
+    .toLowerCase()
+    .split('_')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
+
+export function getSubclassInfo(subclass: Subclass): EnumDisplayInfo {
+  return subclassInfo[subclass] ?? { name: readableEnumName(subclass) };
+}
+
+export function getSubclassDisplayName(subclass: Subclass): string {
+  return getSubclassInfo(subclass).name;
 }
 
 // Format character level and class/race

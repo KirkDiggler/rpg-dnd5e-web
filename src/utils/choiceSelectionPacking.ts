@@ -8,6 +8,7 @@ import type {
   FightingStyle,
   Language,
   Skill,
+  Subclass,
   Tool,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/v1alpha1/enums_pb';
 import {
@@ -18,6 +19,7 @@ import {
   convertLanguageChoiceToProto,
   convertSkillChoiceToProto,
   convertSpellChoiceToProto,
+  convertSubclassChoiceToProto,
   convertToolChoiceToProto,
 } from './choiceConverter';
 
@@ -91,6 +93,15 @@ export function packChoiceSelection(
       if (typeof style !== 'number') return null;
       return convertFeatureChoiceToProto(
         { choiceId, featureId: choiceId, selection: style as FightingStyle },
+        source
+      );
+    }
+    case ChoiceCategory.SUBCLASS: {
+      const subclass = selections[0];
+      if (typeof subclass !== 'number') return null;
+      return convertSubclassChoiceToProto(
+        choiceId,
+        subclass as Subclass,
         source
       );
     }
