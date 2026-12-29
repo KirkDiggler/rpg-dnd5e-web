@@ -949,8 +949,16 @@ function markConflicted(
       ? Object.freeze({ ...identity, conflicted: true })
       : identity
   );
+  // A superseded opening and its outcome share one release. Once the
+  // outcome conflicts, its still-armed opening has no independent map die
+  // and cannot be released through the conflicted current presentation.
+  const cancelled = new Set([key]);
+  for (const record of state.presentations) {
+    if (record.supersededByOutcome === key && record.settlement === 'armed')
+      cancelled.add(record.key);
+  }
   const presentations = state.presentations.map((record) =>
-    record.key === key && !record.conflicted
+    cancelled.has(record.key) && !record.conflicted
       ? Object.freeze({
           ...record,
           request: undefined,
@@ -974,7 +982,7 @@ function markConflicted(
     presentations: Object.freeze(presentations),
     otherStory: Object.freeze(otherStory),
     pendingLocalKeys: Object.freeze(
-      state.pendingLocalKeys.filter((pendingKey) => pendingKey !== key)
+      state.pendingLocalKeys.filter((pendingKey) => !cancelled.has(pendingKey))
     ),
     diceEvents: diceEventsFor(presentations),
   });

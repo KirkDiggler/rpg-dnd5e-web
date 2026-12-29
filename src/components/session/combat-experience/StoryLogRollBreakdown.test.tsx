@@ -38,6 +38,8 @@ describe('roll breakdown from Roll', () => {
           sourceRef: '',
           sourceId: '',
           sourceLabel: '',
+          originKind: '',
+          originId: '',
         },
         {
           $typeName: 'dnd5e.api.session.v1alpha2.RollModifier',
@@ -46,6 +48,8 @@ describe('roll breakdown from Roll', () => {
           sourceRef: '',
           sourceId: '',
           sourceLabel: '',
+          originKind: '',
+          originId: '',
         },
       ];
       const fact = {
@@ -174,18 +178,22 @@ describe('attack influences from Roll', () => {
       {
         $typeName: 'dnd5e.api.session.v1alpha2.RollInfluence',
         kind: InfluenceKind.ADVANTAGE,
-        sourceRef: 'dnd5e:conditions:helped',
+        sourceRef: 'dnd5e:statuses:helped',
         sourceId: 'mira',
         name: 'Help from Mira',
         sourceLabel: '',
+        originKind: '',
+        originId: '',
       },
       {
         $typeName: 'dnd5e.api.session.v1alpha2.RollInfluence',
         kind: InfluenceKind.DISADVANTAGE,
-        sourceRef: 'dnd5e:conditions:prone',
+        sourceRef: 'dnd5e:statuses:prone',
         sourceId: '',
         name: '',
         sourceLabel: '',
+        originKind: '',
+        originId: '',
       },
     ];
     const result = buildActAttackOutcome(
@@ -202,8 +210,8 @@ describe('attack influences from Roll', () => {
         m.sourceMemberName,
       ])
     ).toEqual([
-      ['advantage', 'dnd5e:conditions:helped', 'Mira'],
-      ['disadvantage', 'dnd5e:conditions:prone', undefined],
+      ['advantage', 'dnd5e:statuses:helped', 'Mira'],
+      ['disadvantage', 'dnd5e:statuses:prone', undefined],
     ]);
     // The recorded name is printed as written; with none the label comes
     // from the ref.

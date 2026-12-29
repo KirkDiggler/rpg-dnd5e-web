@@ -79,7 +79,7 @@ export const CONCEPT_LOG_ENTRIES: CombatLogEntry[] = [
   entry(7, 1, 'statusApplied', {
     entityId: 'char-bob',
     sourceEntityId: 'char-bob',
-    status: { source: { module: 'dnd5e', type: 'condition', id: 'raging' } },
+    status: { source: { module: 'dnd5e', type: 'statuses', id: 'raging' } },
   }),
   entry(8, 2, 'turnStarted', { round: 2, entityId: 'goblin-3' }),
   entry(9, 2, 'attack', {

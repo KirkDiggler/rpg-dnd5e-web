@@ -16,7 +16,8 @@
  * The describer reads only the act. It decides no rule and adds nothing up:
  * every number comes from the act's own body and `Roll`.
  */
-import { refId } from '@/utils/refs';
+import { refId, refLabel } from '@/utils/refs';
+import { withOrigin } from '@/utils/statusOrigin';
 import {
   AttackOutcome,
   CastOutcome,
@@ -29,6 +30,7 @@ import {
   ShowKind,
   StateKind,
   type Act,
+  type Dimmed,
   type InteractAct,
   type Party,
   type Roll,
@@ -167,7 +169,7 @@ function rollParts(roll: Roll): string[] {
       all.push({
         negative: t.subtract,
         text: `${t.count}d${t.dieSize} [${termDiceText(t)}]`,
-        source: t.sourceName,
+        source: withOrigin(t.sourceName, t),
       });
     }
   } else if (roll.dice.length > 0) {
@@ -181,7 +183,7 @@ function rollParts(roll: Roll): string[] {
     all.push({
       negative: m.value < 0,
       text: `${Math.abs(m.value)}`,
-      source: m.source,
+      source: withOrigin(m.source, m),
     });
   }
   const groups = new Map<string, RollPart[]>();
@@ -358,7 +360,7 @@ function describedLine(d: Omit<DescribedAct, 'text' | 'outcome'>): string {
 /**
  * An activation that is a status given (rpg-project#1604): no ability named
  * (the server sends an empty ability message, not none) and at least one
- * result, every one an applied condition. Anything else (an ability, any
+ * result, every one a status given. Anything else (an ability, any
  * other kind of result, no results) is not a giving and reads as an
  * activation.
  */
@@ -370,7 +372,7 @@ export function isGivenStatus(a: {
     !a.ability?.name &&
     !a.ability?.ref &&
     a.results.length > 0 &&
-    a.results.every((r) => r.kind === 'condition-applied')
+    a.results.every((r) => r.kind === 'status-given')
   );
 }
 
@@ -417,7 +419,7 @@ function describeWith(
       const weapon = a.attack?.name || a.attack?.ref || 'Attack';
       const eyebrow =
         act.family === Family.REACTION || a.reaction
-          ? `Reaction · ${a.reaction?.name || weapon}`
+          ? `Reaction · ${a.reaction ? withOrigin(a.reaction.name, a.reaction) || weapon : weapon}`
           : a.sequence?.name
             ? `${a.sequence.name} · ${weapon}`
             : `Attack · ${weapon}`;
@@ -672,7 +674,7 @@ function describeWith(
       return {
         eyebrow: 'Sneak',
         headline: `${name(s.by)} sneaks${s.watcher ? ` past ${name(s.watcher)}` : ''}`,
-        detail: rw.withRoll(verdict, s.roll),
+        detail: withDimmed(rw.withRoll(verdict, s.roll), s.dimmed),
         tone: 'neutral',
         roll: s.roll,
       };
@@ -831,7 +833,10 @@ function describeWith(
           return {
             eyebrow: 'Search',
             headline: says('search'),
-            detail: rw.withRoll(`${verdict} ${check}`.trim(), roll),
+            detail: withDimmed(
+              rw.withRoll(`${verdict} ${check}`.trim(), roll),
+              p.discovery?.dimmed
+            ),
             tone: roll?.beaten ? 'success' : 'neutral',
             roll,
           };
@@ -941,7 +946,9 @@ function describeWith(
             eyebrow: 'Window',
             headline: `${(c.window?.windows ?? []).map((w) => name(w.audience)).join(', ')} may react to ${name(c.window?.member)}`,
             detail: (c.window?.windows ?? [])
-              .map((w) => w.reaction?.name ?? '')
+              .map((w) =>
+                w.reaction ? withOrigin(w.reaction.name, w.reaction) : ''
+              )
               .filter(Boolean)
               .join(', '),
             tone: 'neutral',
@@ -949,7 +956,7 @@ function describeWith(
         case ClockMark.ROLL_WINDOW_OPENED:
           return {
             eyebrow: 'Window',
-            headline: `${name(c.rollWindow?.audience)} may use ${c.rollWindow?.offer?.name || 'a reaction'}`,
+            headline: `${name(c.rollWindow?.audience)} may use ${(c.rollWindow?.offer && withOrigin(c.rollWindow.offer.name, c.rollWindow.offer)) || 'a reaction'}`,
             detail:
               rw.named(c.rollWindow?.roll) || rw.short(c.rollWindow?.roll),
             tone: 'neutral',
@@ -1031,6 +1038,28 @@ function describeWith(
 /** What a formula line's roll was against: an attack meets an AC, the rest a DC. */
 type Against = 'AC' | 'DC' | '';
 
+/**
+ * What dimmed a noticing (rpg-project#1859), from its fields as given: the
+ * status that dimmed it read the one way a ref reads, whether the roll was at
+ * disadvantage, and the passive shift with its sign. `dimmed by thin smoke:
+ * disadvantage, passive -5`. "" when nothing dimmed it.
+ */
+export function dimmedWords(dimmed: Dimmed | undefined): string {
+  if (!dimmed) return '';
+  const effects = [
+    dimmed.disadvantage ? 'disadvantage' : '',
+    dimmed.passiveShift
+      ? `passive ${dimmed.passiveShift > 0 ? '+' : ''}${dimmed.passiveShift}`
+      : '',
+  ].filter(Boolean);
+  const by = dimmed.source ? `dimmed by ${refLabel(dimmed.source)}` : 'dimmed';
+  return effects.length ? `${by}: ${effects.join(', ')}` : by;
+}
+
+function withDimmed(detail: string, dimmed: Dimmed | undefined): string {
+  return [detail, dimmedWords(dimmed)].filter(Boolean).join(' · ');
+}
+
 /** A roll's influences after its formula: `advantage: Bless`. */
 export function influenceWords(roll: Roll): string {
   const named = (kind: InfluenceKind) =>
@@ -1039,7 +1068,10 @@ export function influenceWords(roll: Roll): string {
       .map((i) =>
         // The name the rulebook recorded, or the ref's id when it recorded
         // none, read as words: `protection_fighting_style` is not a label.
-        authoredWords(i.name || (refId(i.sourceRef) ?? i.sourceRef))
+        withOrigin(
+          authoredWords(i.name || (refId(i.sourceRef) ?? i.sourceRef)),
+          i
+        )
       )
       .filter(Boolean);
   const advantage = named(InfluenceKind.ADVANTAGE);

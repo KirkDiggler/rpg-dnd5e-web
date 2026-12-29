@@ -251,7 +251,11 @@ recipients. An identified RollWindowOpened already supplies the rolled face to
 the existing actor/witness dice path before Struck/Missed; its missing target
 and outcome fields remain absent, not a fabricated miss. The paired response
 can fill in known attack facts. A later same-ID outcome retains settlement and
-retires provisional target holds instead of requesting another d20. Legacy
+retires provisional target holds instead of requesting another d20. A traced
+opening has its own throw; an early outcome shares its still-armed release.
+Only terms appended to an unchanged prefix get a contribution throw, on the
+same `rollId` with the supplied updated total. A conflicting outcome cancels
+its linked, still-armed opening rather than blocking later local rolls. Legacy
 ID-less windows remain in their separate Story identity beside the response.
 Stable public-roster roles and names are the only dice/Story identity authority; Turn participants never
 supply or overwrite identity. Unknown roles remain unresolved with no inferred
