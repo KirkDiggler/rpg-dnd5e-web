@@ -361,6 +361,7 @@ function RollLines({
 
 // Only this keyed component has reporting rights. Cancelling it tears down
 // preparation and the clock; history and replay never receive its callback.
+// Remembering unmounts it; reported is defence in depth until that commit.
 function Original({
   live,
   remember,

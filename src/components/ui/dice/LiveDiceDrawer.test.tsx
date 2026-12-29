@@ -282,7 +282,9 @@ it('holds a quiet experience, replaces the subtotal only after contribution, and
   expect(screen.getByText('26')).toBeTruthy();
   click(/Replay/);
   expect(screen.queryByText('11')).toBeNull();
-  await tick(2000);
+  await tick(1999);
+  expect(screen.queryByText('20')).toBeNull();
+  await tick(1);
   expect(screen.getByText('20')).toBeTruthy();
   await tick(2000);
   expect(screen.getByText('26')).toBeTruthy();
