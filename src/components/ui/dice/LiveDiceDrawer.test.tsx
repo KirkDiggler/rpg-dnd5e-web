@@ -211,7 +211,7 @@ it('cancels preparation silently when removed', async () => {
   expect(a.finish).not.toHaveBeenCalled();
   expect(screen.queryByText('Mira')).toBeNull();
 });
-it('never resurrects a settled throw after its replacement is cancelled', async () => {
+it('keeps the earlier experience when the same roller cancels a new one', async () => {
   const a = cue(),
     b = cue('next');
   const ui = render(view(a));
@@ -223,7 +223,85 @@ it('never resurrects a settled throw after its replacement is cancelled', async 
   expect(a.finish).toHaveBeenCalledTimes(1);
   expect(b.finish).not.toHaveBeenCalled();
   expect(prepare).toHaveBeenCalledTimes(2);
-  expect(screen.queryByText('Mira')).toBeNull();
+  expect(screen.getByText('47')).toBeTruthy();
+  expect(screen.getAllByText('Mira')).toHaveLength(1);
+});
+
+it('holds a quiet experience, replaces the subtotal only after contribution, and keeps damage separate through replay', async () => {
+  const first = {
+    ...cue(),
+    experienceId: 'one',
+    rollId: 'r',
+    kind: 'attack' as const,
+    label: 'Longsword',
+    total: 20,
+  };
+  const bonus = {
+    ...first,
+    id: 'other',
+    kind: 'contribution' as const,
+    total: 26,
+    finish: vi.fn(),
+  };
+  const damage = {
+    ...first,
+    id: 'last',
+    kind: 'damage' as const,
+    rollId: 's',
+    total: 11,
+    finish: vi.fn(),
+  };
+  const ui = render(view(first));
+  await tick(2050);
+  const quiet = () => (
+    <StrictMode>
+      <LiveDiceDrawer active={[]} openExperienceIds={new Set(['one'])} />
+    </StrictMode>
+  );
+  ui.rerender(quiet());
+  await tick(16000);
+  ui.rerender(quiet());
+  await tick(16000);
+  expect(screen.getByText('20')).toBeTruthy();
+  ui.rerender(view(bonus));
+  await tick(1000);
+  expect(screen.getByText('20')).toBeTruthy();
+  expect(screen.queryByText('26')).toBeNull();
+  expect(screen.getAllByRole('button', { name: /Watch Mira/ })).toHaveLength(1);
+  await tick(1050);
+  expect(screen.getByText('26')).toBeTruthy();
+  expect(screen.queryByText('20')).toBeNull();
+  ui.rerender(view(damage));
+  await tick(50);
+  expect(screen.getByText('26')).toBeTruthy();
+  expect(screen.queryByText('11')).toBeNull();
+  click(/Watch Mira/);
+  await tick(2000);
+  ui.rerender(view());
+  expect(screen.getByText('11')).toBeTruthy();
+  expect(screen.getByText('26')).toBeTruthy();
+  click(/Replay/);
+  expect(screen.queryByText('11')).toBeNull();
+  await tick(1999);
+  expect(screen.queryByText('20')).toBeNull();
+  await tick(1);
+  expect(screen.getByText('20')).toBeTruthy();
+  await tick(2000);
+  expect(screen.getByText('26')).toBeTruthy();
+  await tick(2000);
+  expect(screen.getByText('11')).toBeTruthy();
+  expect(prepare).toHaveBeenCalledTimes(3);
+  for (const t of [first, bonus, damage])
+    expect(t.finish).toHaveBeenCalledExactlyOnceWith('settled');
+  ui.rerender(
+    view({ ...first, experienceId: 'two', id: 'different', finish: vi.fn() })
+  );
+  await tick(50);
+  expect(
+    screen.getAllByRole('button', { name: /Watch Mira|Collapse Mira/ })
+  ).toHaveLength(2);
+  expect(screen.getByText('26')).toBeTruthy();
+  expect(screen.getByText('11')).toBeTruthy();
 });
 
 it('keeps the supplied total for missing history and failed physics', async () => {

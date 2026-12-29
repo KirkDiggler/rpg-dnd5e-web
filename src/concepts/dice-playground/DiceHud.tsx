@@ -5,6 +5,7 @@ import { OrganizedHudConcept } from '../organized-hud/OrganizedHudConcept';
 import styles from './DiceHud.module.css';
 import { fixtureBeats, hudRolls, tableActs, type Beat } from './hudRolls';
 import { RollStack } from './RollStack';
+import { useAttackFixture } from './useAttackFixture';
 import { useReleasedFixtures } from './useReleasedFixtures';
 
 export default function DiceHud() {
@@ -13,6 +14,12 @@ export default function DiceHud() {
   const preview = params.get('preview') === '1';
   const released = params.get('released') === '1';
   const fixtures = useReleasedFixtures();
+  const { play, start, answer } = useAttackFixture();
+  const active = play?.active
+    ? [play.active, ...fixtures.active]
+    : fixtures.active;
+  const open = new Set(active.map((t) => t.experienceId));
+  if (play && !play.resolved) open.add(play.experienceId);
   const deliver = released ? fixtures.deliver : setIncoming;
   return (
     <>
@@ -23,6 +30,39 @@ export default function DiceHud() {
         aria-label="Fixture rolls"
       >
         <span>{released ? 'Released rolls' : 'Fixture rolls'}</span>
+        {released && (
+          <>
+            {play?.verdict && <span role="status">Alice · {play.verdict}</span>}
+            {play && !play.resolved ? (
+              !play.active && (
+                <>
+                  <button type="button" onClick={() => answer(true)}>
+                    Spend
+                  </button>
+                  <button type="button" onClick={() => answer(false)}>
+                    Keep
+                  </button>
+                </>
+              )
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className={styles.demo}
+                  onClick={() => start('hit')}
+                >
+                  Attack + damage
+                </button>
+                <button type="button" onClick={() => start('choice')}>
+                  Inspiration
+                </button>
+                <button type="button" onClick={() => start('miss')}>
+                  Miss
+                </button>
+              </>
+            )}
+          </>
+        )}
         <button
           type="button"
           className={styles.demo}
@@ -53,12 +93,7 @@ export default function DiceHud() {
         previewWait
         turnAccessory={
           released ? (
-            <LiveDiceDrawer
-              active={fixtures.active}
-              openExperienceIds={
-                new Set(fixtures.active.map((t) => t.experienceId))
-              }
-            />
+            <LiveDiceDrawer active={active} openExperienceIds={open} />
           ) : (
             <RollStack incoming={incoming} />
           )
