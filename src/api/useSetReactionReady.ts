@@ -15,7 +15,7 @@ export interface UseSetReactionReadyInput {
   characterId: string;
   reactionRef: {
     module: string; // e.g. "dnd5e"
-    type: string; // e.g. "spells", "conditions"
+    type: string; // e.g. "spells", "statuses"
     id: string; // e.g. "shield", "opportunity_attack"
   };
   ready: boolean;

@@ -50,8 +50,8 @@ const longswordEffects = [
     participation: EffectParticipation.CONTRIBUTES_NOW,
   }),
   create(EffectRowSchema, {
-    id: 'dnd5e:conditions:raging',
-    ref: 'dnd5e:conditions:raging',
+    id: 'dnd5e:statuses:raging',
+    ref: 'dnd5e:statuses:raging',
     name: 'Raging',
     description:
       'While raging, melee weapon attacks using Strength deal extra damage.',
@@ -61,8 +61,8 @@ const longswordEffects = [
     benefit: '+2 damage',
   }),
   create(EffectRowSchema, {
-    id: 'dnd5e:conditions:blessed@mira',
-    ref: 'dnd5e:conditions:blessed',
+    id: 'dnd5e:statuses:blessed@mira',
+    ref: 'dnd5e:statuses:blessed',
     name: 'Bless',
     description: 'Add 1d4 to attack rolls and saving throws.',
     state: EffectState.APPLIES,
@@ -71,8 +71,8 @@ const longswordEffects = [
     benefit: '+1d4 to the attack roll',
   }),
   create(EffectRowSchema, {
-    id: 'dnd5e:conditions:blessed@brother-ansel',
-    ref: 'dnd5e:conditions:blessed',
+    id: 'dnd5e:statuses:blessed@brother-ansel',
+    ref: 'dnd5e:statuses:blessed',
     name: 'Bless',
     description: 'Add 1d4 to attack rolls and saving throws.',
     state: EffectState.DOES_NOT_APPLY,
@@ -80,8 +80,8 @@ const longswordEffects = [
     participation: EffectParticipation.CONTRIBUTES_NOW,
   }),
   create(EffectRowSchema, {
-    id: 'dnd5e:conditions:inspired@lyra',
-    ref: 'dnd5e:conditions:inspired',
+    id: 'dnd5e:statuses:inspired@lyra',
+    ref: 'dnd5e:statuses:inspired',
     name: 'Bardic Inspiration',
     description:
       'Once, add the inspiration die to an attack roll, ability check or saving throw after seeing the roll.',
@@ -91,8 +91,8 @@ const longswordEffects = [
     benefit: 'May add 1d6 after seeing the roll',
   }),
   create(EffectRowSchema, {
-    id: 'dnd5e:conditions:fighting_style_dueling',
-    ref: 'dnd5e:conditions:fighting_style_dueling',
+    id: 'dnd5e:statuses:fighting_style_dueling',
+    ref: 'dnd5e:statuses:fighting_style_dueling',
     name: 'Fighting Style: Dueling',
     description:
       'Wielding a melee weapon in one hand and no other weapon, gain +2 to damage rolls with it.',
@@ -119,8 +119,8 @@ const targetAnswers: Record<string, ReturnType<typeof answer>[]> = {
 const heldByTarget: Record<string, EffectRow[]> = {
   'skeleton-guard': [
     create(EffectRowSchema, {
-      id: 'dnd5e:conditions:faerie_fire@brother-ansel',
-      ref: 'dnd5e:conditions:faerie_fire',
+      id: 'dnd5e:statuses:faerie_fire@brother-ansel',
+      ref: 'dnd5e:statuses:faerie_fire',
       name: 'Faerie Fire',
       description:
         'Each affected creature sheds dim light, can’t benefit from being invisible, and attack rolls against it have advantage if the attacker can see it.',
