@@ -1,8 +1,9 @@
 import { formatMoney } from '@/utils/money';
 import type { GameTable } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
-import type { CSSProperties, ReactNode } from 'react';
+import { useContext, type CSSProperties, type ReactNode } from 'react';
 import { DieFace } from './DieFace';
 import { wordFor } from './gameWords';
+import { rectangularSeat, TableLook } from './tableLook';
 import s from './TavernTable.module.css';
 
 function position(i: number, n: number, r: number) {
@@ -45,6 +46,7 @@ export function TavernBoard({
   result?: GameTable['lastHand'];
   children?: ReactNode;
 }) {
+  const look = useContext(TableLook);
   const { hand, seats, game } = table;
   const count = edges ?? (seats.length <= 4 ? 4 : seats.length <= 6 ? 6 : 8);
   // Physical seats, not just participants in this hand. Rotate without changing order.
@@ -55,11 +57,18 @@ export function TavernBoard({
   const slots = seats.map((_, i) => Math.round((i * count) / seats.length));
   return (
     <section
-      aria-label="Felt table"
+      aria-label={
+        { felt: 'Felt table', wood: 'Wooden table', stone: 'Stone table' }[look]
+      }
+      data-look={compact ? undefined : look}
       className={compact ? s.summary : s.board}
-      style={{ '--shape': outline(count) } as CSSProperties}
+      style={
+        look === 'felt'
+          ? ({ '--shape': outline(count) } as CSSProperties)
+          : undefined
+      }
     >
-      {!compact && (
+      {!compact && look === 'felt' && (
         <>
           <div className={s.wood} />
           <div className={s.felt} />
@@ -84,7 +93,11 @@ export function TavernBoard({
               key={i}
               className={s.empty}
               aria-label="Open seat"
-              style={position(i, count, 41)}
+              style={
+                look === 'felt'
+                  ? position(i, count, 41)
+                  : rectangularSeat(i, count)
+              }
             >
               ◇
             </span>
@@ -103,7 +116,11 @@ export function TavernBoard({
             data-active={won || (id === hand?.activeMemberId && !player?.done)}
             style={
               {
-                ...(compact ? {} : position(i, count, 37)),
+                ...(compact
+                  ? {}
+                  : look === 'felt'
+                    ? position(i, count, 37)
+                    : rectangularSeat(i, count)),
                 '--seat': accents[index],
               } as CSSProperties
             }

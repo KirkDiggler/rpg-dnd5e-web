@@ -18,30 +18,76 @@ afterEach(() => {
 });
 const click = (name: string) =>
   fireEvent.click(screen.getByRole('button', { name }));
-it('offers the recorded Perception and Palm checks beside the production felt', () => {
-  const url = location.href;
-  try {
-    window.history.replaceState(
-      {},
-      '',
-      '?concept=tavern-table&preview=1&panel=1&felt=1'
-    );
-    render(<TavernTable />);
-    click('Watch');
-    expect(
-      screen.getByRole('button', { name: 'Watch Ana · Perception' })
-    ).toBeTruthy();
-    click('Roll');
-    click('Die showing 5');
-    click('Turn to 3');
-    click('Watch Ana · Perception');
-    click('Skip animation');
-    expect(screen.getByText('Sleight of Hand')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Show' })).toBeTruthy();
-  } finally {
-    window.history.replaceState({}, '', url);
+it.each(['wood', 'stone', 'unknown'])(
+  'previews %s without changing the hand',
+  (look) => {
+    const url = location.href;
+    try {
+      window.history.replaceState(
+        {},
+        '',
+        `?concept=tavern-table&preview=1&look=${look}`
+      );
+      render(<TavernTable />);
+      const board = screen.getByLabelText(
+        look === 'unknown'
+          ? 'Felt table'
+          : look === 'wood'
+            ? 'Wooden table'
+            : 'Stone table'
+      );
+      click('6 seats');
+      expect(within(board).getAllByLabelText('Open seat')).toHaveLength(3);
+      click('8 seats');
+      expect(within(board).getAllByLabelText('Open seat')).toHaveLength(5);
+      click('Roll');
+      click('Watch as Bo');
+      expect(screen.getByText('Cup down')).toBeTruthy();
+      expect(screen.queryByTestId('meshes')).toBeNull();
+      click('Compact');
+      expect(screen.queryByLabelText('Open seat')).toBeNull();
+    } finally {
+      window.history.replaceState({}, '', url);
+    }
   }
-});
+);
+
+it.each(['felt', 'wood', 'stone'])(
+  'offers the recorded Perception and Palm checks on %s',
+  (look) => {
+    const url = location.href;
+    try {
+      window.history.replaceState(
+        {},
+        '',
+        `?concept=tavern-table&preview=1&panel=1&felt=1${look === 'felt' ? '' : `&look=${look}`}`
+      );
+      render(<TavernTable />);
+      expect(
+        screen.getByLabelText(
+          look === 'felt'
+            ? 'Felt table'
+            : look === 'wood'
+              ? 'Wooden table'
+              : 'Stone table'
+        )
+      ).toBeTruthy();
+      click('Watch');
+      expect(
+        screen.getByRole('button', { name: 'Watch Ana · Perception' })
+      ).toBeTruthy();
+      click('Roll');
+      click('Die showing 5');
+      click('Turn to 3');
+      click('Watch Ana · Perception');
+      click('Skip animation');
+      expect(screen.getByText('Sleight of Hand')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Show' })).toBeTruthy();
+    } finally {
+      window.history.replaceState({}, '', url);
+    }
+  }
+);
 it('projects a closed cup without private faces, picks, offers or the next outcome', () => {
   const hand = { ...opening, phase: 'cupped' as const, picks: [0, 3] };
   const owner = snapshot(hand, 'ana');

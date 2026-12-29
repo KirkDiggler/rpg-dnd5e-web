@@ -1,6 +1,7 @@
 import { ShowRing, TurnPicker } from '@/components/session/tables/CupControls';
 import { CupRow } from '@/components/session/tables/CupRow';
 import { DieFace } from '@/components/session/tables/DieFace';
+import { TableLook } from '@/components/session/tables/tableLook';
 import { TableCup, TavernBoard } from '@/components/session/tables/TavernBoard';
 import s from '@/components/session/tables/TavernTable.module.css';
 import { cupLayout } from '@/components/ui/dice/playground/cupLayout';
@@ -104,10 +105,17 @@ const names = new Map(Object.entries(people));
 
 export function TavernTable() {
   const query = new URLSearchParams(location.search);
-  return query.get('panel') === '1' ? (
-    <BeatBench initial={query.get('beat') === '3' ? 3 : 2} />
-  ) : (
-    <TavernScene />
+  const look = query.get('look');
+  return (
+    <TableLook.Provider
+      value={look === 'wood' || look === 'stone' ? look : 'felt'}
+    >
+      {query.get('panel') === '1' ? (
+        <BeatBench initial={query.get('beat') === '3' ? 3 : 2} />
+      ) : (
+        <TavernScene />
+      )}
+    </TableLook.Provider>
   );
 }
 function TavernScene() {

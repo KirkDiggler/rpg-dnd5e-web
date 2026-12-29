@@ -119,6 +119,12 @@ The recorded hand, sample house rules and original d6 bench are under
 
 `?concept=tavern-table&preview=1&panel=1&felt=1` runs the production panel
 against a recorded hand. The query controls only the bench, not live rules.
+Append `&look=wood` or `&look=stone` to this URL or the shape bench
+(`?concept=tavern-table&preview=1`) to preview rectangular furniture and
+its floor. Missing or unknown looks retain poker felt. `TableLook` carries
+presentation through the panel portal without changing the hand. Compact
+history has no surface. The artwork is CSS and original SVG, with no baked
+seats, props, dice or text.
 
 ### Saying a step
 

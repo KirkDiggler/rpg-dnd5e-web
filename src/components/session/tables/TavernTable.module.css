@@ -200,6 +200,95 @@
   margin: auto;
   filter: drop-shadow(0 17px 0 #30170d) drop-shadow(0 15px 18px #0009);
 }
+.room:has(.board[data-look='wood']) {
+  background:
+    radial-gradient(ellipse at 22% 8%, #ffbc6940, transparent 53%),
+    repeating-linear-gradient(
+      91deg,
+      #211712 0,
+      #503e2f 4px,
+      #403225 9%,
+      #241c15 9.4%,
+      #100d0b 9.6%
+    );
+}
+.room:has(.board[data-look='stone']) {
+  background:
+    radial-gradient(ellipse at 70% 5%, #87b7ff38, transparent 56%),
+    repeating-linear-gradient(
+      86deg,
+      #14161e 0,
+      #3c404b 5px,
+      transparent 9px,
+      transparent 240px
+    ),
+    repeating-linear-gradient(
+      -4deg,
+      #16171e 0,
+      #484c55 6px,
+      #313541 12px,
+      #282b35 119px,
+      #14161e 122px
+    );
+}
+.board[data-look='wood'],
+.board[data-look='stone'] {
+  max-width: 90%;
+  aspect-ratio: 1.72;
+  container-type: inline-size;
+  border-radius: 2%;
+  filter: drop-shadow(0 13px 0 var(--edge)) drop-shadow(0 18px 15px #000a);
+  background:
+    radial-gradient(ellipse at 36% 28%, var(--light), #100e184d),
+    var(--surface) center / 100% 100%;
+  box-shadow:
+    inset 0 3px 0 #ffefd859,
+    inset 0 -4px 1px #180f173d,
+    inset 0 0 0 4px #120f161c;
+}
+.board[data-look='wood'] {
+  --surface: url('./timber.svg');
+  --edge: #40291e;
+  --light: #ffe4c128;
+}
+.board[data-look='stone'] {
+  --surface: url('./slab.svg');
+  --edge: #30333d;
+  --light: #b1ceff28;
+}
+.board:not([data-look='felt']) .pot {
+  top: 30%;
+  background: #191714db;
+  border-radius: 12px;
+  padding: 3px 10px;
+}
+@container (max-width: 640px) {
+  .board:not([data-look='felt']) .pot {
+    top: 31%;
+    font-size: 12px;
+    padding: 1px 6px;
+  }
+  .board:not([data-look='felt']) .coins {
+    display: none;
+  }
+  .board:not([data-look='felt']) .empty {
+    font-size: 22px;
+  }
+  .board:not([data-look='felt']) .seat {
+    scale: 0.72;
+    transform-origin: 0 0;
+  }
+}
+@media (max-width: 980px) {
+  .board[data-look='wood'],
+  .board[data-look='stone'] {
+    aspect-ratio: 1.32;
+  }
+}
+.board:not([data-look='felt']) .empty {
+  color: #fff4d7aa;
+  text-shadow: 0 1px 4px #18130e;
+}
 .wood,
 .felt,
 .felt:before,
