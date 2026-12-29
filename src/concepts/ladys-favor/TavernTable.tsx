@@ -1,7 +1,10 @@
 import { ShowRing, TurnPicker } from '@/components/session/tables/CupControls';
 import { CupRow } from '@/components/session/tables/CupRow';
 import { DieFace } from '@/components/session/tables/DieFace';
-import { TableLook } from '@/components/session/tables/tableLook';
+import {
+  TableLook,
+  type SeatCount,
+} from '@/components/session/tables/tableLook';
 import { TableCup, TavernBoard } from '@/components/session/tables/TavernBoard';
 import s from '@/components/session/tables/TavernTable.module.css';
 import { cupLayout } from '@/components/ui/dice/playground/cupLayout';
@@ -119,7 +122,7 @@ export function TavernTable() {
   );
 }
 function TavernScene() {
-  const [count, setCount] = useState(4);
+  const [count, setCount] = useState<SeatCount>(4);
   const [hand, setHand] = useState<Hand>(opening);
   const [viewer, setViewer] = useState('ana');
   const [compact, setCompact] = useState(false);
@@ -142,7 +145,7 @@ function TavernScene() {
           <h1>{state.table.game?.name}</h1>
         </div>
         <div className={s.options}>
-          {[4, 6, 8].map((n) => (
+          {([4, 6, 8] as const).map((n) => (
             <button
               key={n}
               aria-pressed={count === n}
@@ -254,7 +257,7 @@ function TableScene({
   setTurning: (i?: number) => void;
   onTurn: (face: number) => void;
   state: ReturnType<typeof snapshot>;
-  count: number;
+  count: SeatCount;
   compact: boolean;
   cup: boolean;
   inspect?: number;

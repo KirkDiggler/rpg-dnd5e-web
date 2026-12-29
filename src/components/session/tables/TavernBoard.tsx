@@ -3,7 +3,7 @@ import type { GameTable } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/ses
 import { useContext, type CSSProperties, type ReactNode } from 'react';
 import { DieFace } from './DieFace';
 import { wordFor } from './gameWords';
-import { rectangularSeat, TableLook } from './tableLook';
+import { rectangularSeat, TableLook, type SeatCount } from './tableLook';
 import s from './TavernTable.module.css';
 
 function position(i: number, n: number, r: number) {
@@ -41,12 +41,13 @@ export function TavernBoard({
   table: GameTable;
   viewer: string;
   names: ReadonlyMap<string, string>;
-  edges?: number;
+  edges?: SeatCount;
   compact?: boolean;
   result?: GameTable['lastHand'];
   children?: ReactNode;
 }) {
   const look = useContext(TableLook);
+  const shape = { felt: 'ring', wood: 'rect', stone: 'rect' }[look];
   const { hand, seats, game } = table;
   const count = edges ?? (seats.length <= 4 ? 4 : seats.length <= 6 ? 6 : 8);
   // Physical seats, not just participants in this hand. Rotate without changing order.
@@ -58,12 +59,17 @@ export function TavernBoard({
   return (
     <section
       aria-label={
-        { felt: 'Felt table', wood: 'Wooden table', stone: 'Stone table' }[look]
+        compact
+          ? 'Table summary'
+          : { felt: 'Felt table', wood: 'Wooden table', stone: 'Stone table' }[
+              look
+            ]
       }
       data-look={compact ? undefined : look}
+      data-shape={compact ? undefined : shape}
       className={compact ? s.summary : s.board}
       style={
-        look === 'felt'
+        shape === 'ring'
           ? ({ '--shape': outline(count) } as CSSProperties)
           : undefined
       }
@@ -94,7 +100,7 @@ export function TavernBoard({
               className={s.empty}
               aria-label="Open seat"
               style={
-                look === 'felt'
+                shape === 'ring'
                   ? position(i, count, 41)
                   : rectangularSeat(i, count)
               }
@@ -118,7 +124,7 @@ export function TavernBoard({
               {
                 ...(compact
                   ? {}
-                  : look === 'felt'
+                  : shape === 'ring'
                     ? position(i, count, 37)
                     : rectangularSeat(i, count)),
                 '--seat': accents[index],

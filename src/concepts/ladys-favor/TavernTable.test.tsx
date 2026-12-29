@@ -36,6 +36,8 @@ it.each(['wood', 'stone', 'unknown'])(
             ? 'Wooden table'
             : 'Stone table'
       );
+      expect(board.dataset.look).toBe(look === 'unknown' ? 'felt' : look);
+      expect(board.dataset.shape).toBe(look === 'unknown' ? 'ring' : 'rect');
       click('6 seats');
       expect(within(board).getAllByLabelText('Open seat')).toHaveLength(3);
       click('8 seats');
@@ -45,6 +47,9 @@ it.each(['wood', 'stone', 'unknown'])(
       expect(screen.getByText('Cup down')).toBeTruthy();
       expect(screen.queryByTestId('meshes')).toBeNull();
       click('Compact');
+      expect(
+        screen.getByLabelText('Table summary').hasAttribute('data-look')
+      ).toBe(false);
       expect(screen.queryByLabelText('Open seat')).toBeNull();
     } finally {
       window.history.replaceState({}, '', url);
