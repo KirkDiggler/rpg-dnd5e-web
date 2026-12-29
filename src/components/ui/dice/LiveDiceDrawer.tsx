@@ -17,6 +17,7 @@ import {
   useContext,
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -26,7 +27,7 @@ import { CompactRoll } from './playground/CompactRoll';
 import { RollReadout } from './playground/RollReadout';
 import { TossTray, type Playback } from './playground/TossTray';
 import { useTrayPlayback } from './playground/useTrayPlayback';
-import { RollHistoryContext } from './RollHistoryContext';
+import { RollHistoryContext, type RollVerdict } from './RollHistoryContext';
 import styles from './RollStack.module.css';
 
 interface Snapshot {
@@ -273,12 +274,34 @@ function Experience({
       : undefined;
   const focus = current ?? settled.at(-1)!;
   const visible = focus.playback;
+  // Only settled throws before this one belong on the rail. Never show a
+  // future result on replay, or duplicate the focused throw after settlement.
+  const priorCount = current ? settled.length : history.length - 1;
+  const previous = useMemo(
+    () =>
+      history
+        .slice(0, priorCount)
+        .flatMap((part) => (part.playback ? [part.playback] : [])),
+    [history, priorCount]
+  );
   const liveId = live?.id;
   useEffect(() => {
     if (expanded || liveId !== undefined)
       lane.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [expanded, liveId, visible?.start]);
   const replayable = history.some((s) => s.playback);
+  const [failedSurface, setFailedSurface] = useState<string>();
+  // During replay, wait through every contribution to the original roll.
+  // Damage is a separate roll and never inherits the attack verdict.
+  const lastPart = history
+    .filter((part) => part.cue.rollId === root.rollId)
+    .at(-1);
+  const verdict =
+    lastPart &&
+    settled.includes(lastPart) &&
+    current?.cue.rollId !== root.rollId
+      ? action?.verdict
+      : undefined;
   return (
     <section
       ref={lane}
@@ -304,18 +327,34 @@ function Experience({
       {expanded && (
         <section className={styles.drawer} aria-label={`${name} dice tray`}>
           <div className={styles.trayTitle}>
-            {name} · {labels[focus.cue.kind]}
+            {name} ·{' '}
+            {focus.cue.kind === 'save'
+              ? focus.cue.label
+              : labels[focus.cue.kind]}
           </div>
-          {visible && (
-            <div className={styles.surface}>
-              <ErrorBoundary
-                key={focus.cue.id}
-                fallback={<span>3D unavailable</span>}
-                onError={() => reporter.current?.('unavailable')}
-              >
-                <TossTray sides={20} playback={visible} />
-              </ErrorBoundary>
-            </div>
+          {failedSurface === focus.cue.id ? (
+            <span>3D unavailable</span>
+          ) : (
+            (visible || previous.length > 0) && (
+              <div className={styles.surface}>
+                {/* Keep the canvas across throws. Only a failed surface needs
+                  a fresh boundary when the next throw arrives. */}
+                <ErrorBoundary
+                  fallback={<span>3D unavailable</span>}
+                  onError={() => {
+                    setFailedSurface(focus.cue.id);
+                    reporter.current?.('unavailable');
+                  }}
+                >
+                  <TossTray
+                    sides={20}
+                    playback={visible}
+                    previous={previous}
+                    empty={!visible}
+                  />
+                </ErrorBoundary>
+              </div>
+            )
           )}
           <div className={styles.tools}>
             <output>
@@ -367,13 +406,15 @@ function Experience({
         type="button"
         className={styles.entry}
         aria-expanded={expanded}
-        title={action?.detail}
+        title={playing ? undefined : action?.detail}
         aria-label={`${expanded ? 'Collapse' : 'Watch'} ${name} · ${root.label}${action && !playing ? ' · ' + action.detail : ''}`}
         onClick={toggle}
       >
         <span className={styles.heading}>
           {recent &&
-            (action?.icon ?? <Icon size={16} color={colour} aria-hidden />)}
+            ((!playing && action?.icon) || (
+              <Icon size={16} color={colour} aria-hidden />
+            ))}
           <b style={{ color: !recent ? colour : undefined }} title={name}>
             {name}
           </b>
@@ -381,14 +422,16 @@ function Experience({
             {recent
               ? root.kind === 'attack'
                 ? 'Strike'
-                : labels[root.kind]
+                : root.kind === 'save'
+                  ? root.label
+                  : labels[root.kind]
               : root.label !== labels[root.kind]
                 ? root.label
                 : ''}
           </span>
           {expanded ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
         </span>
-        <RollLines settled={settled} current={current} />
+        <RollLines settled={settled} current={current} verdict={verdict} />
         {recent && expanded && (
           <span className={styles.breakdown}>
             {settled.map(({ cue, playback }) => (
@@ -405,6 +448,12 @@ function Experience({
                   )
                   .join(' ')}{' '}
                 → {cue.total}
+                {verdict && cue.id === lastPart?.cue.id && (
+                  <span className={styles.verdict} data-passed={verdict.passed}>
+                    {verdict.target ? ` vs ${verdict.target}` : ''} ·{' '}
+                    {verdict.label}
+                  </span>
+                )}
               </span>
             ))}
           </span>
@@ -423,7 +472,9 @@ const labels = {
 function RollLines({
   settled,
   current,
+  verdict,
 }: {
+  verdict?: RollVerdict;
   settled: Snapshot[];
   current?: Snapshot;
 }) {
@@ -457,6 +508,17 @@ function RollLines({
               )}
             </span>
             <strong aria-live="polite">{total ?? '…'}</strong>
+            {verdict && id === settled[0]?.cue.rollId && (
+              <span
+                className={styles.verdict}
+                data-passed={verdict.passed}
+                role="img"
+                aria-label={verdict.label}
+                title={verdict.label}
+              >
+                {verdict.passed ? '✓' : '✕'}
+              </span>
+            )}
           </span>
         );
       })}

@@ -25,8 +25,8 @@ vi.mock('./playground/recorded', async (original) => ({
 }));
 const surface = vi.hoisted(() => vi.fn());
 vi.mock('./playground/TossTray', () => ({
-  TossTray: () => {
-    surface();
+  TossTray: (props: { previous?: unknown[] }) => {
+    surface(props);
     return <div>3D</div>;
   },
 }));
@@ -280,17 +280,28 @@ it('holds a quiet experience, replaces the subtotal only after contribution, and
   expect(screen.getByText('26')).toBeTruthy();
   expect(screen.queryByText('11')).toBeNull();
   click(/Watch Mira/);
+  const rail = () => surface.mock.lastCall?.[0].previous;
+  expect(rail()).toHaveLength(2);
   await tick(2000);
   ui.rerender(view());
+  click(/Collapse Mira/);
+  click(/Watch Mira/);
+  expect(rail()).toHaveLength(2);
   expect(screen.getByText('11')).toBeTruthy();
   expect(screen.getByText('26')).toBeTruthy();
+  const traySurface = screen.getByText('3D');
   click(/Replay/);
+  expect(screen.getByText('3D')).toBe(traySurface);
+  expect(rail()).toHaveLength(0);
   expect(screen.queryByText('11')).toBeNull();
   await tick(1999);
   expect(screen.queryByText('20')).toBeNull();
   await tick(1);
+  expect(rail()).toHaveLength(1);
+  expect(screen.getByText('3D')).toBe(traySurface);
   expect(screen.getByText('20')).toBeTruthy();
   await tick(2000);
+  expect(rail()).toHaveLength(2);
   expect(screen.getByText('26')).toBeTruthy();
   await tick(2000);
   expect(screen.getByText('11')).toBeTruthy();
@@ -378,6 +389,58 @@ it('retains older actions behind Recent Rolls and opens the exact linked result 
   expect(prepare).toHaveBeenCalledTimes(4);
   for (const c of cues)
     expect(c.finish).toHaveBeenCalledExactlyOnceWith('settled');
+});
+
+it('hides the verdict, tooltip and outcome icon until the final contribution settles on replay', async () => {
+  const first = { ...cue(), kind: 'attack' as const, total: 20 };
+  const bonus = {
+    ...first,
+    id: 'bonus',
+    kind: 'contribution' as const,
+    total: 26,
+    finish: vi.fn(),
+  };
+  const actions = new Map([
+    [
+      first.experienceId,
+      {
+        order: 0,
+        icon: <span>revealed icon</span>,
+        detail: 'Attack succeeded',
+        verdict: { passed: true, label: 'Hit', target: 'AC 13' },
+      },
+    ],
+  ]);
+  const draw = (...active: LiveThrow[]) => (
+    <RollHistoryContext.Provider
+      value={{ links: new Map(), actions: active.length ? undefined : actions }}
+    >
+      <LiveDiceDrawer
+        active={active}
+        openExperienceIds={new Set([first.experienceId])}
+      />
+    </RollHistoryContext.Provider>
+  );
+  const ui = render(draw(first));
+  await tick(2100);
+  ui.rerender(draw(bonus));
+  await tick(2100);
+  ui.rerender(draw());
+  click(/Watch Mira/);
+  expect(screen.getByRole('img', { name: 'Hit' })).toBeTruthy();
+  click(/Replay/);
+  expect(screen.queryByTitle('Attack succeeded')).toBeNull();
+  expect(screen.queryByText('revealed icon')).toBeNull();
+  await tick(1999);
+  expect(screen.queryByText('20')).toBeNull();
+  await tick(1);
+  expect(screen.getByText('20')).toBeTruthy();
+  await tick(1999);
+  expect(screen.queryByRole('img', { name: 'Hit' })).toBeNull();
+  expect(screen.queryByText(/vs AC/)).toBeNull();
+  await tick(1);
+  expect(screen.getByRole('img', { name: 'Hit' })).toBeTruthy();
+  expect(screen.getByText(/vs AC 13 · Hit/)).toBeTruthy();
 });
 
 it('reports an explicit skip once, never a later settlement', async () => {

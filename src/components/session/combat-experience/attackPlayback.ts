@@ -13,34 +13,105 @@ import {
   type AttackAct,
   type Roll,
   type RollWindowOpened,
+  type SaveResult,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
 
 type Verdict = 'Hit' | 'Critical hit' | 'Miss';
 type Beat = ThrowCue | Verdict | 'resolved';
 
-/** One reconciled swing. The pacing cursor grants start, not delivery. */
-export class AttackPlayback {
-  private readonly timeline = new Timeline<Beat>();
-  private readonly notify: () => void;
-  private started = false;
+/** One released experience. The pacing cursor grants start, not delivery. */
+class RollPlayback {
+  protected readonly timeline = new Timeline<Beat>();
+  protected started = false;
   private watchdog?: ReturnType<typeof setTimeout>;
   active?: LiveThrow;
   verdict?: Verdict;
   resolved = false;
   readonly trace: { id: string; exit: ThrowExit }[] = [];
 
+  constructor(
+    readonly experienceId: string,
+    protected readonly notify: () => void
+  ) {}
+  start() {
+    if (this.started) return;
+    this.started = true;
+    this.advance();
+  }
+  cancel() {
+    clearTimeout(this.watchdog);
+    this.timeline.reset();
+    this.active = undefined;
+  }
+  protected advance() {
+    for (const job of this.timeline.takeReady()) {
+      const payload = job.payload;
+      if (typeof payload === 'string') {
+        if (payload === 'resolved') this.resolved = true;
+        else this.verdict = payload;
+        job.complete();
+        this.advance();
+      } else {
+        this.active = releaseThrow({ ...job, payload }, (id, exit) => {
+          if (!this.active) return;
+          clearTimeout(this.watchdog);
+          this.trace.push({ id, exit });
+          this.active = undefined;
+          this.advance();
+          this.notify();
+        });
+        // Last resort for a lost renderer, not a timing source for choreography.
+        // Capture this instance so an expired callback cannot skip its successor.
+        const released = this.active;
+        this.watchdog = setTimeout(() => released.finish('unavailable'), 30000);
+      }
+    }
+  }
+}
+
+/** Only a standalone SaveResult, never the saves embedded in another act. */
+export class SavePlayback extends RollPlayback {
+  constructor(
+    experienceId: string,
+    save: SaveResult,
+    name: string,
+    notify: () => void
+  ) {
+    super(experienceId, notify);
+    const { roll, saver, ability, source } = save;
+    if (!roll || !saver?.id)
+      throw new Error('A released save needs a saver and roll');
+    const first = this.timeline.add({
+      experienceId,
+      rollId: 'save',
+      id: `${experienceId}/save`,
+      roller: { id: saver.id, name },
+      kind: 'save',
+      label: [`${ability} save`.trim(), source?.name]
+        .filter(Boolean)
+        .join(' · '),
+      rolls: [{ ...roll, against: undefined, beaten: undefined }],
+      total: roll.total,
+    });
+    // The released Story describes the outcome. There is no attack verdict
+    // or decision here, and the drawer never needs the DC.
+    this.timeline.add('resolved', [first.completed]);
+  }
+}
+
+export class AttackPlayback extends RollPlayback {
   private readonly roller: ThrowCue['roller'];
   private readonly opening?: Roll;
   private readonly afterOpening: Marker[];
   private appended = false;
 
   constructor(
-    readonly experienceId: string,
+    experienceId: string,
     initial: AttackAct | RollWindowOpened,
     name: string,
     notify: () => void
   ) {
-    this.notify = notify;
+    super(experienceId, notify);
     const window = !('outcome' in initial);
     this.roller = {
       id: (window ? initial.audience : initial.by)?.id ?? '',
@@ -142,40 +213,6 @@ export class AttackPlayback {
     if (this.started) {
       this.advance();
       this.notify();
-    }
-  }
-  start() {
-    if (this.started) return;
-    this.started = true;
-    this.advance();
-  }
-  cancel() {
-    clearTimeout(this.watchdog);
-    this.timeline.reset();
-    this.active = undefined;
-  }
-  private advance() {
-    for (const job of this.timeline.takeReady()) {
-      const payload = job.payload;
-      if (typeof payload === 'string') {
-        if (payload === 'resolved') this.resolved = true;
-        else this.verdict = payload;
-        job.complete();
-        this.advance();
-      } else {
-        this.active = releaseThrow({ ...job, payload }, (id, exit) => {
-          if (!this.active) return;
-          clearTimeout(this.watchdog);
-          this.trace.push({ id, exit });
-          this.active = undefined;
-          this.advance();
-          this.notify();
-        });
-        // Last resort for a lost renderer, not a timing source for choreography.
-        // Capture this instance so an expired callback cannot skip its successor.
-        const released = this.active;
-        this.watchdog = setTimeout(() => released.finish('unavailable'), 30000);
-      }
     }
   }
 }

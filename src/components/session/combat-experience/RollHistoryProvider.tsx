@@ -1,7 +1,12 @@
-import { RollHistoryContext } from '@/components/ui/dice/RollHistoryContext';
+import {
+  RollHistoryContext,
+  type RollAction,
+} from '@/components/ui/dice/RollHistoryContext';
 import { useState, type ReactNode } from 'react';
 import { recentEventIdentity } from './recentEventIdentity';
 import type { CombatExperienceStoryExchange } from './types';
+
+import { releasedVerdict } from './releasedVerdict';
 
 // A Story row can outlive its tray (for example after resuming). Only link
 // rows that are both released to this viewer and available for inspection.
@@ -17,10 +22,7 @@ export function RollHistoryProvider({
   const [available, publish] = useState<ReadonlySet<string>>(() => new Set());
   const [selection, select] = useState<{ experienceId: string }>();
   const links = new Map<string, () => void>();
-  const actions = new Map<
-    string,
-    { order: number; icon: ReactNode; detail: string }
-  >();
+  const actions = new Map<string, RollAction>();
   for (const entry of story) {
     const experienceId = experiences.get(entry.id);
     if (
@@ -40,6 +42,7 @@ export function RollHistoryProvider({
           : '#b1c6d4';
     actions.set(experienceId, {
       order: actions.size,
+      verdict: releasedVerdict(entry.act),
       icon: <Icon size={16} color={color} aria-hidden />,
       detail: [entry.headline, entry.detail, entry.rollBreakdown]
         .filter(Boolean)

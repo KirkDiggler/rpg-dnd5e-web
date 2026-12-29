@@ -4,6 +4,7 @@ import { type Mesh, MeshStandardMaterial } from 'three';
 import { numberedDie } from './numberedDie';
 import { describeDie, type DiePresentation } from './presentation';
 import type { Cue } from './recorded';
+import { railWidth, settledRail } from './settledRail';
 import type { Sides } from './shapes';
 import { dieScale, fps, halfDepth, halfWidth, type Throw } from './toss';
 
@@ -19,13 +20,20 @@ export interface Playback {
   start: number;
   duration: number;
 }
-function Dice({ playback, sides }: TrayProps) {
+type Rail = ReturnType<typeof settledRail>;
+function Dice({
+  playback,
+  sides,
+  rail,
+  empty,
+}: TrayProps & { rail: Rail; empty: boolean }) {
   const rolls = playback?.rolls;
   // The tray owns the GPU resources. Share by finish (not owner or reason),
   // keep them across replay, and release them together when the pool changes.
   const assets = useMemo(() => {
     const cache = new Map<string, ReturnType<typeof numberedDie>>();
-    return (rolls ?? [{ sides, presentation: undefined }]).map((roll) => {
+    const active = empty ? [] : (rolls ?? [{ sides, presentation: undefined }]);
+    return [...active, ...rail.map((die) => die.roll)].map((roll) => {
       const appearance = roll.presentation?.appearance;
       const key = JSON.stringify([
         roll.sides,
@@ -40,7 +48,7 @@ function Dice({ playback, sides }: TrayProps) {
       }
       return asset;
     });
-  }, [rolls, sides]);
+  }, [rolls, sides, rail, empty]);
   useEffect(
     () => () => {
       for (const { texture, geometry } of new Set(assets)) {
@@ -50,23 +58,51 @@ function Dice({ playback, sides }: TrayProps) {
     },
     [assets]
   );
-  return assets.map((asset, index) => (
-    <Die key={index} asset={asset} playback={playback} index={index} />
-  ));
+  const count = assets.length - rail.length;
+  // Apply the same scale to the entire moving world, never individual frames.
+  const inset = rail.length ? railWidth / 2 : 0;
+  return (
+    <>
+      <group position={[inset, 0, 0]} scale={1 - inset / halfWidth}>
+        {assets.slice(0, count).map((asset, index) => (
+          <Die key={index} asset={asset} playback={playback} index={index} />
+        ))}
+      </group>
+      {rail.map((parked, index) => (
+        <Die
+          key={index}
+          asset={assets[count + index]}
+          index={index}
+          parked={parked}
+        />
+      ))}
+    </>
+  );
 }
 function Die({
   playback,
   asset,
   index: i,
+  parked,
 }: {
+  parked?: Rail[number];
   playback?: Playback;
   asset: ReturnType<typeof numberedDie>;
   index: number;
 }) {
   const ref = useRef<Mesh>(null);
-  const presentation = playback?.rolls[i].presentation;
+  const presentation =
+    parked?.roll.presentation ?? playback?.rolls[i].presentation;
   const canvas = useThree((s) => s.gl.domElement);
-  const title = describeDie(presentation);
+  const title = parked
+    ? [
+        `d${parked.roll.sides}: ${parked.roll.value}`,
+        describeDie(presentation),
+        parked.kept ? '' : 'Discarded',
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : describeDie(presentation);
   useEffect(
     () => () => {
       if (canvas.title === title) canvas.removeAttribute('title');
@@ -105,7 +141,7 @@ function Die({
   const count = playback?.rolls.length ?? 1;
   return (
     <mesh
-      scale={dieScale(count)}
+      scale={parked?.scale ?? dieScale(count)}
       ref={ref}
       onPointerOver={(e) => {
         e.stopPropagation();
@@ -116,10 +152,17 @@ function Die({
       }}
       castShadow
       geometry={geometry}
-      position={[0, height, 0]}
-      quaternion={upright}
+      position={parked?.position ?? [0, height, 0]}
+      quaternion={parked?.rotation ?? upright}
     >
-      <meshStandardMaterial map={texture} roughness={0.43} />
+      {parked ? (
+        <meshLambertMaterial
+          map={texture}
+          color={parked.kept ? 0xffffff : 0x898989}
+        />
+      ) : (
+        <meshStandardMaterial map={texture} roughness={0.43} />
+      )}
     </mesh>
   );
 }
@@ -128,7 +171,9 @@ export function TossTray({
   playback,
   sides,
   empty = false,
-}: TrayProps & { empty?: boolean }) {
+  previous,
+}: TrayProps & { empty?: boolean; previous?: readonly Playback[] }) {
+  const rail = useMemo(() => settledRail(previous ?? []), [previous]);
   return (
     <Canvas
       frameloop="demand"
@@ -164,7 +209,29 @@ export function TossTray({
           </mesh>
         </group>
       ))}
-      {!empty && <Dice key={sides} sides={sides} playback={playback} />}
+      {rail.length > 0 && (
+        <group>
+          <mesh
+            rotation={[-Math.PI / 2, 0, 0]}
+            position={[-halfWidth + railWidth / 2, 0.003, 0]}
+            receiveShadow
+          >
+            <planeGeometry args={[railWidth, halfDepth * 2]} />
+            <meshStandardMaterial color="#102126" roughness={1} />
+          </mesh>
+          <mesh position={[-halfWidth + railWidth, 0.07, 0]} receiveShadow>
+            <boxGeometry args={[0.065, 0.14, halfDepth * 2]} />
+            <meshStandardMaterial color="#b89058" />
+          </mesh>
+        </group>
+      )}
+      <Dice
+        key={sides}
+        sides={sides}
+        playback={playback}
+        empty={empty}
+        rail={rail}
+      />
     </Canvas>
   );
 }

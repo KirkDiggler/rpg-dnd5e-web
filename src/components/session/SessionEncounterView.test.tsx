@@ -3519,6 +3519,60 @@ describe('SessionEncounterView production combat integration', () => {
     expect(hoisted.attackFn).toHaveBeenCalledTimes(1);
   });
 
+  it('shows the standalone saver in Recent Rolls and opens that exact save from Just Happened', async () => {
+    readyTurn();
+    const stream = liveActs();
+    render(
+      <GameView
+        initialEncounterId="enc-1"
+        characterId="char-1"
+        playerId="player-1"
+        onBack={() => {}}
+      />
+    );
+    await screen.findByTestId('session-canvas');
+    stream.push(
+      makeAct(
+        Family.ACT,
+        {
+          case: 'save',
+          value: {
+            saver: memberParty('char-1'),
+            ability: 'Dexterity',
+            source: { name: 'Flame' },
+            roll: {
+              total: 19,
+              dice: [15],
+              against: 16,
+              beaten: true,
+              terms: [{ count: 1, dieSize: 20, rolled: [15], faces: [15] }],
+            },
+          },
+        } as Act['body'],
+        actId(),
+        'save'
+      )
+    );
+    const drawer = await screen.findByRole('group', { name: 'Table rolls' });
+    const link = await screen.findByRole(
+      'button',
+      { name: /Inspect dice for Save:/ },
+      { timeout: 10000 }
+    );
+    expect(within(drawer).getByText('19')).toBeTruthy();
+    expect(within(drawer).getByRole('img', { name: 'Success' })).toBeTruthy();
+    fireEvent.click(link);
+    expect(
+      await within(drawer).findByRole('region', { name: /dice tray/ })
+    ).toBeTruthy();
+    expect(drawer.textContent).toContain('19 vs DC 16 · Success');
+    expect(
+      within(drawer).getByRole('button', { name: /Collapse .*Dexterity/ })
+    ).toBeTruthy();
+    expect(hoisted.attackFn).not.toHaveBeenCalled();
+    expect(hoisted.publishDiceThrowFn).not.toHaveBeenCalled();
+  }, 15000);
+
   it('mounts the live drawer on game resume and releases a delivered miss without a second click', async () => {
     readyTurn();
     const stream = liveActs();
@@ -3569,6 +3623,8 @@ describe('SessionEncounterView production combat integration', () => {
     expect(
       await within(drawer).findByRole('region', { name: /dice tray/ })
     ).toBeTruthy();
+    expect(drawer.textContent).toContain('8 vs AC 13 · Miss');
+    expect(within(drawer).getByRole('img', { name: 'Miss' })).toBeTruthy();
     expect(
       within(drawer).getByRole('button', { name: 'Recent rolls' })
     ).toBeTruthy();
@@ -4205,6 +4261,12 @@ describe('SessionEncounterView production combat integration', () => {
       await screen.findByTestId('reaction-window', {}, { timeout: 8000 });
       expect(hoisted.reactFn).not.toHaveBeenCalled();
       expect(exits).toEqual(['settled']);
+      expect(
+        within(screen.getByRole('group', { name: 'Table rolls' })).queryByRole(
+          'img',
+          { name: 'Hit' }
+        )
+      ).toBeNull();
       expect(screen.getByTestId('reaction-strike').textContent).toContain(
         'Spend'
       );
@@ -4273,6 +4335,12 @@ describe('SessionEncounterView production combat integration', () => {
       expect(
         within(drawer).getByRole('button', { name: /Collapse/ }).textContent
       ).toContain(answer === 'spend' ? '26' : '20');
+      expect(drawer.textContent).toContain(
+        `${answer === 'spend' ? 26 : 20} vs AC 13 · Hit`
+      );
+      expect(within(drawer).getAllByRole('img', { name: 'Hit' })).toHaveLength(
+        1
+      );
       expect(exits).toEqual(Array(releases.size).fill('settled'));
       expect(Array.from(releases.values(), (t) => t.kind)).toEqual(
         answer === 'spend'

@@ -1,7 +1,7 @@
 import type { LiveThrow } from '@/playback/liveDice';
 import { useLayoutEffect, useMemo, useReducer } from 'react';
 import { actStoryId } from './actStory';
-import { AttackPlayback } from './attackPlayback';
+import { AttackPlayback, SavePlayback } from './attackPlayback';
 import {
   createNeutralRelease,
   selectCurrentPresentation,
@@ -33,7 +33,7 @@ export function useAttackPlayback(
   const [, refresh] = useReducer((n: number) => n + 1, 0);
   const { plays, seat } = useMemo(
     () => ({
-      plays: new Map<string, AttackPlayback>(),
+      plays: new Map<string, AttackPlayback | SavePlayback>(),
       seat: JSON.stringify([session, viewerMember]),
     }),
     [session, viewerMember]
@@ -54,6 +54,14 @@ export function useAttackPlayback(
       start: CombatPresentationRecord;
       final?: CombatPresentationRecord;
     }>((start) => {
+      if (start.authority.kind === 'save' && start.act?.body.case === 'save') {
+        return start.eventSource === 'live' &&
+          !start.conflicted &&
+          start.authority.roller &&
+          start.act.body.value.roll
+          ? [{ start }]
+          : [];
+      }
       const token = start.presentationId;
       if (
         start.act?.body.case === 'clock' &&
@@ -101,13 +109,7 @@ export function useAttackPlayback(
     for (const { start: r, final } of records) {
       const event = r.act;
       if (!event) continue;
-      const initial =
-        event.body.case === 'attack'
-          ? event.body.value
-          : event.body.case === 'clock'
-            ? event.body.value.rollWindow
-            : undefined;
-      if (!initial) continue;
+      const body = event.body;
       const roller = r.authority.roller;
       const row = actStoryId(event, r.actIndex ?? 0);
       let play = plays.get(r.key);
@@ -116,17 +118,26 @@ export function useAttackPlayback(
       lanes.add(roller);
       if (hidden.has(row)) continue;
       if (!play) {
-        play = new AttackPlayback(
-          `${seat}/${row}`,
-          initial,
-          state.memberNames[roller] ?? roller,
-          refresh
-        );
+        const id = `${seat}/${row}`;
+        const name = state.memberNames[roller] ?? roller;
+        if (body.case === 'save')
+          play = new SavePlayback(id, body.value, name, refresh);
+        else {
+          const initial =
+            body.case === 'attack'
+              ? body.value
+              : body.case === 'clock'
+                ? body.value.rollWindow
+                : undefined;
+          if (!initial) continue;
+          play = new AttackPlayback(id, initial, name, refresh);
+        }
         plays.set(r.key, play);
         play.start();
         refresh();
       }
       if (
+        play instanceof AttackPlayback &&
         final?.act?.body.case === 'attack' &&
         !hidden.has(actStoryId(final.act, final.actIndex ?? 0))
       )
@@ -152,7 +163,7 @@ export function useAttackPlayback(
   const currentPlay = sequence && plays.get(sequence.start.key);
   const done =
     managed?.act?.body.case === 'clock'
-      ? currentPlay?.openingSettled
+      ? currentPlay instanceof AttackPlayback && currentPlay.openingSettled
       : currentPlay?.resolved;
   const { onDiceReleaseRequest, onSemanticReleaseRequest } = view;
   useLayoutEffect(() => {
@@ -168,17 +179,23 @@ export function useAttackPlayback(
   const targets = new Set(view.unresolvedAttackTargets);
   const held = new Set<string>();
   const causes = new Set<string>();
+  const pendingSaves: CombatPresentationRecord[] = [];
   const settledWindows = new Set<string>();
   const storyExperiences = new Map<string, string>();
   for (const { start: r, final } of records) {
     const play = plays.get(r.key);
-    if (r.act?.body.case === 'clock' && play?.openingSettled)
+    const openingSettled =
+      play instanceof AttackPlayback && play.openingSettled;
+    if (r.act?.body.case === 'clock' && openingSettled)
       settledWindows.add(actStoryId(r.act, r.actIndex ?? 0));
     if (play?.resolved) {
       // A paused attack starts on a window, but Just Happened presents the
       // final swing. Use the reconciled record, never a roller or parsed ID.
       const outcome = final ?? r;
-      if (outcome.act?.body.case === 'attack')
+      if (
+        outcome.act?.body.case === 'attack' ||
+        outcome.act?.body.case === 'save'
+      )
         storyExperiences.set(
           actStoryId(outcome.act, outcome.actIndex ?? 0),
           play.experienceId
@@ -191,8 +208,15 @@ export function useAttackPlayback(
       if (play.verdict)
         verdicts.push(`${play.active.roller.name} · ${play.verdict}`);
     }
+    // The save authority's target is a compatibility alias for the saver,
+    // not a claim that this actor took damage from an attack.
+    if (r.authority.kind === 'save' && r.act) {
+      held.add(actStoryId(r.act, r.actIndex ?? 0));
+      if (r.act.act) pendingSaves.push(r);
+      continue;
+    }
     if (r.authority.target) targets.add(r.authority.target);
-    if (r.act && (r.act.body.case === 'attack' || !play?.openingSettled))
+    if (r.act && (r.act.body.case === 'attack' || !openingSettled))
       held.add(actStoryId(r.act, r.actIndex ?? 0));
     if (final?.authority.target) targets.add(final.authority.target);
     if (final?.act) {
@@ -202,6 +226,24 @@ export function useAttackPlayback(
     if (r.act?.act) causes.add(r.act.act);
   }
   for (const { fact } of state.otherStory) {
+    // A turn-end save can be followed by a separate condition removal.
+    // Don't hide the turn boundary or another saver sharing the same cause.
+    if (
+      fact.source === 'live' &&
+      fact.act.body.case === 'state' &&
+      pendingSaves.length
+    ) {
+      const subject = fact.act.body.value.party?.id;
+      if (
+        pendingSaves.some(
+          (s) =>
+            s.act?.act === fact.act.act &&
+            s.authority.roller === subject &&
+            s.seq < fact.seq
+        )
+      )
+        held.add(actStoryId(fact.act, fact.index));
+    }
     if (
       causes.has(fact.act.act) &&
       (fact.act.body.case === 'state' || fact.act.body.case === 'clock')
