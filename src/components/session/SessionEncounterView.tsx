@@ -2393,7 +2393,10 @@ function SessionEncounterScope({
                       {text}
                     </span>
                   ))}
-                  <DiceRenderer active={combat.activeThrows} />
+                  <DiceRenderer
+                    active={combat.activeThrows}
+                    openExperienceIds={combat.openExperienceIds}
+                  />
                 </>
               )
             }

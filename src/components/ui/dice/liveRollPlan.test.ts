@@ -5,6 +5,8 @@ import { expect, it } from 'vitest';
 import { accent, liveRollPlan } from './liveRollPlan';
 
 const cue: ThrowCue = {
+  experienceId: 'swing',
+  rollId: 'damage',
   id: 'instance',
   roller: { id: 'aldric', name: 'Aldric' },
   kind: 'damage',

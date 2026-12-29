@@ -53,7 +53,12 @@ export default function DiceHud() {
         previewWait
         turnAccessory={
           released ? (
-            <LiveDiceDrawer active={fixtures.active} />
+            <LiveDiceDrawer
+              active={fixtures.active}
+              openExperienceIds={
+                new Set(fixtures.active.map((t) => t.experienceId))
+              }
+            />
           ) : (
             <RollStack incoming={incoming} />
           )
