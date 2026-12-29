@@ -36,6 +36,7 @@ import {
   reactionWindowKind,
   reactionWindowMover,
 } from './reactionWindow';
+import { shortfallText } from './shortfallText';
 import {
   NOT_YOUR_TURN,
   standingActionsBlocked,
@@ -219,7 +220,7 @@ function ActionDeclaration({
   onSelect: (declaration: Declaration) => void;
 }) {
   const label = declarationLabel(declaration);
-  const unavailable = declaration.why?.text || 'Unavailable';
+  const unavailable = shortfallText(declaration.why) || 'Unavailable';
   const tooltip = buildActionTooltip(declaration);
   const describedById = `action-desc-${declaration.id}-${index}`;
 
@@ -1207,7 +1208,7 @@ function ActionDockContents({
                   ? 'Finish the Death Save roll before ending turn'
                   : endTurn.available
                     ? actionTooltipText(buildActionTooltip(endTurn))
-                    : endTurn.why?.text || 'Unavailable'
+                    : shortfallText(endTurn.why) || 'Unavailable'
             }
             onClick={() => onEndTurn(endTurn)}
           >
@@ -1220,7 +1221,7 @@ function ActionDockContents({
             ) : (
               !endTurn.available && (
                 <span className={styles.semanticOnly}>
-                  Unavailable: {endTurn.why?.text || 'Unavailable'}
+                  Unavailable: {shortfallText(endTurn.why) || 'Unavailable'}
                 </span>
               )
             )}

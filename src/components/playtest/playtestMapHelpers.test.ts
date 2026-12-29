@@ -281,7 +281,7 @@ describe('buildRenderableEntities', () => {
 
   function makeUnconsciousStatus(): EntityStatus {
     return {
-      source: { module: 'dnd5e', type: 'condition', id: 'unconscious' },
+      source: { module: 'dnd5e', type: 'statuses', id: 'unconscious' },
       displayName: 'Unconscious',
     };
   }

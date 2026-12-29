@@ -51,6 +51,19 @@ function StatusDetails({
           </div>
         </dl>
       )}
+      {entry.counts.length > 0 && (
+        <dl aria-label="Counts">
+          {entry.counts.map((count) => (
+            <div key={count.key}>
+              {/* The server sends no label for a count. "uses" reads as the
+                  status's own name and its number; any other key is shown as
+                  given. */}
+              <dt>{count.plain ? entry.name : count.key}</dt>
+              <dd>{count.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       {entry.resourceMissing && (
         <p className={styles.missing}>Resource details unavailable.</p>
       )}
@@ -59,10 +72,23 @@ function StatusDetails({
           Source: {memberNames?.get(entry.sourceMember) ?? 'Name unavailable'}
         </p>
       )}
-      {!entry.detail && !entry.resource && !entry.resourceMissing && (
-        <p className={styles.source}>No further details supplied.</p>
-      )}
+      {!entry.detail &&
+        !entry.resource &&
+        !entry.resourceMissing &&
+        entry.counts.length === 0 && (
+          <p className={styles.source}>No further details supplied.</p>
+        )}
     </div>
+  );
+}
+/** A held status's `uses` on the chip, the way a resource shows its current. */
+function chipCount(entry: CharacterStatusEntry) {
+  const uses = entry.counts.find((count) => count.plain);
+  if (!uses) return null;
+  return (
+    <span className={styles.count} aria-hidden="true" data-count="uses">
+      {uses.value}
+    </span>
   );
 }
 /** Inspection only. Never activates a feature or derives its applicability. */
@@ -109,6 +135,9 @@ export function CharacterStatusRail({
                       {entry.resource?.current ?? '?'}
                     </span>
                   )}
+                  {!entry.resource &&
+                    !entry.resourceMissing &&
+                    chipCount(entry)}
                 </>
               }
               summary={

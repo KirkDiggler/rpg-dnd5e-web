@@ -1356,7 +1356,7 @@ describe('Wave 2.8 combat reducers', () => {
       const event = {
         entityId: 'alice',
         status: {
-          source: { module: 'dnd5e', type: 'condition', id: 'poisoned' },
+          source: { module: 'dnd5e', type: 'statuses', id: 'poisoned' },
           displayName: 'Poisoned',
         },
         sourceEntityId: 'goblin-1',
@@ -2137,7 +2137,7 @@ describe('applyEntityAppearedBatch', () => {
           initialHP: undefined,
           initialAC: undefined,
           statusEffects: [
-            makeStatusEffect('dnd5e', 'conditions', 'raging', 'Raging'),
+            makeStatusEffect('dnd5e', 'statuses', 'raging', 'Raging'),
           ],
         },
       ]);
@@ -2153,7 +2153,7 @@ describe('applyEntityAppearedBatch', () => {
         makeStatusApplied(
           'char-bob',
           'dnd5e',
-          'conditions',
+          'statuses',
           'poisoned',
           'Poisoned'
         )
@@ -2170,7 +2170,7 @@ describe('applyEntityAppearedBatch', () => {
           initialHP: undefined,
           initialAC: undefined,
           statusEffects: [
-            makeStatusEffect('dnd5e', 'conditions', 'raging', 'Raging'),
+            makeStatusEffect('dnd5e', 'statuses', 'raging', 'Raging'),
           ],
         },
       ]);
@@ -2182,7 +2182,7 @@ describe('applyEntityAppearedBatch', () => {
     it('clears a stale status entry when the fresh snapshot carries no statusEffects for that entity', () => {
       let state = applyStatusApplied(
         createEmptyEncounterState(),
-        makeStatusApplied('char-bob', 'dnd5e', 'conditions', 'raging', 'Raging')
+        makeStatusApplied('char-bob', 'dnd5e', 'statuses', 'raging', 'Raging')
       );
       expect(state.entityStatuses.get('char-bob')).toHaveLength(1);
 
@@ -2209,8 +2209,8 @@ describe('applyEntityAppearedBatch', () => {
           initialHP: undefined,
           initialAC: undefined,
           statusEffects: [
-            makeStatusEffect('dnd5e', 'conditions', 'raging', 'Raging'),
-            makeStatusEffect('dnd5e', 'conditions', 'poisoned', 'Poisoned'),
+            makeStatusEffect('dnd5e', 'statuses', 'raging', 'Raging'),
+            makeStatusEffect('dnd5e', 'statuses', 'poisoned', 'Poisoned'),
           ],
         },
       ]);
@@ -2471,7 +2471,7 @@ describe('Wave 2.9 setPendingPromptReducer', () => {
       state = setReactionReadyLocalReducer(
         state,
         'char-fighter',
-        'dnd5e:conditions:opportunity_attack',
+        'dnd5e:statuses:opportunity_attack',
         true
       );
       state = setReactionReadyLocalReducer(
@@ -2484,7 +2484,7 @@ describe('Wave 2.9 setPendingPromptReducer', () => {
       expect(
         state.reactionReadiness
           .get('char-fighter')
-          ?.get('dnd5e:conditions:opportunity_attack')
+          ?.get('dnd5e:statuses:opportunity_attack')
       ).toBe(true);
       expect(
         state.reactionReadiness.get('char-wendy')?.get('dnd5e:spells:shield')
@@ -2496,7 +2496,7 @@ describe('Wave 2.9 setPendingPromptReducer', () => {
       state = setReactionReadyLocalReducer(
         state,
         'char-wendy',
-        'dnd5e:conditions:opportunity_attack',
+        'dnd5e:statuses:opportunity_attack',
         true
       );
       state = setReactionReadyLocalReducer(
@@ -2507,7 +2507,7 @@ describe('Wave 2.9 setPendingPromptReducer', () => {
       );
 
       const wendyMap = state.reactionReadiness.get('char-wendy');
-      expect(wendyMap?.get('dnd5e:conditions:opportunity_attack')).toBe(true);
+      expect(wendyMap?.get('dnd5e:statuses:opportunity_attack')).toBe(true);
       expect(wendyMap?.get('dnd5e:spells:shield')).toBe(true);
     });
 
