@@ -77,12 +77,14 @@ it.each([1, 2, 3, 4, 5, 8])(
 
 it('keeps the first die in place as up to three dice are parked', () => {
   const rolls = Array.from({ length: 3 }, () => ({
-    sides: 20,
+    sides: 20 as const,
     value: 1,
     frames: [],
   }));
-  const positions = [1, 2, 3].map((count) =>
-    settledRail([{ start: 0, duration: 0, rolls: rolls.slice(0, count) }])[0].position
+  const positions = [1, 2, 3].map(
+    (count) =>
+      settledRail([{ start: 0, duration: 0, rolls: rolls.slice(0, count) }])[0]
+        .position
   );
   expect(positions[1]).toEqual(positions[0]);
   expect(positions[2]).toEqual(positions[0]);
