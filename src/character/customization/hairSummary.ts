@@ -4,6 +4,7 @@ import type {
   HairCustomization,
   StyleSelection,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/customization/v1alpha1/types_pb';
+import { defaultCleanShaven } from './bodyChoice';
 import {
   resolveHairColorSrgb,
   resolveHairRoughness,
@@ -47,7 +48,8 @@ function selectionLabel(
 
 export function summarizeHair(
   hair: HairCustomization | undefined,
-  raceRefId: string | undefined
+  raceRefId: string | undefined,
+  bodyRef?: string
 ): HairSummary | undefined {
   const profile = getCharacterCustomizationProfile(raceRefId);
   if (!profile) return undefined;
@@ -59,7 +61,9 @@ export function summarizeHair(
     hair?.roughness === undefined || roughness !== hair.roughness;
   return {
     scalp: selectionLabel(profile, 'scalp', hair?.scalp),
-    facialHair: selectionLabel(profile, 'facialHair', hair?.facialHair),
+    facialHair: defaultCleanShaven(profile.raceRef, bodyRef, hair?.facialHair)
+      ? 'Default (None)'
+      : selectionLabel(profile, 'facialHair', hair?.facialHair),
     colorHex: rgb24ToHex(colorSrgb),
     roughness,
     colorIsDefault,

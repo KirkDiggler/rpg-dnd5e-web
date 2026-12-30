@@ -6,9 +6,11 @@ import type {
   HairCustomization,
   OutfitCustomization,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/customization/v1alpha1/types_pb';
+import { FEMALE_BODY_REF } from './bodyChoice';
 
 /** Both Character.appearance and PublicMemberInfo.customization satisfy this shape. */
 export interface OutfitCustomizationContainer {
+  readonly bodyRef?: string;
   readonly outfit?: OutfitCustomization;
 }
 
@@ -92,6 +94,12 @@ export function resolveOutfitPresentation({
     CHARACTER_CUSTOMIZATION_CATALOG.outfits[
       requestedRef as keyof typeof CHARACTER_CUSTOMIZATION_CATALOG.outfits
     ];
+  const female = customization?.bodyRef === FEMALE_BODY_REF;
+  const variant = female
+    ? CHARACTER_CUSTOMIZATION_CATALOG.femaleBodies.find(
+        (row) => row.classRef === requestedRef
+      )
+    : undefined;
   const outfit = customization?.outfit;
   const primary = outfit?.primaryColorSrgb;
   if (primary !== undefined && !validRgb24(primary)) {
@@ -117,10 +125,10 @@ export function resolveOutfitPresentation({
   }
   return {
     classRef: treatment.classRef,
-    profileKey: `${treatment.classRef}:${treatment.outfit}`,
+    profileKey: `${treatment.classRef}:${treatment.outfit}${variant ? ':female' : ''}`,
     maskUrl: treatment.maskUrl,
     maskSha256: treatment.maskSha256,
-    meshNames: treatment.meshNames,
+    meshNames: variant?.meshNames ?? treatment.meshNames,
     primaryColor: primary === undefined ? undefined : rgb24ToHex(primary),
     secondaryColor: secondary === undefined ? undefined : rgb24ToHex(secondary),
     usePrimary: primary !== undefined,

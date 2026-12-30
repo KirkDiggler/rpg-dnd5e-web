@@ -1,3 +1,4 @@
+import { bodyLabel } from '@/character/customization/bodyChoice';
 import {
   characterCustomizationRaceLabel,
   resolveCharacterCustomizationModel,
@@ -214,14 +215,23 @@ export function InteractiveCharacterSheet({
   const selectedClassRef = isClassInfo(draft.classInfo)
     ? draft.classInfo.name
     : undefined;
+  const savedBodyLabel = bodyLabel(draft.draft?.appearance?.bodyRef);
   const canCustomizeHair = Boolean(
-    resolveCharacterCustomizationModel(draft.raceInfo?.name, selectedClassRef)
+    resolveCharacterCustomizationModel(
+      draft.raceInfo?.name,
+      selectedClassRef,
+      draft.draft?.appearance?.bodyRef
+    )
   );
   const customizationRaceLabel = characterCustomizationRaceLabel(
     draft.raceInfo?.name
   );
   const hairSummary = draft.draft?.appearance
-    ? summarizeHair(draft.draft.appearance.hair, draft.raceInfo?.name)
+    ? summarizeHair(
+        draft.draft.appearance.hair,
+        draft.raceInfo?.name,
+        draft.draft.appearance.bodyRef
+      )
     : undefined;
   const gearDefaults = outfitDefaultColors(selectedClassRef);
   const rgb24 = (value: number | undefined, fallback: string | undefined) =>
@@ -1597,6 +1607,9 @@ export function InteractiveCharacterSheet({
 
               {/* Production hair customization is offered only when the generated
                   profile/model resolver confirms the exact race/class. */}
+              {!savedBodyLabel && (
+                <p role="status">Saved body unavailable in this version.</p>
+              )}
               {canCustomizeHair && customizationRaceLabel && (
                 <div className="space-y-4">
                   <motion.button
@@ -1632,7 +1645,7 @@ export function InteractiveCharacterSheet({
                         >
                           {draft.draft?.appearance
                             ? 'Click to change'
-                            : 'Choose hair styles and gear colors'}
+                            : 'Choose a body, hair styles and gear colors'}
                         </p>
                       </div>
                     </div>
@@ -1647,6 +1660,7 @@ export function InteractiveCharacterSheet({
                         color: 'var(--text-primary)',
                       }}
                     >
+                      <p>Body: {savedBodyLabel}</p>
                       <p>Scalp: {hairSummary.scalp}</p>
                       <p>Facial: {hairSummary.facialHair}</p>
                       <div className="flex items-center gap-2">

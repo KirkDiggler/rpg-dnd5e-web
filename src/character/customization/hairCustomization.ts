@@ -5,6 +5,7 @@ import {
   type CustomizationRaceRef,
 } from '@/generated/characterCustomizationCatalog';
 import type { HairCustomization } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/customization/v1alpha1/types_pb';
+import { defaultCleanShaven } from './bodyChoice';
 
 export type HairSlotSelection =
   | { readonly kind: 'default' }
@@ -39,6 +40,7 @@ export interface ResolvedHairPresentation {
 
 /** Both character Appearance and session Customization satisfy this shape. */
 export interface HairCustomizationContainer {
+  readonly bodyRef?: string;
   readonly hair?: HairCustomization;
 }
 
@@ -211,7 +213,13 @@ export function resolveHairPresentation({
     resolveSlot(
       profile,
       'facial-hair',
-      normalizeSelection(hair?.facialHair),
+      defaultCleanShaven(
+        profile.raceRef,
+        customization?.bodyRef,
+        hair?.facialHair
+      )
+        ? { kind: 'none' }
+        : normalizeSelection(hair?.facialHair),
       treatment,
       diagnostics
     ),

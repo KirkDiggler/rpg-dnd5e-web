@@ -25,7 +25,11 @@ export function CharacterCustomizationPreview({
   appearance,
   onAccessoryStatus,
 }: CharacterCustomizationPreviewProps) {
-  const model = resolveCharacterCustomizationModel(raceRefId, classRefId);
+  const model = resolveCharacterCustomizationModel(
+    raceRefId,
+    classRefId,
+    appearance.bodyRef
+  );
   const raceLabel = characterCustomizationRaceLabel(raceRefId);
   const accessories = useMemo(
     () =>
@@ -58,6 +62,7 @@ export function CharacterCustomizationPreview({
       <directionalLight position={[-3, 2, -2]} intensity={0.5} />
       <Suspense fallback={null}>
         <ClassCharacterModel
+          key={model.url}
           url={model.url}
           facingRotation={SYNTY_GLB_FORWARD_OFFSET}
           accessories={accessories}

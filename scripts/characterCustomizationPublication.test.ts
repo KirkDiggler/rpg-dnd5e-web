@@ -127,14 +127,18 @@ describe('aggregate production character customization publication', () => {
   });
 
   it('binds every declaration-derived body/style/mask reference to zero or all ignored bytes', () => {
-    const assets = [...profileAssets(), ...outfitAssets()];
+    const assets = [
+      ...profileAssets(),
+      ...outfitAssets(),
+      ...CHARACTER_CUSTOMIZATION_CATALOG.femaleBodies,
+    ];
     const classOrder = Object.keys(CHARACTER_CUSTOMIZATION_CATALOG.outfits);
     const expectedCount = CHARACTER_CUSTOMIZATION_CATALOG.profileOrder.reduce(
       (count, raceRef) => {
         const profile = CHARACTER_CUSTOMIZATION_CATALOG.profiles[raceRef];
         return (
           count +
-          classOrder.length * 2 +
+          classOrder.length * 3 +
           profile.slots.scalp.options.length * 2 +
           profile.slots.facialHair.options.length * 2
         );

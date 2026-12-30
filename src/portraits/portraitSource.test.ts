@@ -23,6 +23,18 @@ const hero = () =>
   });
 
 describe('portrait source', () => {
+  it('separates body-only appearance changes in the portrait cache and keeps outfit treatment', () => {
+    const player = hero();
+    const old = resolvePortraitSource(player);
+    player.customization!.bodyRef = 'modular-fantasy-hero:body:female';
+    const changed = resolvePortraitSource(player);
+    if (old.status !== 'model' || changed.status !== 'model')
+      throw Error('missing portrait');
+    expect(changed.key).not.toBe(old.key);
+    expect(changed.url).toContain('body-variants/v1/human-fighter.glb');
+    expect(changed.outfit?.meshNames).toContain('Chr_Torso_Female_16');
+    expect(changed.outfit?.primaryColor).toEqual(old.outfit?.primaryColor);
+  });
   it('carries real customized hair and outfit, with published content identity', () => {
     const result = resolvePortraitSource(hero());
     expect(result.status).toBe('model');

@@ -21,6 +21,7 @@ import {
 import type { Appearance } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/v1alpha1/character_pb';
 import { AppearanceSchema } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/v1alpha1/character_pb';
 import { useEffect, useRef, useState } from 'react';
+import { BodyChoicePicker } from './components/BodyChoicePicker';
 import { CharacterCustomizationControls } from './components/CharacterCustomizationControls';
 import { CharacterCustomizationPreview } from './components/CharacterCustomizationPreview';
 
@@ -43,6 +44,7 @@ function copyOutfit(outfit: OutfitCustomization | undefined) {
 
 function editableAppearance(currentAppearance: Appearance | undefined) {
   return create(AppearanceSchema, {
+    bodyRef: currentAppearance?.bodyRef ?? '',
     hair: copyHair(currentAppearance?.hair),
     outfit: copyOutfit(currentAppearance?.outfit),
   });
@@ -136,7 +138,7 @@ export function AppearanceSelectionModal({
                 Customize {raceLabel} Appearance
               </DialogTitle>
               <DialogDescription className="text-xs text-[var(--text-muted)] sm:text-sm">
-                Choose hair, facial hair, and class gear colors.
+                Choose a body, hair, facial hair, and class gear colors.
               </DialogDescription>
             </div>
             <button
@@ -153,6 +155,12 @@ export function AppearanceSelectionModal({
 
           <div className="grid min-h-0 flex-1 grid-rows-[minmax(10rem,30vh)_minmax(0,1fr)] overflow-hidden lg:grid-cols-[minmax(22rem,1fr)_minmax(20rem,0.8fr)] lg:grid-rows-1">
             <div className="order-2 overflow-y-auto p-4 sm:p-6 lg:order-1">
+              <BodyChoicePicker
+                raceRefId={raceRefId}
+                classRefId={classRefId}
+                appearance={appearance}
+                onChange={setAppearance}
+              />
               <CharacterCustomizationControls
                 profile={profile}
                 classRefId={classRefId}

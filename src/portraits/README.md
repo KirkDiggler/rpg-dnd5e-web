@@ -60,7 +60,7 @@ Replace roster messages immutably when their confirmed appearances change.
 An explicit `appearanceRef` resolves exactly through the NPC appearance catalog,
 including its forward axis and standing-model hash. An unknown explicit ref never
 falls back to the monster's rules identity. A fixed appearance without a compatible
-customization profile cannot silently ignore supplied hair or outfit customization.
+customization profile cannot silently ignore a supplied body, hair or outfit choice.
 
 Without an explicit ref, players use the existing race/class model resolver and
 its generated customization profile. Hair, defaults, colors, roughness and outfit

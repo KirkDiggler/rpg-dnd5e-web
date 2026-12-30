@@ -173,7 +173,7 @@ export interface HexEntityProps {
    * placeholder. */
   raceRefId?: string;
   /** Complete owner Appearance / peer public Customization projection.
-   * Only a standing active player body consumes hair and outfit treatments. */
+   * A fitted player body retains its hair and outfit through downing. */
   customization?: CharacterCustomizationContainer;
   /** @deprecated Compatibility seam for old callers; new owner/peer paths use
    * `customization` so sibling Hair and Outfit cannot be separated. */
@@ -717,7 +717,12 @@ export function HexEntity({
     // MediumHumanoid placeholder.
     const playerModelResolution =
       type === 'player'
-        ? resolvePlayerCharacterModel(raceRefId, classRefId, isDowned)
+        ? resolvePlayerCharacterModel(
+            raceRefId,
+            classRefId,
+            isDowned,
+            customization?.bodyRef
+          )
         : undefined;
     const classModelUrl = playerModelResolution?.url;
     const mainHandSocketOverride = playerModelResolution

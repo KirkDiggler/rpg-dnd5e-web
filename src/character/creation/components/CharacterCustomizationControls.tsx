@@ -136,6 +136,7 @@ export function CharacterCustomizationControls({
     const hair = appearance.hair;
     onChange(
       create(AppearanceSchema, {
+        bodyRef: appearance.bodyRef,
         hair: optionalHair({
           scalp: editableSelection(hair?.scalp),
           facialHair: editableSelection(hair?.facialHair),
@@ -150,6 +151,7 @@ export function CharacterCustomizationControls({
   const updateOutfit = (outfit: OutfitCustomization | undefined) => {
     onChange(
       create(AppearanceSchema, {
+        bodyRef: appearance.bodyRef,
         hair: optionalHair({
           scalp: editableSelection(appearance.hair?.scalp),
           facialHair: editableSelection(appearance.hair?.facialHair),

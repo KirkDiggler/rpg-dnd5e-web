@@ -1,7 +1,7 @@
 ---
 name: rpg-dnd5e-web data model
 description: Proto types consumed, transform layer, derived UI state
-updated: 2026-07-13
+updated: 2026-12-30
 confidence: medium — proto packages table, snapshot, walls, and transform sections refreshed for The Dungeon wave 1 (rpg-dnd5e-web#451) and slice 3 (rpg-dnd5e-web#447, LobbyView deletion); hand-rolled-interfaces and proto-version-discipline sections not independently re-verified this pass
 ---
 
@@ -28,6 +28,10 @@ their sole consumer, `LobbyView.tsx`, were deleted in slice 3
 (rpg-dnd5e-web#447) — see [lobby-view.md](components/lobby-view.md).
 
 The `create()` function from `@bufbuild/protobuf` is used when constructing proto messages for RPC requests. Constructing proto-shaped objects by hand requires manually setting `$typeName` and `$unknown` fields — a protobuf-es v2 constraint, not a design choice.
+
+## Player body choice
+
+`Appearance.bodyRef` and `PublicMemberInfo.customization.bodyRef` select a cosmetic body variant. Empty uses the original race/class model. Only catalog matches provide model URLs; the NPC appearance reference is separate. A variant keeps its rig, hair policy, class mask and fitted sockets when downed. An absent facial-hair slot resolves against the body default, then the race default; explicit selections always win. Appearance edits replace the entire choice, so unrelated edits must preserve the body reference.
 
 ## The v1alpha2 stream: delta events, not a snapshot-replace
 

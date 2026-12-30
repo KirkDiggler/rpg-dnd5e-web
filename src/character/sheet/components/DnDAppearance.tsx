@@ -1,3 +1,4 @@
+import { bodyLabel } from '@/character/customization/bodyChoice';
 import { resolveCharacterCustomizationModel } from '@/character/customization/characterCustomization';
 import { summarizeHair } from '@/character/customization/hairSummary';
 import { outfitDefaultColors } from '@/character/customization/outfitCustomization';
@@ -13,15 +14,24 @@ interface DnDAppearanceProps {
 }
 
 export function DnDAppearance({ character }: DnDAppearanceProps) {
+  const savedBodyLabel = bodyLabel(character.appearance?.bodyRef);
   const hasIdentity =
     character.race !== Race.UNSPECIFIED &&
     character.class !== Class.UNSPECIFIED;
   const raceRefId = hasIdentity ? Race[character.race] : undefined;
   const customizationModel = hasIdentity
-    ? resolveCharacterCustomizationModel(raceRefId, Class[character.class])
+    ? resolveCharacterCustomizationModel(
+        raceRefId,
+        Class[character.class],
+        character.appearance?.bodyRef
+      )
     : undefined;
   const summary = customizationModel
-    ? summarizeHair(character.appearance?.hair, raceRefId)
+    ? summarizeHair(
+        character.appearance?.hair,
+        raceRefId,
+        character.appearance?.bodyRef
+      )
     : undefined;
   const outfitDefaults = customizationModel
     ? outfitDefaultColors(Class[character.class])
@@ -57,9 +67,11 @@ export function DnDAppearance({ character }: DnDAppearanceProps) {
           className="text-center text-sm"
           style={{ color: 'var(--text-muted)' }}
         >
-          {hasIdentity
-            ? 'Hair customization is not supported for this race and class.'
-            : 'Hair customization unavailable: race and class are required.'}
+          {!savedBodyLabel
+            ? 'Saved body unavailable in this version.'
+            : hasIdentity
+              ? 'Hair customization is not supported for this race and class.'
+              : 'Hair customization unavailable: race and class are required.'}
         </p>
       </Card>
     );
@@ -78,6 +90,10 @@ export function DnDAppearance({ character }: DnDAppearanceProps) {
       </h4>
 
       <dl className="grid gap-3 text-sm sm:grid-cols-2">
+        <div>
+          <dt className="sr-only">Body</dt>
+          <dd>Body: {savedBodyLabel}</dd>
+        </div>
         <div>
           <dt className="sr-only">Scalp hair</dt>
           <dd style={{ color: 'var(--text-primary)' }}>

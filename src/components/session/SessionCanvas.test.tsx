@@ -181,8 +181,9 @@ vi.mock('@react-three/drei', () => {
   };
   const make = (name = '') => {
     if (
-      name.includes('/characters/customization/') &&
-      name.includes('/bodies/')
+      (name.includes('/characters/customization/') &&
+        name.includes('/bodies/')) ||
+      name.includes('/characters/body-variants/')
     ) {
       return makeSkinned(name, false);
     }
@@ -2362,6 +2363,57 @@ describe('SessionScene', () => {
         expect(exactMeshes.length).toBeGreaterThan(0);
       }
     );
+
+    it('keeps both the owner and the observed body choice through downing and recovery', async () => {
+      const bodyRef = 'modular-fantasy-hero:body:female';
+      const peer = create(PublicMemberInfoSchema, {
+        id: 'char-bob',
+        kind: MemberKind.PLAYER,
+        raceRef: 'dwarf',
+        classRef: 'fighter',
+        customization: { bodyRef, hair: customHair() },
+      });
+      const draw = (down: boolean) => (
+        <SessionScene
+          scene={scene()}
+          hexSize={1}
+          characterId="char-1"
+          characterName="Owner"
+          raceRefId="elf"
+          classRefId="fighter"
+          localCustomization={{ bodyRef }}
+          localIsDowned={down}
+          myPosition={{ x: 0, y: 0, z: 0 }}
+          otherMembers={[
+            {
+              ...sightedPlayer,
+              standing: down ? Standing.DOWNED : Standing.UP,
+            },
+          ]}
+          roster={new Map([[peer.id, peer]])}
+        />
+      );
+      const renderer = await ReactThreeTestRenderer.create(draw(false));
+      for (const down of [false, true, false]) {
+        await renderer.update(draw(down));
+        for (const race of ['elf', 'dwarf']) {
+          const body = renderer.scene.find(
+            (node) =>
+              node.instance.name ===
+              `/models/synty/characters/body-variants/v1/${race}-fighter.glb`
+          );
+          expect(
+            body.instance.getWorldDirection(new THREE.Vector3()).y
+          ).toBeCloseTo(down ? 1 : 0);
+        }
+        expect(
+          renderer.scene.findAll(
+            (node) => node.instance.name === `${FACIAL_HAIR_01_URL}:skinned`
+          )
+        ).toHaveLength(1);
+      }
+      await renderer.unmount();
+    });
 
     it('keeps the exact Elf Fighter for a downed observed player', async () => {
       const renderer = await ReactThreeTestRenderer.create(

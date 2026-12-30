@@ -243,6 +243,35 @@ describe('InteractiveCharacterSheet profile-driven appearance entry', () => {
     }
   );
 
+  it('explains an unavailable saved body without replacing it', () => {
+    const draft = create(CharacterDraftSchema, {
+      id: 'future',
+      appearance: { bodyRef: 'future:body' },
+    });
+    render(
+      <CharacterDraftContext.Provider
+        value={draftState(vi.fn(), {
+          draft,
+          raceInfo: dwarf,
+          classInfo: create(ClassInfoSchema, {
+            name: 'Fighter',
+            classId: Class.FIGHTER,
+          }),
+          classChoices: [],
+        })}
+      >
+        <InteractiveCharacterSheet onComplete={vi.fn()} onCancel={vi.fn()} />
+      </CharacterDraftContext.Provider>
+    );
+    expect(
+      screen.getByText('Saved body unavailable in this version.')
+    ).not.toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /Customize .* appearance/ })
+    ).toBeNull();
+    expect(draft.appearance?.bodyRef).toBe('future:body');
+  });
+
   it('summarizes persisted style, none, black, and zero roughness without legacy swatches', () => {
     const appearance = create(AppearanceSchema, {
       hair: create(HairCustomizationSchema, {
