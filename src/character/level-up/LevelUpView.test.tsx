@@ -12,11 +12,13 @@ import {
   ChoiceCategory,
   ChoiceSchema,
   ChoiceSource,
+  FightingStyleOptionsSchema,
   SpellOptionsSchema,
   SubclassOptionsSchema,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/v1alpha1/choices_pb';
 import {
   Class,
+  FightingStyle,
   Subclass,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/v1alpha1/enums_pb';
 import '@testing-library/jest-dom/vitest';
@@ -296,6 +298,85 @@ describe('LevelUpView with a level that asks for the archetype', () => {
     expect(
       sent.selection.case === 'subclass' ? sent.selection.value.subclass : null
     ).toBe(Subclass.CHAMPION);
+  });
+});
+
+describe('LevelUpView with a level that asks for a fighting style', () => {
+  // Two of the six styles: what the screen draws is the server's list, so a
+  // style it did not offer must not appear.
+  const fightingStyleChoice = create(ChoiceSchema, {
+    id: 'paladin-fighting-style-2',
+    description: 'Choose a Fighting Style',
+    chooseCount: 1,
+    choiceType: ChoiceCategory.FIGHTING_STYLE,
+    options: {
+      case: 'fightingStyleOptions',
+      value: create(FightingStyleOptionsSchema, {
+        available: [FightingStyle.DEFENSE, FightingStyle.DUELING],
+      }),
+    },
+  });
+
+  beforeEach(() => {
+    api.getNextLevel.mockResolvedValue(
+      create(GetNextLevelResponseSchema, {
+        level: 2,
+        class: Class.PALADIN,
+        choices: [fightingStyleChoice],
+        features: [],
+        hitDie: 10,
+      })
+    );
+  });
+
+  it('renders the styles the server offers, by display name, and no style it did not offer', async () => {
+    renderView();
+
+    await screen.findByTestId('level-up-title');
+    expect(screen.getAllByTestId('level-up-choice')).toHaveLength(1);
+    expect(screen.getByText('Defense')).toBeInTheDocument();
+    expect(screen.getByText('Dueling')).toBeInTheDocument();
+    expect(screen.queryByText('Archery')).not.toBeInTheDocument();
+    expect(screen.queryByText('Protection')).not.toBeInTheDocument();
+  });
+
+  it('holds the confirm until a style is picked', async () => {
+    renderView();
+
+    const confirm = await screen.findByTestId('level-up-confirm');
+    fireEvent.click(screen.getByTestId('hit-point-method-average'));
+    expect(confirm).toBeDisabled();
+
+    fireEvent.click(screen.getByText('Dueling'));
+    expect(confirm).toBeEnabled();
+  });
+
+  it('sends the pick as a fighting-style choice naming the chosen style', async () => {
+    api.levelUp.mockResolvedValue(
+      create(LevelUpResponseSchema, {
+        gained: create(LevelGainedSchema, { level: 2, hitPointsGained: 6 }),
+      })
+    );
+    renderView();
+
+    fireEvent.click(await screen.findByTestId('hit-point-method-average'));
+    fireEvent.click(screen.getByText('Dueling'));
+    fireEvent.click(screen.getByTestId('level-up-confirm'));
+
+    await waitFor(() => expect(api.levelUp).toHaveBeenCalled());
+    expect(api.addToast).not.toHaveBeenCalled();
+    const request = lastLevelUpRequest();
+    expect(request.choices).toHaveLength(1);
+    const [sent] = request.choices;
+    expect(sent.choiceId).toBe('paladin-fighting-style-2');
+    expect(sent.category).toBe(ChoiceCategory.FIGHTING_STYLE);
+    expect(sent.source).toBe(ChoiceSource.CLASS);
+    expect(sent.selection.case).toBe('fightingStyle');
+    expect(
+      sent.selection.case === 'fightingStyle'
+        ? sent.selection.value.style
+        : null
+    ).toBe(FightingStyle.DUELING);
   });
 });
 

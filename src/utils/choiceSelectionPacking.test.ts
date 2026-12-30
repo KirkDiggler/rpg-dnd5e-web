@@ -6,10 +6,14 @@ import {
   EquipmentBundleSchema,
   EquipmentCategoryChoiceSchema,
   EquipmentOptionsSchema,
+  FightingStyleOptionsSchema,
   SkillOptionsSchema,
   SpellOptionsSchema,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/v1alpha1/choices_pb';
-import { Skill } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/v1alpha1/enums_pb';
+import {
+  FightingStyle,
+  Skill,
+} from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/v1alpha1/enums_pb';
 import { describe, expect, it } from 'vitest';
 import {
   isChoiceSatisfied,
@@ -37,6 +41,18 @@ const skillChoice = create(ChoiceSchema, {
     case: 'skillOptions',
     value: create(SkillOptionsSchema, {
       available: [Skill.ACROBATICS, Skill.STEALTH, Skill.PERCEPTION],
+    }),
+  },
+});
+
+const fightingStyleChoice = create(ChoiceSchema, {
+  id: 'paladin-fighting-style-2',
+  chooseCount: 1,
+  choiceType: ChoiceCategory.FIGHTING_STYLE,
+  options: {
+    case: 'fightingStyleOptions',
+    value: create(FightingStyleOptionsSchema, {
+      available: [FightingStyle.DEFENSE, FightingStyle.DUELING],
     }),
   },
 });
@@ -91,6 +107,30 @@ describe('packChoiceSelection', () => {
     expect(
       packed?.selection.case === 'skills' ? packed.selection.value.skills : null
     ).toEqual([Skill.STEALTH, Skill.PERCEPTION]);
+  });
+
+  it('packs a fighting style under the fightingStyle selection case', () => {
+    const packed = packChoiceSelection(
+      fightingStyleChoice,
+      [FightingStyle.DUELING],
+      ChoiceSource.CLASS
+    );
+
+    expect(packed?.choiceId).toBe('paladin-fighting-style-2');
+    expect(packed?.category).toBe(ChoiceCategory.FIGHTING_STYLE);
+    expect(packed?.source).toBe(ChoiceSource.CLASS);
+    expect(packed?.selection.case).toBe('fightingStyle');
+    expect(
+      packed?.selection.case === 'fightingStyle'
+        ? packed.selection.value.style
+        : null
+    ).toBe(FightingStyle.DUELING);
+  });
+
+  it('refuses a fighting style that is not a number', () => {
+    expect(
+      packChoiceSelection(fightingStyleChoice, ['dueling'], ChoiceSource.CLASS)
+    ).toBeNull();
   });
 
   // `convertEquipmentChoiceToProto` flattens every category into one `items`
