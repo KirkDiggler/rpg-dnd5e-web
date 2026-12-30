@@ -208,6 +208,43 @@ describe('ChoiceRenderer - SUBCLASS', () => {
   });
 });
 
+describe('ChoiceRenderer - SUBCLASS from the server list', () => {
+  // The control draws what the choice offers and nothing else: a subclass the
+  // client has no row for still renders, by the readable form of its enum
+  // name, and is what the pick reports. Champion, which the client does know,
+  // is absent because the server did not offer it.
+  const offered = create(ChoiceSchema, {
+    id: 'fighter-subclass-3',
+    description: 'Choose a Martial Archetype',
+    chooseCount: 1,
+    choiceType: ChoiceCategory.SUBCLASS,
+    options: {
+      case: 'subclassOptions',
+      value: create(SubclassOptionsSchema, {
+        available: [Subclass.BATTLE_MASTER],
+      }),
+    },
+  });
+
+  it('renders the offered subclass by its readable enum name, and only it', () => {
+    const onSelectionChange = vi.fn();
+    render(
+      <ChoiceRenderer
+        choice={offered}
+        currentSelections={[]}
+        onSelectionChange={onSelectionChange}
+      />
+    );
+
+    expect(screen.queryByText('Champion')).toBeNull();
+    fireEvent.click(screen.getByText('Battle Master'));
+
+    expect(onSelectionChange).toHaveBeenCalledWith('fighter-subclass-3', [
+      Subclass.BATTLE_MASTER,
+    ]);
+  });
+});
+
 describe('ChoiceRenderer - EXPERTISE', () => {
   const expertiseChoice = create(ChoiceSchema, {
     id: 'rogue-expertise-1',
