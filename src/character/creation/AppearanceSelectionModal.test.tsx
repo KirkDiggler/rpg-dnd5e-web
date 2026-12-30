@@ -13,6 +13,10 @@ import { useEffect, useState, type PropsWithChildren } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppearanceSelectionModal } from './AppearanceSelectionModal';
 
+vi.mock('./components/FramedBody', () => ({
+  AppearanceFrame: ({ children }: PropsWithChildren) => children,
+}));
+
 vi.mock('./components/BodyChoiceThumbnail', () => ({
   BodyChoiceThumbnail: () => <div data-testid="body-thumbnail" />,
 }));

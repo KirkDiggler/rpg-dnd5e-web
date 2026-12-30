@@ -11,6 +11,8 @@ import type { Appearance } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/v1
 import { OrbitControls } from '@react-three/drei';
 import { Canvas } from '@react-three/fiber';
 import { Suspense, useMemo } from 'react';
+import { appearanceCamera } from './appearanceFrame';
+import { AppearanceFrame } from './FramedBody';
 
 interface CharacterCustomizationPreviewProps {
   raceRefId?: string;
@@ -53,7 +55,7 @@ export function CharacterCustomizationPreview({
   return (
     <Canvas
       frameloop="demand"
-      camera={{ position: [0, 1.15, 2.6], fov: 38 }}
+      camera={appearanceCamera}
       style={{ background: 'transparent' }}
       aria-label={`${raceLabel ?? 'Character'} appearance preview`}
     >
@@ -61,21 +63,21 @@ export function CharacterCustomizationPreview({
       <directionalLight position={[4, 6, 4]} intensity={1.4} />
       <directionalLight position={[-3, 2, -2]} intensity={0.5} />
       <Suspense fallback={null}>
-        <ClassCharacterModel
-          key={model.url}
-          url={model.url}
-          facingRotation={SYNTY_GLB_FORWARD_OFFSET}
-          accessories={accessories}
-          outfit={outfit}
-          onAccessoryStatus={onAccessoryStatus}
-        />
+        <AppearanceFrame key={model.url}>
+          <ClassCharacterModel
+            url={model.url}
+            facingRotation={SYNTY_GLB_FORWARD_OFFSET}
+            accessories={accessories}
+            outfit={outfit}
+            onAccessoryStatus={onAccessoryStatus}
+          />
+        </AppearanceFrame>
       </Suspense>
       <OrbitControls
         enablePan={false}
         enableZoom
-        minDistance={1.5}
-        maxDistance={4.5}
-        target={[0, 0.85, 0]}
+        minDistance={1}
+        maxDistance={6}
       />
     </Canvas>
   );

@@ -6,6 +6,8 @@ import { SYNTY_GLB_FORWARD_OFFSET } from '@/components/hex-grid/facing';
 import type { Appearance } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/v1alpha1/character_pb';
 import { Canvas } from '@react-three/fiber';
 import { Suspense } from 'react';
+import { appearanceCamera } from './appearanceFrame';
+import { AppearanceFrame } from './FramedBody';
 
 export function BodyChoiceThumbnail({
   raceRefId,
@@ -33,17 +35,19 @@ export function BodyChoiceThumbnail({
   const outfit = 'presentation' in resolution ? undefined : resolution;
   if (!model) return null;
   return (
-    <Canvas frameloop="demand" camera={{ position: [0, 1.05, 3.2], fov: 38 }}>
+    <Canvas frameloop="demand" camera={appearanceCamera}>
       <ambientLight intensity={1.1} />
       <directionalLight position={[4, 6, 4]} intensity={1.4} />
       <Suspense fallback={null}>
-        <ClassCharacterModel
-          url={model.url}
-          facingRotation={SYNTY_GLB_FORWARD_OFFSET}
-          accessories={accessories}
-          outfit={outfit}
-          thumbnailPose
-        />
+        <AppearanceFrame key={model.url}>
+          <ClassCharacterModel
+            url={model.url}
+            facingRotation={SYNTY_GLB_FORWARD_OFFSET}
+            accessories={accessories}
+            outfit={outfit}
+            thumbnailPose
+          />
+        </AppearanceFrame>
       </Suspense>
     </Canvas>
   );
