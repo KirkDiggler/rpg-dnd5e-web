@@ -5,10 +5,12 @@ import {
   ChoiceSchema,
   ExpertiseOptionsSchema,
   SpellOptionsSchema,
+  SubclassOptionsSchema,
   ToolOptionsSchema,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/v1alpha1/choices_pb';
 import {
   Skill,
+  Subclass,
   Tool,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/v1alpha1/enums_pb';
 import { fireEvent, render, screen, within } from '@testing-library/react';
@@ -156,6 +158,89 @@ describe('ChoiceRenderer - catalogue information', () => {
     fireEvent.click(screen.getByText('True Strike'));
     expect(onSelectionChange).toHaveBeenCalledWith('catalogue-cantrip', [
       alternative,
+    ]);
+  });
+});
+
+describe('ChoiceRenderer - SUBCLASS', () => {
+  // The options are the server's: the control draws exactly the subclasses
+  // the choice carries and keeps no list of its own.
+  const subclassChoice = create(ChoiceSchema, {
+    id: 'fighter-subclass-3',
+    description: 'Choose a Martial Archetype',
+    chooseCount: 1,
+    choiceType: ChoiceCategory.SUBCLASS,
+    options: {
+      case: 'subclassOptions',
+      value: create(SubclassOptionsSchema, {
+        available: [Subclass.CHAMPION],
+      }),
+    },
+  });
+
+  it('renders the subclasses the choice offers instead of falling back to SimpleChoice', () => {
+    render(
+      <ChoiceRenderer
+        choice={subclassChoice}
+        currentSelections={[]}
+        onSelectionChange={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('Champion')).toBeTruthy();
+  });
+
+  it('reports the pick as a Subclass enum value', () => {
+    const onSelectionChange = vi.fn();
+    render(
+      <ChoiceRenderer
+        choice={subclassChoice}
+        currentSelections={[]}
+        onSelectionChange={onSelectionChange}
+      />
+    );
+
+    fireEvent.click(screen.getByText('Champion'));
+
+    expect(onSelectionChange).toHaveBeenCalledWith('fighter-subclass-3', [
+      Subclass.CHAMPION,
+    ]);
+  });
+});
+
+describe('ChoiceRenderer - SUBCLASS from the server list', () => {
+  // The control draws what the choice offers and nothing else: a subclass the
+  // client has no row for still renders, by the readable form of its enum
+  // name, and is what the pick reports. Champion, which the client does know,
+  // is absent because the server did not offer it.
+  const offered = create(ChoiceSchema, {
+    id: 'fighter-subclass-3',
+    description: 'Choose a Martial Archetype',
+    chooseCount: 1,
+    choiceType: ChoiceCategory.SUBCLASS,
+    options: {
+      case: 'subclassOptions',
+      value: create(SubclassOptionsSchema, {
+        available: [Subclass.BATTLE_MASTER],
+      }),
+    },
+  });
+
+  it('renders the offered subclass by its readable enum name, and only it', () => {
+    const onSelectionChange = vi.fn();
+    render(
+      <ChoiceRenderer
+        choice={offered}
+        currentSelections={[]}
+        onSelectionChange={onSelectionChange}
+      />
+    );
+
+    expect(screen.queryByText('Champion')).toBeNull();
+    fireEvent.click(screen.getByText('Battle Master'));
+
+    expect(onSelectionChange).toHaveBeenCalledWith('fighter-subclass-3', [
+      Subclass.BATTLE_MASTER,
     ]);
   });
 });

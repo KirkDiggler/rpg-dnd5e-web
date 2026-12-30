@@ -181,7 +181,7 @@ describe('TablePanel draws the server offers (rpg-project#1621)', () => {
     expect(maybe('Watch')).not.toBeNull();
   });
 
-  it('the auto-Show goes only while the server lists a show', async () => {
+  it('a timed Show waits for a click and is available only while the server lists it', async () => {
     vi.useFakeTimers();
     const onShow = vi.fn().mockResolvedValue(undefined);
     panel({
@@ -194,6 +194,7 @@ describe('TablePanel draws the server offers (rpg-project#1621)', () => {
       await vi.advanceTimersByTimeAsync(20_000);
     });
     expect(onShow).not.toHaveBeenCalled();
+    expect(maybe('Show')).toBeNull();
     cleanup();
     panel({
       table: ANA_UNDER_CUP,
@@ -201,6 +202,8 @@ describe('TablePanel draws the server offers (rpg-project#1621)', () => {
       rollAck: null,
       answer: said(offer(S.SHOW)),
     });
+    expect(onShow).not.toHaveBeenCalled();
+    fireEvent.click(button('Show'));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });

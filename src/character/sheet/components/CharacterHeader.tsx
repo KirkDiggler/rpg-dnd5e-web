@@ -1,8 +1,14 @@
 import type { Character } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/v1alpha1/character_pb';
-import { Race } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/v1alpha1/enums_pb';
+import {
+  Race,
+  Subclass,
+} from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/v1alpha1/enums_pb';
 import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
-import { getClassDisplayName } from '../../../utils/displayNames';
+import {
+  getClassDisplayName,
+  getSubclassDisplayName,
+} from '../../../utils/displayNames';
 
 interface CharacterHeaderProps {
   character: Character;
@@ -108,9 +114,18 @@ export function CharacterHeader({
             {character.name}
           </h1>
           <div className="flex flex-wrap gap-4 text-lg">
-            <span style={{ color: 'var(--text-muted)' }}>
+            <span
+              data-testid="character-identity"
+              style={{ color: 'var(--text-muted)' }}
+            >
               Level {character.level} {getRaceDisplayName(character.race)}{' '}
               {getClassDisplayName(character.class)}
+              {character.subclass !== Subclass.UNSPECIFIED && (
+                <span data-testid="character-subclass">
+                  {' · '}
+                  {getSubclassDisplayName(character.subclass)}
+                </span>
+              )}
             </span>
           </div>
         </div>

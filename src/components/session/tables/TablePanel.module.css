@@ -5,6 +5,37 @@
   transform-origin: bottom left;
 }
 
+.tavern .body {
+  align-items: center;
+}
+.tavern .diceRow,
+.tavern .controls {
+  justify-content: center;
+}
+.tavern .diceRow .die {
+  background: #efe3c9;
+  color: #31251a;
+  padding: 0;
+  box-shadow: 0 3px #978467;
+}
+.tavern .diceRow .die[aria-pressed='true'] {
+  transform: translateY(-4px);
+  outline: 2px solid #edbb5b;
+  outline-offset: 2px;
+}
+.tavern .diceHeading {
+  font:
+    18px Georgia,
+    serif;
+}
+.tavern .controls button:enabled {
+  background: linear-gradient(#f5d496, #c29451);
+  color: #301b0f;
+  font-weight: 700;
+}
+.tavern .controls button:disabled {
+  opacity: 0.4;
+}
 .body {
   display: flex;
   flex-direction: column;
@@ -63,6 +94,10 @@
 }
 
 .dice {
+  position: relative;
+  align-self: stretch;
+  width: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -74,6 +109,8 @@
 
 .diceRow {
   display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
 }
 

@@ -1,12 +1,14 @@
 import { formatMoney } from '@/utils/money';
 import type { GameTable } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { resolveName } from '../participantNames';
 import { gameListsDice } from './gameListsDice';
 import { wordFor } from './gameWords';
 import styles from './TablePanel.module.css';
 import { TableResult } from './TableResult';
 import { TableSeats } from './TableSeats';
+import skin from './TavernTable.module.css';
 
 /** One step's words as the table shows them. */
 export interface TableViewLine {
@@ -15,6 +17,7 @@ export interface TableViewLine {
 }
 
 export interface TableViewProps {
+  tavern?: { compact: boolean; toggle: () => void; history: ReactNode };
   table: GameTable;
   /** Whose eyes this is. With "" nobody is "You". */
   viewerMember: string;
@@ -71,7 +74,8 @@ export function TableView({
   line = null,
   children,
   testId = 'table-panel',
-  inline = false,
+  tavern,
+  inline = !!tavern,
   plainNames = false,
 }: TableViewProps) {
   // Who "You" is: no one, in the author's view.
@@ -102,18 +106,33 @@ export function TableView({
   const shared = table.scores.filter((s) => s.memberId === '');
   const result = showResult && !hand ? table.lastHand : undefined;
 
-  return (
+  const seats = (
+    <TableSeats
+      table={table}
+      viewerMember={viewerMember}
+      memberNames={memberNames}
+      walletCopper={walletCopper}
+      plainNames={plainNames}
+    />
+  );
+  const panel = (
     <section
       className={
-        inline ? styles.inline : `equip-popover hud-skin ${styles.panel}`
+        tavern
+          ? styles.tavern
+          : inline
+            ? styles.inline
+            : `equip-popover hud-skin ${styles.panel}`
       }
       role="region"
       aria-label={`Table: ${table.name}`}
       data-testid={testId}
     >
-      <div className={inline ? styles.inlineHeader : 'equip-popover-header'}>
-        {headline}
-      </div>
+      {!tavern && (
+        <div className={inline ? styles.inlineHeader : 'equip-popover-header'}>
+          {headline}
+        </div>
+      )}
       <div
         className={inline ? styles.body : `equip-popover-body ${styles.body}`}
       >
@@ -141,13 +160,14 @@ export function TableView({
             ))}
           </ul>
         )}
-        <TableSeats
-          table={table}
-          viewerMember={viewerMember}
-          memberNames={memberNames}
-          walletCopper={walletCopper}
-          plainNames={plainNames}
-        />
+        {tavern && !tavern.compact ? (
+          <details>
+            <summary>Seat details</summary>
+            {seats}
+          </details>
+        ) : (
+          seats
+        )}
         {line && (
           <div
             className={styles.step}
@@ -161,5 +181,21 @@ export function TableView({
         {children}
       </div>
     </section>
+  );
+  if (!tavern) return panel;
+  return createPortal(
+    <div className={`${skin.room} ${skin.live}`} data-compact={tavern.compact}>
+      <header className={skin.header}>
+        <h1>{headline}</h1>
+        <button type="button" onClick={tavern.toggle}>
+          {tavern.compact ? 'Table' : 'Compact'}
+        </button>
+      </header>
+      <div className={skin.layout}>
+        <div className={skin.stage}>{panel}</div>
+        {tavern.history}
+      </div>
+    </div>,
+    document.body
   );
 }

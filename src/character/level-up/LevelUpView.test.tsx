@@ -13,8 +13,12 @@ import {
   ChoiceSchema,
   ChoiceSource,
   SpellOptionsSchema,
+  SubclassOptionsSchema,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/v1alpha1/choices_pb';
-import { Class } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/v1alpha1/enums_pb';
+import {
+  Class,
+  Subclass,
+} from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/v1alpha1/enums_pb';
 import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -221,6 +225,77 @@ describe('LevelUpView with a level that asks two questions', () => {
         ? spells.selection.value.spellRefs
         : null
     ).toEqual(['dnd5e:spells:cure_wounds']);
+  });
+});
+
+describe('LevelUpView with a level that asks for the archetype', () => {
+  const subclassChoice = create(ChoiceSchema, {
+    id: 'fighter-subclass-3',
+    description: 'Choose a Martial Archetype',
+    chooseCount: 1,
+    choiceType: ChoiceCategory.SUBCLASS,
+    options: {
+      case: 'subclassOptions',
+      value: create(SubclassOptionsSchema, {
+        available: [Subclass.CHAMPION],
+      }),
+    },
+  });
+
+  beforeEach(() => {
+    api.getNextLevel.mockResolvedValue(
+      create(GetNextLevelResponseSchema, {
+        level: 3,
+        class: Class.FIGHTER,
+        choices: [subclassChoice],
+        features: [],
+        hitDie: 10,
+      })
+    );
+  });
+
+  it('renders the subclass the server offers', async () => {
+    renderView();
+
+    await screen.findByTestId('level-up-title');
+    expect(screen.getAllByTestId('level-up-choice')).toHaveLength(1);
+    expect(screen.getByText('Champion')).toBeInTheDocument();
+  });
+
+  it('holds the confirm until a subclass is picked', async () => {
+    renderView();
+
+    const confirm = await screen.findByTestId('level-up-confirm');
+    fireEvent.click(screen.getByTestId('hit-point-method-average'));
+    expect(confirm).toBeDisabled();
+
+    fireEvent.click(screen.getByText('Champion'));
+    expect(confirm).toBeEnabled();
+  });
+
+  it('sends the pick as a subclass choice naming Champion', async () => {
+    api.levelUp.mockResolvedValue(
+      create(LevelUpResponseSchema, {
+        gained: create(LevelGainedSchema, { level: 3, hitPointsGained: 6 }),
+      })
+    );
+    renderView();
+
+    fireEvent.click(await screen.findByTestId('hit-point-method-average'));
+    fireEvent.click(screen.getByText('Champion'));
+    fireEvent.click(screen.getByTestId('level-up-confirm'));
+
+    await waitFor(() => expect(api.levelUp).toHaveBeenCalled());
+    expect(api.addToast).not.toHaveBeenCalled();
+    const request = lastLevelUpRequest();
+    expect(request.choices).toHaveLength(1);
+    const [sent] = request.choices;
+    expect(sent.choiceId).toBe('fighter-subclass-3');
+    expect(sent.category).toBe(ChoiceCategory.SUBCLASS);
+    expect(sent.source).toBe(ChoiceSource.CLASS);
+    expect(
+      sent.selection.case === 'subclass' ? sent.selection.value.subclass : null
+    ).toBe(Subclass.CHAMPION);
   });
 });
 

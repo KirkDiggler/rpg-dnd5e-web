@@ -11,9 +11,13 @@ import {
   LanguageSelectionSchema,
   SkillSelectionSchema,
   SpellSelectionSchema,
+  SubclassSelectionSchema,
   ToolSelectionSchema,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/v1alpha1/choices_pb';
-import { Skill } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/v1alpha1/enums_pb';
+import {
+  Skill,
+  type Subclass,
+} from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/v1alpha1/enums_pb';
 import type {
   CantripChoice,
   EquipmentChoice,
@@ -172,6 +176,25 @@ export function convertFeatureChoiceToProto(
       case: 'fightingStyle',
       value: create(FightingStyleSelectionSchema, {
         style: choice.selection,
+      }),
+    },
+  });
+}
+
+// Subclass choice, taken at the class's subclass level
+export function convertSubclassChoiceToProto(
+  choiceId: string,
+  subclass: Subclass,
+  source: ChoiceSource
+): ChoiceData {
+  return create(ChoiceDataSchema, {
+    choiceId,
+    category: ChoiceCategory.SUBCLASS,
+    source,
+    selection: {
+      case: 'subclass',
+      value: create(SubclassSelectionSchema, {
+        subclass,
       }),
     },
   });

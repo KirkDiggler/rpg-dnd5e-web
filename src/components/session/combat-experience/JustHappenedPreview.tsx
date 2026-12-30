@@ -1,9 +1,10 @@
+import { RollHistoryContext } from '@/components/ui/dice/RollHistoryContext';
 import '@/components/ui/inspection/inspection.css';
 import { useHoverCardDismiss } from '@/components/ui/inspection/useHoverCardDismiss';
 import { useHoverCardWheel } from '@/components/ui/inspection/useHoverCardWheel';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { CircleHelp } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 import styles from './CombatExperience.module.css';
 import { RecentEventSummary } from './RecentEventSummary';
 import { recentEventIdentity } from './recentEventIdentity';
@@ -27,6 +28,7 @@ function RecentReminder({
       ? recentEventIdentity(entry.act, entry.describeContext)
       : { what: 'Event', who: 'Unknown actor', icon: CircleHelp };
   const Icon = identity.icon;
+  const inspect = useContext(RollHistoryContext)?.links.get(entry.id);
   return (
     <Tooltip.Provider delayDuration={250}>
       <Tooltip.Root open={open} onOpenChange={setOpen}>
@@ -36,8 +38,16 @@ function RecentReminder({
             type="button"
             data-recent-id={entry.id}
             data-tone={entry.tone}
-            aria-label={`Read ${identity.what}: ${identity.who} in history`}
-            onClick={() => onSelect(entry.id)}
+            aria-label={
+              inspect
+                ? `Inspect dice for ${identity.what}: ${identity.who}`
+                : `Read ${identity.what}: ${identity.who} in history`
+            }
+            onClick={() => {
+              setOpen(false);
+              if (inspect) inspect();
+              else onSelect(entry.id);
+            }}
           >
             <span
               className={styles.hudRecentIcon}
@@ -61,7 +71,9 @@ function RecentReminder({
           >
             <RecentEventSummary entry={entry} />
             <div className="inspection-summary-hint">
-              Click or press Enter for history
+              {inspect
+                ? 'Click or press Enter to inspect dice'
+                : 'Click or press Enter for history'}
             </div>
             <Tooltip.Arrow className="inspection-arrow" />
           </Tooltip.Content>

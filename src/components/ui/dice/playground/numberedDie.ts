@@ -94,11 +94,19 @@ export function numberedDie(
   });
   const texture = new CanvasTexture(atlas);
   texture.colorSpace = SRGBColorSpace;
+  return { geometry, texture, ...uprightFace(sides, faces[0].value) };
+}
+
+/** Seat an already-known face flat, with the number upright to the viewer. */
+export function uprightFace(sides: Sides, value: number) {
+  const { faces, vertices } = shapeOf(sides);
+  const face = faces.find((f) => f.value === value);
+  if (!face) throw new RangeError(`Invalid d${sides} face`);
   const upright = new Quaternion().setFromUnitVectors(
-    faces[0].normal,
+    face.normal,
     new Vector3(0, 1, 0)
   );
-  const tip = vertices[0].clone().applyQuaternion(upright);
+  const tip = vertices[face.indices[0]].clone().applyQuaternion(upright);
   upright.premultiply(
     new Quaternion().setFromAxisAngle(
       new Vector3(0, 1, 0),
@@ -108,5 +116,5 @@ export function numberedDie(
   const height = -Math.min(
     ...vertices.map((v) => v.clone().applyQuaternion(upright).y)
   );
-  return { geometry, texture, upright, height };
+  return { upright, height };
 }

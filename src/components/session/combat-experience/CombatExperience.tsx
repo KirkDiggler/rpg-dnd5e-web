@@ -36,6 +36,7 @@ import { LocalWorldDieTile } from './LocalWorldDieTile';
 import { MemberPortrait } from './MemberPortrait';
 import { RelocateCutOverlay } from './RelocateCutOverlay';
 import { RollFlashToasts } from './RollFlashToasts';
+import { RollHistoryProvider } from './RollHistoryProvider';
 import { movementBudgetFeet, selectCombatExperience } from './selection';
 import { SharingMode } from './SharingMode';
 import { speechAtSpeakers, voicesAtPlaces } from './speechAtSpeakers';
@@ -78,7 +79,16 @@ export function CombatExperience(props: CombatExperienceProps): ReactElement {
       scopeKey={props.portraits?.scopeKey ?? ''}
       members={members}
     >
-      <CombatExperienceContent {...props} />
+      {props.storyExperiences ? (
+        <RollHistoryProvider
+          story={props.story}
+          experiences={props.storyExperiences}
+        >
+          <CombatExperienceContent {...props} />
+        </RollHistoryProvider>
+      ) : (
+        <CombatExperienceContent {...props} />
+      )}
     </PortraitProvider>
   );
 }

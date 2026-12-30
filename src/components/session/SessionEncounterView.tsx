@@ -2385,6 +2385,9 @@ function SessionEncounterScope({
             />
           )}
           <CombatExperience
+            storyExperiences={
+              DiceRenderer ? combat.storyExperiences : undefined
+            }
             turnAccessory={
               DiceRenderer && (
                 <>
@@ -2393,7 +2396,10 @@ function SessionEncounterScope({
                       {text}
                     </span>
                   ))}
-                  <DiceRenderer active={combat.activeThrows} />
+                  <DiceRenderer
+                    active={combat.activeThrows}
+                    openExperienceIds={combat.openExperienceIds}
+                  />
                 </>
               )
             }
@@ -2802,6 +2808,8 @@ function SessionEncounterScope({
             {runEnded === null && <TablesRefused refused={tables.refused} />}
             {runEnded === null && seatedTable && (
               <TablePanel
+                tavern
+                key={JSON.stringify([sessionId, member, seatedTable.id])}
                 table={seatedTable}
                 viewerMember={member}
                 memberNames={publicMemberNames}
