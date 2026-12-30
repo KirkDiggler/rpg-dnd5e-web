@@ -189,7 +189,7 @@ describe('resolvePlayerCharacterModel', () => {
   });
 
   it.each(bardModels)(
-    'keeps a downed/dead %s Bard unresolved for the established fallback',
+    'preserves the exact %s Bard when downed',
     (raceRefId) => {
       expect(
         classCharacterModels.resolvePlayerCharacterModel(
@@ -197,7 +197,13 @@ describe('resolvePlayerCharacterModel', () => {
           'bard',
           true
         )
-      ).toBeUndefined();
+      ).toEqual(
+        classCharacterModels.resolvePlayerCharacterModel(
+          raceRefId,
+          'bard',
+          false
+        )
+      );
     }
   );
 
@@ -325,12 +331,12 @@ describe('resolvePlayerCharacterModel', () => {
     'halfling',
     'gnome',
     'half-orc',
-  ])('falls back to the class model for a downed %s Fighter', (raceRefId) => {
-    const expected = asResolution({
-      url: '/models/synty/characters/fighter-downed.glb',
-      rigFamily: 'townfolk-v1',
-      source: 'class',
-    });
+  ])('preserves the customized body for a downed %s Fighter', (raceRefId) => {
+    const expected = classCharacterModels.resolvePlayerCharacterModel(
+      raceRefId,
+      'fighter',
+      false
+    );
 
     expect(
       classCharacterModels.resolvePlayerCharacterModel?.(

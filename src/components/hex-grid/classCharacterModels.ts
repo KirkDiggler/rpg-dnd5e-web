@@ -144,31 +144,28 @@ export function resolvePlayerCharacterModel(
   const normalizedClassRefId = normalizeRefId(classRefId);
   if (!normalizedClassRefId) return undefined;
 
-  if (!isDowned) {
-    const normalizedRaceRefId = normalizeRefId(raceRefId);
-    const raceClassResolution = resolveRaceClassCharacterModelResolution(
-      normalizedRaceRefId,
-      normalizedClassRefId
-    );
-    if (raceClassResolution) return raceClassResolution;
+  // Modular players use the same body, including its fitted fallback, in both poses.
+  const normalizedRaceRefId = normalizeRefId(raceRefId);
+  const raceClassResolution = resolveRaceClassCharacterModelResolution(
+    normalizedRaceRefId,
+    normalizedClassRefId
+  );
+  if (raceClassResolution) return raceClassResolution;
 
-    // The complete Bard mapping predates provider-declared Bard profile data.
-    // Keep it only as the standing fallback until a generated profile body is
-    // present; downed characters continue through the established visible
-    // MediumHumanoid fallback path.
-    if (
-      normalizedClassRefId === 'bard' &&
-      normalizedRaceRefId &&
-      Object.hasOwn(BARD_RACE_CLASS_MODELS, normalizedRaceRefId)
-    ) {
-      return {
-        url:
-          CLASS_CHARACTER_MODEL_BASE +
-          BARD_RACE_CLASS_MODELS[normalizedRaceRefId]!,
-        rigFamily: 'modular-fantasy-hero-v1',
-        source: 'race-class',
-      };
-    }
+  // The complete Bard mapping predates provider-declared Bard profile data.
+  // Like the generated bodies it has the native relaxed clip.
+  if (
+    normalizedClassRefId === 'bard' &&
+    normalizedRaceRefId &&
+    Object.hasOwn(BARD_RACE_CLASS_MODELS, normalizedRaceRefId)
+  ) {
+    return {
+      url:
+        CLASS_CHARACTER_MODEL_BASE +
+        BARD_RACE_CLASS_MODELS[normalizedRaceRefId]!,
+      rigFamily: 'modular-fantasy-hero-v1',
+      source: 'race-class',
+    };
   }
 
   return resolveClassCharacterModelResolutionFromNormalizedClassRefId(

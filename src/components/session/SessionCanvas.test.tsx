@@ -34,7 +34,7 @@ import {
 import { useThree } from '@react-three/fiber';
 import ReactThreeTestRenderer from '@react-three/test-renderer';
 import { readFileSync } from 'node:fs';
-import { useEffect, useLayoutEffect, type ReactElement } from 'react';
+import { useEffect, useLayoutEffect, useMemo, type ReactElement } from 'react';
 import * as THREE from 'three';
 import {
   afterEach,
@@ -135,6 +135,18 @@ vi.mock('@react-three/drei', () => {
       new THREE.BoxGeometry(),
       new THREE.MeshStandardMaterial({ color: 0xffffff })
     );
+    // Precise downed bounds evaluate the skinned vertices, not the bind box.
+    const count = mesh.geometry.getAttribute('position').count;
+    mesh.geometry.setAttribute(
+      'skinIndex',
+      new THREE.Uint16BufferAttribute(new Uint16Array(count * 4), 4)
+    );
+    const weights = new Float32Array(count * 4);
+    for (let i = 0; i < count; i++) weights[i * 4] = 1;
+    mesh.geometry.setAttribute(
+      'skinWeight',
+      new THREE.Float32BufferAttribute(weights, 4)
+    );
     const classRef = name.match(
       /-(barbarian|fighter|monk|rogue)-body\.glb/
     )?.[1];
@@ -221,11 +233,18 @@ vi.mock('@react-three/drei', () => {
       gltfMockState.textureRequests.push(url);
       return new THREE.Texture();
     },
-    useAnimations: () => ({
-      actions: {},
-      names: [],
-      mixer: new THREE.AnimationMixer(new THREE.Group()),
-    }),
+    useAnimations: function useAnimations(
+      _clips: THREE.AnimationClip[],
+      root: THREE.Object3D
+    ) {
+      // Like Drei, own the mixer for the mount, not for each new root.
+      const mixer = useMemo(
+        () => new THREE.AnimationMixer(new THREE.Group()),
+        []
+      );
+      if (root) root.userData.mixerId = mixer.getRoot().uuid;
+      return { actions: {}, names: [], mixer };
+    },
     // The exit markers' label (`SessionExitMarkers.tsx`). Billboard is a
     // plain group that re-aims itself each frame, so a group is a faithful
     // stand-in for what this file asserts on — where the marker sits.
@@ -1019,34 +1038,53 @@ describe('SessionScene', () => {
     await renderer.unmount();
   });
 
-  it('keeps a downed Bard visible and tilted through MediumHumanoid without requesting a Bard GLB', async () => {
-    const renderer = await ReactThreeTestRenderer.create(
+  it('lays the same customized Bard face up and restores the upright body on healing', async () => {
+    const draw = (down: boolean) => (
       <SessionScene
-        {...({
-          scene: scene(),
-          hexSize: 1,
-          characterId: 'char-1',
-          characterName: 'Human Bard',
-          classRefId: 'bard',
-          raceRefId: 'human',
-          localIsDowned: true,
-          myPosition: { x: 0, y: 0, z: 0 },
-        } as Parameters<typeof SessionScene>[0] & {
-          localIsDowned: boolean;
-        })}
+        scene={scene()}
+        hexSize={1}
+        characterId="char-1"
+        characterName="Human Bard"
+        classRefId="bard"
+        raceRefId="human"
+        localIsDowned={down}
+        myPosition={{ x: 0, y: 0, z: 0 }}
       />
     );
-
-    const fallback = mediumHumanoidMarkers(renderer);
-    expect(fallback).toHaveLength(1);
-    expect(fallback[0]!.parent?.rotation.z).toBeCloseTo(Math.PI / 3);
-    expect(gltfMockState.requests.some((url) => url.includes('bard'))).toBe(
-      false
-    );
+    const renderer = await ReactThreeTestRenderer.create(draw(false));
+    const url =
+      '/models/synty/characters/customization/human-v1/bodies/human-bard-body.glb';
+    const up = () => {
+      const bodies = renderer.scene.findAll(
+        (node) => node.instance.name === url
+      );
+      expect(bodies).toHaveLength(1);
+      return bodies[0]!.instance.getWorldDirection(new THREE.Vector3()).y;
+    };
+    const mixerId = () => {
+      let root: THREE.Object3D | null = renderer.scene.find(
+        (node) => node.instance.name === url
+      ).instance;
+      while (root && !root.userData.mixerId) root = root.parent;
+      expect(root).not.toBeNull();
+      return root!.userData.mixerId;
+    };
+    expect(up()).toBeCloseTo(0);
+    const live = mixerId();
+    await renderer.update(draw(false));
+    expect(mixerId()).toBe(live);
+    await renderer.update(draw(true));
+    const resting = mixerId();
+    expect(resting).not.toBe(live);
+    expect(mediumHumanoidMarkers(renderer)).toHaveLength(0);
+    expect(up()).toBeCloseTo(1);
+    await renderer.update(draw(false));
+    expect(mixerId()).not.toBe(resting);
+    expect(up()).toBeCloseTo(0);
     await renderer.unmount();
   });
 
-  it('uses the Fighter downed class GLB, not the standing exact Elf Fighter GLB, for an authoritatively downed local player and keeps the Townfolk socket', async () => {
+  it('keeps the downed local Elf Fighter and modular socket', async () => {
     const renderer = await ReactThreeTestRenderer.create(
       <SessionScene
         {...({
@@ -1080,25 +1118,22 @@ describe('SessionScene', () => {
         (node.instance as THREE.Mesh).name.includes(ELF_FIGHTER_URL)
     );
 
-    expect(downedMeshes.length).toBeGreaterThan(0);
-    expect(exactMeshes).toHaveLength(0);
-
+    expect(downedMeshes).toHaveLength(0);
+    expect(exactMeshes.length).toBeGreaterThan(0);
     const attached = attachedMainHandRoot(renderer);
-    const unitsPerMeter = 1 / TOWNFOLK_MAIN_HAND_SOCKET.boneUnitMeters;
-
-    expectVectorCloseTo(attached.position.toArray(), [
-      TOWNFOLK_MAIN_HAND_SOCKET.positionMeters[0] * unitsPerMeter,
-      TOWNFOLK_MAIN_HAND_SOCKET.positionMeters[1] * unitsPerMeter,
-      TOWNFOLK_MAIN_HAND_SOCKET.positionMeters[2] * unitsPerMeter,
-    ]);
+    const socket = MODULAR_FANTASY_HERO_MAIN_HAND_SOCKET;
+    const unitsPerMeter = 1 / socket.boneUnitMeters;
+    expectVectorCloseTo(
+      attached.position.toArray(),
+      socket.positionMeters.map((v) => v * unitsPerMeter)
+    );
     expectVectorCloseTo(attached.quaternion.toArray(), [
-      ...TOWNFOLK_MAIN_HAND_SOCKET.rotationQuaternion,
+      ...socket.rotationQuaternion,
     ]);
-    expectVectorCloseTo(attached.scale.toArray(), [
-      TOWNFOLK_MAIN_HAND_SOCKET.scale * unitsPerMeter,
-      TOWNFOLK_MAIN_HAND_SOCKET.scale * unitsPerMeter,
-      TOWNFOLK_MAIN_HAND_SOCKET.scale * unitsPerMeter,
-    ]);
+    expectVectorCloseTo(
+      attached.scale.toArray(),
+      Array(3).fill(socket.scale * unitsPerMeter)
+    );
   });
 
   it('uses the exact complete Elf fallback when its active customization body fails', async () => {
@@ -2212,7 +2247,7 @@ describe('SessionScene', () => {
       }
     });
 
-    it('renders non-Dwarf owner hair while ignoring monster and downed-player hair', async () => {
+    it('keeps owner and downed player hair without dressing a monster', async () => {
       const hair = customHair();
       const renderer = await ReactThreeTestRenderer.create(
         <SessionScene
@@ -2277,11 +2312,10 @@ describe('SessionScene', () => {
       for (const url of [HAIR_38_URL, FACIAL_HAIR_01_URL]) {
         expect(
           renderer.scene.findAll(
-            (node) =>
-              node.type === 'Mesh' && (node.instance as THREE.Mesh).name === url
+            (node) => node.instance.name === `${url}:skinned`
           ),
           url
-        ).toHaveLength(0);
+        ).toHaveLength(1);
       }
     });
 
@@ -2329,7 +2363,7 @@ describe('SessionScene', () => {
       }
     );
 
-    it('a downed PLAYER-kind member with a roster entry mounts the Fighter downed class GLB, not the standing exact Elf Fighter GLB', async () => {
+    it('keeps the exact Elf Fighter for a downed observed player', async () => {
       const renderer = await ReactThreeTestRenderer.create(
         <SessionScene
           scene={scene()}
@@ -2366,8 +2400,8 @@ describe('SessionScene', () => {
           node.type === 'Mesh' &&
           (node.instance as THREE.Mesh).name.includes(ELF_FIGHTER_URL)
       );
-      expect(downedMeshes.length).toBeGreaterThan(0);
-      expect(exactMeshes).toHaveLength(0);
+      expect(downedMeshes).toHaveLength(0);
+      expect(exactMeshes.length).toBeGreaterThan(0);
     });
 
     it('a PLAYER-kind member with NO roster entry keeps the neutral placeholder — a missing row degrades, never blocks', async () => {

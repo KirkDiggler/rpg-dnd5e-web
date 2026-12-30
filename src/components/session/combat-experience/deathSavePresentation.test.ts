@@ -8,6 +8,7 @@ import {
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha1/types_pb';
 import {
   ActSchema,
+  ClockMark,
   Family,
   PartyKind,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/act_pb';
@@ -310,6 +311,78 @@ describe('shared Death Save d20 presentation', () => {
     expect(current.authority.authoritySeq).toBe(27n);
     expect(current.request?.authoritySeq).toBe(27n);
     expect(current.authority.seq).toBe(103n);
+  });
+
+  it('releases the other tab’s event-only save when its turn ends, without running continuation', () => {
+    const save = reduceCombatPresentation(configured(), {
+      type: 'stream-act',
+      act: event,
+      index: 0,
+      seq: 182n,
+      metadata,
+    });
+    const end = (member: string, seq: bigint) => ({
+      type: 'stream-act' as const,
+      index: 0,
+      seq,
+      metadata,
+      act: create(ActSchema, {
+        session: 'crypt-run',
+        id: `end-${member}-${seq}`,
+        family: Family.CLOCK,
+        body: {
+          case: 'clock',
+          value: {
+            mark: ClockMark.TURN_ENDED,
+            turn: { member: { kind: PartyKind.MEMBER, id: member } },
+          },
+        },
+      }),
+    });
+    const ended = end('fighter-1', 183n);
+    const earlier = end('fighter-1', 181n);
+    const laterSave = reduceCombatPresentation(
+      reduceCombatPresentation(configured(), earlier),
+      {
+        type: 'stream-act',
+        act: event,
+        index: 0,
+        seq: 182n,
+        metadata,
+      }
+    );
+    expect(
+      selectConcealsDeathSaveTruth(
+        reduceCombatPresentation(laterSave, { ...earlier, seq: 184n })
+      )
+    ).toBe(true);
+    const answer = deathSaveResponseFact({
+      session: 'crypt-run',
+      member: 'fighter-1',
+      response,
+    });
+    expect(
+      selectConcealsDeathSaveTruth(
+        reduceCombatPresentation(save, end('wizard-1', 183n))
+      )
+    ).toBe(true);
+    expect(
+      selectConcealsDeathSaveTruth(
+        reduceCombatPresentation(save, end('fighter-1', 181n))
+      )
+    ).toBe(true);
+    const owner = reduceCombatPresentation(save, answer);
+    expect(
+      selectBlocksManualEndTurn(reduceCombatPresentation(owner, ended))
+    ).toBe(true);
+    const resumed = reduceCombatPresentation(save, ended);
+    expect(selectConcealsDeathSaveTruth(resumed)).toBe(false);
+    expect(selectBlocksManualEndTurn(resumed)).toBe(false);
+    expect(resumed.pendingLocalKeys).toEqual([]);
+    expect(selectSettledDeathSave(resumed)).toBeUndefined();
+    expect(
+      selectSettledDeathSave(reduceCombatPresentation(resumed, answer))
+    ).toBeUndefined();
   });
 
   it('auto-settles a response-first local Death Save when reconnect delivers its matching event as catch-up', () => {

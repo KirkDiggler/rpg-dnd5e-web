@@ -95,6 +95,7 @@ import {
   type PreparedOutfitMaterial,
 } from './outfitMaterialTreatment';
 import { OutfitTreatmentSlot } from './OutfitTreatmentSlot';
+import { playerDownedPose } from './playerDownedPose';
 import { applyRuntimeEntityMaterialOverlay } from './runtimeSurfaceTreatment';
 import {
   SkinnedAccessoryAttachment,
@@ -144,6 +145,8 @@ export interface ClassCharacterModelProps {
    * doesn't fire for them. Defaults false, matching every pre-existing
    * standing-model caller. */
   isDownedVariant?: boolean;
+  /** Modular players retain an animated source, unlike baked NPC variants. */
+  poseModularPlayer?: boolean;
   mainHandPresentation?: MainHandPresentation;
   mainHandSocketOverride?: MainHandSocket;
   onMainHandStatus?: (status: MainHandAttachmentStatus) => void;
@@ -257,6 +260,7 @@ function CharacterInstance({
   transitionSpeed = 1.5,
   activity,
   isDownedVariant = false,
+  poseModularPlayer = false,
   mainHandPresentation,
   mainHandSocketOverride,
   onMainHandStatus,
@@ -276,7 +280,8 @@ function CharacterInstance({
   const animations = useMemo(() => zombieWalkClips(sourceClips), [sourceClips]);
   const scene = preparedScene ?? cachedScene;
 
-  // Cloned ONCE per scene load (keyed only on `scene`, not on
+  const poseClips = poseModularPlayer ? sourceClips : undefined;
+  // Cloned ONCE per scene/posture (never on
   // isSelected/isGhost) — this object's identity must stay stable across
   // selection/ghost toggles. drei's useAnimations lazily caches each clip
   // Action bound to whatever root object was current the first time it's
@@ -305,8 +310,8 @@ function CharacterInstance({
     clone.traverse((child) => {
       if (child instanceof THREE.Mesh) child.raycast = () => {};
     });
-    return clone;
-  }, [scene]);
+    return poseClips ? playerDownedPose(clone, poseClips) : clone;
+  }, [scene, poseClips]);
 
   // Each rendered character owns material clones from mount onward. This keeps
   // cached GLTF atlas materials immutable and lets overlays/dyes mutate one
@@ -591,7 +596,7 @@ function CharacterInstance({
         : resolveIdleClipName(names);
   const heldClip = previousClip.current;
   const resolvedClipName =
-    remembered || profile
+    remembered || profile || isDownedVariant
       ? undefined
       : isDisplaced && heldClip && names.includes(heldClip)
         ? heldClip

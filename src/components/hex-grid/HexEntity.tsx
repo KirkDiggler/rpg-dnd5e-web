@@ -782,8 +782,10 @@ export function HexEntity({
       .find((url) => !failedEntityModelUrls.has(modelLoadKey(url)));
     const isPrimaryCustomizationBody =
       effectiveModelUrl === classModelUrl &&
-      playerModelResolution?.customizationProfileRef !== undefined &&
-      !isDowned;
+      playerModelResolution?.customizationProfileRef !== undefined;
+    const poseModularPlayer =
+      isDowned &&
+      playerModelResolution?.rigFamily === 'modular-fantasy-hero-v1';
     const completeCustomization =
       customization ??
       (hairCustomization ? { hair: hairCustomization } : undefined);
@@ -983,6 +985,8 @@ export function HexEntity({
                   }}
                 >
                   <ActivityCharacterModel
+                    key={poseModularPlayer ? 'resting-player' : 'normal'}
+                    poseModularPlayer={poseModularPlayer}
                     url={effectiveModelUrl}
                     appearanceRef={
                       type === 'monster' ? appearanceRef : undefined
