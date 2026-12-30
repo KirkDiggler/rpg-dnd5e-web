@@ -8,7 +8,8 @@ Slice [rpg-project#1981](https://github.com/KirkDiggler/rpg-project/issues/1981)
 
 ## Decided
 
-- Use the catalog's body default only for an absent facial-hair choice; never write an implicit default over an explicit beard or remove options — [creation walk](https://github.com/KirkDiggler/rpg-project/issues/1971#issuecomment-8234220330).
+- Never fall back to the original model when a selected variant is unavailable because that would show a different body than the player saved — [identity contract](https://github.com/KirkDiggler/rpg-project/issues/1981).
+- Use the catalog's body default only for an absent facial-hair choice because Kirk ruled on 2026-12-30 that switching bodies must not restrict or erase explicit styles — [creation walk](https://github.com/KirkDiggler/rpg-project/issues/1971#issuecomment-8234220330).
 
 ## Found
 

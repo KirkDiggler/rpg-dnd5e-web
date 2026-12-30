@@ -1,4 +1,4 @@
-import { FEMALE_BODY_REF } from '@/character/customization/bodyChoice';
+import { bodyLabel } from '@/character/customization/bodyChoice';
 import {
   characterCustomizationRaceLabel,
   resolveCharacterCustomizationModel,
@@ -215,6 +215,7 @@ export function InteractiveCharacterSheet({
   const selectedClassRef = isClassInfo(draft.classInfo)
     ? draft.classInfo.name
     : undefined;
+  const savedBodyLabel = bodyLabel(draft.draft?.appearance?.bodyRef);
   const canCustomizeHair = Boolean(
     resolveCharacterCustomizationModel(
       draft.raceInfo?.name,
@@ -1606,6 +1607,9 @@ export function InteractiveCharacterSheet({
 
               {/* Production hair customization is offered only when the generated
                   profile/model resolver confirms the exact race/class. */}
+              {!savedBodyLabel && (
+                <p role="status">Saved body unavailable in this version.</p>
+              )}
               {canCustomizeHair && customizationRaceLabel && (
                 <div className="space-y-4">
                   <motion.button
@@ -1656,12 +1660,7 @@ export function InteractiveCharacterSheet({
                         color: 'var(--text-primary)',
                       }}
                     >
-                      <p>
-                        Body:{' '}
-                        {draft.draft?.appearance?.bodyRef === FEMALE_BODY_REF
-                          ? 'Female'
-                          : 'Male'}
-                      </p>
+                      <p>Body: {savedBodyLabel}</p>
                       <p>Scalp: {hairSummary.scalp}</p>
                       <p>Facial: {hairSummary.facialHair}</p>
                       <div className="flex items-center gap-2">

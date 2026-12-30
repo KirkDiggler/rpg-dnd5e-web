@@ -141,6 +141,17 @@ describe('DnDAppearance', () => {
   });
 });
 
+it('reports an unknown saved body rather than blaming race or class', () => {
+  const appearance = create(AppearanceSchema, { bodyRef: 'future:body' });
+  render(
+    <DnDAppearance character={supportedCharacter(Class.FIGHTER, appearance)} />
+  );
+  expect(
+    screen.getByText('Saved body unavailable in this version.')
+  ).not.toBeNull();
+  expect(screen.queryByText('Body: Male')).toBeNull();
+});
+
 it('summarizes the selected female body and its clean-shaven default', () => {
   const appearance = create(AppearanceSchema, {
     bodyRef: 'modular-fantasy-hero:body:female',

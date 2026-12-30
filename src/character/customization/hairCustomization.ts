@@ -213,8 +213,11 @@ export function resolveHairPresentation({
     resolveSlot(
       profile,
       'facial-hair',
-      defaultCleanShaven(profile.raceRef, customization?.bodyRef) &&
-        !hair?.facialHair
+      defaultCleanShaven(
+        profile.raceRef,
+        customization?.bodyRef,
+        hair?.facialHair
+      )
         ? { kind: 'none' }
         : normalizeSelection(hair?.facialHair),
       treatment,

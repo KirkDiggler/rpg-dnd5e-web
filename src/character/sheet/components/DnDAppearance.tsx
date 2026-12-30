@@ -1,4 +1,4 @@
-import { FEMALE_BODY_REF } from '@/character/customization/bodyChoice';
+import { bodyLabel } from '@/character/customization/bodyChoice';
 import { resolveCharacterCustomizationModel } from '@/character/customization/characterCustomization';
 import { summarizeHair } from '@/character/customization/hairSummary';
 import { outfitDefaultColors } from '@/character/customization/outfitCustomization';
@@ -14,6 +14,7 @@ interface DnDAppearanceProps {
 }
 
 export function DnDAppearance({ character }: DnDAppearanceProps) {
+  const savedBodyLabel = bodyLabel(character.appearance?.bodyRef);
   const hasIdentity =
     character.race !== Race.UNSPECIFIED &&
     character.class !== Class.UNSPECIFIED;
@@ -66,9 +67,11 @@ export function DnDAppearance({ character }: DnDAppearanceProps) {
           className="text-center text-sm"
           style={{ color: 'var(--text-muted)' }}
         >
-          {hasIdentity
-            ? 'Hair customization is not supported for this race and class.'
-            : 'Hair customization unavailable: race and class are required.'}
+          {!savedBodyLabel
+            ? 'Saved body unavailable in this version.'
+            : hasIdentity
+              ? 'Hair customization is not supported for this race and class.'
+              : 'Hair customization unavailable: race and class are required.'}
         </p>
       </Card>
     );
@@ -89,12 +92,7 @@ export function DnDAppearance({ character }: DnDAppearanceProps) {
       <dl className="grid gap-3 text-sm sm:grid-cols-2">
         <div>
           <dt className="sr-only">Body</dt>
-          <dd>
-            Body:{' '}
-            {character.appearance?.bodyRef === FEMALE_BODY_REF
-              ? 'Female'
-              : 'Male'}
-          </dd>
+          <dd>Body: {savedBodyLabel}</dd>
         </div>
         <div>
           <dt className="sr-only">Scalp hair</dt>

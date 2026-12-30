@@ -61,10 +61,9 @@ export function summarizeHair(
     hair?.roughness === undefined || roughness !== hair.roughness;
   return {
     scalp: selectionLabel(profile, 'scalp', hair?.scalp),
-    facialHair:
-      defaultCleanShaven(profile.raceRef, bodyRef) && !hair?.facialHair
-        ? 'Default (None)'
-        : selectionLabel(profile, 'facialHair', hair?.facialHair),
+    facialHair: defaultCleanShaven(profile.raceRef, bodyRef, hair?.facialHair)
+      ? 'Default (None)'
+      : selectionLabel(profile, 'facialHair', hair?.facialHair),
     colorHex: rgb24ToHex(colorSrgb),
     roughness,
     colorIsDefault,
