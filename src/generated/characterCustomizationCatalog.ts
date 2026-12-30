@@ -1,6 +1,6 @@
 /**
  * GENERATED FILE — DO NOT EDIT.
- * Provider commit: 258c4bbc48f91bedd8ba4048c7eecbdd9ce7cdf9
+ * Provider commit: 238e6ed96404aede0b0a516b800575c40072fa13
  * Aggregate manifest SHA-256: e23578904527f6b80fc49587d779c79544184ef33c250c4de0d40f0db023f603
  */
 
@@ -126,7 +126,7 @@ export interface CharacterCustomizationCatalog {
 }
 
 export const CHARACTER_CUSTOMIZATION_PROVIDER = Object.freeze({
-  providerCommit: '258c4bbc48f91bedd8ba4048c7eecbdd9ce7cdf9',
+  providerCommit: '238e6ed96404aede0b0a516b800575c40072fa13',
   aggregateManifestSha256:
     'e23578904527f6b80fc49587d779c79544184ef33c250c4de0d40f0db023f603',
   outfitManifestSha256:
