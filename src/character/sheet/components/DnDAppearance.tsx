@@ -1,3 +1,4 @@
+import { FEMALE_BODY_REF } from '@/character/customization/bodyChoice';
 import { resolveCharacterCustomizationModel } from '@/character/customization/characterCustomization';
 import { summarizeHair } from '@/character/customization/hairSummary';
 import { outfitDefaultColors } from '@/character/customization/outfitCustomization';
@@ -18,10 +19,18 @@ export function DnDAppearance({ character }: DnDAppearanceProps) {
     character.class !== Class.UNSPECIFIED;
   const raceRefId = hasIdentity ? Race[character.race] : undefined;
   const customizationModel = hasIdentity
-    ? resolveCharacterCustomizationModel(raceRefId, Class[character.class])
+    ? resolveCharacterCustomizationModel(
+        raceRefId,
+        Class[character.class],
+        character.appearance?.bodyRef
+      )
     : undefined;
   const summary = customizationModel
-    ? summarizeHair(character.appearance?.hair, raceRefId)
+    ? summarizeHair(
+        character.appearance?.hair,
+        raceRefId,
+        character.appearance?.bodyRef
+      )
     : undefined;
   const outfitDefaults = customizationModel
     ? outfitDefaultColors(Class[character.class])
@@ -78,6 +87,15 @@ export function DnDAppearance({ character }: DnDAppearanceProps) {
       </h4>
 
       <dl className="grid gap-3 text-sm sm:grid-cols-2">
+        <div>
+          <dt className="sr-only">Body</dt>
+          <dd>
+            Body:{' '}
+            {character.appearance?.bodyRef === FEMALE_BODY_REF
+              ? 'Female'
+              : 'Male'}
+          </dd>
+        </div>
         <div>
           <dt className="sr-only">Scalp hair</dt>
           <dd style={{ color: 'var(--text-primary)' }}>

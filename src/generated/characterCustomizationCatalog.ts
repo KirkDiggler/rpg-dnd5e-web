@@ -1,6 +1,6 @@
 /**
  * GENERATED FILE — DO NOT EDIT.
- * Provider commit: 273dc89fdf73160b71a45afc4550e9a9ca8b512b
+ * Provider commit: 258c4bbc48f91bedd8ba4048c7eecbdd9ce7cdf9
  * Aggregate manifest SHA-256: e23578904527f6b80fc49587d779c79544184ef33c250c4de0d40f0db023f603
  */
 
@@ -106,6 +106,14 @@ export interface OutfitTreatment {
   readonly meshNames: readonly string[];
 }
 export interface CharacterCustomizationCatalog {
+  readonly femaleBodies?: readonly {
+    readonly facialHairDefault: CustomizationDefaultSelection;
+    readonly race: CustomizationRaceRef;
+    readonly classRef: string;
+    readonly url: string;
+    readonly sha256: string;
+    readonly meshNames: readonly string[];
+  }[];
   readonly schemaVersion: 1;
   readonly workflowVersion: 'character-customization-profiles-v1';
   readonly profileOrder: readonly CustomizationRaceRef[];
@@ -118,7 +126,7 @@ export interface CharacterCustomizationCatalog {
 }
 
 export const CHARACTER_CUSTOMIZATION_PROVIDER = Object.freeze({
-  providerCommit: '273dc89fdf73160b71a45afc4550e9a9ca8b512b',
+  providerCommit: '258c4bbc48f91bedd8ba4048c7eecbdd9ce7cdf9',
   aggregateManifestSha256:
     'e23578904527f6b80fc49587d779c79544184ef33c250c4de0d40f0db023f603',
   outfitManifestSha256:
@@ -9938,4 +9946,1062 @@ export const CHARACTER_CUSTOMIZATION_CATALOG = Object.freeze({
       ],
     },
   },
+  femaleBodies: [
+    {
+      race: 'human',
+      classRef: 'barbarian',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/human-barbarian.glb',
+      sha256:
+        '94ddade86255eafdf72f3afe735dd777bb57b58ce0c34d70342726f335a9bf5c',
+      meshNames: [
+        'Chr_Torso_Female_01',
+        'Chr_Hips_Female_01',
+        'Chr_ArmUpperLeft_Female_01',
+        'Chr_ArmUpperRight_Female_01',
+        'Chr_ArmLowerLeft_Female_01',
+        'Chr_ArmLowerRight_Female_01',
+        'Chr_HandLeft_Female_01',
+        'Chr_HandRight_Female_01',
+        'Chr_LegLeft_Female_01',
+        'Chr_LegRight_Female_01',
+      ],
+    },
+    {
+      race: 'human',
+      classRef: 'bard',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/human-bard.glb',
+      sha256:
+        '26f1672e151fa91ffe9624d75a3a15051cd3f3e355d425f351c69cac728562c2',
+      meshNames: [
+        'Chr_Torso_Female_27',
+        'Chr_Hips_Female_27',
+        'Chr_ArmUpperLeft_Female_20',
+        'Chr_ArmUpperRight_Female_20',
+        'Chr_ArmLowerLeft_Female_18',
+        'Chr_ArmLowerRight_Female_18',
+        'Chr_HandLeft_Female_13',
+        'Chr_HandRight_Female_13',
+        'Chr_LegLeft_Female_11',
+        'Chr_LegRight_Female_11',
+      ],
+    },
+    {
+      race: 'human',
+      classRef: 'cleric',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/human-cleric.glb',
+      sha256:
+        'd831faf4d28ecdc5e90252a8bd6c24f6ca54290e43df35d4741150d5b0489b19',
+      meshNames: [
+        'Chr_Torso_Female_20',
+        'Chr_Hips_Female_23',
+        'Chr_ArmUpperLeft_Female_15',
+        'Chr_ArmUpperRight_Female_15',
+        'Chr_ArmLowerLeft_Female_07',
+        'Chr_ArmLowerRight_Female_07',
+        'Chr_HandLeft_Female_01',
+        'Chr_HandRight_Female_01',
+        'Chr_LegLeft_Female_16',
+        'Chr_LegRight_Female_16',
+      ],
+    },
+    {
+      race: 'human',
+      classRef: 'fighter',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/human-fighter.glb',
+      sha256:
+        'c05a5f5ad293ebea7600103fa16d1a5a271456d31636b2d2bf5f0cb9f84bce39',
+      meshNames: [
+        'Chr_Torso_Female_16',
+        'Chr_Hips_Female_16',
+        'Chr_ArmUpperLeft_Female_16',
+        'Chr_ArmUpperRight_Female_16',
+        'Chr_ArmLowerLeft_Female_16',
+        'Chr_ArmLowerRight_Female_16',
+        'Chr_HandLeft_Female_16',
+        'Chr_HandRight_Female_16',
+        'Chr_LegLeft_Female_16',
+        'Chr_LegRight_Female_16',
+      ],
+    },
+    {
+      race: 'human',
+      classRef: 'monk',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/human-monk.glb',
+      sha256:
+        'c4469601873bc4a4537f0263de66cd1d8467ab8d4388dcaf39396c74e46a211c',
+      meshNames: [
+        'Chr_Torso_Female_08',
+        'Chr_Hips_Female_08',
+        'Chr_ArmUpperLeft_Female_08',
+        'Chr_ArmUpperRight_Female_08',
+        'Chr_ArmLowerLeft_Female_08',
+        'Chr_ArmLowerRight_Female_08',
+        'Chr_HandLeft_Female_08',
+        'Chr_HandRight_Female_08',
+        'Chr_LegLeft_Female_08',
+        'Chr_LegRight_Female_08',
+      ],
+    },
+    {
+      race: 'human',
+      classRef: 'rogue',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/human-rogue.glb',
+      sha256:
+        'c6ad43aac9aa82e00ac57d9638a8abfe530a16459d4766e4390b66f30c9dba6b',
+      meshNames: [
+        'Chr_Torso_Female_10',
+        'Chr_Hips_Female_10',
+        'Chr_ArmUpperLeft_Female_10',
+        'Chr_ArmUpperRight_Female_10',
+        'Chr_ArmLowerLeft_Female_10',
+        'Chr_ArmLowerRight_Female_10',
+        'Chr_HandLeft_Female_10',
+        'Chr_HandRight_Female_10',
+        'Chr_LegLeft_Female_10',
+        'Chr_LegRight_Female_10',
+      ],
+    },
+    {
+      race: 'elf',
+      classRef: 'barbarian',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/elf-barbarian.glb',
+      sha256:
+        'f5a3f37893ffea4b6aa49f4a4f2db96eefb07c7c41768c6e21927f4915c2e2ed',
+      meshNames: [
+        'Chr_Torso_Female_01',
+        'Chr_Hips_Female_01',
+        'Chr_ArmUpperLeft_Female_01',
+        'Chr_ArmUpperRight_Female_01',
+        'Chr_ArmLowerLeft_Female_01',
+        'Chr_ArmLowerRight_Female_01',
+        'Chr_HandLeft_Female_01',
+        'Chr_HandRight_Female_01',
+        'Chr_LegLeft_Female_01',
+        'Chr_LegRight_Female_01',
+      ],
+    },
+    {
+      race: 'elf',
+      classRef: 'bard',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/elf-bard.glb',
+      sha256:
+        '7380b7c1536540245a57ce0b2901198890ffaa9cdb8d608d24e120c3f897b99b',
+      meshNames: [
+        'Chr_Torso_Female_27',
+        'Chr_Hips_Female_27',
+        'Chr_ArmUpperLeft_Female_20',
+        'Chr_ArmUpperRight_Female_20',
+        'Chr_ArmLowerLeft_Female_18',
+        'Chr_ArmLowerRight_Female_18',
+        'Chr_HandLeft_Female_13',
+        'Chr_HandRight_Female_13',
+        'Chr_LegLeft_Female_11',
+        'Chr_LegRight_Female_11',
+      ],
+    },
+    {
+      race: 'elf',
+      classRef: 'cleric',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/elf-cleric.glb',
+      sha256:
+        'd681f8b10e94d3c73d89d8fe9b923ba8f993fac48ce0b16233a0c576e005f09b',
+      meshNames: [
+        'Chr_Torso_Female_20',
+        'Chr_Hips_Female_23',
+        'Chr_ArmUpperLeft_Female_15',
+        'Chr_ArmUpperRight_Female_15',
+        'Chr_ArmLowerLeft_Female_07',
+        'Chr_ArmLowerRight_Female_07',
+        'Chr_HandLeft_Female_01',
+        'Chr_HandRight_Female_01',
+        'Chr_LegLeft_Female_16',
+        'Chr_LegRight_Female_16',
+      ],
+    },
+    {
+      race: 'elf',
+      classRef: 'fighter',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/elf-fighter.glb',
+      sha256:
+        '9fd10d5ef109c92c33beca4c685cddd3cd7a4bd7c2af2d9fc7d934c2fd83c90b',
+      meshNames: [
+        'Chr_Torso_Female_16',
+        'Chr_Hips_Female_16',
+        'Chr_ArmUpperLeft_Female_16',
+        'Chr_ArmUpperRight_Female_16',
+        'Chr_ArmLowerLeft_Female_16',
+        'Chr_ArmLowerRight_Female_16',
+        'Chr_HandLeft_Female_16',
+        'Chr_HandRight_Female_16',
+        'Chr_LegLeft_Female_16',
+        'Chr_LegRight_Female_16',
+      ],
+    },
+    {
+      race: 'elf',
+      classRef: 'monk',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/elf-monk.glb',
+      sha256:
+        '15b39caf999a610a46ae9ef7427c54b9ad0b3dedbd2bca1dbde450d9d697523e',
+      meshNames: [
+        'Chr_Torso_Female_08',
+        'Chr_Hips_Female_08',
+        'Chr_ArmUpperLeft_Female_08',
+        'Chr_ArmUpperRight_Female_08',
+        'Chr_ArmLowerLeft_Female_08',
+        'Chr_ArmLowerRight_Female_08',
+        'Chr_HandLeft_Female_08',
+        'Chr_HandRight_Female_08',
+        'Chr_LegLeft_Female_08',
+        'Chr_LegRight_Female_08',
+      ],
+    },
+    {
+      race: 'elf',
+      classRef: 'rogue',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/elf-rogue.glb',
+      sha256:
+        'a3264480ee965b5edf28eeeb9d5b82adce89a897aa4b8a12d197e3db91316bea',
+      meshNames: [
+        'Chr_Torso_Female_10',
+        'Chr_Hips_Female_10',
+        'Chr_ArmUpperLeft_Female_10',
+        'Chr_ArmUpperRight_Female_10',
+        'Chr_ArmLowerLeft_Female_10',
+        'Chr_ArmLowerRight_Female_10',
+        'Chr_HandLeft_Female_10',
+        'Chr_HandRight_Female_10',
+        'Chr_LegLeft_Female_10',
+        'Chr_LegRight_Female_10',
+      ],
+    },
+    {
+      race: 'dwarf',
+      classRef: 'barbarian',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/dwarf-barbarian.glb',
+      sha256:
+        'a680129372ac1642bbbb73ad32b14c0c04021632bab783bd67b55fcb2ecdf62e',
+      meshNames: [
+        'Chr_Torso_Female_01',
+        'Chr_Hips_Female_01',
+        'Chr_ArmUpperLeft_Female_01',
+        'Chr_ArmUpperRight_Female_01',
+        'Chr_ArmLowerLeft_Female_01',
+        'Chr_ArmLowerRight_Female_01',
+        'Chr_HandLeft_Female_01',
+        'Chr_HandRight_Female_01',
+        'Chr_LegLeft_Female_01',
+        'Chr_LegRight_Female_01',
+      ],
+    },
+    {
+      race: 'dwarf',
+      classRef: 'bard',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/dwarf-bard.glb',
+      sha256:
+        'd6f6a3167fb02e933f3040b0148f3df5919060d8a426fc0a0e0f22498785c9c9',
+      meshNames: [
+        'Chr_Torso_Female_27',
+        'Chr_Hips_Female_27',
+        'Chr_ArmUpperLeft_Female_20',
+        'Chr_ArmUpperRight_Female_20',
+        'Chr_ArmLowerLeft_Female_18',
+        'Chr_ArmLowerRight_Female_18',
+        'Chr_HandLeft_Female_13',
+        'Chr_HandRight_Female_13',
+        'Chr_LegLeft_Female_11',
+        'Chr_LegRight_Female_11',
+      ],
+    },
+    {
+      race: 'dwarf',
+      classRef: 'cleric',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/dwarf-cleric.glb',
+      sha256:
+        'e11eff46816eec38c4ed7fb3e85b3829820bee3da62bcc214fbb62124357f341',
+      meshNames: [
+        'Chr_Torso_Female_20',
+        'Chr_Hips_Female_23',
+        'Chr_ArmUpperLeft_Female_15',
+        'Chr_ArmUpperRight_Female_15',
+        'Chr_ArmLowerLeft_Female_07',
+        'Chr_ArmLowerRight_Female_07',
+        'Chr_HandLeft_Female_01',
+        'Chr_HandRight_Female_01',
+        'Chr_LegLeft_Female_16',
+        'Chr_LegRight_Female_16',
+      ],
+    },
+    {
+      race: 'dwarf',
+      classRef: 'fighter',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/dwarf-fighter.glb',
+      sha256:
+        '6af338bb8892e6886abd59170659092e1dee11bc35f46155005a46ee6e5eb3dc',
+      meshNames: [
+        'Chr_Torso_Female_16',
+        'Chr_Hips_Female_16',
+        'Chr_ArmUpperLeft_Female_16',
+        'Chr_ArmUpperRight_Female_16',
+        'Chr_ArmLowerLeft_Female_16',
+        'Chr_ArmLowerRight_Female_16',
+        'Chr_HandLeft_Female_16',
+        'Chr_HandRight_Female_16',
+        'Chr_LegLeft_Female_16',
+        'Chr_LegRight_Female_16',
+      ],
+    },
+    {
+      race: 'dwarf',
+      classRef: 'monk',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/dwarf-monk.glb',
+      sha256:
+        'e511d4de59e707fbdedfbf0567017a38d40e35e97292fb964e819e04b7aac8a3',
+      meshNames: [
+        'Chr_Torso_Female_08',
+        'Chr_Hips_Female_08',
+        'Chr_ArmUpperLeft_Female_08',
+        'Chr_ArmUpperRight_Female_08',
+        'Chr_ArmLowerLeft_Female_08',
+        'Chr_ArmLowerRight_Female_08',
+        'Chr_HandLeft_Female_08',
+        'Chr_HandRight_Female_08',
+        'Chr_LegLeft_Female_08',
+        'Chr_LegRight_Female_08',
+      ],
+    },
+    {
+      race: 'dwarf',
+      classRef: 'rogue',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/dwarf-rogue.glb',
+      sha256:
+        '36cdbe66c815a16d2acad2e8e5921025e7b4efbfac0a7ea856ab7d27f8c6acb7',
+      meshNames: [
+        'Chr_Torso_Female_10',
+        'Chr_Hips_Female_10',
+        'Chr_ArmUpperLeft_Female_10',
+        'Chr_ArmUpperRight_Female_10',
+        'Chr_ArmLowerLeft_Female_10',
+        'Chr_ArmLowerRight_Female_10',
+        'Chr_HandLeft_Female_10',
+        'Chr_HandRight_Female_10',
+        'Chr_LegLeft_Female_10',
+        'Chr_LegRight_Female_10',
+      ],
+    },
+    {
+      race: 'half-elf',
+      classRef: 'barbarian',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/half-elf-barbarian.glb',
+      sha256:
+        'f16ba7b839177a7074a7525cc69be3fc96804a3d6e10f5d3109256c84e1ff2b0',
+      meshNames: [
+        'Chr_Torso_Female_01',
+        'Chr_Hips_Female_01',
+        'Chr_ArmUpperLeft_Female_01',
+        'Chr_ArmUpperRight_Female_01',
+        'Chr_ArmLowerLeft_Female_01',
+        'Chr_ArmLowerRight_Female_01',
+        'Chr_HandLeft_Female_01',
+        'Chr_HandRight_Female_01',
+        'Chr_LegLeft_Female_01',
+        'Chr_LegRight_Female_01',
+      ],
+    },
+    {
+      race: 'half-elf',
+      classRef: 'bard',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/half-elf-bard.glb',
+      sha256:
+        '8574498f3a08df910a4ca97c7178747278057e4bf9e7e709845e6c924e5a96f3',
+      meshNames: [
+        'Chr_Torso_Female_27',
+        'Chr_Hips_Female_27',
+        'Chr_ArmUpperLeft_Female_20',
+        'Chr_ArmUpperRight_Female_20',
+        'Chr_ArmLowerLeft_Female_18',
+        'Chr_ArmLowerRight_Female_18',
+        'Chr_HandLeft_Female_13',
+        'Chr_HandRight_Female_13',
+        'Chr_LegLeft_Female_11',
+        'Chr_LegRight_Female_11',
+      ],
+    },
+    {
+      race: 'half-elf',
+      classRef: 'cleric',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/half-elf-cleric.glb',
+      sha256:
+        '04b0cf2c374fc896311c2a4408013ae8010dc822baeee7efb94484a930c169ef',
+      meshNames: [
+        'Chr_Torso_Female_20',
+        'Chr_Hips_Female_23',
+        'Chr_ArmUpperLeft_Female_15',
+        'Chr_ArmUpperRight_Female_15',
+        'Chr_ArmLowerLeft_Female_07',
+        'Chr_ArmLowerRight_Female_07',
+        'Chr_HandLeft_Female_01',
+        'Chr_HandRight_Female_01',
+        'Chr_LegLeft_Female_16',
+        'Chr_LegRight_Female_16',
+      ],
+    },
+    {
+      race: 'half-elf',
+      classRef: 'fighter',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/half-elf-fighter.glb',
+      sha256:
+        'cdcd5bdaaee5517991ee6d50c3d86cb0f3c25a8e1232293becbfc53b6ba00892',
+      meshNames: [
+        'Chr_Torso_Female_16',
+        'Chr_Hips_Female_16',
+        'Chr_ArmUpperLeft_Female_16',
+        'Chr_ArmUpperRight_Female_16',
+        'Chr_ArmLowerLeft_Female_16',
+        'Chr_ArmLowerRight_Female_16',
+        'Chr_HandLeft_Female_16',
+        'Chr_HandRight_Female_16',
+        'Chr_LegLeft_Female_16',
+        'Chr_LegRight_Female_16',
+      ],
+    },
+    {
+      race: 'half-elf',
+      classRef: 'monk',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/half-elf-monk.glb',
+      sha256:
+        '5927aea4a43a28ea3425641f2b67ccb1fa0f69adb185c3a7b149f06e6560a4e1',
+      meshNames: [
+        'Chr_Torso_Female_08',
+        'Chr_Hips_Female_08',
+        'Chr_ArmUpperLeft_Female_08',
+        'Chr_ArmUpperRight_Female_08',
+        'Chr_ArmLowerLeft_Female_08',
+        'Chr_ArmLowerRight_Female_08',
+        'Chr_HandLeft_Female_08',
+        'Chr_HandRight_Female_08',
+        'Chr_LegLeft_Female_08',
+        'Chr_LegRight_Female_08',
+      ],
+    },
+    {
+      race: 'half-elf',
+      classRef: 'rogue',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/half-elf-rogue.glb',
+      sha256:
+        '936e1831fcce29afb014b9e8f1e76ddba8e159adee722d5e1f252c4bd31e787e',
+      meshNames: [
+        'Chr_Torso_Female_10',
+        'Chr_Hips_Female_10',
+        'Chr_ArmUpperLeft_Female_10',
+        'Chr_ArmUpperRight_Female_10',
+        'Chr_ArmLowerLeft_Female_10',
+        'Chr_ArmLowerRight_Female_10',
+        'Chr_HandLeft_Female_10',
+        'Chr_HandRight_Female_10',
+        'Chr_LegLeft_Female_10',
+        'Chr_LegRight_Female_10',
+      ],
+    },
+    {
+      race: 'tiefling',
+      classRef: 'barbarian',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/tiefling-barbarian.glb',
+      sha256:
+        '435ac852a1c1f1d29b6e97b358efc160a129776d434028e7bd0ad33aabc08220',
+      meshNames: [
+        'Chr_Torso_Female_01',
+        'Chr_Hips_Female_01',
+        'Chr_ArmUpperLeft_Female_01',
+        'Chr_ArmUpperRight_Female_01',
+        'Chr_ArmLowerLeft_Female_01',
+        'Chr_ArmLowerRight_Female_01',
+        'Chr_HandLeft_Female_01',
+        'Chr_HandRight_Female_01',
+        'Chr_LegLeft_Female_01',
+        'Chr_LegRight_Female_01',
+      ],
+    },
+    {
+      race: 'tiefling',
+      classRef: 'bard',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/tiefling-bard.glb',
+      sha256:
+        '1d440c9e0fe500a9b0d8e70eb316846825e517c6101a9244a26d249945c29ea0',
+      meshNames: [
+        'Chr_Torso_Female_27',
+        'Chr_Hips_Female_27',
+        'Chr_ArmUpperLeft_Female_20',
+        'Chr_ArmUpperRight_Female_20',
+        'Chr_ArmLowerLeft_Female_18',
+        'Chr_ArmLowerRight_Female_18',
+        'Chr_HandLeft_Female_13',
+        'Chr_HandRight_Female_13',
+        'Chr_LegLeft_Female_11',
+        'Chr_LegRight_Female_11',
+      ],
+    },
+    {
+      race: 'tiefling',
+      classRef: 'cleric',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/tiefling-cleric.glb',
+      sha256:
+        'ff73e8f5e73ba83b1d3256f4c81d24e746c97532199a9e49ef39f5af35b594d7',
+      meshNames: [
+        'Chr_Torso_Female_20',
+        'Chr_Hips_Female_23',
+        'Chr_ArmUpperLeft_Female_15',
+        'Chr_ArmUpperRight_Female_15',
+        'Chr_ArmLowerLeft_Female_07',
+        'Chr_ArmLowerRight_Female_07',
+        'Chr_HandLeft_Female_01',
+        'Chr_HandRight_Female_01',
+        'Chr_LegLeft_Female_16',
+        'Chr_LegRight_Female_16',
+      ],
+    },
+    {
+      race: 'tiefling',
+      classRef: 'fighter',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/tiefling-fighter.glb',
+      sha256:
+        '18aedf1914fb00d8df6ec1d65a213e8472320e8060f480ab26359f661d6cc201',
+      meshNames: [
+        'Chr_Torso_Female_16',
+        'Chr_Hips_Female_16',
+        'Chr_ArmUpperLeft_Female_16',
+        'Chr_ArmUpperRight_Female_16',
+        'Chr_ArmLowerLeft_Female_16',
+        'Chr_ArmLowerRight_Female_16',
+        'Chr_HandLeft_Female_16',
+        'Chr_HandRight_Female_16',
+        'Chr_LegLeft_Female_16',
+        'Chr_LegRight_Female_16',
+      ],
+    },
+    {
+      race: 'tiefling',
+      classRef: 'monk',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/tiefling-monk.glb',
+      sha256:
+        '8f6cc11588e5c49f148b42a86370b36dd77de61e0887ffce8a659c9f9841525d',
+      meshNames: [
+        'Chr_Torso_Female_08',
+        'Chr_Hips_Female_08',
+        'Chr_ArmUpperLeft_Female_08',
+        'Chr_ArmUpperRight_Female_08',
+        'Chr_ArmLowerLeft_Female_08',
+        'Chr_ArmLowerRight_Female_08',
+        'Chr_HandLeft_Female_08',
+        'Chr_HandRight_Female_08',
+        'Chr_LegLeft_Female_08',
+        'Chr_LegRight_Female_08',
+      ],
+    },
+    {
+      race: 'tiefling',
+      classRef: 'rogue',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/tiefling-rogue.glb',
+      sha256:
+        'a099c3d8042850cc5ed7dee988fcdeba7de2fa7c1b210d337ba8303897a08893',
+      meshNames: [
+        'Chr_Torso_Female_10',
+        'Chr_Hips_Female_10',
+        'Chr_ArmUpperLeft_Female_10',
+        'Chr_ArmUpperRight_Female_10',
+        'Chr_ArmLowerLeft_Female_10',
+        'Chr_ArmLowerRight_Female_10',
+        'Chr_HandLeft_Female_10',
+        'Chr_HandRight_Female_10',
+        'Chr_LegLeft_Female_10',
+        'Chr_LegRight_Female_10',
+      ],
+    },
+    {
+      race: 'halfling',
+      classRef: 'barbarian',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/halfling-barbarian.glb',
+      sha256:
+        'aa22cc048af0397c8c6b7060418ea32d93481072bc14797a83e44424ab6de453',
+      meshNames: [
+        'Chr_Torso_Female_01',
+        'Chr_Hips_Female_01',
+        'Chr_ArmUpperLeft_Female_01',
+        'Chr_ArmUpperRight_Female_01',
+        'Chr_ArmLowerLeft_Female_01',
+        'Chr_ArmLowerRight_Female_01',
+        'Chr_HandLeft_Female_01',
+        'Chr_HandRight_Female_01',
+        'Chr_LegLeft_Female_01',
+        'Chr_LegRight_Female_01',
+      ],
+    },
+    {
+      race: 'halfling',
+      classRef: 'bard',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/halfling-bard.glb',
+      sha256:
+        'b7a7bfa961e444612e662153805fa34930f1a377cad032d10f6e51b5b72d9ed2',
+      meshNames: [
+        'Chr_Torso_Female_27',
+        'Chr_Hips_Female_27',
+        'Chr_ArmUpperLeft_Female_20',
+        'Chr_ArmUpperRight_Female_20',
+        'Chr_ArmLowerLeft_Female_18',
+        'Chr_ArmLowerRight_Female_18',
+        'Chr_HandLeft_Female_13',
+        'Chr_HandRight_Female_13',
+        'Chr_LegLeft_Female_11',
+        'Chr_LegRight_Female_11',
+      ],
+    },
+    {
+      race: 'halfling',
+      classRef: 'cleric',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/halfling-cleric.glb',
+      sha256:
+        '538cd0c99de9e31a808bfd79961c63c5b8c490a6099f0c2b33751d0bd830418d',
+      meshNames: [
+        'Chr_Torso_Female_20',
+        'Chr_Hips_Female_23',
+        'Chr_ArmUpperLeft_Female_15',
+        'Chr_ArmUpperRight_Female_15',
+        'Chr_ArmLowerLeft_Female_07',
+        'Chr_ArmLowerRight_Female_07',
+        'Chr_HandLeft_Female_01',
+        'Chr_HandRight_Female_01',
+        'Chr_LegLeft_Female_16',
+        'Chr_LegRight_Female_16',
+      ],
+    },
+    {
+      race: 'halfling',
+      classRef: 'fighter',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/halfling-fighter.glb',
+      sha256:
+        'a2dd7d160bc48a5f2c79cf9c4f52c1f9c4713f615b33a293b307c83912aef73a',
+      meshNames: [
+        'Chr_Torso_Female_16',
+        'Chr_Hips_Female_16',
+        'Chr_ArmUpperLeft_Female_16',
+        'Chr_ArmUpperRight_Female_16',
+        'Chr_ArmLowerLeft_Female_16',
+        'Chr_ArmLowerRight_Female_16',
+        'Chr_HandLeft_Female_16',
+        'Chr_HandRight_Female_16',
+        'Chr_LegLeft_Female_16',
+        'Chr_LegRight_Female_16',
+      ],
+    },
+    {
+      race: 'halfling',
+      classRef: 'monk',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/halfling-monk.glb',
+      sha256:
+        'dced01f1acbf9f6abb771c944e5153878958a5381d11084bc0d9bc9a08e94ed4',
+      meshNames: [
+        'Chr_Torso_Female_08',
+        'Chr_Hips_Female_08',
+        'Chr_ArmUpperLeft_Female_08',
+        'Chr_ArmUpperRight_Female_08',
+        'Chr_ArmLowerLeft_Female_08',
+        'Chr_ArmLowerRight_Female_08',
+        'Chr_HandLeft_Female_08',
+        'Chr_HandRight_Female_08',
+        'Chr_LegLeft_Female_08',
+        'Chr_LegRight_Female_08',
+      ],
+    },
+    {
+      race: 'halfling',
+      classRef: 'rogue',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/halfling-rogue.glb',
+      sha256:
+        '11a9ed8ddc01f45835cd99474b06885739a9045a34fd6d6f50fd92144d6518fb',
+      meshNames: [
+        'Chr_Torso_Female_10',
+        'Chr_Hips_Female_10',
+        'Chr_ArmUpperLeft_Female_10',
+        'Chr_ArmUpperRight_Female_10',
+        'Chr_ArmLowerLeft_Female_10',
+        'Chr_ArmLowerRight_Female_10',
+        'Chr_HandLeft_Female_10',
+        'Chr_HandRight_Female_10',
+        'Chr_LegLeft_Female_10',
+        'Chr_LegRight_Female_10',
+      ],
+    },
+    {
+      race: 'gnome',
+      classRef: 'barbarian',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/gnome-barbarian.glb',
+      sha256:
+        '7a7057c277d32bca7584166e87492311e24f7e0fd9b797c13e2a8e67671291c1',
+      meshNames: [
+        'Chr_Torso_Female_01',
+        'Chr_Hips_Female_01',
+        'Chr_ArmUpperLeft_Female_01',
+        'Chr_ArmUpperRight_Female_01',
+        'Chr_ArmLowerLeft_Female_01',
+        'Chr_ArmLowerRight_Female_01',
+        'Chr_HandLeft_Female_01',
+        'Chr_HandRight_Female_01',
+        'Chr_LegLeft_Female_01',
+        'Chr_LegRight_Female_01',
+      ],
+    },
+    {
+      race: 'gnome',
+      classRef: 'bard',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/gnome-bard.glb',
+      sha256:
+        'e53a4ac9a8608fe9ad1602c351d277d4683eeb6f414936bfbac0a270d68db00c',
+      meshNames: [
+        'Chr_Torso_Female_27',
+        'Chr_Hips_Female_27',
+        'Chr_ArmUpperLeft_Female_20',
+        'Chr_ArmUpperRight_Female_20',
+        'Chr_ArmLowerLeft_Female_18',
+        'Chr_ArmLowerRight_Female_18',
+        'Chr_HandLeft_Female_13',
+        'Chr_HandRight_Female_13',
+        'Chr_LegLeft_Female_11',
+        'Chr_LegRight_Female_11',
+      ],
+    },
+    {
+      race: 'gnome',
+      classRef: 'cleric',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/gnome-cleric.glb',
+      sha256:
+        'a4e5df497f46da9cddd1dbf8ab0024ef56719dc88aa8698e5131c673e60e9ccf',
+      meshNames: [
+        'Chr_Torso_Female_20',
+        'Chr_Hips_Female_23',
+        'Chr_ArmUpperLeft_Female_15',
+        'Chr_ArmUpperRight_Female_15',
+        'Chr_ArmLowerLeft_Female_07',
+        'Chr_ArmLowerRight_Female_07',
+        'Chr_HandLeft_Female_01',
+        'Chr_HandRight_Female_01',
+        'Chr_LegLeft_Female_16',
+        'Chr_LegRight_Female_16',
+      ],
+    },
+    {
+      race: 'gnome',
+      classRef: 'fighter',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/gnome-fighter.glb',
+      sha256:
+        'bba76c681b3197e7817402c0ae9898acf9fe2309249fc50ca7dacad2d931227a',
+      meshNames: [
+        'Chr_Torso_Female_16',
+        'Chr_Hips_Female_16',
+        'Chr_ArmUpperLeft_Female_16',
+        'Chr_ArmUpperRight_Female_16',
+        'Chr_ArmLowerLeft_Female_16',
+        'Chr_ArmLowerRight_Female_16',
+        'Chr_HandLeft_Female_16',
+        'Chr_HandRight_Female_16',
+        'Chr_LegLeft_Female_16',
+        'Chr_LegRight_Female_16',
+      ],
+    },
+    {
+      race: 'gnome',
+      classRef: 'monk',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/gnome-monk.glb',
+      sha256:
+        '139edec6fc320f5d322178610e492914989f632929975770c2e37088850d4ec3',
+      meshNames: [
+        'Chr_Torso_Female_08',
+        'Chr_Hips_Female_08',
+        'Chr_ArmUpperLeft_Female_08',
+        'Chr_ArmUpperRight_Female_08',
+        'Chr_ArmLowerLeft_Female_08',
+        'Chr_ArmLowerRight_Female_08',
+        'Chr_HandLeft_Female_08',
+        'Chr_HandRight_Female_08',
+        'Chr_LegLeft_Female_08',
+        'Chr_LegRight_Female_08',
+      ],
+    },
+    {
+      race: 'gnome',
+      classRef: 'rogue',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/gnome-rogue.glb',
+      sha256:
+        '8fb53b0b3a0aea5f7d78301aa1d3fa9b704661fa55a9ee8aba395feca8f51131',
+      meshNames: [
+        'Chr_Torso_Female_10',
+        'Chr_Hips_Female_10',
+        'Chr_ArmUpperLeft_Female_10',
+        'Chr_ArmUpperRight_Female_10',
+        'Chr_ArmLowerLeft_Female_10',
+        'Chr_ArmLowerRight_Female_10',
+        'Chr_HandLeft_Female_10',
+        'Chr_HandRight_Female_10',
+        'Chr_LegLeft_Female_10',
+        'Chr_LegRight_Female_10',
+      ],
+    },
+    {
+      race: 'half-orc',
+      classRef: 'barbarian',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/half-orc-barbarian.glb',
+      sha256:
+        '32c6c4cefce12b1983b34a420558d11668fa577a330b38438dca33278eaab9de',
+      meshNames: [
+        'Chr_Torso_Female_01',
+        'Chr_Hips_Female_01',
+        'Chr_ArmUpperLeft_Female_01',
+        'Chr_ArmUpperRight_Female_01',
+        'Chr_ArmLowerLeft_Female_01',
+        'Chr_ArmLowerRight_Female_01',
+        'Chr_HandLeft_Female_01',
+        'Chr_HandRight_Female_01',
+        'Chr_LegLeft_Female_01',
+        'Chr_LegRight_Female_01',
+      ],
+    },
+    {
+      race: 'half-orc',
+      classRef: 'bard',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/half-orc-bard.glb',
+      sha256:
+        '9fac2cc4c5f7dc23a76d6723dc1f96c53d8524d88c64a5fe6585eb9d11bc48e2',
+      meshNames: [
+        'Chr_Torso_Female_27',
+        'Chr_Hips_Female_27',
+        'Chr_ArmUpperLeft_Female_20',
+        'Chr_ArmUpperRight_Female_20',
+        'Chr_ArmLowerLeft_Female_18',
+        'Chr_ArmLowerRight_Female_18',
+        'Chr_HandLeft_Female_13',
+        'Chr_HandRight_Female_13',
+        'Chr_LegLeft_Female_11',
+        'Chr_LegRight_Female_11',
+      ],
+    },
+    {
+      race: 'half-orc',
+      classRef: 'cleric',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/half-orc-cleric.glb',
+      sha256:
+        '0b9ba3c82cc2a0d47d72f33b7fc1d5f905832c13153fda7fefa89bedeec9c9be',
+      meshNames: [
+        'Chr_Torso_Female_20',
+        'Chr_Hips_Female_23',
+        'Chr_ArmUpperLeft_Female_15',
+        'Chr_ArmUpperRight_Female_15',
+        'Chr_ArmLowerLeft_Female_07',
+        'Chr_ArmLowerRight_Female_07',
+        'Chr_HandLeft_Female_01',
+        'Chr_HandRight_Female_01',
+        'Chr_LegLeft_Female_16',
+        'Chr_LegRight_Female_16',
+      ],
+    },
+    {
+      race: 'half-orc',
+      classRef: 'fighter',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/half-orc-fighter.glb',
+      sha256:
+        '8521544b2d263cf86998bb005665186c86cc69444dadc6dba8a809b9a6652922',
+      meshNames: [
+        'Chr_Torso_Female_16',
+        'Chr_Hips_Female_16',
+        'Chr_ArmUpperLeft_Female_16',
+        'Chr_ArmUpperRight_Female_16',
+        'Chr_ArmLowerLeft_Female_16',
+        'Chr_ArmLowerRight_Female_16',
+        'Chr_HandLeft_Female_16',
+        'Chr_HandRight_Female_16',
+        'Chr_LegLeft_Female_16',
+        'Chr_LegRight_Female_16',
+      ],
+    },
+    {
+      race: 'half-orc',
+      classRef: 'monk',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/half-orc-monk.glb',
+      sha256:
+        '768f086f9101d5ffab657093a7bd8b572bc8b84dcfd7582a039894f5ee86498f',
+      meshNames: [
+        'Chr_Torso_Female_08',
+        'Chr_Hips_Female_08',
+        'Chr_ArmUpperLeft_Female_08',
+        'Chr_ArmUpperRight_Female_08',
+        'Chr_ArmLowerLeft_Female_08',
+        'Chr_ArmLowerRight_Female_08',
+        'Chr_HandLeft_Female_08',
+        'Chr_HandRight_Female_08',
+        'Chr_LegLeft_Female_08',
+        'Chr_LegRight_Female_08',
+      ],
+    },
+    {
+      race: 'half-orc',
+      classRef: 'rogue',
+      facialHairDefault: {
+        kind: 'none',
+      },
+      url: '/models/synty/characters/body-variants/v1/half-orc-rogue.glb',
+      sha256:
+        '14d05d583855833061d8b428996d714c61cac055661ebf1dbc5f39c833f0a217',
+      meshNames: [
+        'Chr_Torso_Female_10',
+        'Chr_Hips_Female_10',
+        'Chr_ArmUpperLeft_Female_10',
+        'Chr_ArmUpperRight_Female_10',
+        'Chr_ArmLowerLeft_Female_10',
+        'Chr_ArmLowerRight_Female_10',
+        'Chr_HandLeft_Female_10',
+        'Chr_HandRight_Female_10',
+        'Chr_LegLeft_Female_10',
+        'Chr_LegRight_Female_10',
+      ],
+    },
+  ],
 } as const satisfies CharacterCustomizationCatalog);

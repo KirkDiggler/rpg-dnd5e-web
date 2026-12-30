@@ -1,3 +1,4 @@
+import { FEMALE_BODY_REF } from '@/character/customization/bodyChoice';
 import {
   CHARACTER_CUSTOMIZATION_CATALOG,
   type CustomizationRaceRef,
@@ -139,7 +140,8 @@ export function resolveClassCharacterModelUrl(
 export function resolvePlayerCharacterModel(
   raceRefId: string | undefined,
   classRefId: string | undefined,
-  isDowned: boolean
+  isDowned: boolean,
+  bodyRef?: string
 ): PlayerCharacterModelResolution | undefined {
   const normalizedClassRefId = normalizeRefId(classRefId);
   if (!normalizedClassRefId) return undefined;
@@ -150,6 +152,22 @@ export function resolvePlayerCharacterModel(
     normalizedRaceRefId,
     normalizedClassRefId
   );
+  if (bodyRef) {
+    if (bodyRef !== FEMALE_BODY_REF || !raceClassResolution) return undefined;
+    const variant = CHARACTER_CUSTOMIZATION_CATALOG.femaleBodies.find(
+      (row) =>
+        row.race === normalizedRaceRefId &&
+        row.classRef === normalizedClassRefId
+    );
+    // The original complete fallback is a different body, not a substitute.
+    if (!variant) return undefined;
+    return {
+      url: variant.url,
+      rigFamily: raceClassResolution.rigFamily,
+      source: 'race-class',
+      customizationProfileRef: raceClassResolution.customizationProfileRef,
+    };
+  }
   if (raceClassResolution) return raceClassResolution;
 
   // The complete Bard mapping predates provider-declared Bard profile data.

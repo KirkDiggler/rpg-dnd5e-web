@@ -140,3 +140,14 @@ describe('DnDAppearance', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 });
+
+it('summarizes the selected female body and its clean-shaven default', () => {
+  const appearance = create(AppearanceSchema, {
+    bodyRef: 'modular-fantasy-hero:body:female',
+  });
+  render(
+    <DnDAppearance character={supportedCharacter(Class.FIGHTER, appearance)} />
+  );
+  expect(screen.getByText('Body: Female')).toBeTruthy();
+  expect(screen.getByText('Facial: Default (None)')).toBeTruthy();
+});

@@ -40,7 +40,8 @@ export function characterCustomizationRaceLabel(raceRefId?: string) {
 
 export function resolveCharacterCustomizationModel(
   raceRefId?: string,
-  classRefId?: string
+  classRefId?: string,
+  bodyRef?: string
 ) {
   const raceRef = normalizeRef(raceRefId);
   const classRef = normalizeRef(classRefId);
@@ -48,7 +49,12 @@ export function resolveCharacterCustomizationModel(
   const profile = getCharacterCustomizationProfile(raceRef);
   if (!profile) return undefined;
   if (!Object.hasOwn(profile.bodies, classRef)) return undefined;
-  const resolution = resolvePlayerCharacterModel(raceRef, classRef, false);
+  const resolution = resolvePlayerCharacterModel(
+    raceRef,
+    classRef,
+    false,
+    bodyRef
+  );
   return resolution?.customizationProfileRef === profile.profileRef
     ? resolution
     : undefined;

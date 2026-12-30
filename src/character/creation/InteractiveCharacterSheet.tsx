@@ -1,3 +1,4 @@
+import { FEMALE_BODY_REF } from '@/character/customization/bodyChoice';
 import {
   characterCustomizationRaceLabel,
   resolveCharacterCustomizationModel,
@@ -215,13 +216,21 @@ export function InteractiveCharacterSheet({
     ? draft.classInfo.name
     : undefined;
   const canCustomizeHair = Boolean(
-    resolveCharacterCustomizationModel(draft.raceInfo?.name, selectedClassRef)
+    resolveCharacterCustomizationModel(
+      draft.raceInfo?.name,
+      selectedClassRef,
+      draft.draft?.appearance?.bodyRef
+    )
   );
   const customizationRaceLabel = characterCustomizationRaceLabel(
     draft.raceInfo?.name
   );
   const hairSummary = draft.draft?.appearance
-    ? summarizeHair(draft.draft.appearance.hair, draft.raceInfo?.name)
+    ? summarizeHair(
+        draft.draft.appearance.hair,
+        draft.raceInfo?.name,
+        draft.draft.appearance.bodyRef
+      )
     : undefined;
   const gearDefaults = outfitDefaultColors(selectedClassRef);
   const rgb24 = (value: number | undefined, fallback: string | undefined) =>
@@ -1632,7 +1641,7 @@ export function InteractiveCharacterSheet({
                         >
                           {draft.draft?.appearance
                             ? 'Click to change'
-                            : 'Choose hair styles and gear colors'}
+                            : 'Choose a body, hair styles and gear colors'}
                         </p>
                       </div>
                     </div>
@@ -1647,6 +1656,12 @@ export function InteractiveCharacterSheet({
                         color: 'var(--text-primary)',
                       }}
                     >
+                      <p>
+                        Body:{' '}
+                        {draft.draft?.appearance?.bodyRef === FEMALE_BODY_REF
+                          ? 'Female'
+                          : 'Male'}
+                      </p>
                       <p>Scalp: {hairSummary.scalp}</p>
                       <p>Facial: {hairSummary.facialHair}</p>
                       <div className="flex items-center gap-2">

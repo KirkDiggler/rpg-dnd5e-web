@@ -76,7 +76,9 @@ export function resolvePortraitSource(
     return unavailable('No supported member appearance was supplied.');
   }
   const customized = Boolean(
-    member.customization?.hair || member.customization?.outfit
+    member.customization?.bodyRef ||
+    member.customization?.hair ||
+    member.customization?.outfit
   );
   if (member.appearanceRef) {
     const appearance = resolveNpcAppearance(member.appearanceRef);
@@ -104,7 +106,8 @@ export function resolvePortraitSource(
     const body = resolvePlayerCharacterModel(
       member.raceRef,
       member.classRef,
-      false
+      false,
+      member.customization?.bodyRef
     );
     if (!body)
       return unavailable('No model is mapped for this character appearance.');

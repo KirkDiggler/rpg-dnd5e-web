@@ -241,7 +241,8 @@ describeProvider('aggregate character customization catalog generator', () => {
           catalog.profiles[raceRef].slots.facialHair.options.length,
         0
       ),
-      sourceAssetCount: referenceCount + 10,
+      sourceAssetCount:
+        referenceCount + 11 + catalog.profileOrder.length * classOrder.length,
     });
     expect(secondReceipt).toEqual(firstReceipt);
     expect(readFileSync(second)).toEqual(readFileSync(first));

@@ -13,6 +13,10 @@ import { useEffect, useState, type PropsWithChildren } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppearanceSelectionModal } from './AppearanceSelectionModal';
 
+vi.mock('./components/BodyChoiceThumbnail', () => ({
+  BodyChoiceThumbnail: () => <div data-testid="body-thumbnail" />,
+}));
+
 const classModelWitness = vi.hoisted(() => ({
   mounts: 0,
   unmounts: 0,
@@ -582,5 +586,80 @@ describe('AppearanceSelectionModal persistence interactions', () => {
     const successfulPayload = persist.mock.calls[1]![0];
     expect(successfulPayload).toEqual(failedPayload);
     expect(persistedDraftAppearance).toBe(successfulPayload);
+  });
+});
+
+describe('body choice', () => {
+  it.each([false, true])(
+    'switches dwarf defaults without rewriting an explicit beard (explicit: %s)',
+    async (explicit) => {
+      const onConfirm = vi.fn().mockResolvedValue(undefined);
+      const beard = 'modular-fantasy-hero:facial-hair:02';
+      renderModal({
+        raceRefId: 'dwarf',
+        classRefId: 'fighter',
+        onConfirm,
+        currentAppearance: create(
+          AppearanceSchema,
+          explicit ? { hair: { facialHair: style(beard) } } : {}
+        ),
+      });
+      const shown = () =>
+        screen
+          .getByTestId('class-character-model')
+          .getAttribute('data-accessories')
+          ?.includes(beard);
+      const choose = (name: string) =>
+        fireEvent.click(screen.getByRole('radio', { name }));
+      expect(shown()).toBe(true);
+      choose('Female body');
+      expect(shown()).toBe(explicit);
+      choose('Male body');
+      expect(shown()).toBe(true);
+      choose('Female body');
+      expect(classModelWitness.mounts).toBe(4);
+      fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+      await waitFor(() => expect(onConfirm).toHaveBeenCalled());
+      expect(onConfirm.mock.calls[0]![0].hair?.facialHair).toEqual(
+        explicit ? style(beard) : undefined
+      );
+    }
+  );
+  it('renders both body thumbnails and saves the selected body through hair edits', async () => {
+    const onConfirm = vi.fn().mockResolvedValue(undefined);
+    renderModal({ onConfirm });
+    expect(
+      (screen.getByRole('radio', { name: 'Male body' }) as HTMLInputElement)
+        .checked
+    ).toBe(true);
+    fireEvent.click(screen.getByRole('radio', { name: 'Female body' }));
+    fireEvent.change(screen.getByLabelText('Hair color'), {
+      target: { value: '#102030' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    await waitFor(() => expect(onConfirm).toHaveBeenCalled());
+    expect(onConfirm.mock.calls[0]![0].bodyRef).toBe(
+      'modular-fantasy-hero:body:female'
+    );
+    expect(onConfirm.mock.calls[0]![0].hair.colorSrgb).toBe(0x102030);
+  });
+
+  it('preserves a persisted female body when applying without changes', async () => {
+    const onConfirm = vi.fn().mockResolvedValue(undefined);
+    renderModal({
+      onConfirm,
+      currentAppearance: create(AppearanceSchema, {
+        bodyRef: 'modular-fantasy-hero:body:female',
+      }),
+    });
+    expect(
+      (screen.getByRole('radio', { name: 'Female body' }) as HTMLInputElement)
+        .checked
+    ).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    await waitFor(() => expect(onConfirm).toHaveBeenCalled());
+    expect(onConfirm.mock.calls[0]![0].bodyRef).toBe(
+      'modular-fantasy-hero:body:female'
+    );
   });
 });

@@ -138,7 +138,16 @@ export interface OutfitTreatment {
   readonly meshNames: readonly string[];
 }
 
+interface BodyVariant {
+  readonly facialHairDefault: CustomizationDefaultSelection;
+  readonly race: CustomizationRaceRef;
+  readonly classRef: string;
+  readonly url: string;
+  readonly sha256: string;
+  readonly meshNames: readonly string[];
+}
 export interface CharacterCustomizationCatalog {
+  readonly femaleBodies?: readonly BodyVariant[];
   readonly schemaVersion: 1;
   readonly workflowVersion: 'character-customization-profiles-v1';
   readonly profileOrder: readonly CustomizationRaceRef[];
@@ -1259,6 +1268,7 @@ export interface OutfitTreatment {
   readonly meshNames: readonly string[];
 }
 export interface CharacterCustomizationCatalog {
+  readonly femaleBodies?: readonly {readonly facialHairDefault: CustomizationDefaultSelection; readonly race: CustomizationRaceRef;readonly classRef:string; readonly url:string; readonly sha256:string; readonly meshNames:readonly string[]}[];
   readonly schemaVersion: 1; readonly workflowVersion: 'character-customization-profiles-v1';
   readonly profileOrder: readonly CustomizationRaceRef[];
   readonly profiles: Readonly<Record<CustomizationRaceRef, CharacterCustomizationProfile>>;
@@ -1310,6 +1320,65 @@ function readSource(root: string, relative: string, label: string): Buffer {
     fail(`${label} must be a real non-symlink file`);
   }
   return readFileSync(absolute);
+}
+
+const VARIANT_DIR = 'characters/body-variants/v1/';
+
+/** Pair variants with the exact catalog body, never with a user-supplied path. */
+export function projectBodyVariants(
+  value: unknown,
+  catalog: CharacterCustomizationCatalog
+): BodyVariant[] {
+  const release = exactObject(
+    value,
+    ['schemaVersion', 'bodyRef', 'facialHairDefault', 'bodies'],
+    'body variants'
+  );
+  exactNumber(release.schemaVersion, 1, 'body schema');
+  exactString(
+    release.bodyRef,
+    'modular-fantasy-hero:body:female',
+    'body reference'
+  );
+  const facialHair = exactObject(
+    release.facialHairDefault,
+    ['kind'],
+    'body facial hair default'
+  );
+  exactString(facialHair.kind, 'none', 'v1 body facial hair default');
+  const rows = release.bodies;
+  const expected = catalog.profileOrder.flatMap((race) =>
+    Object.values(catalog.profiles[race].bodies).map((body) => ({ race, body }))
+  );
+  if (!Array.isArray(rows) || rows.length !== expected.length)
+    fail('incomplete body release');
+  return expected.map(({ race, body }) => {
+    const classRef = body.classRef;
+    const row = exactObject(
+      rows.find((r) => r?.race === race && r?.classRef === classRef),
+      ['race', 'classRef', 'file', 'sha256', 'baseSha256', 'meshNames'],
+      'body variant'
+    );
+    const file = exactString(row.file, `${race}-${classRef}.glb`, 'body file');
+    exactString(row.baseSha256, body.sha256, 'base body digest');
+    const meshNames = catalog.outfits[classRef]!.meshNames.map((n) =>
+      n.replace('_Male_', '_Female_')
+    );
+    if (!Array.isArray(row.meshNames)) fail('missing outfit mesh names');
+    exactStringArray(
+      [...row.meshNames].sort(),
+      [...meshNames].sort(),
+      'variant outfit meshes'
+    );
+    return {
+      race,
+      classRef,
+      facialHairDefault: { kind: 'none' as const },
+      url: WEB_SYNTY_ROOT + VARIANT_DIR + file,
+      sha256: digest(row.sha256, 'variant digest'),
+      meshNames,
+    };
+  });
 }
 
 export function generateCharacterCustomizationCatalog({
@@ -1377,7 +1446,19 @@ export function generateCharacterCustomizationCatalog({
     outfitValue,
     aggregateManifestSha256
   );
+  const variantPath = PROVIDER_SYNTY_ROOT + VARIANT_DIR + 'manifest.json';
+  const variantBytes = readSource(root, variantPath, 'body variants');
+  const femaleBodies = projectBodyVariants(
+    JSON.parse(variantBytes.toString('utf8')),
+    projected.catalog
+  );
   const sourceAssets: SourceAsset[] = [
+    { providerRelativePath: variantPath, sha256: hashBytes(variantBytes) },
+    ...femaleBodies.map(({ url, sha256 }) => ({
+      providerRelativePath:
+        PROVIDER_SYNTY_ROOT + url.slice(WEB_SYNTY_ROOT.length),
+      sha256,
+    })),
     {
       providerRelativePath: AGGREGATE_MANIFEST,
       sha256: hashBytes(aggregateBytes),
@@ -1407,7 +1488,8 @@ export function generateCharacterCustomizationCatalog({
   }
   const declaredClassCount = Object.keys(projected.catalog.outfits).length;
   const expectedSourceAssetCount =
-    2 +
+    3 +
+    femaleBodies.length +
     PROFILE_ORDER.length +
     projected.profiles.reduce(
       (count, profile) => count + profile.sourceAssets.length,
@@ -1419,11 +1501,14 @@ export function generateCharacterCustomizationCatalog({
       `source authority count differs from provider declarations: expected ${expectedSourceAssetCount}, found ${sourceAssets.length}`
     );
   }
-  const source = renderCharacterCustomizationCatalogModule(projected.catalog, {
-    providerCommit,
-    aggregateManifestSha256,
-    outfitManifestSha256,
-  });
+  const source = renderCharacterCustomizationCatalogModule(
+    { ...projected.catalog, femaleBodies },
+    {
+      providerCommit,
+      aggregateManifestSha256,
+      outfitManifestSha256,
+    }
+  );
   const output = resolve(outputPath);
   mkdirSync(dirname(output), { recursive: true });
   try {
