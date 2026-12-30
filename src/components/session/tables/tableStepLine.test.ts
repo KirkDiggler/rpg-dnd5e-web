@@ -220,6 +220,28 @@ describe('tableStepLine, watch, turn and spot', () => {
     ).toBe('Dov saw Bo turn a die.');
   });
 
+  it('does not guess which of two skills produced an unnamed TURNED step', () => {
+    const table = create(GameTableSchema, {
+      cheats: [
+        ...cheatTable.cheats,
+        { name: 'Tilt', kind: 'turn', skill: 'dnd5e:skill:stealth' },
+      ],
+    });
+    const line = tableStepLine(
+      step({
+        kind: TableStepKind.TURNED,
+        table,
+        fromFace: 6,
+        toFace: 1,
+        roll: roll(12),
+      }),
+      name,
+      { viewer: ANA }
+    );
+    expect(line?.headline).toBe('You turn a 6 to a 1. Roll 12.');
+    expect(line?.formula).toBe('Roll 12');
+  });
+
   it('a turn with no cheat to name still reads, without inventing a skill', () => {
     expect(
       tableStepLine(

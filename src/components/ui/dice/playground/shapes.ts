@@ -7,8 +7,8 @@ import {
   Vector3,
 } from 'three';
 
-export const kinds = [4, 6, 8, 10, 12, 20] as const;
-export type Sides = (typeof kinds)[number];
+import type { Sides } from './poolLimits';
+export { kinds, type Sides } from './poolLimits';
 export const radius = 0.81;
 
 // A pentagonal trapezohedron. The alternating ring heights put both triangles

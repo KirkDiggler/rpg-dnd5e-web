@@ -4,11 +4,17 @@ import { DESKTOP_HOTBAR_PROFILES } from '../desktop-hotbar/fixtures';
 import { OrganizedHudConcept } from '../organized-hud/OrganizedHudConcept';
 import styles from './DiceHud.module.css';
 import { fixtureBeats, hudRolls, tableActs, type Beat } from './hudRolls';
+import { RecentRollsConcept } from './RecentRollsConcept';
 import { RollStack } from './RollStack';
 import { useAttackFixture } from './useAttackFixture';
 import { useReleasedFixtures } from './useReleasedFixtures';
 
 export default function DiceHud() {
+  if (new URLSearchParams(window.location.search).get('recent') === '1')
+    return <RecentRollsConcept />;
+  return <FixtureHud />;
+}
+function FixtureHud() {
   const [incoming, setIncoming] = useState<Beat[]>([]);
   const params = new URLSearchParams(window.location.search);
   const preview = params.get('preview') === '1';

@@ -1,11 +1,26 @@
+import { ErrorBoundary } from '@/components/ui/Feedback/ErrorBoundary';
 import type { GameTable } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/session/v1alpha2/table_pb';
+import { lazy, Suspense } from 'react';
 import { resolveName } from '../participantNames';
+import { TurnPicker } from './CupControls';
 import { DieFace } from './DieFace';
 import { gameListsDice } from './gameListsDice';
 import styles from './TablePanel.module.css';
 import type { TurnOfferView } from './tableState';
+import { TableCup, TavernBoard } from './TavernBoard';
+
+const LiveTableTray = lazy(() => import('./LiveTableTray'));
 
 export interface TableDiceProps {
+  manualCup?: boolean;
+  tavern?: boolean;
+  showResult?: boolean;
+  showControl?: React.ReactNode;
+  tray?: {
+    compact: boolean;
+    onCompact: (compact: boolean) => void;
+    canPick: boolean;
+  };
   table: GameTable;
   viewerMember: string;
   memberNames: ReadonlyMap<string, string>;
@@ -43,6 +58,11 @@ export function TableDice({
   viewerMember,
   memberNames,
   selected,
+  manualCup = false,
+  tavern = false,
+  showResult = false,
+  showControl,
+  tray,
   onToggle,
   canTurn = false,
   turnOffers = [],
@@ -58,7 +78,16 @@ export function TableDice({
 }: TableDiceProps) {
   const hand = table.hand;
   if (!gameListsDice(table.game)) return null;
-  if (!hand || !hand.activeMemberId) return null;
+  const felt = tavern && !tray?.compact;
+  if (!hand || !hand.activeMemberId)
+    return felt ? (
+      <TavernBoard
+        table={table}
+        viewer={viewerMember}
+        names={memberNames}
+        result={showResult && !hand ? table.lastHand : undefined}
+      />
+    ) : null;
   // In the author's drawing the eyes are `seenBy`, and nobody is "you": what
   // the eyes see is drawn, and nothing can be pressed.
   const eyes = readOnly ? (seenBy ?? '') : viewerMember;
@@ -68,11 +97,9 @@ export function TableDice({
     hand.activeMemberId,
     readOnly ? '' : viewerMember
   );
-  const rolled =
-    hand.seats.find((s) => s.memberId === hand.activeMemberId)?.rolled ?? [];
-  const underCup =
-    hand.seats.find((s) => s.memberId === hand.activeMemberId)?.underCup ??
-    false;
+  const seat = hand.seats.find((s) => s.memberId === hand.activeMemberId);
+  const rolled = seat?.rolled ?? [];
+  const underCup = seat?.underCup ?? false;
   // Another seat's roll under the cup is never drawn, whatever arrives.
   const showing = rolled.length > 0 && !(underCup && !mine);
   // One line per moment: what another seat did is the step line's to say
@@ -97,11 +124,86 @@ export function TableDice({
         ? null
         : `Waiting for ${name} to roll`;
   const sides = table.game?.sides ?? 0;
+  const atRest = (table.game?.rollBeatSeconds ?? 0) > 0 || !!seat?.turned;
   // The offer the open picker belongs to, by its move's name.
   const activeOffer = turnOffers.find((o) => (o.move ?? '') === turningMove);
+  // Beyond eight positions the 44px touch targets overlap. Keep the list.
+  const radial = manualCup && sides > 0 && sides <= 8;
+  const direct =
+    radial &&
+    mine &&
+    underCup &&
+    canTurn &&
+    !readOnly &&
+    turnOffers.length === 1
+      ? turnOffers[0]
+      : undefined;
+  const openTurn = (i: number) => {
+    if (!turnBusy && direct?.pieces?.includes(i)) onTurnStart?.(i, direct.move);
+  };
+  function clickDie(i: number) {
+    if (!mine || readOnly) return undefined;
+    if (manualCup)
+      return direct?.pieces?.includes(i) ? () => openTurn(i) : undefined;
+    return () => onToggle(i);
+  }
+  // Only pass visible faces. No hidden values in a canvas or its tooltips.
+  const surface = tray &&
+    !readOnly &&
+    seat &&
+    (showing || (!underCup && seat.kept.length > 0)) &&
+    typeof WebGL2RenderingContext !== 'undefined' && (
+      <ErrorBoundary
+        fallback={<span>3D unavailable — use the dice below.</span>}
+      >
+        <Suspense fallback={null}>
+          <LiveTableTray
+            key={`${sides}:${rolled.join(',')}`}
+            sides={sides}
+            count={table.game?.dice ?? 0}
+            atRest={atRest}
+            tabletop={tavern}
+            rolled={rolled}
+            kept={seat.kept}
+            compact={tray.compact}
+            onCompact={tray.onCompact}
+            selection={
+              direct && rolled.every((_, i) => direct.pieces?.includes(i))
+                ? { picked: [], toggle: openTurn }
+                : mine && tray.canPick
+                  ? { picked: selected, toggle: onToggle }
+                  : undefined
+            }
+          />
+        </Suspense>
+      </ErrorBoundary>
+    );
   return (
     <div className={styles.dice} data-testid="table-dice">
+      {felt ? (
+        <TavernBoard table={table} viewer={viewerMember} names={memberNames}>
+          {surface}
+          {(underCup || (table.game?.rollBeatSeconds ?? 0) > 0) && (
+            <TableCup
+              phase={
+                underCup && mine && showing
+                  ? 'peek'
+                  : showing
+                    ? 'lifted'
+                    : 'closed'
+              }
+            />
+          )}
+        </TavernBoard>
+      ) : (
+        surface
+      )}
       {heading && <div className={styles.diceHeading}>{heading}</div>}
+      {direct && (
+        <div className={styles.hint}>
+          Tap a die to turn{direct.move ? ` · ${direct.move}` : ''}
+        </div>
+      )}
       {showing && (
         <div className={styles.diceRow}>
           {rolled.map((face, i) => (
@@ -110,12 +212,17 @@ export function TableDice({
                 face={face}
                 sides={sides}
                 size="large"
-                selected={mine && !readOnly ? selected.includes(i) : undefined}
-                onToggle={mine && !readOnly ? () => onToggle(i) : undefined}
+                selected={
+                  mine && !readOnly && !manualCup
+                    ? selected.includes(i)
+                    : undefined
+                }
+                onToggle={clickDie(i)}
               />
               {mine &&
                 underCup &&
                 canTurn &&
+                !direct &&
                 !readOnly &&
                 turnOffers
                   .filter((o) => o.pieces === undefined || o.pieces.includes(i))
@@ -145,6 +252,7 @@ export function TableDice({
                   })}
             </span>
           ))}
+          {showControl}
         </div>
       )}
       {mine &&
@@ -155,7 +263,21 @@ export function TableDice({
         activeOffer !== undefined &&
         (activeOffer.pieces === undefined ||
           activeOffer.pieces.includes(turning)) &&
-        rolled[turning] !== undefined && (
+        rolled[turning] !== undefined &&
+        (radial && activeOffer.faces ? (
+          <TurnPicker
+            sides={sides}
+            inline={
+              tray?.compact || typeof WebGL2RenderingContext === 'undefined'
+            }
+            overTray
+            faces={activeOffer.faces}
+            current={rolled[turning]}
+            disabled={turnBusy}
+            choose={(face) => onTurnChoose?.(face)}
+            close={() => onTurnCancel?.()}
+          />
+        ) : (
           <div className={styles.hint} data-testid="turn-picker">
             <div>
               Turn die {turning + 1} (a {rolled[turning]}) to:
@@ -186,8 +308,8 @@ export function TableDice({
               Cancel
             </button>
           </div>
-        )}
-      {mine && !readOnly && showing && (
+        ))}
+      {mine && !readOnly && showing && !manualCup && (
         <div className={styles.hint}>
           {keepAtLeast
             ? `Pick the dice you keep (at least ${keepAtLeast})`

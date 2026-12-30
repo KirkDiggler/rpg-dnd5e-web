@@ -11,7 +11,7 @@ export interface ThrowCue {
   /** Unique throw instance, not the provider's presentation token. */
   readonly id: string;
   readonly roller: { readonly id: string; readonly name: string };
-  readonly kind: 'attack' | 'damage' | 'save' | 'contribution';
+  readonly kind: 'attack' | 'damage' | 'save' | 'contribution' | 'check';
   readonly label: string;
   /** Ordered recorded components, including flat modifiers. Never roll new dice. */
   readonly rolls: readonly Roll[];

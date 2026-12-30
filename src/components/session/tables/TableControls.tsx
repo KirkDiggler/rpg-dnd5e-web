@@ -8,6 +8,7 @@ export interface TableControlsProps {
   selectedCount: number;
   /** A keep is waiting for the cup to lift. */
   keepQueued?: boolean;
+  hideKeep?: boolean;
   /** The game lists dice: Roll and Keep are drawn only then. */
   dice: boolean;
   /** The game's own names (`TableGame.words`); absent draws today's words. */
@@ -30,6 +31,7 @@ export function TableControls({
   busy,
   selectedCount,
   keepQueued = false,
+  hideKeep = false,
   dice,
   words,
   watchingNext = false,
@@ -61,7 +63,7 @@ export function TableControls({
           Roll
         </button>
       )}
-      {dice && (
+      {dice && !hideKeep && (
         <button
           type="button"
           className="verb-btn"

@@ -4,11 +4,20 @@ import type {
   ThrowCue,
   ThrowExit,
 } from '@/playback/liveDice';
-import { ChevronDown, ChevronUp, RotateCcw } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronUp,
+  Dices,
+  RotateCcw,
+  Shield,
+  Sword,
+} from 'lucide-react';
 import {
   useCallback,
+  useContext,
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -18,6 +27,7 @@ import { CompactRoll } from './playground/CompactRoll';
 import { RollReadout } from './playground/RollReadout';
 import { TossTray, type Playback } from './playground/TossTray';
 import { useTrayPlayback } from './playground/useTrayPlayback';
+import { RollHistoryContext, type RollVerdict } from './RollHistoryContext';
 import styles from './RollStack.module.css';
 
 interface Snapshot {
@@ -64,9 +74,28 @@ function reconcile(entries: Entry[], active: readonly LiveThrow[]) {
 export function LiveDiceDrawer({
   active,
   openExperienceIds,
-}: LiveDiceDrawerProps) {
+  inline = false,
+}: LiveDiceDrawerProps & { inline?: boolean }) {
   const [open, setOpen] = useState<string>();
+  const recent = useContext(RollHistoryContext);
+  const [all, setAll] = useState(false);
+  const selection = recent?.selection;
+  useEffect(() => {
+    if (selection) {
+      setOpen(selection.experienceId);
+      setAll(false);
+    }
+  }, [selection]);
   const [entries, setEntries] = useState(() => reconcile([], active));
+  const publish = recent?.publish;
+  useEffect(() => {
+    publish?.(
+      new Set(
+        entries.filter((entry) => entry.history.length).map((entry) => entry.id)
+      )
+    );
+  }, [entries, publish]);
+  useEffect(() => () => publish?.(new Set()), [publish]);
   const changed =
     active.some((t) => !entries.some((e) => e.activeId === t.id)) ||
     entries.some(
@@ -99,19 +128,58 @@ export function LiveDiceDrawer({
     []
   );
   if (!entries.length) return null;
+  const rank = (entry: Entry, index: number) =>
+    recent?.actions?.get(entry.id)?.order ??
+    (entry.activeId || openExperienceIds.has(entry.id)
+      ? (recent?.actions?.size ?? 0) + index
+      : index - entries.length);
+  const ordered = recent
+    ? entries
+        .map((entry, index) => ({ entry, rank: rank(entry, index) }))
+        .sort((a, b) => b.rank - a.rank)
+        .map(({ entry }) => entry)
+    : entries;
+  const newest = recent ? ordered.slice(0, 3) : [];
   return (
     <div
       role="group"
       aria-label="Table rolls"
       className={styles.stack}
+      data-inline={inline}
+      data-recent={!!recent}
+      data-history={all}
       onKeyDown={(e) => {
-        if (open !== undefined && e.key === 'Escape') {
+        if ((open !== undefined || all) && e.key === 'Escape') {
           e.stopPropagation();
-          setOpen(undefined);
+          if (open !== undefined) setOpen(undefined);
+          else setAll(false);
         }
       }}
     >
-      {entries.map((entry) => {
+      {recent && (
+        <button
+          type="button"
+          className={styles.historyToggle}
+          aria-expanded={all}
+          aria-label="Recent rolls"
+          onClick={() => {
+            setAll(!all);
+            if (all) setOpen(undefined);
+          }}
+        >
+          {all ? 'Roll history' : 'Recent rolls'} <span>{all ? '×' : '›'}</span>
+        </button>
+      )}
+      {ordered.map((entry) => {
+        if (
+          recent &&
+          !all &&
+          !newest.includes(entry) &&
+          entry.id !== open &&
+          !entry.activeId &&
+          !openExperienceIds.has(entry.id)
+        )
+          return null;
         const live = active.find((t) => t.id === entry.activeId);
         const pending =
           live && !entry.history.some((s) => s.cue.id === live.id)
@@ -122,7 +190,8 @@ export function LiveDiceDrawer({
             key={entry.id}
             entry={entry}
             live={pending}
-            retained={!live && !openExperienceIds.has(entry.id)}
+            recent={!!recent}
+            retained={!recent && !live && !openExperienceIds.has(entry.id)}
             expanded={open === entry.id}
             toggle={() => setOpen(open === entry.id ? undefined : entry.id)}
             remember={remember}
@@ -139,6 +208,7 @@ interface EntryProps {
   live?: LiveThrow;
   expanded: boolean;
   retained: boolean;
+  recent: boolean;
   toggle: () => void;
   remember: (snapshot: Snapshot) => void;
   forget: (id: string) => void;
@@ -149,6 +219,7 @@ function Experience({
   live,
   expanded,
   retained,
+  recent,
   toggle,
   remember,
   forget,
@@ -156,9 +227,12 @@ function Experience({
   const [inspecting, setInspecting] = useState(false);
   const lane = useRef<HTMLElement>(null);
   const { history, id } = entry;
+  const action = useContext(RollHistoryContext)?.actions?.get(id);
   const root = history[0]?.cue ?? live!;
   const name = root.roller.name || 'Unknown roller';
   const colour = accent(root.roller.id).edge;
+  const Icon =
+    root.kind === 'attack' ? Sword : root.kind === 'save' ? Shield : Dices;
   const [replay, setReplay] = useState<{ index: number; start: number }>();
   const playing = live || !expanded ? undefined : replay;
   useEffect(() => {
@@ -202,17 +276,40 @@ function Experience({
       : undefined;
   const focus = current ?? settled.at(-1)!;
   const visible = focus.playback;
+  // Only settled throws before this one belong on the rail. Never show a
+  // future result on replay, or duplicate the focused throw after settlement.
+  const priorCount = current ? settled.length : history.length - 1;
+  const previous = useMemo(
+    () =>
+      history
+        .slice(0, priorCount)
+        .flatMap((part) => (part.playback ? [part.playback] : [])),
+    [history, priorCount]
+  );
   const liveId = live?.id;
   useEffect(() => {
     if (expanded || liveId !== undefined)
       lane.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [expanded, liveId, visible?.start]);
   const replayable = history.some((s) => s.playback);
+  const [failedSurface, setFailedSurface] = useState<string>();
+  // During replay, wait through every contribution to the original roll.
+  // Damage is a separate roll and never inherits the attack verdict.
+  const lastPart = history
+    .filter((part) => part.cue.rollId === root.rollId)
+    .at(-1);
+  const verdict =
+    lastPart &&
+    settled.includes(lastPart) &&
+    current?.cue.rollId !== root.rollId
+      ? action?.verdict
+      : undefined;
   return (
     <section
       ref={lane}
       className={styles.lane}
       style={{ borderLeftColor: colour }}
+      data-open={expanded}
       onMouseEnter={() => setInspecting(true)}
       onMouseLeave={() => setInspecting(false)}
       onFocus={() => setInspecting(true)}
@@ -232,18 +329,34 @@ function Experience({
       {expanded && (
         <section className={styles.drawer} aria-label={`${name} dice tray`}>
           <div className={styles.trayTitle}>
-            {name} · {labels[focus.cue.kind]}
+            {name} ·{' '}
+            {focus.cue.kind === 'save' || focus.cue.kind === 'check'
+              ? focus.cue.label
+              : labels[focus.cue.kind]}
           </div>
-          {visible && (
-            <div className={styles.surface}>
-              <ErrorBoundary
-                key={focus.cue.id}
-                fallback={<span>3D unavailable</span>}
-                onError={() => reporter.current?.('unavailable')}
-              >
-                <TossTray sides={20} playback={visible} />
-              </ErrorBoundary>
-            </div>
+          {failedSurface === focus.cue.id ? (
+            <span>3D unavailable</span>
+          ) : (
+            (visible || previous.length > 0) && (
+              <div className={styles.surface}>
+                {/* Keep the canvas across throws. Only a failed surface needs
+                  a fresh boundary when the next throw arrives. */}
+                <ErrorBoundary
+                  fallback={<span>3D unavailable</span>}
+                  onError={() => {
+                    setFailedSurface(focus.cue.id);
+                    reporter.current?.('unavailable');
+                  }}
+                >
+                  <TossTray
+                    sides={20}
+                    playback={visible}
+                    previous={previous}
+                    empty={!visible}
+                  />
+                </ErrorBoundary>
+              </div>
+            )
           )}
           <div className={styles.tools}>
             <output>
@@ -295,15 +408,58 @@ function Experience({
         type="button"
         className={styles.entry}
         aria-expanded={expanded}
-        aria-label={`${expanded ? 'Collapse' : 'Watch'} ${name} · ${root.label}`}
+        title={playing ? undefined : action?.detail}
+        aria-label={`${expanded ? 'Collapse' : 'Watch'} ${name} · ${root.label}${action && !playing ? ' · ' + action.detail : ''}`}
         onClick={toggle}
       >
         <span className={styles.heading}>
-          <b style={{ color: colour }}>{name}</b>
-          <span>{root.label !== labels[root.kind] ? root.label : ''}</span>
+          {recent &&
+            ((!playing && action?.icon) || (
+              <Icon size={16} color={colour} aria-hidden />
+            ))}
+          <b style={{ color: !recent ? colour : undefined }} title={name}>
+            {name}
+          </b>
+          <span title={root.label}>
+            {recent
+              ? root.kind === 'attack'
+                ? 'Strike'
+                : root.kind === 'save' || root.kind === 'check'
+                  ? root.label
+                  : labels[root.kind]
+              : root.label !== labels[root.kind]
+                ? root.label
+                : ''}
+          </span>
           {expanded ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
         </span>
-        <RollLines settled={settled} current={current} />
+        <RollLines settled={settled} current={current} verdict={verdict} />
+        {recent && expanded && (
+          <span className={styles.breakdown}>
+            {settled.map(({ cue, playback }) => (
+              <span key={cue.id}>
+                {cue.kind === 'contribution'
+                  ? cue.rolls[0]?.terms[0]?.sourceName || 'Contribution'
+                  : labels[cue.kind]}{' '}
+                · {playback && <RollReadout playback={playback} />}{' '}
+                {cue.rolls
+                  .flatMap((r) =>
+                    r.modifiers.map(
+                      (m) => `${m.value >= 0 ? '+' : ''}${m.value}`
+                    )
+                  )
+                  .join(' ')}{' '}
+                → {cue.total}
+                {verdict && cue.id === lastPart?.cue.id && (
+                  <span className={styles.verdict} data-passed={verdict.passed}>
+                    {verdict.target ? ` vs ${verdict.target}` : ''} ·{' '}
+                    {verdict.label}
+                  </span>
+                )}
+              </span>
+            ))}
+          </span>
+        )}
       </button>
     </section>
   );
@@ -314,11 +470,14 @@ const labels = {
   damage: 'Damage',
   save: 'Save',
   contribution: 'Contribution',
+  check: 'Check',
 };
 function RollLines({
   settled,
   current,
+  verdict,
 }: {
+  verdict?: RollVerdict;
   settled: Snapshot[];
   current?: Snapshot;
 }) {
@@ -352,6 +511,17 @@ function RollLines({
               )}
             </span>
             <strong aria-live="polite">{total ?? '…'}</strong>
+            {verdict && id === settled[0]?.cue.rollId && (
+              <span
+                className={styles.verdict}
+                data-passed={verdict.passed}
+                role="img"
+                aria-label={verdict.label}
+                title={verdict.label}
+              >
+                {verdict.passed ? '✓' : '✕'}
+              </span>
+            )}
           </span>
         );
       })}

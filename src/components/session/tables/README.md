@@ -68,7 +68,13 @@ Read these in order. Each line says what the file is for.
    under a line of the viewer's own.
 6. `TableDice.tsx` draws the dice of the seat whose turn it is, the controls
    per die and per face-turning offer, and the face picker. It draws nothing
-   unless the game lists dice.
+   unless the game lists dice. The live picker also passes its selection
+   to `LiveTableTray.tsx` after cup filtering. Only confirmed keeps go on
+   the rail. The tray receives no command callback or offers. Its clock
+   never gates the panel, Show or a queued Keep. A renewed snapshot with
+   unchanged faces does not restart the throw. Turned faces, unsupported
+   pools and browsers without WebGL retain the ordinary dice controls.
+   `?concept=ladys-favor&panel=1` plays a recorded hand in this panel.
 7. `DieFace.tsx` draws one die face.
    `gameWords.ts` holds `wordFor`, the one function that puts a game's own
    word (`TableGame.words`) where the screen's fixed word is.
@@ -82,6 +88,43 @@ Read these in order. Each line says what the file is for.
 10. `useCupShow.ts`, `usePlayOn.ts`, `useTurnPicker.ts`, `useAutoShowNotice.ts`
     and `useTurnNotice.ts` are the moves the client sends by itself or holds
     open (see "Moves the client sends").
+
+### Live felt and public cups
+
+`SessionEncounterView` enables the tavern presentation for the seated panel.
+`TableView` keeps the turn controls mounted across Compact and Table. The
+board follows `table.seats` in order, rotated to put this viewer nearest;
+only a hand participant has hand dice. The ordinary panel remains available
+for non-dice games, unsupported pools and more than eight seats. A WebGL
+failure leaves the keyboard dice and buttons intact.
+
+`HandHistory` receives the same `playing` and `caughtUp` steps as the panel,
+keyed by viewer and hand. SHOWN opens a public cup; KEPT supplies the new
+keeps and running total. The grouped row subtracts face counts, not die
+identities. Inspecting the row reads the original public order without
+sending a move. No matching SHOWN means no manufactured row. Final seat
+dice and payments wait for the panel's existing result gate.
+
+`useTableChecks` feeds the personal `LiveDiceDrawer` beside the board from
+already released WATCHED and TURNED steps with recorded terms. It does
+not animate catch-up, read comparison records or turn a passive score into
+a die. The check's written total waits for its own animation. The cup and
+hand moves do not. The game supplies scoring and results; the drawer
+never decides whether someone cheated or noticed an attempt.
+
+For a new look, start at `TavernBoard.tsx` and `TavernTable.module.css`.
+Keep seat placement, disclosure and move permissions outside the artwork.
+The recorded hand, sample house rules and original d6 bench are under
+`src/concepts/ladys-favor/`; the live panel does not import them.
+
+`?concept=tavern-table&preview=1&panel=1&felt=1` runs the production panel
+against a recorded hand. The query controls only the bench, not live rules.
+Append `&look=wood` or `&look=stone` to this URL or the shape bench
+(`?concept=tavern-table&preview=1`) to preview rectangular furniture and
+its floor. Missing or unknown looks retain poker felt. `TableLook` carries
+presentation through the panel portal without changing the hand. Compact
+history has no surface. The artwork is CSS and original SVG, with no baked
+seats, props, dice or text.
 
 ### Saying a step
 
@@ -118,7 +161,7 @@ game's own word for it) and optional detail. `controlsFromOffers` in
 | Deal                  | Always drawn. Enabled when the offers list `DEAL`                                                                      | `deal`                         |
 | Roll                  | Drawn when the game lists dice. Enabled when the offers list `ROLL`                                                    | `roll`                         |
 | Keep                  | Drawn when the game lists dice. Enabled when the offers list `KEEP` and dice are picked, or by `keepQueue` (see below) | `keep` with the picked dice    |
-| Show                  | No button. `useCupShow` sends it                                                                                       | `show`                         |
+| Show                  | Timed viewer offers: press Show after the beat. Otherwise automatic via `useCupShow`.                                  | `show`                         |
 | Watch                 | Drawn when the offers list `WATCH` and the viewer is not marked to watch the next hand                                 | `watch`                        |
 | Sit out or Deal me in | Drawn when the offers list `SIT_OUT` or `SIT_IN`                                                                       | `sitOut` with `out`            |
 | A play                | One button per `PLAY` offer, labelled by the offer's `move`, in order                                                  | `play` with that `move`        |
@@ -165,7 +208,11 @@ Rules for each:
   player presses the button. `SessionEncounterView` sends through
   `handleTableMove`, which clears the notice, sends, and shows the server's
   sentence on refusal.
-- **Show.** `useCupShow` sends it when the viewer's roll is under the cup.
+- **Show.** For a positive authored beat with viewer offers, the player
+  presses Show after its gold ring turns green. The ring is a minimum wait,
+  not a deadline. Expiry and closing the face picker do not send anything.
+  `useCupShow` still owns delivery, retries and cancellation. Untimed and
+  older tables without viewer offers keep automatic Show.
   - With offers that list `SHOW`, it waits `not_before - as_of`, counted from
     when the answer arrived, so the server's time is never compared with the
     client's clock. A `SHOW` with no `not_before` is due on arrival.
@@ -177,11 +224,14 @@ Rules for each:
     ms). Two failures are exceptions: "no such table" is reported once and not
     tried again, and "no cup" (another tab showed it) ends the attempt. A
     refusal for being early draws no notice.
-- **Keep under the cup.** A keep pressed under the cup is queued and sent when
-  the cup lifts, and only if the server lists `KEEP` then.
+- **Keep under the cup.** During voluntary Show there are no private picks.
+  With one turn offer and up to eight faces, click an eligible die to open
+  a fixed position per face. Unoffered faces and the current face are disabled.
+  Larger dice use the face list. Public Keep starts with nothing selected. In the
+  automatic path only, a Keep can be queued until the cup lifts.
 - **Turn.** `useTurnPicker` holds the open picker, sends the turn with a
   deadline of the beat (at least 5 s), and closes on any result. A turn that
-  lands starts a grace of one beat before the auto-Show.
+  lands starts a grace of one beat in the automatic path only.
 - **Play on.** `usePlayOn` sends `play_on` when the server lists it and its
   wait has ended, so a table moves on after a guard's wait. One nudge per
   offer. A refusal is tried again a beat later, up to `PLAY_ON_MAX_REFUSALS`
