@@ -340,6 +340,22 @@ describe('shared Death Save d20 presentation', () => {
       }),
     });
     const ended = end('fighter-1', 183n);
+    const earlier = end('fighter-1', 181n);
+    const laterSave = reduceCombatPresentation(
+      reduceCombatPresentation(configured(), earlier),
+      {
+        type: 'stream-act',
+        act: event,
+        index: 0,
+        seq: 182n,
+        metadata,
+      }
+    );
+    expect(
+      selectConcealsDeathSaveTruth(
+        reduceCombatPresentation(laterSave, { ...earlier, seq: 184n })
+      )
+    ).toBe(true);
     const answer = deathSaveResponseFact({
       session: 'crypt-run',
       member: 'fighter-1',

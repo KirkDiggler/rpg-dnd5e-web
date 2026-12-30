@@ -193,6 +193,26 @@ describe('Bard idle/walk playback through ClassCharacterModel', () => {
     expect(fixture.played).toEqual(['Walk_Forward']);
     await renderer.unmount();
   });
+  it('holds the sampled player pose on unrelated frames and resumes idle after healing', async () => {
+    const draw = (down: boolean) => (
+      <ClassCharacterModel
+        key={String(down)}
+        url="/body.glb"
+        poseModularPlayer={down}
+        isDownedVariant={down}
+      />
+    );
+    const renderer = await ReactThreeTestRenderer.create(draw(true));
+    await renderer.advanceFrames(5, 0.1);
+    expect(fixture.played).toEqual([]);
+    expect(motionTarget(renderer).position.x).toBeCloseTo(0);
+    await renderer.update(draw(false));
+    await renderer.advanceFrames(5, 0.1);
+    expect(fixture.played).toContain('Idle_Relaxed');
+    expect(motionTarget(renderer).position.x).toBeGreaterThan(0);
+    await renderer.unmount();
+  });
+
   it.each(['Idle_Relaxed', 'Zombie_Idle_Stagger'])(
     'poses thumbnails at full %s weight before the first frame',
     async (name) => {

@@ -34,7 +34,7 @@ import {
 import { useThree } from '@react-three/fiber';
 import ReactThreeTestRenderer from '@react-three/test-renderer';
 import { readFileSync } from 'node:fs';
-import { useEffect, useLayoutEffect, type ReactElement } from 'react';
+import { useEffect, useLayoutEffect, useMemo, type ReactElement } from 'react';
 import * as THREE from 'three';
 import {
   afterEach,
@@ -233,11 +233,18 @@ vi.mock('@react-three/drei', () => {
       gltfMockState.textureRequests.push(url);
       return new THREE.Texture();
     },
-    useAnimations: () => ({
-      actions: {},
-      names: [],
-      mixer: new THREE.AnimationMixer(new THREE.Group()),
-    }),
+    useAnimations: function useAnimations(
+      _clips: THREE.AnimationClip[],
+      root: THREE.Object3D
+    ) {
+      // Like Drei, own the mixer for the mount, not for each new root.
+      const mixer = useMemo(
+        () => new THREE.AnimationMixer(new THREE.Group()),
+        []
+      );
+      if (root) root.userData.mixerId = mixer.getRoot().uuid;
+      return { actions: {}, names: [], mixer };
+    },
     // The exit markers' label (`SessionExitMarkers.tsx`). Billboard is a
     // plain group that re-aims itself each frame, so a group is a faithful
     // stand-in for what this file asserts on — where the marker sits.
@@ -1054,11 +1061,25 @@ describe('SessionScene', () => {
       expect(bodies).toHaveLength(1);
       return bodies[0]!.instance.getWorldDirection(new THREE.Vector3()).y;
     };
+    const mixerId = () => {
+      let root: THREE.Object3D | null = renderer.scene.find(
+        (node) => node.instance.name === url
+      ).instance;
+      while (root && !root.userData.mixerId) root = root.parent;
+      expect(root).not.toBeNull();
+      return root!.userData.mixerId;
+    };
     expect(up()).toBeCloseTo(0);
+    const live = mixerId();
+    await renderer.update(draw(false));
+    expect(mixerId()).toBe(live);
     await renderer.update(draw(true));
+    const resting = mixerId();
+    expect(resting).not.toBe(live);
     expect(mediumHumanoidMarkers(renderer)).toHaveLength(0);
     expect(up()).toBeCloseTo(1);
     await renderer.update(draw(false));
+    expect(mixerId()).not.toBe(resting);
     expect(up()).toBeCloseTo(0);
     await renderer.unmount();
   });
