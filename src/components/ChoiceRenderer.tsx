@@ -1,6 +1,7 @@
 import type { Choice } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/v1alpha1/choices_pb';
 import { ChoiceCategory } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/v1alpha1/choices_pb';
 import { useSpellCatalog } from '../api/useSpellCatalog';
+import { getSubclassInfo } from '../utils/displayNames';
 import {
   getFightingStyleInfo,
   getLanguageInfo,
@@ -298,6 +299,22 @@ export function ChoiceRenderer({
         available={choice.options.value.available}
         currentSelections={currentSelections}
         getDisplayInfo={getFightingStyleInfo}
+        onSelectionChange={onSelectionChange}
+      />
+    );
+  }
+
+  // Subclass - the subclasses the server offers, through EnumChoice
+  if (
+    choice.choiceType === ChoiceCategory.SUBCLASS &&
+    choice.options?.case === 'subclassOptions'
+  ) {
+    return (
+      <EnumChoice
+        choice={choice}
+        available={choice.options.value.available}
+        currentSelections={currentSelections}
+        getDisplayInfo={getSubclassInfo}
         onSelectionChange={onSelectionChange}
       />
     );

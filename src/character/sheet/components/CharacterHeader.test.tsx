@@ -6,6 +6,7 @@ import {
 import {
   Class,
   Race,
+  Subclass,
 } from '@kirkdiggler/rpg-api-protos/gen/ts/dnd5e/api/v1alpha1/enums_pb';
 import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
@@ -160,5 +161,45 @@ describe('CharacterHeader armor class', () => {
     );
 
     expect(screen.getByTestId('armor-class-readout')).toHaveTextContent('—');
+  });
+});
+
+describe('CharacterHeader subclass', () => {
+  it('names the subclass beside the class once the character has one', () => {
+    render(
+      <CharacterHeader
+        character={create(CharacterSchema, {
+          id: 'char-1',
+          name: 'Arthur',
+          level: 3,
+          race: Race.HUMAN,
+          class: Class.FIGHTER,
+          subclass: Subclass.CHAMPION,
+        })}
+      />
+    );
+
+    expect(screen.getByTestId('character-identity')).toHaveTextContent(
+      'Level 3 Human Fighter · Champion'
+    );
+  });
+
+  it('shows nothing extra while the subclass is unspecified', () => {
+    render(
+      <CharacterHeader
+        character={create(CharacterSchema, {
+          id: 'char-1',
+          name: 'Arthur',
+          level: 2,
+          race: Race.HUMAN,
+          class: Class.FIGHTER,
+        })}
+      />
+    );
+
+    expect(screen.getByTestId('character-identity').textContent).toBe(
+      'Level 2 Human Fighter'
+    );
+    expect(screen.queryByTestId('character-subclass')).not.toBeInTheDocument();
   });
 });
