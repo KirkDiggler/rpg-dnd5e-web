@@ -1,5 +1,12 @@
 import type { WorldAtlasCatalog } from '@/rendering/worldMaterialTypes';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  Fragment,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 import type { EncounterStudioView } from '../encounter-studio/studioSession';
 import { StudioViewTabs } from '../encounter-studio/StudioViewTabs';
@@ -7,17 +14,34 @@ import './assetLibrary.css';
 import { CastLibrary, type IdleControls } from './CastLibrary';
 import type { CastRole } from './castRoles';
 import { workshopEnabled, workshopOrigin } from './discoveryBridge';
+import type { FurnishingIntent } from './furnishingIntent';
 import {
+  packCounts,
+  reviewRows,
+  type IndexChanges,
+  type ReviewMode,
+} from './indexReview';
+import {
+  chipKeys,
   includeSavedLooks,
   originals,
   readLibrary,
-  searchLibrary,
+  searchWithCounts,
+  type LibraryHit,
   type LibraryLook,
 } from './libraryCatalog';
+import { IndexEditor, PackBrowser } from './LibraryIndex';
 import { LibraryPreview, type PreviewMode } from './LibraryPreview';
+import { widthCm } from './libraryVocabulary';
 import { RegionPalette } from './RegionPalette';
 import { lookKey, mergeLooks, type PropLook } from './regionPalette';
-import type { RoomRegion } from './roomDraft';
+import {
+  displayIntent,
+  intentChoices,
+  placedRefs,
+  suggestForRegion,
+} from './regionSuggestions';
+import type { RoomDraft, RoomRegion } from './roomDraft';
 
 interface Props {
   open: boolean;
@@ -26,6 +50,8 @@ interface Props {
   close: () => void;
   regions: RoomRegion[];
   target?: RoomRegion;
+  roomDraft?: RoomDraft;
+  changeIntent?: (intent: FurnishingIntent) => void;
   roles?: CastRole[];
   idleControls?: IdleControls;
   changeRoles?: (roles: CastRole[]) => void;
@@ -40,13 +66,22 @@ const tabs = {
   semantic: 'Similar use',
   collections: 'Collections',
 };
-const facets = ['build', 'ornament', 'wear', 'crack', 'finish', 'condition'];
+const facetLabels: Record<string, string> = {
+  build: 'Craftsmanship',
+  ornament: 'Ornamentation',
+  wear: 'Wear',
+  crack: 'Physical damage',
+  finish: 'Surface finish',
+};
+const facets = Object.keys(facetLabels);
 function Tile({
   row,
   pick,
   active = false,
+  explanation,
 }: {
-  row: LibraryLook;
+  explanation?: string;
+  row: LibraryHit;
   pick: () => void;
   active?: boolean;
 }) {
@@ -65,7 +100,59 @@ function Tile({
       )}
       <strong>{row.entry.label}</strong>
       <small>{row.option}</small>
+      {explanation && <span className="al-why">{explanation}</span>}
+      {row.reason && (
+        <span className="al-why">
+          {row.reason} · {widthCm(row)} cm wide
+        </span>
+      )}
     </button>
+  );
+}
+const emptyIntent: FurnishingIntent = { purposes: [], styles: [] };
+const groups = ['purposes', 'styles'] as const;
+function RegionChoices({
+  intent,
+  target,
+  change,
+}: {
+  intent: FurnishingIntent;
+  target: RoomRegion;
+  change: (intent: FurnishingIntent) => void;
+}) {
+  return (
+    <section className="al-intent" aria-label="Region suggestions">
+      <strong>For {target.name}</strong>
+      <div className="al-chip-filters">
+        {groups.map((k) => (
+          <fieldset key={k}>
+            <legend>{k === 'purposes' ? 'Purpose' : 'Style'}</legend>
+            <div className="al-row">
+              {intentChoices[k].map((id) => {
+                const on = intent[k].includes(id);
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() =>
+                      change({
+                        ...intent,
+                        [k]: on
+                          ? intent[k].filter((v) => v !== id)
+                          : [...intent[k], id],
+                      })
+                    }
+                  >
+                    {displayIntent(id)}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+        ))}
+      </div>
+    </section>
   );
 }
 function libraryRows(data: unknown, atlas?: WorldAtlasCatalog) {
@@ -80,6 +167,8 @@ export function PaletteDiscovery({
   close,
   regions,
   target,
+  roomDraft,
+  changeIntent,
   roles = [],
   idleControls,
   changeRoles,
@@ -115,12 +204,69 @@ export function PaletteDiscovery({
   const [tab, setTab] = useState<keyof typeof tabs>('room');
   const [pins, pin] = useState<string[]>([]);
   const [hits, setHits] = useState<Record<string, string[]> | null>(null);
+  const [reasons, setReasons] = useState<
+    Record<string, Record<string, unknown>>
+  >({});
   const request = useRef(0);
   const [trail, remember] = useState<string[]>([]);
   const [scroll, setScroll] = useState(0);
-  const results = useMemo(
-    () => searchLibrary(rows, query, filters),
-    [rows, query, filters]
+  const [scope, browse] = useState<
+    'All assets' | 'For this region' | 'By pack'
+  >('All assets');
+  const [pack, setPack] = useState('');
+  const [reviewMode, setReviewMode] = useState<ReviewMode>('All');
+  const forRegion = scope === 'For this region';
+  const reviewEnabled = workshopEnabled && catalog.some((r) => r.review);
+  const packView = scope === 'By pack' && reviewEnabled;
+  const indexChoices = useMemo(
+    () => ({
+      packs: packCounts(rows),
+      types: [
+        ...new Set(
+          rows.flatMap((r) => (r.assignment ? [r.assignment.type] : []))
+        ),
+      ].sort(),
+      uses: [...new Set(rows.flatMap((r) => r.assignment?.uses ?? []))].sort(),
+    }),
+    [rows]
+  );
+  const browseRows = useMemo(
+    () => (packView ? reviewRows(rows, pack, reviewMode) : rows),
+    [packView, rows, pack, reviewMode]
+  );
+  const intent =
+    (target &&
+      roomDraft?.scene.regionPresentation?.[target.id]?.furnishingIntent) ??
+    emptyIntent;
+  const hasIntent = groups.some((k) =>
+    intent[k].some((id) => intentChoices[k].includes(id))
+  );
+  const { results, counts, explanations } = useMemo(
+    () =>
+      forRegion && target && roomDraft
+        ? suggestForRegion(
+            rows,
+            intent,
+            filters,
+            looks.map(lookKey),
+            placedRefs(roomDraft, target.id),
+            query
+          )
+        : {
+            ...searchWithCounts(browseRows, query, filters),
+            explanations: undefined,
+          },
+    [
+      forRegion,
+      target,
+      roomDraft,
+      rows,
+      browseRows,
+      intent,
+      filters,
+      looks,
+      query,
+    ]
   );
   const current = (selected && byKey.get(selected)) || results[0];
   const second = compare && byKey.get(compare);
@@ -133,6 +279,30 @@ export function PaletteDiscovery({
     () => pins.filter((k) => looks.some((l) => lookKey(l) === k)),
     [pins, looks]
   );
+  const [expandedGroups, expandGroups] = useState<string[]>([]);
+  const chips = useMemo(() => {
+    const tagged = rows.filter((r) => r.traits);
+    const count = new Set(tagged.map((r) => r.entry.ref)).size;
+    const groups = chipKeys.map((key) => {
+      const values = [
+        ...new Set([
+          ...counts[key].keys(),
+          ...(filters[key]?.split('|').filter(Boolean) ?? []),
+        ]),
+      ];
+      const order = ['Makeshift', 'Simple', 'Fine', 'Luxurious'];
+      values.sort((a, b) =>
+        key === 'quality'
+          ? order.indexOf(a) - order.indexOf(b)
+          : a.localeCompare(b)
+      );
+      return { key, values };
+    });
+    const typed = new Set(
+      rows.filter((r) => r.assignment).map((r) => r.entry.ref)
+    ).size;
+    return { count, groups, typed };
+  }, [rows, counts, filters]);
   const options = useMemo(
     () =>
       facets.map(
@@ -180,6 +350,7 @@ export function PaletteDiscovery({
       }
       if (e.data?.type === 'library.ranked' && e.data.id === request.current) {
         const { visual, semantic, room } = e.data;
+        setReasons(e.data.reasons ?? {});
         setHits(
           [visual, semantic, room].every(Array.isArray)
             ? { visual, semantic, room }
@@ -213,6 +384,45 @@ export function PaletteDiscovery({
     );
     return () => clearTimeout(timer);
   }, [open, current, raw, filters, references, offline]);
+  function saveIndex(row: LibraryLook, changes: IndexChanges) {
+    return new Promise<void>((resolve, reject) => {
+      const bridge = frame.current?.contentWindow;
+      if (!bridge || !reviewEnabled || row.review?.revision === undefined)
+        return reject(Error('Local review is unavailable.'));
+      const id = crypto.randomUUID();
+      select(row.key);
+      const timer = window.setTimeout(
+        () => finish('Save not confirmed. Reopen the library.'),
+        8000
+      );
+      function finish(error?: string) {
+        window.clearTimeout(timer);
+        window.removeEventListener('message', saved);
+        if (error) reject(Error(error));
+        else resolve();
+      }
+      function saved(e: MessageEvent) {
+        if (
+          e.source === bridge &&
+          e.origin === workshopOrigin &&
+          e.data?.type === 'library.saved' &&
+          e.data.id === id
+        )
+          finish(e.data.error);
+      }
+      window.addEventListener('message', saved);
+      bridge.postMessage(
+        {
+          type: 'library.correct',
+          key: row.key,
+          id,
+          revision: row.review.revision,
+          changes,
+        },
+        workshopOrigin
+      );
+    });
+  }
   function inspect(r: LibraryLook) {
     if (current && current.key !== r.key)
       remember((t) => [...t.slice(-49), current.key]);
@@ -305,6 +515,7 @@ export function PaletteDiscovery({
             onChange={(e) => {
               choose(e.target.value);
               pin([]);
+              if (forRegion) restart();
             }}
           >
             {regions.map((r) => (
@@ -317,6 +528,54 @@ export function PaletteDiscovery({
       </header>
       <div className="al-body">
         <aside className="al-catalog">
+          {roomDraft && changeIntent && (
+            <div className="al-browse" role="group" aria-label="Browse assets">
+              {(['All assets', 'For this region', 'By pack'] as const)
+                .filter((name) => name !== 'By pack' || reviewEnabled)
+                .map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    aria-pressed={
+                      scope === name ||
+                      (name === 'All assets' &&
+                        scope === 'By pack' &&
+                        !reviewEnabled)
+                    }
+                    onClick={() => {
+                      if (scope !== name) {
+                        browse(name);
+                        restart();
+                      }
+                    }}
+                  >
+                    {name}
+                  </button>
+                ))}
+            </div>
+          )}
+          {packView && (
+            <PackBrowser
+              packs={indexChoices.packs}
+              pack={pack}
+              mode={reviewMode}
+              choose={(name, status) => {
+                setPack(name);
+                setReviewMode(status);
+                restart();
+              }}
+            />
+          )}
+          {forRegion && changeIntent && (
+            <RegionChoices
+              intent={intent}
+              target={target}
+              change={(next) => {
+                changeIntent(next);
+                restart();
+              }}
+            />
+          )}
           <input
             type="search"
             autoFocus
@@ -329,7 +588,9 @@ export function PaletteDiscovery({
             }}
           />
           <div className="al-row">
-            <b>{results.length} props</b>
+            <b>
+              {results.length} {results.length === 1 ? 'prop' : 'props'}
+            </b>
             <input
               type="range"
               aria-label="Thumbnail size"
@@ -349,31 +610,125 @@ export function PaletteDiscovery({
             </button>
           </div>
           {raw && !offline ? (
-            <details>
+            <details className="al-filter-panel">
               <summary>
                 Filters · {Object.values(filters).filter(Boolean).length} active
               </summary>
+              {(chips.typed > 0 || chips.count > 0) && (
+                <div className="al-chip-filters">
+                  <small>
+                    Trial · {chips.typed.toLocaleString('en-US')} typed ·{' '}
+                    {chips.count} visually tagged. Counts include your search
+                    and other groups.
+                  </small>
+                  {chips.groups.map(({ key, values }) => {
+                    const selectedValues =
+                      filters[key]?.split('|').filter(Boolean) ?? [];
+                    const choices = values.filter(
+                      (value) =>
+                        counts[key].get(value) || selectedValues.includes(value)
+                    );
+                    if (!choices.length) return null;
+                    const expanded = expandedGroups.includes(key);
+                    const visible = choices.filter(
+                      (v, i) => i < 8 || selectedValues.includes(v)
+                    );
+                    const remaining = choices.length - visible.length;
+                    return (
+                      <fieldset key={key}>
+                        <legend>{key}</legend>
+                        {(expanded ? choices : visible).map((value) => {
+                          const active = selectedValues.includes(value);
+                          const label =
+                            key === 'condition'
+                              ? ({
+                                  damage: 'Damaged',
+                                  wear: 'Worn',
+                                  none: 'No damage spotted',
+                                }[value] ?? value)
+                              : value;
+                          const count = counts[key].get(value) ?? 0;
+                          return (
+                            <button
+                              type="button"
+                              key={value}
+                              aria-label={label}
+                              title={`${count} matching props with ${label}, before other choices in this group`}
+                              aria-pressed={active}
+                              onClick={() => {
+                                const next = active
+                                  ? selectedValues.filter((v) => v !== value)
+                                  : [...selectedValues, value];
+                                filter({ ...filters, [key]: next.join('|') });
+                                restart();
+                              }}
+                            >
+                              {label} <span>{count}</span>
+                            </button>
+                          );
+                        })}
+                        {remaining > 0 && (
+                          <button
+                            type="button"
+                            aria-expanded={expanded}
+                            onClick={() =>
+                              expandGroups((prev) =>
+                                expanded
+                                  ? prev.filter((k) => k !== key)
+                                  : [...prev, key]
+                              )
+                            }
+                          >
+                            {expanded ? 'Show fewer' : `Show ${remaining} more`}
+                          </button>
+                        )}
+                      </fieldset>
+                    );
+                  })}
+                </div>
+              )}
               <div className="al-facets">
-                {options.map(([k, values]) => (
-                  <label key={k}>
-                    {k}
-                    <select
-                      value={filters[k] ?? ''}
+                {(chips.typed > 0 || chips.count > 0) && (
+                  <label>
+                    Max width (cm)
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.1"
+                      placeholder="Any"
+                      value={filters.width ?? ''}
                       onChange={(e) => {
-                        filter({ ...filters, [k]: e.target.value });
+                        filter({ ...filters, width: e.target.value });
                         restart();
                       }}
-                    >
-                      <option value="">All</option>
-                      {values.map((v) => (
-                        <option key={v} value={v}>
-                          {v === 'none' ? 'Not spotted' : v}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   </label>
-                ))}
+                )}
               </div>
+              <details className="al-advanced">
+                <summary>Appearance details</summary>
+                <div className="al-facets">
+                  {options.map(([k, values]) => (
+                    <label key={k}>
+                      {facetLabels[k]}
+                      <select
+                        value={filters[k] ?? ''}
+                        onChange={(e) => {
+                          filter({ ...filters, [k]: e.target.value });
+                          restart();
+                        }}
+                      >
+                        <option value="">All</option>
+                        {values.map((v) => (
+                          <option key={v} value={v}>
+                            {v === 'none' ? 'Not spotted' : v}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ))}
+                </div>
+              </details>
             </details>
           ) : (
             <small>
@@ -389,18 +744,31 @@ export function PaletteDiscovery({
               gridTemplateColumns: `repeat(auto-fill,minmax(min(100%,${size}px),1fr))`,
             }}
           >
-            {results.slice(0, limit).map((r) => (
-              <Tile
-                key={r.key}
-                row={r}
-                active={r.entry.ref === current?.entry.ref}
-                pick={() => inspect(r)}
-              />
+            {results.slice(0, limit).map((r, i) => (
+              <Fragment key={r.key}>
+                {r.group && results[i - 1]?.group !== r.group && (
+                  <h3 className="al-match-group">{r.group}</h3>
+                )}
+                <Tile
+                  row={r}
+                  explanation={explanations?.get(r.key)}
+                  active={r.entry.ref === current?.entry.ref}
+                  pick={() => inspect(r)}
+                />
+              </Fragment>
             ))}
             {limit < results.length && (
               <button onClick={() => setLimit((n) => n + 60)}>Show more</button>
             )}
-            {!results.length && <p>No matches. Try fewer filters.</p>}
+            {!results.length && (
+              <p className="al-empty">
+                {forRegion && !hasIntent
+                  ? 'Choose one or more purposes or styles for this region.'
+                  : forRegion && !chips.typed
+                    ? 'Region suggestions need the discovery catalog. Try All assets.'
+                    : 'No matches. Try fewer filters.'}
+              </p>
+            )}
           </div>
         </aside>
         <main className="al-inspect">
@@ -492,6 +860,15 @@ export function PaletteDiscovery({
                     : `+ Add to ${target.name}`}
                 </button>
               </div>
+              {reviewEnabled && current.review && (
+                <IndexEditor
+                  key={current.key}
+                  row={current}
+                  types={indexChoices.types}
+                  uses={indexChoices.uses}
+                  save={(changes) => saveIndex(current, changes)}
+                />
+              )}
               <div className="al-finishes">
                 {variants.map((r) => (
                   <button
@@ -560,8 +937,16 @@ export function PaletteDiscovery({
                 <div className="al-grid">
                   {hits?.[tab]?.map((k) => {
                     const r = byKey.get(k);
+                    const reason = reasons[tab]?.[k];
                     return r ? (
-                      <Tile key={k} row={r} pick={() => inspect(r)} />
+                      <Tile
+                        key={k}
+                        row={r}
+                        pick={() => inspect(r)}
+                        explanation={
+                          typeof reason === 'string' ? reason : undefined
+                        }
+                      />
                     ) : null;
                   })}
                 </div>

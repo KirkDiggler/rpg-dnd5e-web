@@ -3,7 +3,21 @@ import type { WorldAtlasCatalog } from '@/rendering/worldMaterialTypes';
 import { canPlaceLook, type PropLook } from './regionPalette';
 
 // Local trial only. Production and bench never contact the private workshop.
-export const workshopOrigin = 'http://127.0.0.1:3214';
+export function discoveryOrigin(mode: string, port?: string) {
+  if (
+    mode === 'development' &&
+    port &&
+    /^[1-9]\d{3,4}$/.test(port) &&
+    Number(port) >= 1024 &&
+    Number(port) <= 65535
+  )
+    return `http://127.0.0.1:${port}`;
+  return 'http://127.0.0.1:3214';
+}
+export const workshopOrigin = discoveryOrigin(
+  import.meta.env.MODE,
+  import.meta.env.VITE_STUDIO_DISCOVERY_PORT
+);
 export function allowWorkshop(mode: string, url: URL, configured: boolean) {
   return (
     mode === 'development' &&

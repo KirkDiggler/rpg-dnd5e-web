@@ -1,3 +1,4 @@
+import { readIntent, type FurnishingIntent } from './furnishingIntent';
 import {
   validateRoomWallFinish,
   type RoomWallFinish,
@@ -18,6 +19,7 @@ import type { RoomHexCell } from './workspaceGeometry';
  */
 export interface RegionPresentation {
   propPalette?: PropLook[];
+  furnishingIntent?: FurnishingIntent;
   wallFinish?: RoomWallFinish;
   construction?: unknown;
 }
@@ -66,9 +68,14 @@ export function validateRegionPresentation(
         input.propPalette,
         `${path}.propPalette`
       );
+    if (Object.hasOwn(input, 'furnishingIntent'))
+      presentation.furnishingIntent = readIntent(
+        input.furnishingIntent,
+        `${path}.furnishingIntent`
+      );
     carryUnknownKeys(
       input,
-      ['wallFinish', 'construction', 'propPalette'],
+      ['wallFinish', 'construction', 'propPalette', 'furnishingIntent'],
       presentation
     );
     if (Object.keys(presentation).length === 0)

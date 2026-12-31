@@ -93,6 +93,7 @@ import { captureDoorFramePresentations } from './doorFrameCapture';
 import { DoorStates } from './DoorStates';
 import { placeDoorFrame } from './doorwayPlacement';
 import { exitAt, setExitAt } from './exitEdits';
+import { setIntent } from './furnishingIntent';
 import { IntelPanel } from './IntelPanel';
 import { setInteractionApproach } from './interactionApproach';
 import {
@@ -6406,6 +6407,13 @@ export function WorldBuildingConcept({
                       close={() => showLibrary({ open: false })}
                       regions={roomDraft.room.regions}
                       target={paletteTarget}
+                      roomDraft={roomDraft}
+                      changeIntent={(intent) =>
+                        paletteTarget &&
+                        editRegionById((draft) =>
+                          setIntent(draft, paletteTarget.id, intent)
+                        )
+                      }
                       roles={roomDraft.scene.castRoles}
                       idleControls={{
                         draft: roomDraft,
