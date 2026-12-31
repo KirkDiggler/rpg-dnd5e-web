@@ -90,13 +90,27 @@ choice. Removing a choice leaves all placements alone.
 Named collections are independent copies in this browser’s
 `studio.personal-prop-collections.v1`, not the existing personal drawers.
 Copy one or all into any region. No collection or search dependency travels
-into play. The optional development-only local workshop (append `&discovery=1` to a local `?playerId=…` URL, or set `VITE_STUDIO_DISCOVERY=1`)
-supplies appearance groups and rankings, not renderable assets or mutations.
-Studio sends the inspected look, chosen reference keys and active facets, not
-the site. Data must come from the expected frame and loopback origin. Studio
-resolves model identities and overrides against its installed catalog and uses
-its own renderer. Without the workshop, browsing and inspecting Originals,
-saved palettes and placement still work.
+into play. In local development the optional discovery package supplies
+appearance groups, indexing suggestions and rankings, never renderable assets.
+The workspace sets `VITE_STUDIO_DISCOVERY=1` and a loopback port when a
+matching private package is available. The separate workshop can still opt
+in with `&discovery=1` on a local `?playerId=…` URL. Only the expected frame
+and origin may reply. Studio validates looks against the installed catalog
+and uses its own renderer. Originals, saved palettes and placement do not
+require discovery.
+
+All assets, For this region and By pack share one gallery. Facets match a
+single appearance, alternatives follow direct matches and counts are distinct
+props. Optional `scene.regionPresentation[id].furnishingIntent` carries
+`purposes` and `styles` arrays of IDs. Region intent guides recommendations,
+not placement. An eligible palette finish is preferred; only placed props
+count as present. Unknown IDs survive but do not score.
+
+Studio sends the inspected look, reference keys, filters and explicit indexing
+edits to the local adapter, not the site. Only Save locally submits corrections.
+Material and condition edits apply to a single finish; other fields describe
+the prop. Corrections live on the developer workstation, outside room history.
+A stale edit requires reopening the library. AI proposals are not corrections.
 
 ## The studio loads whatever the engine runs (rpg-project#857)
 

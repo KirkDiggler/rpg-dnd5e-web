@@ -3,6 +3,7 @@ import type {
   MaterialOverride,
   WorldAtlasCatalog,
 } from '@/rendering/worldMaterialTypes';
+import type { RegionPresentation } from './authoringRegions';
 import { WORLD_BUILDING_CATALOG_BY_REF } from './catalog';
 import { validateMaterialOverrides } from './materialOverrides';
 import type { RoomDraft } from './roomDraft';
@@ -46,12 +47,21 @@ export function setPalette(
   id: string,
   looks: PropLook[]
 ): RoomDraft {
+  return editPresentation(draft, id, (entry) => {
+    if (looks.length) entry.propPalette = structuredClone(looks);
+    else delete entry.propPalette;
+  });
+}
+export function editPresentation(
+  draft: RoomDraft,
+  id: string,
+  edit: (entry: RegionPresentation) => void
+): RoomDraft {
   if (!draft.room.regions.some((r) => r.id === id))
     throw Error('Region no longer exists.');
   const regions = { ...draft.scene.regionPresentation };
   const entry = { ...regions[id] };
-  if (looks.length) entry.propPalette = structuredClone(looks);
-  else delete entry.propPalette;
+  edit(entry);
   if (Object.keys(entry).length) regions[id] = entry;
   else delete regions[id];
   const scene: WorldScene = {
