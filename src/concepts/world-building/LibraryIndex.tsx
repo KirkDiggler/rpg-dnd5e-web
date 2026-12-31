@@ -63,16 +63,7 @@ export function PackBrowser({
 }
 const choices = {
   quality: ['Makeshift', 'Simple', 'Fine', 'Luxurious'],
-  style: [
-    'Military',
-    'Royal',
-    'Scholarly',
-    'Rustic',
-    'Arcane',
-    'Wild',
-    'Industrial',
-    'Religious',
-  ],
+  style: intentChoices.styles.map(displayIntent),
   rooms: intentChoices.purposes,
   material:
     'Wood Metal Stone Fabric Leather Glass Ceramic Paper Rope Plant Bone Food Wax Water'.split(

@@ -55,7 +55,16 @@ const purposes: Record<string, string[]> = {
 };
 export const intentChoices = {
   purposes: Object.keys(purposes),
-  styles: ['military', 'royal', 'rustic', 'scholarly', 'arcane', 'wild'],
+  styles: [
+    'military',
+    'royal',
+    'rustic',
+    'scholarly',
+    'arcane',
+    'wild',
+    'industrial',
+    'religious',
+  ],
 };
 export const displayIntent = (id: string) =>
   id.replaceAll('-', ' ').replace(/^./, (x) => x.toUpperCase());
