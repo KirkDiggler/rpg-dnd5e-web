@@ -37,19 +37,24 @@ it('refuses stale pins, mismatched bodies and untrusted thumbnail paths', () => 
   ])
     expect(preparedImages({ ...index, ...change }).size).toBe(0);
 });
-it('skips model capture for an exact prepared default, then recovers on image failure', async () => {
+it('retries a failed index on reopen, skips prepared model capture and recovers on image failure', async () => {
   const hash = 'a'.repeat(64);
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () =>
-      Response.json({
-        schema: 1,
-        manifest: pin.manifestSha256,
-        selection: pin.selectionSha256,
-        entries: { [entry.assetRef]: [entry.standingSha256, hash] },
-      })
-    )
+    vi
+      .fn(async () =>
+        Response.json({
+          schema: 1,
+          manifest: pin.manifestSha256,
+          selection: pin.selectionSha256,
+          entries: { [entry.assetRef]: [entry.standingSha256, hash] },
+        })
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
   );
+  const first = render(<NpcLookPicker {...props} />);
+  expect(await screen.findByText(`Capture ${entry.assetRef}`)).toBeTruthy();
+  first.unmount();
   const { container, rerender } = render(<NpcLookPicker {...props} />);
   expect(screen.queryByText(/Capture /)).toBeNull();
   await waitFor(() =>

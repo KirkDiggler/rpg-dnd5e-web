@@ -6,7 +6,7 @@
 
 ## Decided
 
-Key by exact appearance, standing hash and crop. Check provider manifest and selection digests; reject anything other than local digest-named images. Load the selected card eagerly. If the index fails or times out, use existing capture; if a single image fails, recover that entry only. Head crops and style/palette controls remain live.
+Key by exact appearance, standing hash and crop. Check provider manifest and selection digests; reject anything other than local digest-named images. Load the selected card eagerly. If the index fails or times out, use existing capture and retry the index on the next open; if a single image fails, recover that entry only. Head crops and style/palette controls remain live.
 
 ## Found
 

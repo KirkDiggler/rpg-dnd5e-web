@@ -56,7 +56,12 @@ export function usePreparedThumbnails(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
     let active = true;
-    request ??= load();
+    // Share one attempt across pickers, but let the next open recover after
+    // a transient failure. Never spin retries while this picker is open.
+    request ??= load().then((result) => {
+      if (!result.size) request = undefined;
+      return result;
+    });
     void request.then((result) => {
       if (active) setImages(result);
     });
