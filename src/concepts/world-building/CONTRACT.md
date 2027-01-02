@@ -983,6 +983,13 @@ new family explicitly supplies it, otherwise they use its declared default.
 Single-look/unknown families have no editable style/skin controls. Valid unknown
 imported refs remain editable and round-trip through local JSON and authored YAML.
 
+`NpcLookPicker` uses prepared full-body thumbnails for exact family defaults
+from the pinned `npcs/thumbnails` subtree. The optional index must match both
+catalog digests and each entry's standing hash. Missing or failed images use
+the existing live capture path, as do head and variant controls. The grid image
+is not the saved variant: inspect the selected exact ref in `CastPreview`.
+Neither a thumbnail URL nor animation preview state belongs in a saved look.
+
 Authoring preview resolves explicit appearances through the pinned NPC catalog.
 Play resolves `PublicMemberInfo.appearance_ref`, as captured for that observer,
 never the private editor document or current unseen member data. A missing/empty

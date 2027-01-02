@@ -6,6 +6,7 @@ import {
   NPC_APPEARANCE_FAMILIES,
   npcAppearanceOptions,
 } from '@/npc-appearances/npcAppearanceChoices';
+import { usePreparedThumbnails } from '@/npc-appearances/preparedThumbnails';
 import { useCallback, useState } from 'react';
 import { AssetThumbnailImage } from '../world-building/AssetThumbnailImage';
 
@@ -66,9 +67,16 @@ export function NpcLookPicker({
   );
   const queue = visible.flatMap(({ entries }) => entries);
   const head = !!headLabel;
-  const pending = queue.find(
-    (entry) => !THUMBNAILS.has(npcAppearanceThumbnailKey(entry, head))
-  );
+  const prepared = usePreparedThumbnails(!placement && !head);
+  const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
+  const preparedUrl = (key: string) =>
+    failed.has(key) ? undefined : prepared?.get(key);
+  const pending =
+    prepared &&
+    queue.find((entry) => {
+      const key = npcAppearanceThumbnailKey(entry, head);
+      return !preparedUrl(key) && !THUMBNAILS.has(key);
+    });
   const settle = useCallback((key: string, thumbnail: Thumbnail): void => {
     THUMBNAILS.set(key, thumbnail);
     setRevision((current) => current + 1);
@@ -87,9 +95,9 @@ export function NpcLookPicker({
                 </button>
               )}
               {entries.map((entry) => {
-                const thumbnail = THUMBNAILS.get(
-                  npcAppearanceThumbnailKey(entry, head)
-                );
+                const key = npcAppearanceThumbnailKey(entry, head);
+                const url = preparedUrl(key);
+                const thumbnail = THUMBNAILS.get(key);
                 const name =
                   axis === 'family'
                     ? (headLabel?.(entry.assetRef) ?? entry.displayName)
@@ -107,13 +115,23 @@ export function NpcLookPicker({
                       if (!active) onChange(entry.assetRef);
                     }}
                   >
-                    {thumbnail ? (
+                    {url || thumbnail ? (
                       <AssetThumbnailImage
                         url={
-                          thumbnail.status === 'ready'
+                          url ??
+                          (thumbnail?.status === 'ready'
                             ? thumbnail.image
+                            : undefined)
+                        }
+                        onUnavailable={
+                          url
+                            ? () =>
+                                setFailed((previous) =>
+                                  new Set(previous).add(key)
+                                )
                             : undefined
                         }
+                        eager={active}
                         label={name}
                         fallbackClassName="es-look-thumbnail-fallback"
                       />
@@ -144,7 +162,7 @@ export function NpcLookPicker({
           onRootError={(message) => {
             for (const entry of queue) {
               const key = npcAppearanceThumbnailKey(entry, head);
-              if (!THUMBNAILS.has(key))
+              if (!preparedUrl(key) && !THUMBNAILS.has(key))
                 THUMBNAILS.set(key, { status: 'error', message });
             }
             setRevision((current) => current + 1);
